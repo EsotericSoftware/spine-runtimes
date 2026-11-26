@@ -48,7 +48,7 @@ PhysicsConstraint::PhysicsConstraint(PhysicsConstraintData &data, Skeleton &skel
 	  _yLag(0), _yVelocity(0), _rotateOffset(0), _rotateLag(0), _rotateVelocity(0), _scaleOffset(0), _scaleLag(0), _scaleVelocity(0), _remaining(0),
 	  _lastTime(0) {
 
-	_bone = &skeleton._bones[(size_t) data._bone->getIndex()]->_constrainedPose;
+	_bone = skeleton._bones[(size_t) data._bone->getIndex()];
 }
 
 PhysicsConstraint &PhysicsConstraint::copy(Skeleton &skeleton) {
@@ -88,15 +88,16 @@ void PhysicsConstraint::rotate(float x, float y, float degrees) {
 	translate(dx * cosVal - dy * sinVal - dx, dx * sinVal + dy * cosVal - dy);
 }
 
-void PhysicsConstraint::update(Skeleton &skeleton, Physics physics) {
+void PhysicsConstraint::apply(Skeleton &skeleton, Physics physics) {
 	PhysicsConstraintPose &p = *_appliedPose;
 	float mix = p._mix;
 	if (mix == 0) return;
 
 	bool x = _data._x > 0, y = _data._y > 0, rotateOrShearX = _data._rotate > 0 || _data._shearX > 0, scaleX = _data._scaleX > 0;
-	BonePose *bone = _bone;
-	float l = bone->_bone->_data.getLength(), t = _data._step, z = 0;
+	float l = _bone->getData().getLength(), t = _data._step, z = 0;
 	if (physics == Physics_None) return;
+	BonePose *bone = &_bone->constrain(skeleton);
+	bone->validateWorldTransform(skeleton);
 	bone->modifyWorld(skeleton);
 
 	switch (physics) {
@@ -104,9 +105,9 @@ void PhysicsConstraint::update(Skeleton &skeleton, Physics physics) {
 			reset(skeleton);
 			// Fall through.
 		case Physics_Update: {
-			float delta = MathUtil::max(skeleton._time - _lastTime, 0.0f), aa = _remaining;
+			float time = skeleton._time, delta = MathUtil::max(time - _lastTime, 0.0f), aa = _remaining;
 			_remaining += delta;
-			_lastTime = skeleton._time;
+			_lastTime = time;
 
 			float bx = bone->_worldX, by = bone->_worldY;
 			if (_reset) {
@@ -129,28 +130,32 @@ void PhysicsConstraint::update(Skeleton &skeleton, Physics physics) {
 						_uy = by;
 					}
 					if (a >= t) {
-						float xs = _xOffset, ys = _yOffset;
 						d = MathUtil::pow(p._damping, 60 * t);
 						m = t * p._massInverse;
 						e = p._strength;
 						float w = f * p._wind, g = f * p._gravity;
 						float ax = (w * skeleton._windX + g * skeleton._gravityX) * skeleton._scaleX;
 						float ay = (w * skeleton._windY + g * skeleton._gravityY) * skeleton.getScaleY();
+						float xs = _xOffset, ys = _yOffset, xo = xs, xv = _xVelocity, yo = ys, yv = _yVelocity;
 						do {
 							if (x) {
-								_xVelocity += (ax - _xOffset * e) * m;
-								_xOffset += _xVelocity * t;
-								_xVelocity *= d;
+								xv += (ax - xo * e) * m;
+								xo += xv * t;
+								xv *= d;
 							}
 							if (y) {
-								_yVelocity -= (ay + _yOffset * e) * m;
-								_yOffset += _yVelocity * t;
-								_yVelocity *= d;
+								yv -= (ay + yo * e) * m;
+								yo += yv * t;
+								yv *= d;
 							}
 							a -= t;
 						} while (a >= t);
-						_xLag = _xOffset - xs;
-						_yLag = _yOffset - ys;
+						_xOffset = xo;
+						_xVelocity = xv;
+						_yOffset = yo;
+						_yVelocity = yv;
+						_xLag = xo - xs;
+						_yLag = yo - ys;
 					}
 					z = MathUtil::max(0.0f, 1 - a / t);
 					if (x) bone->_worldX += (_xOffset - _xLag * z) * mix * _data._x;
@@ -194,26 +199,31 @@ void PhysicsConstraint::update(Skeleton &skeleton, Physics physics) {
 						float ax = p._wind * skeleton._windX + p._gravity * skeleton._gravityX;
 						float ay = (p._wind * skeleton._windY + p._gravity * skeleton._gravityY) * (Bone::isYDown() ? -1 : 1);
 						float rs = _rotateOffset, ss = _scaleOffset, h = l / f;
+						float ro = rs, rv = _rotateVelocity, so = ss, sv = _scaleVelocity;
 						while (true) {
 							a -= t;
 							if (scaleX) {
-								_scaleVelocity += (ax * c - ay * s - _scaleOffset * e) * m;
-								_scaleOffset += _scaleVelocity * t;
-								_scaleVelocity *= d;
+								sv += (ax * c - ay * s - so * e) * m;
+								so += sv * t;
+								sv *= d;
 							}
 							if (rotateOrShearX) {
-								_rotateVelocity -= ((ax * s + ay * c) * h + _rotateOffset * e) * m;
-								_rotateOffset += _rotateVelocity * t;
-								_rotateVelocity *= d;
+								rv -= ((ax * s + ay * c) * h + ro * e) * m;
+								ro += rv * t;
+								rv *= d;
 								if (a < t) break;
-								float r = _rotateOffset * mr + ca;
+								float r = ro * mr + ca;
 								c = MathUtil::cos(r);
 								s = MathUtil::sin(r);
 							} else if (a < t)
 								break;
 						}
-						_rotateLag = _rotateOffset - rs;
-						_scaleLag = _scaleOffset - ss;
+						_rotateOffset = ro;
+						_rotateVelocity = rv;
+						_scaleOffset = so;
+						_scaleVelocity = sv;
+						_rotateLag = ro - rs;
+						_scaleLag = so - ss;
 					}
 					z = MathUtil::max(0.0f, 1 - a / t);
 				}
@@ -229,10 +239,12 @@ void PhysicsConstraint::update(Skeleton &skeleton, Physics physics) {
 			if (y) bone->_worldY += (_yOffset - _yLag * z) * mix * _data._y;
 			break;
 		}
+		default:
+			break;
 	}
 
 	if (rotateOrShearX) {
-		float o = (_rotateOffset - _rotateLag * z) * mix, s, c, a;
+		float o = (_rotateOffset - _rotateLag * z) * mix, s, c, a, d;
 		if (_data._shearX > 0) {
 			float r = 0;
 			if (_data._rotate > 0) {
@@ -240,25 +252,29 @@ void PhysicsConstraint::update(Skeleton &skeleton, Physics physics) {
 				s = MathUtil::sin(r);
 				c = MathUtil::cos(r);
 				a = bone->_b;
-				bone->_b = c * a - s * bone->_d;
-				bone->_d = s * a + c * bone->_d;
+				d = bone->_d;
+				bone->_b = c * a - s * d;
+				bone->_d = s * a + c * d;
 			}
 			r += o * _data._shearX;
 			s = MathUtil::sin(r);
 			c = MathUtil::cos(r);
 			a = bone->_a;
-			bone->_a = c * a - s * bone->_c;
-			bone->_c = s * a + c * bone->_c;
+			d = bone->_c;
+			bone->_a = c * a - s * d;
+			bone->_c = s * a + c * d;
 		} else {
 			o *= _data._rotate;
 			s = MathUtil::sin(o);
 			c = MathUtil::cos(o);
 			a = bone->_a;
-			bone->_a = c * a - s * bone->_c;
-			bone->_c = s * a + c * bone->_c;
+			d = bone->_c;
+			bone->_a = c * a - s * d;
+			bone->_c = s * a + c * d;
 			a = bone->_b;
-			bone->_b = c * a - s * bone->_d;
-			bone->_d = s * a + c * bone->_d;
+			d = bone->_d;
+			bone->_b = c * a - s * d;
+			bone->_d = s * a + c * d;
 		}
 	}
 	if (scaleX) {
@@ -286,22 +302,14 @@ void PhysicsConstraint::update(Skeleton &skeleton, Physics physics) {
 	}
 }
 
-void PhysicsConstraint::sort(Skeleton &skeleton) {
-	Bone *bone = _bone->_bone;
-	skeleton.sortBone(bone);
-	skeleton._updateCache.add(this);
-	skeleton.sortReset(bone->_children);
-	skeleton.constrained(*bone);
-}
-
 bool PhysicsConstraint::isSourceActive() {
-	return _bone->_bone->isActive();
+	return _bone->isActive();
 }
 
-BonePose &PhysicsConstraint::getBone() {
+Bone &PhysicsConstraint::getBone() {
 	return *_bone;
 }
 
-void PhysicsConstraint::setBone(BonePose &bone) {
+void PhysicsConstraint::setBone(Bone &bone) {
 	_bone = &bone;
 }

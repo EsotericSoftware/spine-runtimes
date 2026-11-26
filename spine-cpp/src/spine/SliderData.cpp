@@ -30,6 +30,7 @@
  *****************************************************************************/
 
 #include <spine/SliderData.h>
+#include <spine/VertexSource.h>
 #include <spine/Slider.h>
 #include <spine/Skeleton.h>
 #include <spine/ArrayUtils.h>
@@ -40,8 +41,8 @@ using namespace spine;
 RTTI_IMPL(SliderData, ConstraintData)
 
 SliderData::SliderData(const String &name)
-	: ConstraintDataGeneric<Slider, SliderPose>(name), _animation(NULL), _additive(false), _loop(false), _bone(NULL), _property(NULL), _offset(0.0f),
-	  _scale(0.0f), _max(0.0f), _local(false) {
+	: ConstraintDataGeneric<Slider, SliderPose>(name), _animation(NULL), _additive(false), _loop(false), _bone(NULL), _relative(NULL),
+	  _vertexSource(NULL), _property(NULL), _offset(0.0f), _scale(0.0f), _max(0.0f), _softness(0.0f), _local(false) {
 }
 
 SliderData::~SliderData() {
@@ -50,6 +51,32 @@ SliderData::~SliderData() {
 		delete _property;
 		_property = NULL;
 	}
+	delete _vertexSource;
+}
+
+VertexSource *SliderData::getVertexSource() {
+	return _vertexSource;
+}
+
+void SliderData::setVertexSource(VertexSource *vertexSource) {
+	if (_vertexSource != vertexSource) delete _vertexSource;
+	_vertexSource = vertexSource;
+}
+
+BoneData *SliderData::getRelative() {
+	return _relative;
+}
+
+void SliderData::setRelative(BoneData *relative) {
+	_relative = relative;
+}
+
+float SliderData::getSoftness() {
+	return _softness;
+}
+
+void SliderData::setSoftness(float softness) {
+	_softness = softness;
 }
 
 Constraint &SliderData::create(Skeleton &skeleton) {

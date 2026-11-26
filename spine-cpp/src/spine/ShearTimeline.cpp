@@ -31,14 +31,10 @@
 
 #include <spine/ShearTimeline.h>
 
-#include <spine/Event.h>
-#include <spine/Skeleton.h>
-#include <spine/Animation.h>
-
 #include <spine/Bone.h>
-#include <spine/BoneData.h>
-#include <spine/Slot.h>
-#include <spine/SlotData.h>
+#include <spine/BonePose.h>
+#include <spine/MathUtil.h>
+#include <spine/Skeleton.h>
 
 using namespace spine;
 
@@ -48,58 +44,37 @@ ShearTimeline::ShearTimeline(size_t frameCount, size_t bezierCount, int boneInde
 	: BoneTimeline2(frameCount, bezierCount, boneIndex, Property_ShearX, Property_ShearY) {
 }
 
-void ShearTimeline::_apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool out) {
-	SP_UNUSED(out);
+int ShearTimeline::_apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool mixOut, int lastFrame) {
+	SP_UNUSED(mixOut);
 	if (time < _frames[0]) {
 		switch (from) {
 			case MixFrom_Setup:
-				pose._shearX = setup._shearX;
-				pose._shearY = setup._shearY;
+				pose.setShearX(setup.getShearX());
+				pose.setShearY(setup.getShearY());
 				break;
 			case MixFrom_First:
-				pose._shearX += (setup._shearX - pose._shearX) * alpha;
-				pose._shearY += (setup._shearY - pose._shearY) * alpha;
+				pose.setShearX(pose.getShearX() + (setup.getShearX() - pose.getShearX()) * alpha);
+				pose.setShearY(pose.getShearY() + (setup.getShearY() - pose.getShearY()) * alpha);
 				break;
-			case MixFrom_Current:
+			default:
 				break;
 		}
-		return;
+		return lastFrame;
 	}
 
 	float x, y;
-	int i = Animation::search(_frames, time, BoneTimeline2::ENTRIES);
-	int curveType = (int) _curves[i / BoneTimeline2::ENTRIES];
-	switch (curveType) {
-		case CurveTimeline::LINEAR: {
-			float before = _frames[i];
-			x = _frames[i + BoneTimeline2::VALUE1];
-			y = _frames[i + BoneTimeline2::VALUE2];
-			float t = (time - before) / (_frames[i + BoneTimeline2::ENTRIES] - before);
-			x += (_frames[i + BoneTimeline2::ENTRIES + BoneTimeline2::VALUE1] - x) * t;
-			y += (_frames[i + BoneTimeline2::ENTRIES + BoneTimeline2::VALUE2] - y) * t;
-			break;
-		}
-		case CurveTimeline::STEPPED: {
-			x = _frames[i + BoneTimeline2::VALUE1];
-			y = _frames[i + BoneTimeline2::VALUE2];
-			break;
-		}
-		default: {
-			x = getBezierValue(time, i, BoneTimeline2::VALUE1, curveType - BoneTimeline2::BEZIER);
-			y = getBezierValue(time, i, BoneTimeline2::VALUE2, curveType + BoneTimeline2::BEZIER_SIZE - BoneTimeline2::BEZIER);
-		}
-	}
-
+	int i = getValues(time, lastFrame, x, y);
 	if (from == MixFrom_Setup) {
-		pose._shearX = setup._shearX + x * alpha;
-		pose._shearY = setup._shearY + y * alpha;
+		pose.setShearX(setup.getShearX() + x * alpha);
+		pose.setShearY(setup.getShearY() + y * alpha);
 	} else if (add) {
-		pose._shearX += x * alpha;
-		pose._shearY += y * alpha;
+		pose.setShearX(pose.getShearX() + x * alpha);
+		pose.setShearY(pose.getShearY() + y * alpha);
 	} else {
-		pose._shearX += (setup._shearX + x - pose._shearX) * alpha;
-		pose._shearY += (setup._shearY + y - pose._shearY) * alpha;
+		pose.setShearX(pose.getShearX() + (setup.getShearX() + x - pose.getShearX()) * alpha);
+		pose.setShearY(pose.getShearY() + (setup.getShearY() + y - pose.getShearY()) * alpha);
 	}
+	return i;
 }
 
 RTTI_IMPL(ShearXTimeline, BoneTimeline1)
@@ -108,9 +83,9 @@ ShearXTimeline::ShearXTimeline(size_t frameCount, size_t bezierCount, int boneIn
 	: BoneTimeline1(frameCount, bezierCount, boneIndex, Property_ShearX) {
 }
 
-void ShearXTimeline::_apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool out) {
-	SP_UNUSED(out);
-	pose._shearX = getRelativeValue(time, alpha, from, add, pose._shearX, setup._shearX);
+void ShearXTimeline::_apply(BonePose &pose, BonePose &setup, float time, int frame, float alpha, MixFrom from, bool add, bool mixOut) {
+	SP_UNUSED(mixOut);
+	pose.setShearX(getRelativeValue(time, frame, alpha, from, add, pose.getShearX(), setup.getShearX()));
 }
 
 RTTI_IMPL(ShearYTimeline, BoneTimeline1)
@@ -119,7 +94,7 @@ ShearYTimeline::ShearYTimeline(size_t frameCount, size_t bezierCount, int boneIn
 	: BoneTimeline1(frameCount, bezierCount, boneIndex, Property_ShearY) {
 }
 
-void ShearYTimeline::_apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool out) {
-	SP_UNUSED(out);
-	pose._shearY = getRelativeValue(time, alpha, from, add, pose._shearY, setup._shearY);
+void ShearYTimeline::_apply(BonePose &pose, BonePose &setup, float time, int frame, float alpha, MixFrom from, bool add, bool mixOut) {
+	SP_UNUSED(mixOut);
+	pose.setShearY(getRelativeValue(time, frame, alpha, from, add, pose.getShearY(), setup.getShearY()));
 }

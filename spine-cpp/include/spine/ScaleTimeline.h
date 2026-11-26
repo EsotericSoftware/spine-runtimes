@@ -35,49 +35,37 @@
 #include <spine/BoneTimeline.h>
 
 namespace spine {
-	/// Changes a bone's local scaleX and scaleY.
+	/// Changes BonePose::getScaleX() and BonePose::getScaleY().
 	class SP_API ScaleTimeline : public BoneTimeline2 {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
 		explicit ScaleTimeline(size_t frameCount, size_t bezierCount, int boneIndex);
 
 	protected:
-		virtual void _apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool out) override;
+		virtual int _apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool mixOut, int lastFrame) override;
 	};
 
-	/// Changes a bone's local scaleX.
+	/// Changes BonePose::getScaleX().
 	class SP_API ScaleXTimeline : public BoneTimeline1 {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
 		explicit ScaleXTimeline(size_t frameCount, size_t bezierCount, int boneIndex);
 
 	protected:
-		virtual void _apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool out) override;
+		virtual void _apply(BonePose &pose, BonePose &setup, float time, int frame, float alpha, MixFrom from, bool add, bool mixOut) override;
 	};
 
-	/// Changes a bone's local scaleY.
+	/// Changes BonePose::getScaleY().
 	class SP_API ScaleYTimeline : public BoneTimeline1 {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
 		explicit ScaleYTimeline(size_t frameCount, size_t bezierCount, int boneIndex);
 
 	protected:
-		virtual void _apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool out) override;
+		virtual void _apply(BonePose &pose, BonePose &setup, float time, int frame, float alpha, MixFrom from, bool add, bool mixOut) override;
 	};
 }
 

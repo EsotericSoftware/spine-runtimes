@@ -31,7 +31,10 @@
 
 #include <spine/RotateTimeline.h>
 
+#include <spine/Bone.h>
 #include <spine/BonePose.h>
+#include <spine/MathUtil.h>
+#include <spine/Skeleton.h>
 
 using namespace spine;
 
@@ -41,7 +44,7 @@ RotateTimeline::RotateTimeline(size_t frameCount, size_t bezierCount, int boneIn
 	: BoneTimeline1(frameCount, bezierCount, boneIndex, Property_Rotate) {
 }
 
-void RotateTimeline::_apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool out) {
-	SP_UNUSED(out);
-	pose._rotation = getRelativeValue(time, alpha, from, add, pose._rotation, setup._rotation);
+void RotateTimeline::_apply(BonePose &pose, BonePose &setup, float time, int frame, float alpha, MixFrom from, bool add, bool mixOut) {
+	SP_UNUSED(mixOut);
+	pose.setRotation(getRelativeValue(time, frame, alpha, from, add, pose.getRotation(), setup.getRotation()));
 }

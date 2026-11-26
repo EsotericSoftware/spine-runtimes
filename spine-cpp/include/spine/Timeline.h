@@ -42,9 +42,21 @@ namespace spine {
 
 	class Event;
 
+	class Slot;
+
+	class SlotPose;
+
+	class Attachment;
+
+	/// Controls whether alpha and add mix from current or setup pose values and what happens before the first key.
+	///
+	/// See Timeline::apply().
 	enum MixFrom {
+		/// Alpha mixes from the current pose. Before the first key, no change is made.
 		MixFrom_Current = 0,
+		/// Alpha mixes from the setup pose. Before the first key, the setup pose is used.
 		MixFrom_Setup = 1,
+		/// Alpha mixes from the current pose. Before the first key, alpha mixes from the current pose to the setup pose.
 		MixFrom_First = 2
 	};
 
@@ -75,18 +87,20 @@ namespace spine {
 		///           fire events.
 		/// @param alpha 0 applies setup or current values (depending on from), 1 uses timeline values, and intermediate values
 		///           interpolate between them. Adjusting alpha over time can mix a timeline in or out.
-		/// @param from If true, alpha transitions between setup and timeline values, setup values are used before the first
-		///           frame (current values are not used). If false, alpha transitions between current and timeline values, no change
-		///           is made before the first frame.
+		/// @param from Controls how alpha and add mix from current or setup pose values to timeline values.
 		/// @param add If true, for timelines that support it, their values are added to the setup or current values (depending on
 		///           from).
-		/// @param out True when the animation is mixing out, else it is mixing in. Used by timelines that perform instant
+		/// @param mixOut True when the animation is mixing out, else it is mixing in. Used by timelines that perform instant
 		///           transitions.
-		/// @param appliedPose True to modify getAppliedPose(), else getPose() is modified.
-		virtual void apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-						   bool appliedPose) = 0;
+		/// @param constrained False to modify the pose, true to modify the applied pose, which first becomes a copy of the pose if
+		///           it isn't one already.
+		/// @param lastFrame The frame index this timeline returned when it was last applied, or 0. Makes finding the frame before
+		///           time more efficient.
+		/// @return The frame index used, to pass as lastFrame the next time this timeline is applied.
+		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+						  bool constrained, int lastFrame) = 0;
 
-		/// True if this timeline supports additive blending.
+		/// True if this timeline supports being applied additively.
 		bool getAdditive() {
 			return _additive;
 		}
@@ -96,18 +110,45 @@ namespace spine {
 			return _instant;
 		}
 
+		/// The number of values stored per frame.
 		size_t getFrameEntries();
 
+		/// The number of frames in this timeline.
 		size_t getFrameCount();
 
+		/// The time in seconds and any other values for each frame.
 		Array<float> &getFrames();
 
+		/// The duration of the timeline in seconds, which is usually the highest time of all frames in the timeline.
 		float getDuration();
 
-		virtual Array<PropertyId> &getPropertyIds();
+		/// Uniquely encodes both the type of this timeline and the skeleton properties that it affects.
+		Array<PropertyId> &getPropertyIds();
+
+		/// Linear search using a stride of 1.
+		/// @param time Must be >= the first value in frames.
+		/// @param last A value previously returned by this method for these frames to resume the search, or 0.
+		/// @return The index of the last value <= time.
+		static int search(Array<float> &frames, float time, int last);
+
+		/// Linear search using the specified stride.
+		/// @param time Must be >= the first value in frames.
+		/// @param last A value previously returned by this method for these frames to resume the search, or 0.
+		/// @return The index of the last value <= time.
+		static int search(Array<float> &frames, float time, int step, int last);
 
 	protected:
 		void setPropertyIds(PropertyId propertyIds[], size_t propertyIdsCount);
+
+		/// Returns property << 58 | index, with index sign extended.
+		static PropertyId propertyId(Property property, int index);
+
+		/// Returns property << 58 | (attachmentId & 0x7FFFFF) << 35 | slotIndex << 15 | offset.
+		static PropertyId propertyId(Property property, int attachmentId, int slotIndex, int offset);
+
+		/// Returns the pose of the slot to change if the slot's bone is active and the slot's attachment uses the specified timeline
+		/// attachment, else NULL. When constrained is true, the applied pose first becomes a copy of the pose if it isn't one already.
+		static SlotPose *timelinePose(Skeleton &skeleton, Slot &slot, Attachment *attachment, bool constrained);
 
 		Array<PropertyId> _propertyIds;
 		Array<float> _frames;

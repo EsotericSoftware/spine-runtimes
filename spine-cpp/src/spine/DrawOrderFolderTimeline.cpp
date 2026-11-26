@@ -31,9 +31,8 @@
 
 #include <spine/DrawOrderFolderTimeline.h>
 
-#include <spine/Animation.h>
+#include <spine/DrawOrder.h>
 #include <spine/Event.h>
-#include <spine/Property.h>
 #include <spine/Skeleton.h>
 #include <spine/Slot.h>
 #include <spine/SlotData.h>
@@ -44,7 +43,7 @@ RTTI_IMPL(DrawOrderFolderTimeline, Timeline)
 
 DrawOrderFolderTimeline::DrawOrderFolderTimeline(size_t frameCount, Array<int> &slots, size_t slotCount) : Timeline(frameCount, 1) {
 	Array<PropertyId> ids(slots.size());
-	for (size_t i = 0; i < slots.size(); ++i) ids.add(((PropertyId) Property_DrawOrderFolder << 32) | (PropertyId) slots[i]);
+	for (size_t i = 0; i < slots.size(); ++i) ids.add(propertyId(Property_DrawOrderFolder, slots[i]));
 	setPropertyIds(ids.buffer(), ids.size());
 
 	_slots.addAll(slots);
@@ -58,23 +57,42 @@ DrawOrderFolderTimeline::DrawOrderFolderTimeline(size_t frameCount, Array<int> &
 	}
 }
 
-void DrawOrderFolderTimeline::apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add,
-									bool out, bool appliedPose) {
+int DrawOrderFolderTimeline::apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add,
+								   bool mixOut, bool constrained, int lastFrame) {
 	SP_UNUSED(lastTime);
 	SP_UNUSED(events);
 	SP_UNUSED(alpha);
 	SP_UNUSED(add);
-	Array<Slot *> &pose = appliedPose ? skeleton._drawOrder.getAppliedPose() : skeleton._drawOrder.getPose();
-	Array<Slot *> &setupPose = skeleton._slots;
+	bool before = mixOut || time < _frames[0];
+	if (before && from == MixFrom_Current) return lastFrame;
+	DrawOrder &drawOrder = skeleton.getDrawOrder();
+	Slot **pose = (constrained ? drawOrder.constrain(true) : drawOrder.getPose()).buffer();
+	Slot **setupSlots = skeleton.getSlots().buffer();
+	if (before) {
+		setup(pose, setupSlots);
+		return lastFrame;
+	}
+	int frame = search(_frames, time, lastFrame);
+	Array<int> &order = _drawOrders[frame];
+	if (order.size() == 0)
+		setup(pose, setupSlots);
+	else {
+		for (size_t i = 0, found = 0, done = _slots.size();; i++) {
+			if (_inFolder[pose[i]->getData().getIndex()]) {
+				pose[i] = setupSlots[_slots[order[found]]];
+				if (++found == done) break;
+			}
+		}
+	}
+	return frame;
+}
 
-	if (out || time < _frames[0]) {
-		if (from != MixFrom_Current) setup(pose, setupPose);
-	} else {
-		Array<int> &drawOrder = _drawOrders[Animation::search(_frames, time)];
-		if (drawOrder.size() == 0)
-			setup(pose, setupPose);
-		else
-			apply(pose, setupPose, drawOrder);
+void DrawOrderFolderTimeline::setup(Slot **pose, Slot **setupSlots) {
+	for (size_t i = 0, found = 0, done = _slots.size();; i++) {
+		if (_inFolder[pose[i]->getData().getIndex()]) {
+			pose[i] = setupSlots[_slots[found]];
+			if (++found == done) break;
+		}
 	}
 }
 
@@ -94,22 +112,4 @@ void DrawOrderFolderTimeline::setFrame(size_t frame, float time, Array<int> *dra
 	_frames[frame] = time;
 	_drawOrders[frame].clear();
 	if (drawOrder != NULL) _drawOrders[frame].addAll(*drawOrder);
-}
-
-void DrawOrderFolderTimeline::setup(Array<Slot *> &pose, Array<Slot *> &setupPose) {
-	for (size_t i = 0, found = 0, done = _slots.size();; ++i) {
-		if (_inFolder[pose[i]->getData().getIndex()]) {
-			pose[i] = setupPose[_slots[found]];
-			if (++found == done) break;
-		}
-	}
-}
-
-void DrawOrderFolderTimeline::apply(Array<Slot *> &pose, Array<Slot *> &setupPose, Array<int> &drawOrderIndices) {
-	for (size_t i = 0, found = 0, done = _slots.size();; ++i) {
-		if (_inFolder[pose[i]->getData().getIndex()]) {
-			pose[i] = setupPose[_slots[drawOrderIndices[found]]];
-			if (++found == done) break;
-		}
-	}
 }

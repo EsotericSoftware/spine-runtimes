@@ -34,37 +34,41 @@
 
 #include <spine/Posed.h>
 #include <spine/PosedActive.h>
-#include <spine/Update.h>
+#include <spine/Physics.h>
 #include <spine/RTTI.h>
 #include <spine/ConstraintData.h>
 
 namespace spine {
 	class Skeleton;
 
-	class SP_API Constraint : public Update {
+	class SP_API Constraint : public SpineObject {
 		friend class Skeleton;
 
 	public:
-		RTTI_DECL
+		RTTI_DECL_NOPARENT
 
 		Constraint();
 		virtual ~Constraint();
 
 		virtual ConstraintData &getData() = 0;
 
-		virtual void sort(Skeleton &skeleton) = 0;
+		/// Applies the constraint.
+		/// @param physics Determines how physics and other non-deterministic updates are applied.
+		virtual void apply(Skeleton &skeleton, Physics physics) = 0;
 
-		virtual bool isSourceActive() = 0;
+		virtual bool isSourceActive() {
+			return true;
+		}
 
-		// Inherited from Update
-		virtual void update(Skeleton &skeleton, Physics physics) override = 0;
+		/// Returns false when this constraint won't be updated by Skeleton::updateWorldTransform(Physics) because a skin is
+		/// required and the active skin does not contain this item.
+		virtual bool isActive() = 0;
 
-	protected:
-		virtual void unconstrained() = 0;
-
+		/// Sets the unconstrained pose to the setup pose.
 		virtual void setupPose() = 0;
 
-		bool _active;
+	protected:
+		virtual void setActive(bool active) = 0;
 	};
 
 	template<class T, class D, class P>
@@ -80,13 +84,17 @@ namespace spine {
 			return PosedGeneric<D, P, P>::getData();
 		}
 
-	protected:
-		virtual void unconstrained() override {
-			PosedGeneric<D, P, P>::unconstrained();
+		virtual bool isActive() override {
+			return PosedActive::isActive();
 		}
 
 		virtual void setupPose() override {
 			PosedGeneric<D, P, P>::setupPose();
+		}
+
+	protected:
+		virtual void setActive(bool active) override {
+			PosedActive::setActive(active);
 		}
 	};
 }// namespace spine

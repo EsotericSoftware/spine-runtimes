@@ -34,16 +34,9 @@
 #include <spine/Event.h>
 #include <spine/Skeleton.h>
 
-#include <spine/Animation.h>
-#include <spine/Property.h>
-#include <spine/Slot.h>
-#include <spine/SlotData.h>
-#include <spine/PhysicsConstraint.h>
-#include <cfloat>
-
 using namespace spine;
 
-RTTI_IMPL_MULTI(PhysicsConstraintTimeline, CurveTimeline, ConstraintTimeline)
+RTTI_IMPL(PhysicsConstraintTimeline, ConstraintTimeline1)
 RTTI_IMPL(PhysicsConstraintInertiaTimeline, PhysicsConstraintTimeline)
 RTTI_IMPL(PhysicsConstraintStrengthTimeline, PhysicsConstraintTimeline)
 RTTI_IMPL(PhysicsConstraintDampingTimeline, PhysicsConstraintTimeline)
@@ -54,59 +47,83 @@ RTTI_IMPL(PhysicsConstraintMixTimeline, PhysicsConstraintTimeline)
 RTTI_IMPL_MULTI(PhysicsConstraintResetTimeline, Timeline, ConstraintTimeline)
 
 PhysicsConstraintTimeline::PhysicsConstraintTimeline(size_t frameCount, size_t bezierCount, int constraintIndex, Property property)
-	: CurveTimeline1(frameCount, bezierCount), ConstraintTimeline(), _constraintIndex(constraintIndex) {
-	PropertyId ids[] = {((PropertyId) property << 32) | (unsigned int) constraintIndex}; // -1 for all.
-	setPropertyIds(ids, 1);
+	: ConstraintTimeline1(frameCount, bezierCount, constraintIndex, property) {
 }
 
-void PhysicsConstraintTimeline::apply(Skeleton &skeleton, float, float time, Array<Event *> *, float alpha, MixFrom from, bool add, bool out,
-									  bool appliedPose) {
-	SP_UNUSED(out);
+int PhysicsConstraintTimeline::apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add,
+									 bool mixOut, bool constrained, int lastFrame) {
+	SP_UNUSED(lastTime);
+	SP_UNUSED(events);
+	SP_UNUSED(mixOut);
+	if (constrained && from == MixFrom_Current && time < _frames[0]) return lastFrame;
 	if (add && !_additive) add = false;
+	int frame;
 	if (_constraintIndex == -1) {
-		float value = time >= _frames[0] ? getCurveValue(time) : 0;
-
-		Array<PhysicsConstraint *> &physicsConstraints = skeleton.getPhysicsConstraints();
-		for (size_t i = 0; i < physicsConstraints.size(); i++) {
-			PhysicsConstraint *constraint = physicsConstraints[i];
-			if (constraint->isActive() && global(constraint->_data)) {
-				PhysicsConstraintPose &pose = appliedPose ? *constraint->_appliedPose : constraint->_pose;
-				set(pose, getAbsoluteValue(time, alpha, from, add, get(pose), get(constraint->_data._setupPose), value));
+		frame = this->frame(time, lastFrame);
+		float value = frame < 0 ? 0 : getCurveValue(time, frame);
+		Array<PhysicsConstraint *> &constraints = skeleton.getPhysicsConstraints();
+		for (size_t i = 0, n = constraints.size(); i < n; i++) {
+			PhysicsConstraint *constraint = constraints[i];
+			if (constraint->isActive() && global(constraint->getData())) {
+				PhysicsConstraintPose &pose = constrained ? constraint->constrain(skeleton) : constraint->getPose();
+				set(pose, getAbsoluteValue(time, frame, alpha, from, add, get(pose), get(constraint->getData().getSetupPose()), value));
 			}
 		}
 	} else {
 		PhysicsConstraint *constraint = static_cast<PhysicsConstraint *>(skeleton.getConstraints()[_constraintIndex]);
-		if (constraint->isActive()) {
-			PhysicsConstraintPose &pose = appliedPose ? *constraint->_appliedPose : constraint->_pose;
-			set(pose, getAbsoluteValue(time, alpha, from, add, get(pose), get(constraint->_data._setupPose)));
-		}
+		if (!constraint->isActive()) return lastFrame;
+		PhysicsConstraintPose &pose = constrained ? constraint->constrain(skeleton) : constraint->getPose();
+		frame = this->frame(time, lastFrame);
+		set(pose, getAbsoluteValue(time, frame, alpha, from, add, get(pose), get(constraint->getData().getSetupPose())));
 	}
+	return frame < 0 ? lastFrame : frame;
 }
 
-void PhysicsConstraintResetTimeline::apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *, float alpha, MixFrom from, bool add,
-										   bool out, bool appliedPose) {
-	PhysicsConstraint *constraint = nullptr;
+PhysicsConstraintResetTimeline::PhysicsConstraintResetTimeline(size_t frameCount, int constraintIndex)
+	: Timeline(frameCount, 1), ConstraintTimeline(), _constraintIndex(constraintIndex) {
+	PropertyId ids[] = {propertyId(Property_PhysicsConstraintReset, 0)};
+	setPropertyIds(ids, 1);
+	_instant = true;
+}
+
+int PhysicsConstraintResetTimeline::apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add,
+										  bool mixOut, bool constrained, int lastFrame) {
+	SP_UNUSED(events);
+	SP_UNUSED(from);
+	SP_UNUSED(add);
+	SP_UNUSED(mixOut);
+	SP_UNUSED(constrained);
+	PhysicsConstraint *constraint = NULL;
 	if (_constraintIndex != -1) {
 		constraint = static_cast<PhysicsConstraint *>(skeleton.getConstraints()[_constraintIndex]);
-		if (!constraint->isActive()) return;
+		if (!constraint->isActive()) return lastFrame;
 	}
 
-	if (lastTime > time) {// Apply after lastTime for looped animations.
-		apply(skeleton, lastTime, FLT_MAX, nullptr, alpha, MixFrom_Current, false, false, false);
-		lastTime = -1;
-	} else if (lastTime >= _frames[_frames.size() - 1])// Last time is after last frame.
-		return;
-	if (time < _frames[0]) return;
+	Array<float> &frames = _frames;
 
-	if (lastTime < _frames[0] || time >= _frames[Animation::search(_frames, lastTime) + 1]) {
-		if (constraint != nullptr)
+	if (lastTime > time) {// Apply after lastTime for looped animations.
+		apply(skeleton, lastTime, 2147483647.0f, NULL, alpha, MixFrom_Current, false, false, false, lastFrame);
+		lastTime = -1.0f;
+	} else if (lastTime >= frames[frames.size() - 1])// Last time is after last frame.
+		return lastFrame;
+	if (time < frames[0]) return lastFrame;
+
+	int frame = 0;
+	bool reset = true;
+	if (lastTime >= frames[0]) {
+		frame = search(frames, lastTime, lastFrame);
+		reset = time >= frames[frame + 1];
+	}
+	if (reset) {
+		if (constraint != NULL)
 			constraint->reset(skeleton);
 		else {
-			Array<PhysicsConstraint *> &physicsConstraints = skeleton.getPhysicsConstraints();
-			for (size_t i = 0; i < physicsConstraints.size(); i++) {
-				constraint = physicsConstraints[i];
+			Array<PhysicsConstraint *> &constraints = skeleton.getPhysicsConstraints();
+			for (size_t i = 0, n = constraints.size(); i < n; i++) {
+				constraint = constraints[i];
 				if (constraint->isActive()) constraint->reset(skeleton);
 			}
 		}
 	}
+	return frame;
 }

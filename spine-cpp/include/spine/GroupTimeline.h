@@ -29,41 +29,24 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-#ifndef Spine_SlotCurveTimeline_h
-#define Spine_SlotCurveTimeline_h
+#ifndef Spine_GroupTimeline_h
+#define Spine_GroupTimeline_h
 
-#include <spine/CurveTimeline.h>
-#include <spine/SlotTimeline.h>
+#include <spine/dll.h>
+#include <spine/RTTI.h>
 
 namespace spine {
-	class Slot;
-	class SlotPose;
-
-	/// Base class for slot timelines that use curves.
-	class SP_API SlotCurveTimeline : public CurveTimeline, public SlotTimeline {
-		friend class SkeletonBinary;
-		friend class SkeletonJson;
-
-		RTTI_DECL
+	/// An interface for timelines that change a group's properties.
+	class SP_API GroupTimeline {
+		RTTI_DECL_NOPARENT
 
 	public:
-		SlotCurveTimeline(size_t frameCount, size_t frameEntries, size_t bezierCount, int slotIndex);
+		GroupTimeline();
+		virtual ~GroupTimeline();
 
-		virtual ~SlotCurveTimeline();
-
-		virtual void apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-						   bool appliedPose) override;
-
-		virtual int getSlotIndex() override;
-
-		virtual void setSlotIndex(int inValue) override;
-
-	protected:
-		/// Applies the timeline to the slot pose.
-		virtual void _apply(Slot &slot, SlotPose &pose, float time, float alpha, MixFrom from, bool add) = 0;
-
-		int _slotIndex;
+		/// The Skeleton::getGroups() index of the group that will be changed when this timeline is applied.
+		virtual int getGroupIndex() = 0;
 	};
 }
 
-#endif /* Spine_SlotCurveTimeline_h */
+#endif /* Spine_GroupTimeline_h */

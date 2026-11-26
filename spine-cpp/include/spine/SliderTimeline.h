@@ -35,20 +35,17 @@
 #include <spine/ConstraintTimeline1.h>
 
 namespace spine {
-	/// Changes a slider's time.
+	/// Changes SliderPose::getTime().
 	class SP_API SliderTimeline : public ConstraintTimeline1 {
-		friend class SkeletonBinary;
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
-		explicit SliderTimeline(size_t frameCount, size_t bezierCount, int sliderIndex);
+		explicit SliderTimeline(size_t frameCount, size_t bezierCount, int constraintIndex);
 
 		virtual ~SliderTimeline();
 
-		virtual void apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-						   bool appliedPose) override;
+		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+						  bool constrained, int lastFrame) override;
 	};
 }
 

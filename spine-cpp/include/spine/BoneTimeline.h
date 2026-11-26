@@ -32,7 +32,6 @@
 #ifndef Spine_BoneTimeline_h
 #define Spine_BoneTimeline_h
 
-#include <cstddef>
 #include <spine/dll.h>
 #include <spine/CurveTimeline.h>
 
@@ -41,85 +40,73 @@ namespace spine {
 	class Event;
 	class BonePose;
 
-	/// An interface for timelines which change the property of a bone.
+	/// An interface for timelines that change a bone's properties.
 	class SP_API BoneTimeline {
 		RTTI_DECL_NOPARENT
 
 	public:
-		BoneTimeline(int boneIndex) {
+		BoneTimeline() {
 		}
+
 		virtual ~BoneTimeline() {
 		}
 
-		/// The Skeleton::getBones() index of the bone that will be changed when this timeline is applied.
-		virtual int getBoneIndex() const = 0;
-
-		virtual void setBoneIndex(int inValue) = 0;
+		/// The Skeleton::getBones() index of the bone that is changed by this timeline.
+		virtual int getBoneIndex() = 0;
 	};
 
-	/// Base class for timelines that animate a single bone property.
+	/// The base class for timelines that change 1 bone property with a curve.
 	class SP_API BoneTimeline1 : public CurveTimeline1, public BoneTimeline {
-		friend class SkeletonBinary;
-		friend class SkeletonJson;
-		friend class AnimationState;
-
 		RTTI_DECL
 
 	public:
 		BoneTimeline1(size_t frameCount, size_t bezierCount, int boneIndex, Property property);
 
-		virtual void apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-						   bool appliedPose) override;
+		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+						  bool constrained, int lastFrame) override;
 
-		virtual int getBoneIndex() const override {
+		virtual int getBoneIndex() override {
 			return _boneIndex;
 		}
 
-		virtual void setBoneIndex(int inValue) override {
-			_boneIndex = inValue;
-		}
-
 	protected:
-		/// Applies changes to the pose based on the timeline values.
-		virtual void _apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool out) = 0;
+		virtual void _apply(BonePose &pose, BonePose &setup, float time, int frame, float alpha, MixFrom from, bool add, bool mixOut) = 0;
 
 		int _boneIndex;
 	};
 
-	/// Base class for timelines that animate two bone properties.
+	/// The base class for timelines that change two bone properties with a curve.
 	class SP_API BoneTimeline2 : public CurveTimeline, public BoneTimeline {
-		friend class SkeletonBinary;
-		friend class SkeletonJson;
-		friend class AnimationState;
-
 		RTTI_DECL
 
 	public:
+		static const int ENTRIES = 3;
+		static const int VALUE1 = 1;
+		static const int VALUE2 = 2;
+
+		/// @param bezierCount The maximum number of Bezier curves. See shrink(int).
 		BoneTimeline2(size_t frameCount, size_t bezierCount, int boneIndex, Property property1, Property property2);
 
-		virtual void apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-						   bool appliedPose) override;
+		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+						  bool constrained, int lastFrame) override;
 
-		virtual int getBoneIndex() const override {
+		virtual int getBoneIndex() override {
 			return _boneIndex;
 		}
 
-		virtual void setBoneIndex(int inValue) override {
-			_boneIndex = inValue;
-		}
-
+		/// Sets the time and values for the specified frame.
+		/// @param frame Between 0 and frameCount, inclusive.
+		/// @param time The frame time in seconds.
 		virtual void setFrame(size_t frame, float time, float value1, float value2);
 
 	protected:
-		/// Applies changes to the pose based on the timeline values.
-		virtual void _apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool out) = 0;
+		virtual int _apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool mixOut, int lastFrame) = 0;
+
+		/// Computes the two values for the specified time, returning the frame index.
+		int getValues(float time, int lastFrame, float &value1, float &value2);
 
 		int _boneIndex;
-
-		static const int ENTRIES;
-		static const int VALUE1;
-		static const int VALUE2;
 	};
 }
 
-#endif
+#endif /* Spine_BoneTimeline_h */

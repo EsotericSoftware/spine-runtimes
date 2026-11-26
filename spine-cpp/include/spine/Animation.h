@@ -42,89 +42,40 @@
 
 namespace spine {
 	class Timeline;
-	class BoneTimeline;
 
 	class Skeleton;
 
 	class Event;
-
-	class AnimationState;
 
 	/// Stores a list of timelines to animate a skeleton's pose over time.
 	///
 	/// See <a href='https://esotericsoftware.com/spine-applying-animations#Timeline-API'>Applying Animations</a> in the Spine
 	/// Runtimes Guide.
 	class SP_API Animation : public SpineObject {
-		friend class AnimationState;
-
-		friend class TrackEntry;
-
-		friend class AnimationStateData;
-
-		friend class AttachmentTimeline;
-
-		friend class RGBATimeline;
-
-		friend class RGBTimeline;
-
-		friend class AlphaTimeline;
-
-		friend class RGBA2Timeline;
-
-		friend class RGB2Timeline;
-
-		friend class DeformTimeline;
-
-		friend class DrawOrderTimeline;
-
-		friend class EventTimeline;
-
-		friend class IkConstraintTimeline;
-
-		friend class PathConstraintMixTimeline;
-
-		friend class PathConstraintPositionTimeline;
-
-		friend class PathConstraintSpacingTimeline;
-
-		friend class RotateTimeline;
-
-		friend class ScaleTimeline;
-
-		friend class ShearTimeline;
-
-		friend class TransformConstraintTimeline;
-
-		friend class TranslateTimeline;
-
-		friend class TranslateXTimeline;
-
-		friend class TranslateYTimeline;
-
-		friend class TwoColorTimeline;
-
-		friend class Slider;
-
 	public:
 		/// Creates a new animation. The timelines must be set before use.
 		Animation(const String &name);
 
 		~Animation();
 
-		/// If this list or the timelines it contains are modified, the timelines and bones must be set again to recompute the
-		/// animation's bone indices and timeline property IDs.
+		/// If this list or the timelines it contains are modified, the timelines must be set again to recompute the animation's
+		/// timeline property IDs.
 		///
 		/// See setTimelines().
 		Array<Timeline *> &getTimelines();
 
-		/// Sets the timelines and bone indices.
-		void setTimelines(Array<Timeline *> &timelines, Array<int> &bones);
+		/// Sets the timelines. The animation takes ownership of the timelines.
+		///
+		/// The lastFrames passed to apply() must be reset if timelines are changed.
+		void setTimelines(Array<Timeline *> &timelines);
 
 		/// Returns true if this animation contains a timeline with any of the specified property IDs.
+		///
+		/// See Timeline::getPropertyIds().
 		bool hasTimeline(Array<PropertyId> &ids);
 
-		/// The duration of the animation in seconds, which is usually the highest time of all frames in the timeline. The duration is
-		/// used to know when it has completed and when it should loop back to the start.
+		/// The duration of the animation in seconds, which is usually the highest time of all frames in the timelines. The duration
+		/// is used to know when the animation has completed and, for animations that repeat, when it should loop back to the start.
 		float getDuration();
 
 		void setDuration(float inValue);
@@ -141,42 +92,34 @@ namespace spine {
 		///           animation is applied to ensure frame 0 is triggered.
 		/// @param time The time in seconds the skeleton is being posed for. Timelines find the frame before and after this time and
 		///           interpolate between the frame values.
-		/// @param loop True if time beyond the animation duration repeats the animation, else the last frame is used.
+		/// @param loop True if time beyond the getDuration() repeats the animation, else the last frame is used.
 		/// @param events If any events are fired, they are added to this list. Can be NULL to ignore fired events or if no timelines
 		///           fire events.
 		/// @param alpha 0 applies setup or current values (depending on from), 1 uses timeline values, and intermediate values
 		///           interpolate between them. Adjusting alpha over time can mix an animation in or out.
-		/// @param from If true, alpha transitions between setup and timeline values, setup values are used before the first
-		///           frame (current values are not used). If false, alpha transitions between current and timeline values, no change
-		///           is made before the first frame.
+		/// @param from Controls how alpha and add mix from current or setup pose values to timeline values.
 		/// @param add If true, for timelines that support it, their values are added to the setup or current values (depending on
 		///           from).
-		/// @param out True when the animation is mixing out, else it is mixing in. Used by timelines that perform instant
+		/// @param mixOut True when the animation is mixing out, else it is mixing in. Used by timelines that perform instant
 		///           transitions.
-		/// @param appliedPose True to modify getAppliedPose(), else the unconstrained pose is modified.
-		void apply(Skeleton &skeleton, float lastTime, float time, bool loop, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-				   bool appliedPose);
+		/// @param constrained False to modify the pose, true to modify the applied pose, which first becomes a copy of the pose if it
+		///           isn't one already.
+		/// @param lastFrames See lastFrame for Timeline::apply(). Can be NULL, else must hold getTimelines() size values, all 0
+		///           initially and whenever the timelines change.
+		void apply(Skeleton &skeleton, float lastTime, float time, bool loop, Array<Event *> *events, float alpha, MixFrom from, bool add,
+				   bool mixOut, bool constrained, Array<int> *lastFrames = NULL);
 
-		/// The animation's name, which is unique across all animations in the skeleton.
-		const String &getName();
-
-		/// The Skeleton::getBones() indices affected by this animation.
+		/// The animation's name, unique across all animations in the skeleton.
 		///
-		/// See setTimelines() and BoneTimeline::getBoneIndex().
-		const Array<int> &getBones();
+		/// See SkeletonData::findAnimation().
+		const String &getName();
 
 		/// The color of the animation as it was in Spine, or a default color if nonessential data was not exported.
 		Color &getColor();
 
-		/// @param target After the first and before the last entry.
-		static int search(Array<float> &values, float target);
-
-		static int search(Array<float> &values, float target, int step);
-
-	protected:
+	private:
 		Array<Timeline *> _timelines;
 		Map<PropertyId, bool> _timelineIds;
-		Array<int> _bones;
 		float _duration;
 		String _name;
 		Color _color;

@@ -34,21 +34,17 @@
 
 #include <spine/Timeline.h>
 #include <spine/BoneTimeline.h>
-#include <spine/Animation.h>
 #include <spine/Property.h>
 #include <spine/Inherit.h>
 
 namespace spine {
-
-	/// Changes a bone's inherit mode.
+	/// Changes BonePose::getInherit().
 	class SP_API InheritTimeline : public Timeline, public BoneTimeline {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
+		static const int ENTRIES = 2;
+
 		explicit InheritTimeline(size_t frameCount, int boneIndex);
 
 		virtual ~InheritTimeline();
@@ -58,23 +54,17 @@ namespace spine {
 		/// @param time The frame time in seconds.
 		void setFrame(int frame, float time, Inherit inherit);
 
-		virtual void apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-						   bool appliedPose) override;
+		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+						  bool constrained, int lastFrame) override;
 
-
-		virtual int getBoneIndex() const override {
+		virtual int getBoneIndex() override {
 			return _boneIndex;
 		}
 
-		void setBoneIndex(int inValue) override {
-			_boneIndex = inValue;
-		}
-
 	private:
-		int _boneIndex;
-
-		static const int ENTRIES = 2;
 		static const int INHERIT = 1;
+
+		int _boneIndex;
 	};
 }
 

@@ -34,8 +34,11 @@
 #include <spine/Bone.h>
 #include <spine/BonePose.h>
 #include <spine/Skeleton.h>
+#include <spine/Slot.h>
+#include <spine/SlotData.h>
 #include <spine/TransformConstraintData.h>
 #include <spine/MathUtil.h>
+#include <spine/VertexSource.h>
 
 #include <spine/BoneData.h>
 
@@ -43,15 +46,22 @@ using namespace spine;
 
 RTTI_IMPL(TransformConstraint, Constraint)
 
-TransformConstraint::TransformConstraint(TransformConstraintData &data, Skeleton &skeleton) : TransformConstraintBase(data) {
-
+TransformConstraint::TransformConstraint(TransformConstraintData &data, Skeleton &skeleton)
+	: TransformConstraintBase(data), _source(NULL), _sourceSlot(NULL), _relativeSource(NULL), _relativeTarget(NULL) {
 	_bones.ensureCapacity(data.getBones().size());
-	for (size_t i = 0; i < data.getBones().size(); i++) {
-		BoneData *boneData = data.getBones()[i];
-		_bones.add(&skeleton._bones[boneData->getIndex()]->_constrainedPose);
-	}
+	for (size_t i = 0; i < data.getBones().size(); i++) _bones.add(skeleton.getBones()[data.getBones()[i]->getIndex()]);
 
-	_source = skeleton._bones[data._source->getIndex()];
+	if (data._vertexSource != NULL)
+		_sourceSlot = skeleton.getSlots()[data._vertexSource->getSlot().getIndex()];
+	else
+		_source = skeleton.getBones()[data._source->getIndex()];
+	if (data._relativeSource != NULL) _relativeSource = skeleton.getBones()[data._relativeSource->getIndex()];
+	if (data._relativeTarget != NULL) _relativeTarget = skeleton.getBones()[data._relativeTarget->getIndex()];
+	_values.setSize(data._properties.size(), 0);
+	for (int i = 0; i < 6; i++) {
+		_relativeOffsets[i] = 0;
+		_vertexWorld[i] = 0;
+	}
 }
 
 TransformConstraint &TransformConstraint::copy(Skeleton &skeleton) {
@@ -60,81 +70,136 @@ TransformConstraint &TransformConstraint::copy(Skeleton &skeleton) {
 	return *copy;
 }
 
-/// Applies the constraint to the constrained bones.
-void TransformConstraint::update(Skeleton &skeleton, Physics physics) {
+void TransformConstraint::apply(Skeleton &skeleton, Physics physics) {
+	SP_UNUSED(physics);
 	TransformConstraintPose &p = *_appliedPose;
-	if (p._mixRotate == 0 && p._mixX == 0 && p._mixY == 0 && p._mixScaleX == 0 && p._mixScaleY == 0 && p._mixShearY == 0) return;
+	if (p._mixRotate == 0 && p._mixX == 0 && p._mixY == 0 && p._mixScaleX == 0 && p._mixScaleY == 0 && p._mixShearY == 0 && p._mixDistance == 0 &&
+		p._mixDirection == 0)
+		return;
 
 	TransformConstraintData &data = _data;
 	bool localSource = data._localSource, localTarget = data._localTarget, additive = data._additive, clamp = data._clamp;
+	float softness = data._softness * 0.5f;
 	float *offsets = data._offsets;
-	BonePose &source = *_source->_appliedPose;
-	if (localSource) {
-		source.validateLocalTransform(skeleton);
+	BonePose *source, *origin;
+	Bone *relativeBone = _relativeSource;
+	Slot *sourceSlot = _sourceSlot;
+	if (sourceSlot != NULL) {
+		source = &_vertexPose;
+		if (!data._vertexSource->worldTransform(skeleton, *sourceSlot, *source, _vertexWorld)) return;
+		origin = &sourceSlot->getBone().getAppliedPose();
+		if (localSource && relativeBone == NULL) relativeBone = &sourceSlot->getBone();// Vertices have no local transform.
+	} else {
+		source = &_source->getAppliedPose();
+		Bone *parent = _source->getParent();
+		origin = parent != NULL ? &parent->getAppliedPose() : NULL;
+	}
+	bool relativeSource = relativeBone != NULL;
+	if (relativeSource) {
+		// Read world values relative to the relative bone, with the offset in the position.
+		if (sourceSlot == NULL) source->validateWorldTransform(skeleton);
+		BonePose &relative = relativeBone->getAppliedPose();
+		relative.validateWorldTransform(skeleton);
+		TransformConstraintData::relative(skeleton, *source, relative, localSource, offsets[TransformConstraintData::X],
+										  offsets[TransformConstraintData::Y], _relativePose);
+		source = &_relativePose;
+		for (int i = 0; i < 6; i++) _relativeOffsets[i] = offsets[i];
+		_relativeOffsets[TransformConstraintData::X] = 0;
+		_relativeOffsets[TransformConstraintData::Y] = 0;
+		offsets = _relativeOffsets;
+	} else if (sourceSlot == NULL) {
+		if (localSource)
+			source->validateLocalTransform(skeleton);
+		else
+			source->validateWorldTransform(skeleton);
 	}
 	FromProperty **fromItems = data._properties.buffer();
 	size_t fn = data._properties.size();
-	BonePose **bones = _bones.buffer();
-	for (size_t i = 0, n = _bones.size(); i < n; i++) {
-		BonePose *bone = bones[i];
-		if (localTarget) {
-			bone->modifyLocal(skeleton);
-		} else {
-			bone->modifyWorld(skeleton);
+	if (_values.size() < fn) _values.setSize(fn, 0);
+	float *values = _values.buffer();
+	bool localRead = localSource && !relativeSource;
+	for (size_t f = 0; f < fn; f++) {
+		FromProperty *from = fromItems[f];
+		values[f] = from->value(skeleton, *source, localRead, relativeSource, origin, offsets) - from->_offset;
+	}
+
+	Bone **bones = _bones.buffer();
+	size_t boneCount = _bones.size();
+	bool relativeTarget = _relativeTarget != NULL, world = !localTarget || relativeTarget;
+	if (world) {
+		for (size_t i = 0; i < boneCount; i++) bones[i]->constrain(skeleton).validateWorldTransform(skeleton);
+		BonePose::modifyWorld(skeleton, _bones, boneCount);
+	}
+	BonePose *relative = NULL;
+	if (relativeTarget) {
+		relative = &_relativeTarget->getAppliedPose();// After constrain, the relative bone may be constrained.
+		relative->validateWorldTransform(skeleton);
+	}
+	for (size_t i = 0; i < boneCount; i++) {
+		BonePose *bone = world ? &bones[i]->getAppliedPose() : &bones[i]->modifyLocal(skeleton), *target = bone;
+		if (relativeTarget) {
+			// Write world values relative to the relative bone.
+			TransformConstraintData::relative(skeleton, *bone, *relative, localTarget, 0, 0, _relativePose);
+			target = &_relativePose;
 		}
 		for (size_t f = 0; f < fn; f++) {
 			FromProperty *from = fromItems[f];
-			float value = from->value(skeleton, source, localSource, offsets) - from->_offset;
-			Array<ToProperty *> &toProps = from->_to;
-			ToProperty **toItems = toProps.buffer();
-			for (size_t t = 0, tn = toProps.size(); t < tn; t++) {
+			float value = values[f];
+			bool wrap = from->wrap(localRead);
+			ToProperty **toItems = from->_to.buffer();
+			for (size_t t = 0, tn = from->_to.size(); t < tn; t++) {
 				ToProperty *to = toItems[t];
-				if (to->mix(p) != 0) {
-					float clamped = to->_offset + value * to->_scale;
-					if (clamp) {
-						if (to->_offset < to->_max)
-							clamped = MathUtil::clamp(clamped, to->_offset, to->_max);
-						else
-							clamped = MathUtil::clamp(clamped, to->_max, to->_offset);
-					}
-					to->apply(skeleton, p, *bone, clamped, localTarget, additive);
+				float mix = to->mix(p);
+				if (mix != 0) {
+					float clamped = to->_offset +
+						(wrap ? TransformConstraintData::wrap(value, (to->_max - to->_offset) / to->_scale * 0.5f) : value) * to->_scale;
+					if (clamp) clamped = MathUtil::softClamp(clamped, to->_offset, to->_max, MathUtil::abs(to->_max - to->_offset) * softness);
+					to->apply(skeleton, *target, clamped, mix, !world, relativeTarget, additive);
 				}
 			}
 		}
+		if (relativeTarget) TransformConstraintData::world(skeleton, _relativePose, *relative, localTarget, *bone);
 	}
-}
-
-void TransformConstraint::sort(Skeleton &skeleton) {
-	if (!_data._localSource) skeleton.sortBone(_source);
-	BonePose **bones = _bones.buffer();
-	size_t boneCount = _bones.size();
-	bool worldTarget = !_data._localTarget;
-	if (worldTarget) {
-		for (size_t i = 0; i < boneCount; i++) skeleton.sortBone(bones[i]->_bone);
-	}
-	skeleton._updateCache.add(this);
-	for (size_t i = 0; i < boneCount; i++) {
-		Bone *bone = bones[i]->_bone;
-		skeleton.sortReset(bone->_children);
-		skeleton.constrained(*bone);
-	}
-	for (size_t i = 0; i < boneCount; i++) bones[i]->_bone->_sorted = worldTarget;
+	if (world) BonePose::validateParents(skeleton, _bones, boneCount);
 }
 
 bool TransformConstraint::isSourceActive() {
-	return _source->_active;
+	return (_source != NULL ? _source->isActive() : _sourceSlot->getBone().isActive()) && (_relativeSource == NULL || _relativeSource->isActive()) &&
+		(_relativeTarget == NULL || _relativeTarget->isActive());
 }
 
-/// The bones that will be modified by this transform constraint.
-Array<BonePose *> &TransformConstraint::getBones() {
+Array<Bone *> &TransformConstraint::getBones() {
 	return _bones;
 }
 
-/// The bone whose world transform will be copied to the constrained bones.
-Bone &TransformConstraint::getSource() {
-	return *_source;
+Bone *TransformConstraint::getSource() {
+	return _source;
 }
 
-void TransformConstraint::setSource(Bone &source) {
-	_source = &source;
+void TransformConstraint::setSource(Bone *source) {
+	_source = source;
+}
+
+Slot *TransformConstraint::getSourceSlot() {
+	return _sourceSlot;
+}
+
+void TransformConstraint::setSourceSlot(Slot *sourceSlot) {
+	_sourceSlot = sourceSlot;
+}
+
+Bone *TransformConstraint::getRelativeSource() {
+	return _relativeSource;
+}
+
+void TransformConstraint::setRelativeSource(Bone *relativeSource) {
+	_relativeSource = relativeSource;
+}
+
+Bone *TransformConstraint::getRelativeTarget() {
+	return _relativeTarget;
+}
+
+void TransformConstraint::setRelativeTarget(Bone *relativeTarget) {
+	_relativeTarget = relativeTarget;
 }

@@ -63,10 +63,16 @@ namespace spine {
 
 		Color &getColor();
 
+		virtual void setBones(Array<int> &bones) override;
+
+		/// The distinct getBones() indices in ascending order, empty when there are no weighted vertices.
+		Array<int> &getInfluenceBones();
+
 		virtual Attachment &copy() override;
 
 	private:
 		Array<float> _lengths;
+		Array<int> _influenceBones;
 		bool _closed;
 		bool _constantSpeed;
 		Color _color;

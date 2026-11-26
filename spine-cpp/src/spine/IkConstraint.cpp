@@ -44,12 +44,8 @@ using namespace spine;
 RTTI_IMPL(IkConstraint, Constraint)
 
 IkConstraint::IkConstraint(IkConstraintData &data, Skeleton &skeleton) : IkConstraintBase(data), _target(skeleton._bones[data._target->getIndex()]) {
-
 	_bones.ensureCapacity(data._bones.size());
-	for (size_t i = 0; i < data._bones.size(); i++) {
-		BoneData *boneData = data._bones[i];
-		_bones.add(&skeleton._bones[boneData->getIndex()]->_constrainedPose);
-	}
+	for (size_t i = 0; i < data._bones.size(); i++) _bones.add(skeleton._bones[data._bones[i]->getIndex()]);
 }
 
 IkConstraint &IkConstraint::copy(Skeleton &skeleton) {
@@ -58,33 +54,28 @@ IkConstraint &IkConstraint::copy(Skeleton &skeleton) {
 	return *copy;
 }
 
-void IkConstraint::update(Skeleton &skeleton, Physics physics) {
+void IkConstraint::apply(Skeleton &skeleton, Physics physics) {
+	SP_UNUSED(physics);
 	IkConstraintPose &p = *_appliedPose;
 	if (p._mix == 0) return;
-	BonePose &target = *_target->_appliedPose;
+	BonePose &target = _target->getAppliedPose();
 	switch (_bones.size()) {
 		case 1: {
-			apply(skeleton, *_bones[0], target._worldX, target._worldY, p._compress, p._stretch, _data._scaleYMode, p._mix);
-		} break;
+			target.validateWorldTransform(skeleton);
+			apply1(skeleton, *_bones[0], target._worldX, target._worldY, p._compress, p._stretch, _data._scaleYMode, p._mix);
+			break;
+		}
 		case 2: {
-			apply(skeleton, *_bones[0], *_bones[1], target._worldX, target._worldY, p._bendDirection, p._stretch, _data._scaleYMode, p._softness,
-				  p._mix);
-		} break;
+			if (_bones[0]->getAppliedPose().getInherit() != Inherit_Normal || _bones[1]->getAppliedPose().getInherit() != Inherit_Normal) return;
+			target.validateWorldTransform(skeleton);
+			apply2(skeleton, *_bones[0], *_bones[1], target._worldX, target._worldY, p._bendDirection, p._stretch, _data._scaleYMode, p._softness,
+				   p._mix);
+			break;
+		}
 	}
 }
 
-void IkConstraint::sort(Skeleton &skeleton) {
-	skeleton.sortBone(_target);
-	Bone *parent = _bones[0]->_bone;
-	skeleton.sortBone(parent);
-	skeleton._updateCache.add(this);
-	parent->_sorted = false;
-	skeleton.sortReset(parent->_children);
-	skeleton.constrained(*parent);
-	if (_bones.size() > 1) skeleton.constrained(*_bones[1]->_bone);
-}
-
-Array<BonePose *> &IkConstraint::getBones() {
+Array<Bone *> &IkConstraint::getBones() {
 	return _bones;
 }
 
@@ -97,70 +88,76 @@ void IkConstraint::setTarget(Bone &target) {
 }
 
 bool IkConstraint::isSourceActive() {
-	return _target->_active;
+	return _target->isActive();
 }
 
-void IkConstraint::apply(Skeleton &skeleton, BonePose &bone, float targetX, float targetY, bool compress, bool stretch, ScaleYMode scaleYMode,
-						 float mix) {
-	bone.modifyLocal(skeleton);
-	BonePose &p = *bone._bone->_parent->_appliedPose;
+void IkConstraint::apply1(Skeleton &skeleton, Bone &bone, float targetX, float targetY, bool compress, bool stretch, ScaleYMode scaleYMode,
+						  float mix) {
+	BonePose &pose = bone.constrain(skeleton), &p = bone.getParent()->getAppliedPose();
+	Inherit inherit = pose._inherit;
+	if (inherit == Inherit_OnlyTranslation || ((compress || stretch) && (inherit == Inherit_NoScale || inherit == Inherit_NoScaleOrReflection)))
+		pose.validateWorldTransform(skeleton);
+	else
+		p.validateWorldTransform(skeleton);
+	pose.modifyLocal(skeleton);
 	float pa = p._a, pb = p._b, pc = p._c, pd = p._d;
-	float sx = skeleton.getScaleX(), sy = skeleton.getScaleY();
-	float rotationIK = -bone._shearX - bone._rotation, tx, ty;
-	switch (bone._inherit) {
+	float rotation = pose._rotation, scaleX = pose._scaleX;
+	float rotationIK = -pose._shearX - rotation, tx, ty;
+	switch (pose._inherit) {
 		case Inherit_OnlyTranslation:
-			tx = (targetX - bone._worldX) * MathUtil::sign(sx);
-			ty = (targetY - bone._worldY) * MathUtil::sign(sy);
+			tx = (targetX - pose._worldX) * MathUtil::sign(skeleton.getScaleX());
+			ty = (targetY - pose._worldY) * MathUtil::sign(skeleton.getScaleY());
 			break;
 		case Inherit_NoRotationOrReflection: {
 			float s = MathUtil::abs(pa * pd - pb * pc) / MathUtil::max(MathUtil::Epsilon, pa * pa + pc * pc);
-			float sa = pa / sx;
-			float sc = pc / sy;
-			pb = -sc * s * sx;
-			pd = sa * s * sy;
+			float sa = pa / skeleton.getScaleX();
+			float sc = pc / skeleton.getScaleY();
+			pb = -sc * s * skeleton.getScaleX();
+			pd = sa * s * skeleton.getScaleY();
 			rotationIK += MathUtil::atan2Deg(sc, sa);
-			// Fall through.
 		}
-		default:
+		// Fall through.
+		default: {
 			float x = targetX - p._worldX, y = targetY - p._worldY;
 			float d = pa * pd - pb * pc;
 			if (MathUtil::abs(d) <= MathUtil::Epsilon) {
 				tx = 0;
 				ty = 0;
 			} else {
-				tx = (x * pd - y * pb) / d - bone._x;
-				ty = (y * pa - x * pc) / d - bone._y;
+				tx = (x * pd - y * pb) / d - pose._x;
+				ty = (y * pa - x * pc) / d - pose._y;
 			}
+		}
 	}
 	rotationIK += MathUtil::atan2Deg(ty, tx);
-	if (bone._scaleX < 0) rotationIK += 180;
+	if (scaleX < 0) rotationIK += 180;
 	if (rotationIK > 180)
 		rotationIK -= 360;
-	else if (rotationIK <= -180)//
+	else if (rotationIK <= -180)
 		rotationIK += 360;
-	bone._rotation += rotationIK * mix;
+	pose._rotation = rotation + rotationIK * mix;
 	if (compress || stretch) {
-		switch (bone._inherit) {
+		switch (pose._inherit) {
 			case Inherit_NoScale:
 			case Inherit_NoScaleOrReflection:
-				tx = targetX - bone._worldX;
-				ty = targetY - bone._worldY;
+				tx = targetX - pose._worldX;
+				ty = targetY - pose._worldY;
 				break;
 			default:
 				break;
 		}
-		float b = bone._bone->_data.getLength() * bone._scaleX;
-		if (b > MathUtil::Epsilon) {
+		float l = bone.getData().getLength() * scaleX;
+		if (l > MathUtil::Epsilon) {
 			float dd = tx * tx + ty * ty;
-			if ((compress && dd < b * b) || (stretch && dd > b * b)) {
-				float s = (MathUtil::sqrt(dd) / b - 1) * mix + 1;
-				bone._scaleX *= s;
+			if ((compress && dd < l * l) || (stretch && dd > l * l)) {
+				float s = (MathUtil::sqrt(dd) / l - 1) * mix + 1;
+				pose._scaleX = scaleX * s;
 				switch (scaleYMode) {
 					case ScaleYMode_Uniform:
-						bone._scaleY *= s;
+						pose._scaleY *= s;
 						break;
 					case ScaleYMode_Volume:
-						bone._scaleY /= s < 0.7f ? 0.25f + 0.642857f * s : s;
+						pose._scaleY /= s < 0.7f ? 0.25f + 0.642857f * s : s;
 						break;
 					default:
 						break;
@@ -170,12 +167,14 @@ void IkConstraint::apply(Skeleton &skeleton, BonePose &bone, float targetX, floa
 	}
 }
 
-void IkConstraint::apply(Skeleton &skeleton, BonePose &parent, BonePose &child, float targetX, float targetY, int bendDir, bool stretch,
-						 ScaleYMode scaleYMode, float softness, float mix) {
-	if (parent._inherit != Inherit_Normal || child._inherit != Inherit_Normal) return;
+void IkConstraint::apply2(Skeleton &skeleton, Bone &parentBone, Bone &childBone, float targetX, float targetY, int bendDir, bool stretch,
+						  ScaleYMode scaleYMode, float softness, float mix) {
+	BonePose &parent = parentBone.constrain(skeleton), &child = childBone.constrain(skeleton);
+	parent.validateWorldTransform(skeleton);
 	parent.modifyLocal(skeleton);
 	child.modifyLocal(skeleton);
 	float px = parent._x, py = parent._y, psx = parent._scaleX, psy = parent._scaleY, csx = child._scaleX;
+	float cx = child._x, cy = child._y;
 	int os1, os2, s2;
 	if (psx < 0) {
 		psx = -psx;
@@ -198,50 +197,51 @@ void IkConstraint::apply(Skeleton &skeleton, BonePose &parent, BonePose &child, 
 	bool u = MathUtil::abs(psx - psy) <= MathUtil::Epsilon;
 	if (!u || stretch) {
 		child._y = 0;
-		cwx = a * child._x + parent._worldX;
-		cwy = c * child._x + parent._worldY;
+		cy = 0;
+		cwx = a * cx + parent._worldX;
+		cwy = c * cx + parent._worldY;
 	} else {
-		cwx = a * child._x + b * child._y + parent._worldX;
-		cwy = c * child._x + d * child._y + parent._worldY;
+		cwx = a * cx + b * cy + parent._worldX;
+		cwy = c * cx + d * cy + parent._worldY;
 	}
-	BonePose &pp = *parent._bone->_parent->_appliedPose;
-	a = pp._a;
-	b = pp._b;
-	c = pp._c;
-	d = pp._d;
-	float id = a * d - b * c, x = cwx - pp._worldX, y = cwy - pp._worldY;
+	BonePose &p = parentBone.getParent()->getAppliedPose();
+	a = p._a;
+	b = p._b;
+	c = p._c;
+	d = p._d;
+	float id = a * d - b * c, x = cwx - p._worldX, y = cwy - p._worldY;
 	id = MathUtil::abs(id) <= MathUtil::Epsilon ? 0 : 1 / id;
 	float dx = (x * d - y * b) * id - px, dy = (y * a - x * c) * id - py;
-	float l1 = MathUtil::sqrt(dx * dx + dy * dy), l2 = child._bone->_data.getLength() * csx, a1, a2;
+	float l1 = MathUtil::sqrt(dx * dx + dy * dy), l2 = childBone.getData().getLength() * csx, a1, a2;
 	if (l1 < MathUtil::Epsilon) {
-		apply(skeleton, parent, targetX, targetY, false, stretch, ScaleYMode_None, mix);
+		apply1(skeleton, parentBone, targetX, targetY, false, stretch, ScaleYMode_None, mix);
 		child._rotation = 0;
 		return;
 	}
-	x = targetX - pp._worldX;
-	y = targetY - pp._worldY;
+	x = targetX - p._worldX;
+	y = targetY - p._worldY;
 	float tx = (x * d - y * b) * id - px, ty = (y * a - x * c) * id - py;
 	float dd = tx * tx + ty * ty;
 	if (softness != 0) {
 		softness *= psx * (csx + 1) * 0.5f;
 		float td = MathUtil::sqrt(dd), sd = td - l1 - l2 * psx + softness;
 		if (sd > 0) {
-			float p = MathUtil::min(1.0f, sd / (softness * 2)) - 1;
-			p = (sd - softness * (1 - p * p)) / td;
-			tx -= p * tx;
-			ty -= p * ty;
+			if (stretch && u) sd = MathUtil::min(sd, softness * 2);
+			float f = MathUtil::min(1.0f, sd / (softness * 2)) - 1;
+			f = (sd - softness * (1 - f * f)) / td;
+			tx -= f * tx;
+			ty -= f * ty;
 			dd = tx * tx + ty * ty;
 		}
 	}
-
 	if (u) {
 		l2 *= psx;
-		float cos = (dd - l1 * l1 - l2 * l2) / (2 * l1 * l2);
-		if (cos < -1) {
-			cos = -1;
+		float cosine = (dd - l1 * l1 - l2 * l2) / (2 * l1 * l2);
+		if (cosine < -1) {
+			cosine = -1;
 			a2 = MathUtil::Pi * bendDir;
-		} else if (cos > 1) {
-			cos = 1;
+		} else if (cosine > 1) {
+			cosine = 1;
 			a2 = 0;
 			if (stretch) {
 				a = (MathUtil::sqrt(dd) / (l1 + l2) - 1) * mix + 1;
@@ -258,8 +258,8 @@ void IkConstraint::apply(Skeleton &skeleton, BonePose &parent, BonePose &child, 
 				}
 			}
 		} else
-			a2 = MathUtil::acos(cos) * bendDir;
-		a = l1 + l2 * cos;
+			a2 = MathUtil::acos(cosine) * bendDir;
+		a = l1 + l2 * cosine;
 		b = l2 * MathUtil::sin(a2);
 		a1 = MathUtil::atan2(ty * a - tx * b, tx * a + ty * b);
 	} else {
@@ -280,50 +280,53 @@ void IkConstraint::apply(Skeleton &skeleton, BonePose &parent, BonePose &child, 
 				y = MathUtil::sqrt(r0) * bendDir;
 				a1 = ta - MathUtil::atan2(y, r);
 				a2 = MathUtil::atan2(y / psy, (r - l1) / psx);
-				goto outer_break;
+				goto break_outer;
 			}
 		}
-		float minAngle = MathUtil::Pi, minX = l1 - a, minDist = minX * minX, minY = 0;
-		float maxAngle = 0, maxX = l1 + a, maxDist = maxX * maxX, maxY = 0;
-		c = -a * l1 / (aa - bb);
-		if (c >= -1 && c <= 1) {
-			c = MathUtil::acos(c);
-			x = a * MathUtil::cos(c) + l1;
-			y = b * MathUtil::sin(c);
-			d = x * x + y * y;
-			if (d < minDist) {
-				minAngle = c;
-				minDist = d;
-				minX = x;
-				minY = y;
+		{
+			float minAngle = MathUtil::Pi, minX = l1 - a, minDist = minX * minX, minY = 0;
+			float maxAngle = 0, maxX = l1 + a, maxDist = maxX * maxX, maxY = 0;
+			c = -a * l1 / (aa - bb);
+			if (c >= -1 && c <= 1) {
+				c = MathUtil::acos(c);
+				x = a * MathUtil::cos(c) + l1;
+				y = b * MathUtil::sin(c);
+				d = x * x + y * y;
+				if (d < minDist) {
+					minAngle = c;
+					minDist = d;
+					minX = x;
+					minY = y;
+				}
+				if (d > maxDist) {
+					maxAngle = c;
+					maxDist = d;
+					maxX = x;
+					maxY = y;
+				}
 			}
-			if (d > maxDist) {
-				maxAngle = c;
-				maxDist = d;
-				maxX = x;
-				maxY = y;
+			if (dd <= (minDist + maxDist) * 0.5f) {
+				a1 = ta - MathUtil::atan2(minY * bendDir, minX);
+				a2 = minAngle * bendDir;
+			} else {
+				a1 = ta - MathUtil::atan2(maxY * bendDir, maxX);
+				a2 = maxAngle * bendDir;
 			}
-		}
-		if (dd <= (minDist + maxDist) * 0.5f) {
-			a1 = ta - MathUtil::atan2(minY * bendDir, minX);
-			a2 = minAngle * bendDir;
-		} else {
-			a1 = ta - MathUtil::atan2(maxY * bendDir, maxX);
-			a2 = maxAngle * bendDir;
 		}
 	}
-outer_break:
-	float os = MathUtil::atan2(child._y, child._x) * s2;
-	a1 = (a1 - os) * MathUtil::Rad_Deg + os1 - parent._rotation;
+break_outer:
+	float os = MathUtil::atan2(cy, cx) * s2, rotation = parent._rotation;
+	a1 = (a1 - os) * MathUtil::Rad_Deg + os1 - rotation;
 	if (a1 > 180)
 		a1 -= 360;
-	else if (a1 <= -180)//
+	else if (a1 <= -180)
 		a1 += 360;
-	parent._rotation += a1 * mix;
-	a2 = ((a2 + os) * MathUtil::Rad_Deg - child._shearX) * s2 + os2 - child._rotation;
+	parent._rotation = rotation + a1 * mix;
+	rotation = child._rotation;
+	a2 = ((a2 + os) * MathUtil::Rad_Deg - child._shearX) * s2 + os2 - rotation;
 	if (a2 > 180)
 		a2 -= 360;
-	else if (a2 <= -180)//
+	else if (a2 <= -180)
 		a2 += 360;
-	child._rotation += a2 * mix;
+	child._rotation = rotation + a2 * mix;
 }

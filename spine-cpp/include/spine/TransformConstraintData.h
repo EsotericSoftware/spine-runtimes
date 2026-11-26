@@ -42,6 +42,7 @@ namespace spine {
 	class TransformConstraint;
 	class BonePose;
 	class TransformConstraintPose;
+	class VertexSource;
 
 	class FromProperty;
 	class ToProperty;
@@ -49,11 +50,12 @@ namespace spine {
 	/// Source property for a TransformConstraint.
 	class SP_API FromProperty : public SpineObject {
 		friend class SkeletonBinary;
+		friend class SkeletonJson;
 
 	public:
 		RTTI_DECL_NOPARENT
 
-		/// The value of this property that corresponds to ToProperty offset.
+		/// The value of this property that corresponds to ToProperty::_offset.
 		float _offset;
 
 		/// Constrained properties.
@@ -63,20 +65,30 @@ namespace spine {
 		virtual ~FromProperty();
 
 		/// Reads this property from the specified bone.
-		virtual float value(Skeleton &skeleton, BonePose &source, bool local, float *offsets) = 0;
+		/// @param local True to read the local transform, else the world transform.
+		/// @param relative True if the source is relative to another bone.
+		/// @param origin The source bone's parent, or NULL.
+		virtual float value(Skeleton &skeleton, BonePose &source, bool local, bool relative, BonePose *origin, float *offsets) = 0;
+
+		/// When true, the value is an angle that is wrapped to within 180 degrees of the middle of the mapped range.
+		virtual bool wrap(bool local) {
+			SP_UNUSED(local);
+			return false;
+		}
 	};
 
 	/// Constrained property for a TransformConstraint.
 	class SP_API ToProperty : public SpineObject {
 		friend class SkeletonBinary;
+		friend class SkeletonJson;
 
 	public:
 		RTTI_DECL_NOPARENT
 
-		/// The value of this property that corresponds to FromProperty offset.
+		/// The value of this property that corresponds to FromProperty::_offset.
 		float _offset;
 
-		/// The maximum value of this property when clamped.
+		/// The value of this property that corresponds to the maximum FromProperty value. Used when clamping.
 		float _max;
 
 		/// The scale of the FromProperty value in relation to this property.
@@ -89,7 +101,7 @@ namespace spine {
 		virtual float mix(TransformConstraintPose &pose) = 0;
 
 		/// Applies the value to this property.
-		virtual void apply(Skeleton &skeleton, TransformConstraintPose &pose, BonePose &bone, float value, bool local, bool additive) = 0;
+		virtual void apply(Skeleton &skeleton, BonePose &bone, float value, float mix, bool local, bool relative, bool additive) = 0;
 	};
 
 	class SP_API FromRotate : public FromProperty {
@@ -98,10 +110,12 @@ namespace spine {
 
 		FromRotate() : FromProperty() {
 		}
+
 		~FromRotate() {
 		}
 
-		float value(Skeleton &skeleton, BonePose &source, bool local, float *offsets) override;
+		virtual float value(Skeleton &skeleton, BonePose &source, bool local, bool relative, BonePose *origin, float *offsets) override;
+		virtual bool wrap(bool local) override;
 	};
 
 	class SP_API ToRotate : public ToProperty {
@@ -110,11 +124,13 @@ namespace spine {
 
 		ToRotate() : ToProperty() {
 		}
+
 		~ToRotate() {
 		}
 
-		float mix(TransformConstraintPose &pose) override;
-		void apply(Skeleton &skeleton, TransformConstraintPose &pose, BonePose &bone, float value, bool local, bool additive) override;
+		virtual float mix(TransformConstraintPose &pose) override;
+
+		virtual void apply(Skeleton &skeleton, BonePose &bone, float value, float mix, bool local, bool relative, bool additive) override;
 	};
 
 	class SP_API FromX : public FromProperty {
@@ -123,10 +139,11 @@ namespace spine {
 
 		FromX() : FromProperty() {
 		}
+
 		~FromX() {
 		}
 
-		float value(Skeleton &skeleton, BonePose &source, bool local, float *offsets) override;
+		virtual float value(Skeleton &skeleton, BonePose &source, bool local, bool relative, BonePose *origin, float *offsets) override;
 	};
 
 	class SP_API ToX : public ToProperty {
@@ -135,11 +152,13 @@ namespace spine {
 
 		ToX() : ToProperty() {
 		}
+
 		~ToX() {
 		}
 
-		float mix(TransformConstraintPose &pose) override;
-		void apply(Skeleton &skeleton, TransformConstraintPose &pose, BonePose &bone, float value, bool local, bool additive) override;
+		virtual float mix(TransformConstraintPose &pose) override;
+
+		virtual void apply(Skeleton &skeleton, BonePose &bone, float value, float mix, bool local, bool relative, bool additive) override;
 	};
 
 	class SP_API FromY : public FromProperty {
@@ -148,10 +167,11 @@ namespace spine {
 
 		FromY() : FromProperty() {
 		}
+
 		~FromY() {
 		}
 
-		float value(Skeleton &skeleton, BonePose &source, bool local, float *offsets) override;
+		virtual float value(Skeleton &skeleton, BonePose &source, bool local, bool relative, BonePose *origin, float *offsets) override;
 	};
 
 	class SP_API ToY : public ToProperty {
@@ -160,11 +180,13 @@ namespace spine {
 
 		ToY() : ToProperty() {
 		}
+
 		~ToY() {
 		}
 
-		float mix(TransformConstraintPose &pose) override;
-		void apply(Skeleton &skeleton, TransformConstraintPose &pose, BonePose &bone, float value, bool local, bool additive) override;
+		virtual float mix(TransformConstraintPose &pose) override;
+
+		virtual void apply(Skeleton &skeleton, BonePose &bone, float value, float mix, bool local, bool relative, bool additive) override;
 	};
 
 	class SP_API FromScaleX : public FromProperty {
@@ -173,10 +195,11 @@ namespace spine {
 
 		FromScaleX() : FromProperty() {
 		}
+
 		~FromScaleX() {
 		}
 
-		float value(Skeleton &skeleton, BonePose &source, bool local, float *offsets) override;
+		virtual float value(Skeleton &skeleton, BonePose &source, bool local, bool relative, BonePose *origin, float *offsets) override;
 	};
 
 	class SP_API ToScaleX : public ToProperty {
@@ -185,11 +208,13 @@ namespace spine {
 
 		ToScaleX() : ToProperty() {
 		}
+
 		~ToScaleX() {
 		}
 
-		float mix(TransformConstraintPose &pose) override;
-		void apply(Skeleton &skeleton, TransformConstraintPose &pose, BonePose &bone, float value, bool local, bool additive) override;
+		virtual float mix(TransformConstraintPose &pose) override;
+
+		virtual void apply(Skeleton &skeleton, BonePose &bone, float value, float mix, bool local, bool relative, bool additive) override;
 	};
 
 	class SP_API FromScaleY : public FromProperty {
@@ -198,10 +223,11 @@ namespace spine {
 
 		FromScaleY() : FromProperty() {
 		}
+
 		~FromScaleY() {
 		}
 
-		float value(Skeleton &skeleton, BonePose &source, bool local, float *offsets) override;
+		virtual float value(Skeleton &skeleton, BonePose &source, bool local, bool relative, BonePose *origin, float *offsets) override;
 	};
 
 	class SP_API ToScaleY : public ToProperty {
@@ -210,11 +236,13 @@ namespace spine {
 
 		ToScaleY() : ToProperty() {
 		}
+
 		~ToScaleY() {
 		}
 
-		float mix(TransformConstraintPose &pose) override;
-		void apply(Skeleton &skeleton, TransformConstraintPose &pose, BonePose &bone, float value, bool local, bool additive) override;
+		virtual float mix(TransformConstraintPose &pose) override;
+
+		virtual void apply(Skeleton &skeleton, BonePose &bone, float value, float mix, bool local, bool relative, bool additive) override;
 	};
 
 	class SP_API FromShearY : public FromProperty {
@@ -223,10 +251,11 @@ namespace spine {
 
 		FromShearY() : FromProperty() {
 		}
+
 		~FromShearY() {
 		}
 
-		float value(Skeleton &skeleton, BonePose &source, bool local, float *offsets) override;
+		virtual float value(Skeleton &skeleton, BonePose &source, bool local, bool relative, BonePose *origin, float *offsets) override;
 	};
 
 	class SP_API ToShearY : public ToProperty {
@@ -235,11 +264,70 @@ namespace spine {
 
 		ToShearY() : ToProperty() {
 		}
+
 		~ToShearY() {
 		}
 
-		float mix(TransformConstraintPose &pose) override;
-		void apply(Skeleton &skeleton, TransformConstraintPose &pose, BonePose &bone, float value, bool local, bool additive) override;
+		virtual float mix(TransformConstraintPose &pose) override;
+
+		virtual void apply(Skeleton &skeleton, BonePose &bone, float value, float mix, bool local, bool relative, bool additive) override;
+	};
+
+	class SP_API FromDistance : public FromProperty {
+	public:
+		RTTI_DECL
+
+		FromDistance() : FromProperty() {
+		}
+
+		~FromDistance() {
+		}
+
+		virtual float value(Skeleton &skeleton, BonePose &source, bool local, bool relative, BonePose *origin, float *offsets) override;
+	};
+
+	class SP_API ToDistance : public ToProperty {
+	public:
+		RTTI_DECL
+
+		ToDistance() : ToProperty() {
+		}
+
+		~ToDistance() {
+		}
+
+		virtual float mix(TransformConstraintPose &pose) override;
+
+		virtual void apply(Skeleton &skeleton, BonePose &bone, float value, float mix, bool local, bool relative, bool additive) override;
+	};
+
+	class SP_API FromDirection : public FromProperty {
+	public:
+		RTTI_DECL
+
+		FromDirection() : FromProperty() {
+		}
+
+		~FromDirection() {
+		}
+
+		virtual float value(Skeleton &skeleton, BonePose &source, bool local, bool relative, BonePose *origin, float *offsets) override;
+		virtual bool wrap(bool local) override;
+	};
+
+	class SP_API ToDirection : public ToProperty {
+	public:
+		RTTI_DECL
+
+		ToDirection() : ToProperty() {
+		}
+
+		~ToDirection() {
+		}
+
+		virtual float mix(TransformConstraintPose &pose) override;
+
+		virtual void apply(Skeleton &skeleton, BonePose &bone, float value, float mix, bool local, bool relative, bool additive) override;
 	};
 
 	/// Stores the setup pose for a TransformConstraint.
@@ -248,12 +336,14 @@ namespace spine {
 	class SP_API TransformConstraintData : public ConstraintDataGeneric<TransformConstraint, TransformConstraintPose> {
 	public:
 		RTTI_DECL
+
 		static const int ROTATION;
 		static const int X;
 		static const int Y;
 		static const int SCALEX;
 		static const int SCALEY;
 		static const int SHEARY;
+
 		friend class SkeletonBinary;
 		friend class SkeletonJson;
 		friend class TransformConstraint;
@@ -269,9 +359,23 @@ namespace spine {
 		/// The bones that will be modified by this transform constraint.
 		Array<BoneData *> &getBones();
 
-		/// The bone whose world transform will be copied to the constrained bones.
-		BoneData &getSource();
-		void setSource(BoneData &source);
+		/// The bone whose world transform will be copied to the constrained bones, or NULL when the getVertexSource() is used.
+		BoneData *getSource();
+		void setSource(BoneData *source);
+
+		/// When set, the world transform is read from vertices instead of the source bone. Owned by this data.
+		VertexSource *getVertexSource();
+		void setVertexSource(VertexSource *vertexSource);
+
+		/// When set, the source bone is read relative to this bone, see getLocalSource(). Otherwise distance and direction are
+		/// relative to the source bone's parent or the skeleton origin.
+		BoneData *getRelativeSource();
+		void setRelativeSource(BoneData *relativeSource);
+
+		/// When set, the constrained bones are set relative to this bone, see getLocalTarget(). Otherwise distance and direction are
+		/// relative to each constrained bone's parent or the skeleton origin.
+		BoneData *getRelativeTarget();
+		void setRelativeTarget(BoneData *relativeTarget);
 
 		/// An offset added to the constrained bone rotation.
 		float getOffsetRotation();
@@ -309,18 +413,43 @@ namespace spine {
 		bool getAdditive();
 		void setAdditive(bool additive);
 
-		/// Prevents constrained bones from exceeding the ranged defined by offset and max.
+		/// Prevents constrained bones from exceeding the range defined by ToProperty::_offset and ToProperty::_max.
 		bool getClamp();
 		void setClamp(bool clamp);
+
+		/// When clamped, a percentage (0-1) of half of each property's range, the distance from the limits where the value slows.
+		float getSoftness();
+		void setSoftness(float softness);
 
 		/// The mapping of transform properties to other transform properties.
 		Array<FromProperty *> &getProperties();
 
+		/// Returns the angle wrapped to within 180 degrees of the center.
+		static float wrap(float degrees, float center);
+
+		/// Sets out to the bone's world transform relative to another bone, so world FromProperty values and ToProperty values are
+		/// relative to it.
+		static void relative(Skeleton &skeleton, BonePose &bone, BonePose &relative, bool local, float offsetX, float offsetY, BonePose &out);
+
+		/// Sets the bone's world transform from a pose relative to another bone, the inverse of relative().
+		static void world(Skeleton &skeleton, BonePose &pose, BonePose &relative, bool local, BonePose &bone);
+
+		/// Returns the distance or direction of the source bone from the origin.
+		static float polar(Skeleton &skeleton, BonePose &source, bool local, bool relative, BonePose *origin, float *offsets, bool distance);
+
+		/// Sets the distance or direction of the bone from the origin.
+		static void polar(Skeleton &skeleton, BonePose &bone, float value, bool local, bool relative, bool additive, float mix, bool distance);
+
+		int mapped();
+
 	private:
 		Array<BoneData *> _bones;
 		BoneData *_source;
+		VertexSource *_vertexSource;
+		BoneData *_relativeSource, *_relativeTarget;
 		float _offsets[6];// [rotation, x, y, scaleX, scaleY, shearY]
 		bool _localSource, _localTarget, _additive, _clamp;
+		float _softness;
 		Array<FromProperty *> _properties;
 	};
 }

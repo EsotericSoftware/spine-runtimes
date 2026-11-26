@@ -31,12 +31,9 @@
 
 #include <spine/AttachmentTimeline.h>
 
+#include <spine/Bone.h>
 #include <spine/Event.h>
 #include <spine/Skeleton.h>
-
-#include <spine/Animation.h>
-#include <spine/Bone.h>
-#include <spine/Property.h>
 #include <spine/Slot.h>
 #include <spine/SlotData.h>
 #include <spine/SlotPose.h>
@@ -46,39 +43,42 @@ using namespace spine;
 RTTI_IMPL_MULTI(AttachmentTimeline, Timeline, SlotTimeline)
 
 AttachmentTimeline::AttachmentTimeline(size_t frameCount, int slotIndex) : Timeline(frameCount, 1), SlotTimeline(), _slotIndex(slotIndex) {
-	PropertyId ids[] = {((PropertyId) Property_Attachment << 32) | slotIndex};
+	PropertyId ids[] = {propertyId(Property_Attachment, slotIndex)};
 	setPropertyIds(ids, 1);
 	_instant = true;
 
 	_attachmentNames.ensureCapacity(frameCount);
-	for (size_t i = 0; i < frameCount; ++i) {
-		_attachmentNames.add(String());
-	}
+	for (size_t i = 0; i < frameCount; ++i) _attachmentNames.add(String());
 }
 
 AttachmentTimeline::~AttachmentTimeline() {
 }
 
-void AttachmentTimeline::setAttachment(Skeleton &skeleton, SlotPose &pose, String *attachmentName) {
-	pose.setAttachment(attachmentName == NULL || attachmentName->isEmpty() ? NULL : skeleton.getAttachment(_slotIndex, *attachmentName));
-}
-
-void AttachmentTimeline::apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-							   bool appliedPose) {
+int AttachmentTimeline::apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add,
+							  bool mixOut, bool constrained, int lastFrame) {
 	SP_UNUSED(lastTime);
 	SP_UNUSED(events);
 	SP_UNUSED(alpha);
 	SP_UNUSED(add);
+	bool before = mixOut || time < _frames[0];
+	if (before && from == MixFrom_Current) return lastFrame;
+	Slot *slot = skeleton.getSlots()[_slotIndex];
+	if (!slot->getBone().isActive()) return lastFrame;
 
-	Slot *slot = skeleton._slots[_slotIndex];
-	if (!slot->_bone.isActive()) return;
-	SlotPose &pose = appliedPose ? *slot->_appliedPose : slot->_pose;
-
-	if (out || time < _frames[0]) {
-		if (from != MixFrom_Current) setAttachment(skeleton, pose, &slot->_data._attachmentName);
-	} else {
-		setAttachment(skeleton, pose, &_attachmentNames[Animation::search(_frames, time)]);
+	const String *name;
+	int frame = lastFrame;
+	if (before)
+		name = &slot->getData().getAttachmentName();
+	else {
+		frame = search(_frames, time, lastFrame);
+		name = &_attachmentNames[frame];
 	}
+	Attachment *attachment = name->isEmpty() ? NULL : skeleton.getAttachment(_slotIndex, *name);
+	if (!constrained)
+		slot->getPose().setAttachment(attachment);
+	else if (slot->getAppliedPose().getAttachment() != attachment)
+		slot->constrain(skeleton).setAttachment(attachment);
+	return frame;
 }
 
 void AttachmentTimeline::setFrame(int frame, float time, const String &attachmentName) {

@@ -32,47 +32,35 @@
 #ifndef Spine_PathConstraintMixTimeline_h
 #define Spine_PathConstraintMixTimeline_h
 
-#include <spine/CurveTimeline.h>
 #include <spine/ConstraintTimeline.h>
+#include <spine/CurveTimeline.h>
 
 namespace spine {
-
-	/// Changes a path constraint's rotate, x, and y mix values.
+	/// Changes PathConstraintPose::getMixRotate(), PathConstraintPose::getMixX(), and PathConstraintPose::getMixY().
 	class SP_API PathConstraintMixTimeline : public CurveTimeline, public ConstraintTimeline {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
+		static const int ENTRIES = 4;
+
 		explicit PathConstraintMixTimeline(size_t frameCount, size_t bezierCount, int constraintIndex);
 
 		virtual ~PathConstraintMixTimeline();
 
-		virtual void apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-						   bool appliedPose) override;
+		virtual int getConstraintIndex() override {
+			return _constraintIndex;
+		}
 
-		/// Sets the time and color for the specified frame.
+		/// SETFRAMEChanges PathConstraintPose::getMixRotate(), PathConstraintPose::getMixX(), and PathConstraintPose::getMixY().
 		/// @param frame Between 0 and frameCount, inclusive.
 		/// @param time The frame time in seconds.
 		void setFrame(int frame, float time, float mixRotate, float mixX, float mixY);
 
-		virtual int getConstraintIndex() const override {
-			return _constraintIndex;
-		}
-
-		virtual void setConstraintIndex(int inValue) override {
-			_constraintIndex = inValue;
-		}
+		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+						  bool constrained, int lastFrame) override;
 
 	private:
 		int _constraintIndex;
-
-		static const int ENTRIES = 4;
-		static const int ROTATE = 1;
-		static const int X = 2;
-		static const int Y = 3;
 	};
 }
 

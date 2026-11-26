@@ -36,15 +36,9 @@
 #include <spine/RTTI.h>
 
 namespace spine {
-
-	/// An interface for timelines which change the property of a slot.
+	/// An interface for timelines that change a slot's properties.
 	class SP_API SlotTimeline {
 		RTTI_DECL_NOPARENT
-
-		friend class AlphaTimeline;
-		friend class AttachmentTimeline;
-		friend class SequenceTimeline;
-		friend class SlotCurveTimeline;
 
 	public:
 		SlotTimeline();
@@ -52,8 +46,6 @@ namespace spine {
 
 		/// The Skeleton::getSlots() index of the slot that will be changed when this timeline is applied.
 		virtual int getSlotIndex() = 0;
-
-		virtual void setSlotIndex(int inValue) = 0;
 	};
 }
 

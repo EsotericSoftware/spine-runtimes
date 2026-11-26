@@ -33,7 +33,7 @@
 
 using namespace spine;
 
-RTTI_IMPL(Constraint, Update)
+RTTI_IMPL_NOPARENT(Constraint)
 
 Constraint::Constraint() {
 }

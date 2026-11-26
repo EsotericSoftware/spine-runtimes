@@ -62,31 +62,27 @@ namespace spine {
 
 		virtual IkConstraint &copy(Skeleton &skeleton);
 
-		virtual void update(Skeleton &skeleton, Physics physics) override;
-
-		virtual void sort(Skeleton &skeleton) override;
+		/// Applies the constraint to the constrained bones.
+		virtual void apply(Skeleton &skeleton, Physics physics) override;
 
 		virtual bool isSourceActive() override;
 
-		Array<BonePose *> &getBones();
+		/// The 1 or 2 bones that will be modified by this IK constraint.
+		Array<Bone *> &getBones();
 
+		/// The bone that is the IK target.
 		Bone &getTarget();
 
 		void setTarget(Bone &inValue);
 
-		/// Adjusts the local rotation of the bone so the world position of the tip is as close to the target position as
-		/// possible. The target is specified in the world coordinate system.
-		static void apply(Skeleton &skeleton, BonePose &bone, float targetX, float targetY, bool compress, bool stretch, ScaleYMode scaleYMode,
-						  float mix);
-
-		/// Adjusts the parent and child bone rotations so the tip of the child is as close to the target position as
-		/// possible. The target is specified in the world coordinate system.
-		/// @param child A direct descendant of the parent bone.
-		static void apply(Skeleton &skeleton, BonePose &parent, BonePose &child, float targetX, float targetY, int bendDirection, bool stretch,
-						  ScaleYMode scaleYMode, float softness, float mix);
-
 	private:
-		Array<BonePose *> _bones;
+		static void apply1(Skeleton &skeleton, Bone &bone, float targetX, float targetY, bool compress, bool stretch, ScaleYMode scaleYMode,
+						   float mix);
+
+		static void apply2(Skeleton &skeleton, Bone &parentBone, Bone &childBone, float targetX, float targetY, int bendDirection, bool stretch,
+						   ScaleYMode scaleYMode, float softness, float mix);
+
+		Array<Bone *> _bones;
 		Bone *_target;
 	};
 }

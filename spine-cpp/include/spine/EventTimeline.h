@@ -37,10 +37,6 @@
 namespace spine {
 	/// Fires an Event when specific animation times are reached.
 	class SP_API EventTimeline : public Timeline {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
@@ -49,8 +45,8 @@ namespace spine {
 		~EventTimeline();
 
 		/// Fires events for frames > lastTime and <= time.
-		virtual void apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-						   bool appliedPose) override;
+		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+						  bool constrained, int lastFrame) override;
 
 		size_t getFrameCount();
 

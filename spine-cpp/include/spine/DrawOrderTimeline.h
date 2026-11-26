@@ -37,10 +37,6 @@
 namespace spine {
 	/// Changes the Skeleton::getDrawOrder().
 	class SP_API DrawOrderTimeline : public Timeline {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
@@ -48,19 +44,18 @@ namespace spine {
 
 		explicit DrawOrderTimeline(size_t frameCount);
 
-		virtual void apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-						   bool appliedPose) override;
+		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+						  bool constrained, int lastFrame) override;
 
 		size_t getFrameCount();
 
-		/// The draw order for each frame. See setFrame().
+		/// The draw order for each frame. An empty array uses the setup pose order. See setFrame().
 		Array<Array<int>> &getDrawOrders();
 
 		/// Sets the time and draw order for the specified frame.
 		/// @param frame Between 0 and frameCount, inclusive.
 		/// @param time The frame time in seconds.
-		/// @param drawOrder For each slot in Skeleton::getSlots(), the index of the slot in the new draw order. May be null to use
-		///           setup pose draw order.
+		/// @param drawOrder Ordered Skeleton::getSlots() indices, or NULL to use setup pose order.
 		void setFrame(size_t frame, float time, Array<int> *drawOrder);
 
 	private:

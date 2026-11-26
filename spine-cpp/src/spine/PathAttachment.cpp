@@ -62,6 +62,29 @@ void PathAttachment::setConstantSpeed(bool inValue) {
 	_constantSpeed = inValue;
 }
 
+void PathAttachment::setBones(Array<int> &bones) {
+	VertexAttachment::setBones(bones);
+	_influenceBones.clear();
+	for (size_t i = 0, n = bones.size(); i < n;) {
+		size_t nn = bones[i] + i + 1;
+		for (i++; i < nn; i++) {
+			int bone = bones[i];
+			if (!_influenceBones.contains(bone)) _influenceBones.add(bone);
+		}
+	}
+	// Sort ascending (insertion sort, the count is small).
+	for (size_t i = 1, n = _influenceBones.size(); i < n; i++) {
+		int value = _influenceBones[i];
+		size_t ii = i;
+		for (; ii > 0 && _influenceBones[ii - 1] > value; ii--) _influenceBones[ii] = _influenceBones[ii - 1];
+		_influenceBones[ii] = value;
+	}
+}
+
+Array<int> &PathAttachment::getInfluenceBones() {
+	return _influenceBones;
+}
+
 Color &PathAttachment::getColor() {
 	return _color;
 }
@@ -72,5 +95,7 @@ Attachment &PathAttachment::copy() {
 	copy->_lengths.clearAndAddAll(_lengths);
 	copy->_closed = _closed;
 	copy->_constantSpeed = _constantSpeed;
+	copy->_influenceBones.clearAndAddAll(_influenceBones);
+	copy->_color.set(_color);
 	return *copy;
 }

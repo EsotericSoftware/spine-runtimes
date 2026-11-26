@@ -34,6 +34,7 @@
 
 #include <spine/Constraint.h>
 #include <spine/TransformConstraintData.h>
+#include <spine/BonePose.h>
 #include <spine/TransformConstraintPose.h>
 #include <spine/Array.h>
 
@@ -41,6 +42,7 @@ namespace spine {
 	class Skeleton;
 	class Bone;
 	class BonePose;
+	class Slot;
 
 	// Non-exported base class that inherits from the template
 	class TransformConstraintBase : public ConstraintGeneric<TransformConstraint, TransformConstraintData, TransformConstraintPose> {
@@ -65,23 +67,39 @@ namespace spine {
 		virtual TransformConstraint &copy(Skeleton &skeleton);
 
 		/// Applies the constraint to the constrained bones.
-		void update(Skeleton &skeleton, Physics physics) override;
+		/// Applies the constraint to the constrained bones.
+		virtual void apply(Skeleton &skeleton, Physics physics) override;
 
-		void sort(Skeleton &skeleton) override;
-
-		bool isSourceActive() override;
+		virtual bool isSourceActive() override;
 
 		/// The bones that will be modified by this transform constraint.
-		Array<BonePose *> &getBones();
+		Array<Bone *> &getBones();
 
-		/// The bone whose world transform will be matched by the constrained bones.
-		Bone &getSource();
+		/// The bone whose world transform will be copied to the constrained bones, or NULL when the
+		/// TransformConstraintData::getVertexSource() is used.
+		Bone *getSource();
+		void setSource(Bone *source);
 
-		void setSource(Bone &source);
+		/// The slot of the TransformConstraintData::getVertexSource() vertex source, else NULL.
+		Slot *getSourceSlot();
+		void setSourceSlot(Slot *sourceSlot);
+
+		/// When set, the source bone is read relative to this bone.
+		Bone *getRelativeSource();
+		void setRelativeSource(Bone *relativeSource);
+
+		/// When set, the constrained bones are set relative to this bone.
+		Bone *getRelativeTarget();
+		void setRelativeTarget(Bone *relativeTarget);
 
 	private:
-		Array<BonePose *> _bones;
+		Array<Bone *> _bones;
 		Bone *_source;
+		Slot *_sourceSlot;
+		Bone *_relativeSource, *_relativeTarget;
+		Array<float> _values;
+		BonePose _relativePose, _vertexPose;
+		float _relativeOffsets[6], _vertexWorld[6];
 	};
 }
 

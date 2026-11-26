@@ -31,8 +31,12 @@
 
 #include <spine/Timeline.h>
 
+#include <spine/Attachment.h>
+#include <spine/Bone.h>
 #include <spine/Event.h>
 #include <spine/Skeleton.h>
+#include <spine/Slot.h>
+#include <spine/SlotPose.h>
 
 using namespace spine;
 
@@ -58,6 +62,15 @@ void Timeline::setPropertyIds(PropertyId propertyIds[], size_t propertyIdsCount)
 	}
 }
 
+PropertyId Timeline::propertyId(Property property, int index) {
+	return (PropertyId) (((unsigned long long) property << 58) | (unsigned long long) (long long) index);
+}
+
+PropertyId Timeline::propertyId(Property property, int attachmentId, int slotIndex, int offset) {
+	return (PropertyId) (((unsigned long long) property << 58) | (((unsigned long long) attachmentId & 0x7FFFFFULL) << 35) |
+						 ((unsigned long long) (long long) slotIndex << 15) | (unsigned long long) (long long) offset);
+}
+
 size_t Timeline::getFrameCount() {
 	return _frames.size() / _frameEntries;
 }
@@ -72,4 +85,28 @@ size_t Timeline::getFrameEntries() {
 
 float Timeline::getDuration() {
 	return _frames[_frames.size() - getFrameEntries()];
+}
+
+int Timeline::search(Array<float> &frames, float time, int last) {
+	if (frames[last] > time) last = 0;
+	int n = (int) frames.size();
+	for (int i = last + 1; i < n; i++)
+		if (frames[i] > time) return i - 1;
+	return n - 1;
+}
+
+int Timeline::search(Array<float> &frames, float time, int step, int last) {
+	if (frames[last] > time) last = 0;
+	int n = (int) frames.size();
+	for (int i = last + step; i < n; i += step)
+		if (frames[i] > time) return i - step;
+	return n - step;
+}
+
+SlotPose *Timeline::timelinePose(Skeleton &skeleton, Slot &slot, Attachment *attachment, bool constrained) {
+	if (!slot.getBone().isActive()) return NULL;
+	SlotPose &pose = constrained ? slot.getAppliedPose() : slot.getPose();
+	Attachment *current = pose.getAttachment();
+	if (current == NULL || current->getTimelineAttachment() != attachment) return NULL;
+	return constrained ? &slot.constrain(skeleton) : &pose;
 }

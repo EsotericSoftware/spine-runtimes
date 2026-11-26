@@ -124,6 +124,10 @@
 #include <spine/Fill.h>
 #include <spine/Stroke.h>
 #include <spine/ShapeAttachment.h>
+#include <spine/RangeConstraint.h>
+#include <spine/RangeConstraintData.h>
+#include <spine/RangeConstraintPose.h>
+#include <spine/VertexSource.h>
 #include <spine/Skin.h>
 #include <spine/Slider.h>
 #include <spine/SliderData.h>
@@ -140,13 +144,17 @@
 #include <spine/SpineString.h>
 #include <spine/TextureLoader.h>
 #include <spine/Timeline.h>
+#include <spine/RangeConstraintTimeline.h>
+#include <spine/StyleTimeline.h>
+#include <spine/ScissorTimeline.h>
+#include <spine/GroupClipTimeline.h>
+#include <spine/GroupTimeline.h>
 #include <spine/TransformConstraint.h>
 #include <spine/TransformConstraintData.h>
 #include <spine/TransformConstraintPose.h>
 #include <spine/TransformConstraintTimeline.h>
 #include <spine/TranslateTimeline.h>
 #include <spine/Triangulator.h>
-#include <spine/Update.h>
 #include <spine/Array.h>
 #include <spine/VertexAttachment.h>
 

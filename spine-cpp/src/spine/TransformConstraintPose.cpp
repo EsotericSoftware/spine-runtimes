@@ -33,7 +33,8 @@
 
 using namespace spine;
 
-TransformConstraintPose::TransformConstraintPose() : _mixRotate(0), _mixX(0), _mixY(0), _mixScaleX(0), _mixScaleY(0), _mixShearY(0) {
+TransformConstraintPose::TransformConstraintPose()
+	: _mixRotate(0), _mixX(0), _mixY(0), _mixScaleX(0), _mixScaleY(0), _mixShearY(0), _mixDistance(0), _mixDirection(0) {
 }
 
 TransformConstraintPose::~TransformConstraintPose() {
@@ -46,6 +47,8 @@ void TransformConstraintPose::set(TransformConstraintPose &pose) {
 	_mixScaleX = pose._mixScaleX;
 	_mixScaleY = pose._mixScaleY;
 	_mixShearY = pose._mixShearY;
+	_mixDistance = pose._mixDistance;
+	_mixDirection = pose._mixDirection;
 }
 
 float TransformConstraintPose::getMixRotate() {
@@ -94,4 +97,19 @@ float TransformConstraintPose::getMixShearY() {
 
 void TransformConstraintPose::setMixShearY(float mixShearY) {
 	this->_mixShearY = mixShearY;
+}
+float TransformConstraintPose::getMixDistance() {
+	return _mixDistance;
+}
+
+void TransformConstraintPose::setMixDistance(float mixDistance) {
+	_mixDistance = mixDistance;
+}
+
+float TransformConstraintPose::getMixDirection() {
+	return _mixDirection;
+}
+
+void TransformConstraintPose::setMixDirection(float mixDirection) {
+	_mixDirection = mixDirection;
 }

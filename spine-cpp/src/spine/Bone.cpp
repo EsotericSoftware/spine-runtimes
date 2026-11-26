@@ -36,18 +36,16 @@
 
 using namespace spine;
 
-RTTI_IMPL(Bone, Update)
+RTTI_IMPL_NOPARENT(Bone)
 
 bool Bone::yDown = true;
 
-Bone::Bone(BoneData &data, Bone *parent)
-	: PosedGeneric<BoneData, BonePose, BonePose>(data), PosedActive(), _parent(parent), _children(), _sorted(false) {
+Bone::Bone(BoneData &data, Bone *parent) : PosedGeneric<BoneData, BonePose, BonePose>(data), PosedActive(), _parent(parent), _children() {
 	_constrainedPose._bone = this;
 	_appliedPose->_bone = this;
 }
 
-Bone::Bone(Bone &bone, Bone *parent)
-	: PosedGeneric<BoneData, BonePose, BonePose>(bone._data), PosedActive(), _parent(parent), _children(), _sorted(false) {
+Bone::Bone(Bone &bone, Bone *parent) : PosedGeneric<BoneData, BonePose, BonePose>(bone._data), PosedActive(), _parent(parent), _children() {
 	_constrainedPose._bone = this;
 	_appliedPose->_bone = this;
 	_pose.set(bone._pose);
@@ -64,6 +62,12 @@ void Bone::resetConstrained(Skeleton &skeleton) {
 		_constrainedPose._worldY = _pose._worldY;
 		_constrainedPose._world = _pose._world;
 	}
+}
+
+BonePose &Bone::modifyLocal(Skeleton &skeleton) {
+	BonePose &pose = constrain(skeleton);
+	pose.modifyLocal(skeleton);
+	return pose;
 }
 
 Bone *Bone::getParent() {

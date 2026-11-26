@@ -35,25 +35,18 @@
 #include <spine/ConstraintTimeline1.h>
 
 namespace spine {
-
-	/// Changes a path constraint's position.
+	/// Changes PathConstraintPose::getPosition().
 	class SP_API PathConstraintPositionTimeline : public ConstraintTimeline1 {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
-		static const int ENTRIES;
-
 		explicit PathConstraintPositionTimeline(size_t frameCount, size_t bezierCount, int constraintIndex);
 
 		virtual ~PathConstraintPositionTimeline();
 
-		virtual void apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-						   bool appliedPose) override;
+		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+						  bool constrained, int lastFrame) override;
 	};
-}// namespace spine
+}
 
 #endif /* Spine_PathConstraintPositionTimeline_h */

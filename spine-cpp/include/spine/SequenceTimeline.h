@@ -38,51 +38,51 @@
 
 namespace spine {
 	class Attachment;
-	class HasTextureRegion;
 	class Slot;
 
-	/// Changes the sequence index for an attachment's Sequence.
+	/// Changes SlotPose::getSequenceIndex() for an attachment's Sequence.
 	class SP_API SequenceTimeline : public Timeline, public SlotTimeline {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
+		static const int ENTRIES = 3;
+
+		/// @param attachment A RegionAttachment or MeshAttachment.
 		explicit SequenceTimeline(size_t frameCount, int slotIndex, Attachment &attachment);
 
 		virtual ~SequenceTimeline();
 
-		virtual void apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-						   bool appliedPose) override;
+		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+						  bool constrained, int lastFrame) override;
 
 		/// Sets the time, mode, index, and frame time for the specified frame.
 		/// @param frame Between 0 and frameCount, inclusive.
 		/// @param delay Seconds between frames.
 		void setFrame(int frame, float time, SequenceMode mode, int index, float delay);
 
-		/// The attachment for which the sequence index will be set.
+		/// The attachment for which SlotPose::getSequenceIndex() will be set.
 		///
-		/// See Attachment::getTimelineAttachment().
+		/// See VertexAttachment::getTimelineAttachment().
 		Attachment &getAttachment() {
-			return *(Attachment *) _attachment;
+			return *_attachment;
 		}
 
-		virtual int getSlotIndex() override;
+		virtual int getSlotIndex() override {
+			return _slotIndex;
+		}
 
-		virtual void setSlotIndex(int inValue) override;
+		/// Returns the sequence of a RegionAttachment or MeshAttachment, else NULL.
+		static Sequence *getSequence(Attachment *attachment);
 
-	protected:
-		int _slotIndex;
-		Attachment *_attachment;
-
-		void setupPose(Slot &slot, bool appliedPose);
-		void applyToSlot(Slot &slot, bool appliedPose, Sequence &sequence, float time, float before, int modeAndIndex, float delay);
-
-		static const int ENTRIES = 3;
+	private:
 		static const int MODE = 1;
 		static const int DELAY = 2;
+
+		void setupPose(Skeleton &skeleton, Slot &slot, bool constrained);
+		void applyToSlot(Skeleton &skeleton, Slot &slot, bool constrained, float time, float before, int modeAndIndex, float delay);
+
+		int _slotIndex;
+		Attachment *_attachment;
 	};
 }
 

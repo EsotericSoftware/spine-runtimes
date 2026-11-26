@@ -75,7 +75,7 @@ namespace spine {
 
 		/// The bones that affect weighted vertices. Empty when getWeightedVertexCount() is zero.
 		Array<int> &getBones();
-		void setBones(Array<int> &bones);
+		virtual void setBones(Array<int> &bones);
 
 		/// First getUnweightedVertexCount() values are x,y pairs. Remaining values are x,y,weight influence triplets.
 		Array<float> &getVertices();

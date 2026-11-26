@@ -29,14 +29,14 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-#include <spine/Update.h>
+#include <spine/GroupTimeline.h>
 
 using namespace spine;
 
-RTTI_IMPL_NOPARENT(Update)
+RTTI_IMPL_NOPARENT(GroupTimeline)
 
-Update::Update() {
+GroupTimeline::GroupTimeline() {
 }
 
-Update::~Update() {
+GroupTimeline::~GroupTimeline() {
 }

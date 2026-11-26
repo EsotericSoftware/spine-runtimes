@@ -36,7 +36,7 @@
 #include <spine/RTTI.h>
 
 namespace spine {
-	/// An interface for timelines which change the property of a constraint.
+	/// An interface for timelines that change a constraint's properties.
 	class SP_API ConstraintTimeline {
 		RTTI_DECL_NOPARENT
 
@@ -44,11 +44,10 @@ namespace spine {
 		ConstraintTimeline();
 		virtual ~ConstraintTimeline();
 
-		/// The Skeleton::getConstraints() index of the constraint that will be changed when this timeline is applied.
-		virtual int getConstraintIndex() const = 0;
-
-		virtual void setConstraintIndex(int inValue) = 0;
+		/// The Skeleton::getConstraints() index of the constraint that will be changed when this timeline is applied, or -1 if a
+		/// specific constraint will not be changed.
+		virtual int getConstraintIndex() = 0;
 	};
 }
 
-#endif
+#endif /* Spine_ConstraintTimeline_h */

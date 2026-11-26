@@ -32,56 +32,37 @@
 #ifndef Spine_PhysicsConstraintTimeline_h
 #define Spine_PhysicsConstraintTimeline_h
 
-#include <spine/ConstraintTimeline.h>
-#include <spine/CurveTimeline.h>
+#include <spine/ConstraintTimeline1.h>
 #include <spine/PhysicsConstraint.h>
 #include <spine/PhysicsConstraintData.h>
 #include <spine/PhysicsConstraintPose.h>
 
 namespace spine {
-
 	/// The base class for most PhysicsConstraint timelines.
-	class SP_API PhysicsConstraintTimeline : public CurveTimeline1, public ConstraintTimeline {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
+	class SP_API PhysicsConstraintTimeline : public ConstraintTimeline1 {
 		RTTI_DECL
 
 	public:
 		/// @param constraintIndex -1 for all physics constraints in the skeleton.
 		explicit PhysicsConstraintTimeline(size_t frameCount, size_t bezierCount, int constraintIndex, Property property);
 
-		virtual void apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-						   bool appliedPose) override;
-
-		virtual int getConstraintIndex() const override {
-			return _constraintIndex;
-		}
-
-		virtual void setConstraintIndex(int inValue) override {
-			_constraintIndex = inValue;
-		}
+		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+						  bool constrained, int lastFrame) override;
 
 	protected:
 		virtual float get(PhysicsConstraintPose &pose) = 0;
 		virtual void set(PhysicsConstraintPose &pose, float value) = 0;
 		virtual bool global(PhysicsConstraintData &constraintData) = 0;
-
-		int _constraintIndex;
 	};
 
-	/// Changes a physics constraint's inertia.
+	/// Changes PhysicsConstraintPose::getInertia().
 	class SP_API PhysicsConstraintInertiaTimeline : public PhysicsConstraintTimeline {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
-		explicit PhysicsConstraintInertiaTimeline(size_t frameCount, size_t bezierCount, int physicsConstraintIndex)
-			: PhysicsConstraintTimeline(frameCount, bezierCount, physicsConstraintIndex, Property_PhysicsConstraintInertia) {};
+		explicit PhysicsConstraintInertiaTimeline(size_t frameCount, size_t bezierCount, int constraintIndex)
+			: PhysicsConstraintTimeline(frameCount, bezierCount, constraintIndex, Property_PhysicsConstraintInertia) {
+		}
 
 	protected:
 		float get(PhysicsConstraintPose &pose) override {
@@ -97,17 +78,14 @@ namespace spine {
 		}
 	};
 
-	/// Changes a physics constraint's strength.
+	/// Changes PhysicsConstraintPose::getStrength().
 	class SP_API PhysicsConstraintStrengthTimeline : public PhysicsConstraintTimeline {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
-		explicit PhysicsConstraintStrengthTimeline(size_t frameCount, size_t bezierCount, int physicsConstraintIndex)
-			: PhysicsConstraintTimeline(frameCount, bezierCount, physicsConstraintIndex, Property_PhysicsConstraintStrength) {};
+		explicit PhysicsConstraintStrengthTimeline(size_t frameCount, size_t bezierCount, int constraintIndex)
+			: PhysicsConstraintTimeline(frameCount, bezierCount, constraintIndex, Property_PhysicsConstraintStrength) {
+		}
 
 	protected:
 		float get(PhysicsConstraintPose &pose) override {
@@ -123,17 +101,14 @@ namespace spine {
 		}
 	};
 
-	/// Changes a physics constraint's damping.
+	/// Changes PhysicsConstraintPose::getDamping().
 	class SP_API PhysicsConstraintDampingTimeline : public PhysicsConstraintTimeline {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
-		explicit PhysicsConstraintDampingTimeline(size_t frameCount, size_t bezierCount, int physicsConstraintIndex)
-			: PhysicsConstraintTimeline(frameCount, bezierCount, physicsConstraintIndex, Property_PhysicsConstraintDamping) {};
+		explicit PhysicsConstraintDampingTimeline(size_t frameCount, size_t bezierCount, int constraintIndex)
+			: PhysicsConstraintTimeline(frameCount, bezierCount, constraintIndex, Property_PhysicsConstraintDamping) {
+		}
 
 	protected:
 		float get(PhysicsConstraintPose &pose) override {
@@ -149,17 +124,14 @@ namespace spine {
 		}
 	};
 
-	/// Changes a physics constraint's mass inverse. The timeline values are not inverted.
+	/// Changes PhysicsConstraintPose::getMassInverse(). The timeline values are not inverted.
 	class SP_API PhysicsConstraintMassTimeline : public PhysicsConstraintTimeline {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
-		explicit PhysicsConstraintMassTimeline(size_t frameCount, size_t bezierCount, int physicsConstraintIndex)
-			: PhysicsConstraintTimeline(frameCount, bezierCount, physicsConstraintIndex, Property_PhysicsConstraintMass) {};
+		explicit PhysicsConstraintMassTimeline(size_t frameCount, size_t bezierCount, int constraintIndex)
+			: PhysicsConstraintTimeline(frameCount, bezierCount, constraintIndex, Property_PhysicsConstraintMass) {
+		}
 
 	protected:
 		float get(PhysicsConstraintPose &pose) override {
@@ -175,19 +147,15 @@ namespace spine {
 		}
 	};
 
-	/// Changes a physics constraint's wind.
+	/// Changes PhysicsConstraintPose::getWind().
 	class SP_API PhysicsConstraintWindTimeline : public PhysicsConstraintTimeline {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
-		explicit PhysicsConstraintWindTimeline(size_t frameCount, size_t bezierCount, int physicsConstraintIndex)
-			: PhysicsConstraintTimeline(frameCount, bezierCount, physicsConstraintIndex, Property_PhysicsConstraintWind) {
+		explicit PhysicsConstraintWindTimeline(size_t frameCount, size_t bezierCount, int constraintIndex)
+			: PhysicsConstraintTimeline(frameCount, bezierCount, constraintIndex, Property_PhysicsConstraintWind) {
 			_additive = true;
-		};
+		}
 
 	protected:
 		float get(PhysicsConstraintPose &pose) override {
@@ -203,19 +171,15 @@ namespace spine {
 		}
 	};
 
-	/// Changes a physics constraint's gravity.
+	/// Changes PhysicsConstraintPose::getGravity().
 	class SP_API PhysicsConstraintGravityTimeline : public PhysicsConstraintTimeline {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
-		explicit PhysicsConstraintGravityTimeline(size_t frameCount, size_t bezierCount, int physicsConstraintIndex)
-			: PhysicsConstraintTimeline(frameCount, bezierCount, physicsConstraintIndex, Property_PhysicsConstraintGravity) {
+		explicit PhysicsConstraintGravityTimeline(size_t frameCount, size_t bezierCount, int constraintIndex)
+			: PhysicsConstraintTimeline(frameCount, bezierCount, constraintIndex, Property_PhysicsConstraintGravity) {
 			_additive = true;
-		};
+		}
 
 	protected:
 		float get(PhysicsConstraintPose &pose) override {
@@ -231,17 +195,14 @@ namespace spine {
 		}
 	};
 
-	/// Changes a physics constraint's mix.
+	/// Changes PhysicsConstraintPose::getMix().
 	class SP_API PhysicsConstraintMixTimeline : public PhysicsConstraintTimeline {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
-		explicit PhysicsConstraintMixTimeline(size_t frameCount, size_t bezierCount, int physicsConstraintIndex)
-			: PhysicsConstraintTimeline(frameCount, bezierCount, physicsConstraintIndex, Property_PhysicsConstraintMix) {};
+		explicit PhysicsConstraintMixTimeline(size_t frameCount, size_t bezierCount, int constraintIndex)
+			: PhysicsConstraintTimeline(frameCount, bezierCount, constraintIndex, Property_PhysicsConstraintMix) {
+		}
 
 	protected:
 		float get(PhysicsConstraintPose &pose) override {
@@ -259,37 +220,28 @@ namespace spine {
 
 	/// Resets a physics constraint when specific animation times are reached.
 	class SP_API PhysicsConstraintResetTimeline : public Timeline, public ConstraintTimeline {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
 		/// @param constraintIndex -1 for all physics constraints in the skeleton.
-		explicit PhysicsConstraintResetTimeline(size_t frameCount, int constraintIndex)
-			: Timeline(frameCount, 1), ConstraintTimeline(), _constraintIndex(constraintIndex) {
-			PropertyId ids[] = {((PropertyId) Property_PhysicsConstraintReset) << 32};
-			setPropertyIds(ids, 1);
-			_instant = true;
-		}
+		explicit PhysicsConstraintResetTimeline(size_t frameCount, int constraintIndex);
 
-		virtual void apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-						   bool appliedPose) override;
+		/// Resets the physics constraint when frames > lastTime and <= time.
+		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+						  bool constrained, int lastFrame) override;
 
 		int getFrameCount() {
 			return (int) _frames.size();
 		}
 
-		virtual int getConstraintIndex() const override {
+		/// The Skeleton::getConstraints() index of the physics constraint that will be reset when this timeline is applied, or -1 if
+		/// all physics constraints in the skeleton will be reset.
+		virtual int getConstraintIndex() override {
 			return _constraintIndex;
 		}
 
-		virtual void setConstraintIndex(int inValue) override {
-			_constraintIndex = inValue;
-		}
-
 		/// Sets the time for the specified frame.
+		/// @param frame Between 0 and frameCount, inclusive.
 		void setFrame(int frame, float time) {
 			_frames[frame] = time;
 		}
@@ -297,6 +249,6 @@ namespace spine {
 	private:
 		int _constraintIndex;
 	};
-}// namespace spine
+}
 
 #endif /* Spine_PhysicsConstraintTimeline_h */

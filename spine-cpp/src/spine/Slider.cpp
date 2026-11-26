@@ -30,77 +30,31 @@
  *****************************************************************************/
 
 #include <spine/Slider.h>
-#include <spine/Skeleton.h>
+
+#include <spine/Animation.h>
 #include <spine/Bone.h>
 #include <spine/BoneData.h>
 #include <spine/BonePose.h>
-#include <spine/Animation.h>
-#include <spine/Timeline.h>
-#include <spine/SlotTimeline.h>
-#include <spine/SlotCurveTimeline.h>
-#include <spine/AttachmentTimeline.h>
-#include <spine/SequenceTimeline.h>
-#include <spine/ColorTimeline.h>
-#include <spine/ConstraintTimeline.h>
-#include <spine/ConstraintTimeline1.h>
-#include <spine/PhysicsConstraintTimeline.h>
-#include <spine/IkConstraintTimeline.h>
-#include <spine/PathConstraintMixTimeline.h>
-#include <spine/TransformConstraintTimeline.h>
-#include <spine/DrawOrderTimeline.h>
-#include <spine/DrawOrderFolderTimeline.h>
+#include <spine/MathUtil.h>
+#include <spine/Skeleton.h>
 #include <spine/SliderData.h>
 #include <spine/SliderPose.h>
 #include <spine/Slot.h>
-#include <spine/IkConstraint.h>
-#include <spine/PathConstraint.h>
-#include <spine/PhysicsConstraint.h>
-#include <spine/TransformConstraint.h>
-#include <spine/MathUtil.h>
+#include <spine/SlotData.h>
+#include <spine/TransformConstraintData.h>
+#include <spine/VertexSource.h>
 
 using namespace spine;
 
 RTTI_IMPL(Slider, Constraint)
 
-namespace {
-	SlotTimeline *asSlotTimeline(Timeline *timeline) {
-		if (timeline->getRTTI().isExactly(AlphaTimeline::rtti)) return static_cast<AlphaTimeline *>(timeline);
-		if (timeline->getRTTI().instanceOf(SlotCurveTimeline::rtti)) return static_cast<SlotCurveTimeline *>(timeline);
-		if (timeline->getRTTI().isExactly(AttachmentTimeline::rtti)) return static_cast<AttachmentTimeline *>(timeline);
-		if (timeline->getRTTI().isExactly(SequenceTimeline::rtti)) return static_cast<SequenceTimeline *>(timeline);
-		return NULL;
-	}
-
-	ConstraintTimeline *asConstraintTimeline(Timeline *timeline) {
-		if (timeline->getRTTI().instanceOf(ConstraintTimeline1::rtti)) return static_cast<ConstraintTimeline1 *>(timeline);
-		if (timeline->getRTTI().instanceOf(PhysicsConstraintTimeline::rtti)) return static_cast<PhysicsConstraintTimeline *>(timeline);
-		if (timeline->getRTTI().isExactly(PhysicsConstraintResetTimeline::rtti)) return static_cast<PhysicsConstraintResetTimeline *>(timeline);
-		if (timeline->getRTTI().isExactly(IkConstraintTimeline::rtti)) return static_cast<IkConstraintTimeline *>(timeline);
-		if (timeline->getRTTI().isExactly(PathConstraintMixTimeline::rtti)) return static_cast<PathConstraintMixTimeline *>(timeline);
-		if (timeline->getRTTI().isExactly(TransformConstraintTimeline::rtti)) return static_cast<TransformConstraintTimeline *>(timeline);
-		return NULL;
-	}
-
-	void constrainConstraint(Skeleton &skeleton, Constraint *constraint) {
-		if (constraint->getRTTI().instanceOf(IkConstraint::rtti))
-			skeleton.constrained(*static_cast<IkConstraint *>(constraint));
-		else if (constraint->getRTTI().instanceOf(PathConstraint::rtti))
-			skeleton.constrained(*static_cast<PathConstraint *>(constraint));
-		else if (constraint->getRTTI().instanceOf(PhysicsConstraint::rtti))
-			skeleton.constrained(*static_cast<PhysicsConstraint *>(constraint));
-		else if (constraint->getRTTI().instanceOf(Slider::rtti))
-			skeleton.constrained(*static_cast<Slider *>(constraint));
-		else if (constraint->getRTTI().instanceOf(TransformConstraint::rtti))
-			skeleton.constrained(*static_cast<TransformConstraint *>(constraint));
-	}
-}
-
 float Slider::_offsets[6];
 
-Slider::Slider(SliderData &data, Skeleton &skeleton) : SliderBase(data), _bone(NULL) {
-	if (data._bone != NULL) {
-		_bone = skeleton._bones[data._bone->getIndex()];
-	}
+Slider::Slider(SliderData &data, Skeleton &skeleton) : SliderBase(data), _bone(NULL), _relative(NULL), _slot(NULL) {
+	if (data._bone != NULL) _bone = skeleton.getBones()[data._bone->getIndex()];
+	if (data._vertexSource != NULL) _slot = skeleton.getSlots()[data._vertexSource->getSlot().getIndex()];
+	if (data._relative != NULL) _relative = skeleton.getBones()[data._relative->getIndex()];
+	for (int i = 0; i < 6; i++) _vertexWorld[i] = 0;
 }
 
 Slider &Slider::copy(Skeleton &skeleton) {
@@ -109,76 +63,84 @@ Slider &Slider::copy(Skeleton &skeleton) {
 	return *copy;
 }
 
-void Slider::update(Skeleton &skeleton, Physics physics) {
-	SliderPose &p = *_appliedPose;
-	if (p._mix == 0) return;
+void Slider::apply(Skeleton &skeleton, Physics physics) {
+	SP_UNUSED(physics);
+	SliderPose *p = _appliedPose;
+	if (p->_mix == 0) return;
 
 	Animation *animation = _data._animation;
-	if (_bone != NULL) {
-		if (!_bone->isActive()) return;
-		if (_data._local) _bone->_appliedPose->validateLocalTransform(skeleton);
-		p._time = _data._offset +
-			(_data._property->value(skeleton, *_bone->_appliedPose, _data._local, _offsets) - _data._property->_offset) * _data._scale;
-		if (_data._loop)
-			p._time = animation->getDuration() + MathUtil::fmod(p._time, animation->getDuration());
-		else
-			p._time = MathUtil::max(0.0f, p._time);
-	}
-
-	Array<Bone *> &bones = skeleton._bones;
-	const Array<int> &indices = animation->getBones();
-	for (size_t i = 0, n = indices.size(); i < n; i++) bones[indices[i]]->_appliedPose->modifyLocal(skeleton);
-
-	animation->apply(skeleton, p._time, p._time, _data._loop, NULL, p._mix, MixFrom_Current, _data._additive, false, true);
-}
-
-void Slider::sort(Skeleton &skeleton) {
-	if (_bone != NULL && !_data._local) skeleton.sortBone(_bone);
-	skeleton._updateCache.add(this);
-
-	Array<Bone *> &bones = skeleton._bones;
-	const Array<int> &indices = _data._animation->getBones();
-	for (size_t i = 0, n = indices.size(); i < n; i++) {
-		Bone *bone = bones[indices[i]];
-		bone->_sorted = false;
-		skeleton.sortReset(bone->getChildren());
-		skeleton.constrained(*bone);
-	}
-
-	Array<Timeline *> &timelines = _data._animation->getTimelines();
-	Array<Slot *> &slots = skeleton._slots;
-	Array<Constraint *> &constraints = skeleton._constraints;
-	Array<PhysicsConstraint *> &physics = skeleton._physics;
-	size_t physicsCount = physics.size();
-	for (size_t i = 0, n = timelines.size(); i < n; i++) {
-		Timeline *t = timelines[i];
-
-		SlotTimeline *slotTimeline = asSlotTimeline(t);
-		if (slotTimeline) {
-			skeleton.constrained(*slots[slotTimeline->getSlotIndex()]);
-		} else if (t->getRTTI().instanceOf(DrawOrderTimeline::rtti) || t->getRTTI().instanceOf(DrawOrderFolderTimeline::rtti)) {
-			skeleton.getDrawOrder().constrained();
+	Slot *slot = _slot;
+	if (_bone != NULL || slot != NULL) {
+		Bone *relativeBone = _relative;
+		if (relativeBone != NULL && !relativeBone->isActive()) return;
+		BonePose *source, *origin;
+		if (slot != NULL) {
+			if (!slot->getBone().isActive()) return;
+			source = &_vertexPose;
+			if (!_data._vertexSource->worldTransform(skeleton, *slot, *source, _vertexWorld)) return;
+			origin = &slot->getBone().getAppliedPose();
+			if (_data._local && relativeBone == NULL) relativeBone = &slot->getBone();// Vertices have no local transform.
 		} else {
-			ConstraintTimeline *constraintTimeline = asConstraintTimeline(t);
-			if (!constraintTimeline) continue;
-			if (t->getRTTI().instanceOf(PhysicsConstraintTimeline::rtti) && constraintTimeline->getConstraintIndex() == -1) {
-				for (size_t ii = 0; ii < physicsCount; ii++) skeleton.constrained(*physics[ii]);
-			} else {
-				int index = constraintTimeline->getConstraintIndex();
-				if (index != -1) constrainConstraint(skeleton, constraints[index]);
-			}
+			if (!_bone->isActive()) return;
+			source = &_bone->getAppliedPose();
+			origin = _bone->getParent() != NULL ? &_bone->getParent()->getAppliedPose() : NULL;
+		}
+		if (relativeBone != NULL) {
+			if (slot == NULL) source->validateWorldTransform(skeleton);
+			BonePose &relative = relativeBone->getAppliedPose();
+			relative.validateWorldTransform(skeleton);
+			TransformConstraintData::relative(skeleton, *source, relative, _data._local, 0, 0, _relativePose);
+			source = &_relativePose;
+		} else if (slot == NULL) {
+			if (_data._local)
+				source->validateLocalTransform(skeleton);
+			else
+				source->validateWorldTransform(skeleton);
+		}
+		p = &constrain(skeleton);
+		FromProperty *property = _data._property;
+		bool local = _data._local && relativeBone == NULL;
+		float value = property->value(skeleton, *source, local, relativeBone != NULL, origin, _offsets) - property->_offset;
+		if (property->wrap(local) && _data._scale != 0)
+			value = TransformConstraintData::wrap(value, (_data._max - _data._offset) / _data._scale * 0.5f);
+		p->_time = _data._offset + value * _data._scale;
+		if (_data._loop && animation->getDuration() != 0)
+			p->_time = animation->getDuration() + MathUtil::fmod(p->_time, animation->getDuration());
+		else {
+			if (!_data._loop && _data._softness > 0)
+				p->_time = MathUtil::softClamp(p->_time, _data._offset, _data._max,
+											   MathUtil::abs(_data._max - _data._offset) * _data._softness * 0.5f);
+			p->_time = MathUtil::max(0.0f, p->_time);
 		}
 	}
+
+	animation->apply(skeleton, p->_time, p->_time, _data._loop, NULL, p->_mix, MixFrom_Current, _data._additive, false, true);
 }
 
 bool Slider::isSourceActive() {
-	return _bone == NULL || _bone->isActive();
+	return true;
 }
 
-Bone &Slider::getBone() {
-	return *_bone;
+Bone *Slider::getBone() {
+	return _bone;
 }
 
-void Slider::setBone(Bone &bone) {
-	_bone = &bone;
+void Slider::setBone(Bone *bone) {
+	_bone = bone;
+}
+
+Slot *Slider::getSlot() {
+	return _slot;
+}
+
+void Slider::setSlot(Slot *slot) {
+	_slot = slot;
+}
+
+Bone *Slider::getRelative() {
+	return _relative;
+}
+
+void Slider::setRelative(Bone *relative) {
+	_relative = relative;
 }

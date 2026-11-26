@@ -31,21 +31,18 @@
 
 #include <spine/InheritTimeline.h>
 
-#include <spine/Event.h>
-#include <spine/Skeleton.h>
-
 #include <spine/Bone.h>
 #include <spine/BoneData.h>
 #include <spine/BonePose.h>
-#include <spine/Slot.h>
-#include <spine/SlotData.h>
+#include <spine/Event.h>
+#include <spine/Skeleton.h>
 
 using namespace spine;
 
 RTTI_IMPL_MULTI(InheritTimeline, Timeline, BoneTimeline)
 
-InheritTimeline::InheritTimeline(size_t frameCount, int boneIndex) : Timeline(frameCount, ENTRIES), BoneTimeline(boneIndex), _boneIndex(boneIndex) {
-	PropertyId ids[] = {((PropertyId) Property_Inherit << 32) | boneIndex};
+InheritTimeline::InheritTimeline(size_t frameCount, int boneIndex) : Timeline(frameCount, ENTRIES), BoneTimeline(), _boneIndex(boneIndex) {
+	PropertyId ids[] = {propertyId(Property_Inherit, boneIndex)};
 	setPropertyIds(ids, 1);
 	_instant = true;
 }
@@ -59,25 +56,28 @@ void InheritTimeline::setFrame(int frame, float time, Inherit inherit) {
 	_frames[frame + INHERIT] = (float) inherit;
 }
 
-void InheritTimeline::apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-							bool appliedPose) {
+int InheritTimeline::apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+						   bool constrained, int lastFrame) {
 	SP_UNUSED(lastTime);
 	SP_UNUSED(events);
 	SP_UNUSED(alpha);
 	SP_UNUSED(add);
+	bool before = mixOut || time < _frames[0];
+	if (before && from == MixFrom_Current) return lastFrame;
+	Bone *bone = skeleton.getBones()[_boneIndex];
+	if (!bone->isActive()) return lastFrame;
 
-	Bone *bone = skeleton._bones[_boneIndex];
-	if (!bone->isActive()) return;
-	BonePose &pose = appliedPose ? *bone->_appliedPose : bone->_pose;
-
-	if (out) {
-		if (from != MixFrom_Current) pose._inherit = bone->_data._setupPose._inherit;
-	} else {
-		if (time < _frames[0]) {
-			if (from != MixFrom_Current) pose._inherit = bone->_data._setupPose._inherit;
-		} else {
-			int idx = Animation::search(_frames, time, ENTRIES) + INHERIT;
-			pose._inherit = static_cast<Inherit>((int) _frames[idx]);
-		}
+	Inherit inherit;
+	int frame = lastFrame;
+	if (before)
+		inherit = bone->getData().getSetupPose().getInherit();
+	else {
+		frame = search(_frames, time, ENTRIES, lastFrame);
+		inherit = (Inherit) (int) _frames[frame + INHERIT];
 	}
+	if (!constrained)
+		bone->getPose().setInherit(inherit);
+	else if (bone->getAppliedPose().getInherit() != inherit)
+		bone->modifyLocal(skeleton).setInherit(inherit);
+	return frame;
 }

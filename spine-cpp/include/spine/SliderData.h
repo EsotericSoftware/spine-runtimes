@@ -43,6 +43,7 @@ namespace spine {
 	class FromProperty;
 	class Slider;
 	class Skeleton;
+	class VertexSource;
 
 	/// Stores the setup pose for a Slider
 	class SP_API SliderData : public ConstraintDataGeneric<Slider, SliderPose> {
@@ -79,6 +80,14 @@ namespace spine {
 		void setBone(BoneData *bone);
 
 		/// When a bone is set, the specified transform property is used to set the slider's SliderPose::getTime().
+		/// When set, the world transform read from the vertices is used to set the slider's time. Owned by this data.
+		VertexSource *getVertexSource();
+		void setVertexSource(VertexSource *vertexSource);
+
+		/// When a bone is set, the bone is read relative to this bone.
+		BoneData *getRelative();
+		void setRelative(BoneData *relative);
+
 		FromProperty *getProperty();
 		void setProperty(FromProperty *property);
 
@@ -95,6 +104,11 @@ namespace spine {
 		void setMax(float max);
 
 		/// When true and a bone is set, the bone's local transform property is read instead of its world transform.
+		/// When a bone is set and not looping, a percentage (0-1) of half of the time range from the offset to the max where the
+		/// time slows.
+		float getSoftness();
+		void setSoftness(float softness);
+
 		bool getLocal();
 		void setLocal(bool local);
 
@@ -103,10 +117,13 @@ namespace spine {
 		bool _additive;
 		bool _loop;
 		BoneData *_bone;
+		BoneData *_relative;
+		VertexSource *_vertexSource;
 		FromProperty *_property;
 		float _offset;
 		float _scale;
 		float _max;
+		float _softness;
 		bool _local;
 	};
 }

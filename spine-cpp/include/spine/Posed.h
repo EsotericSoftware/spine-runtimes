@@ -42,22 +42,22 @@ namespace spine {
 	public:
 		Posed() {
 		}
+
 		virtual ~Posed() {
 		}
 
-		virtual void constrained() = 0;
+		/// Sets the applied pose to the unconstrained pose.
+		virtual void unconstrained() = 0;
 
+		/// Copies the unconstrained pose to the constrained pose.
 		virtual void resetConstrained(Skeleton &skeleton) = 0;
 
-		virtual bool isPoseEqualToApplied() = 0;
-
-	protected:
+		/// Sets the unconstrained pose to the setup pose.
 		virtual void setupPose() = 0;
-
-		virtual void unconstrained() = 0;
 	};
 
-	void constrainPosed(Skeleton &skeleton, Posed &object);
+	/// Adds the object to the skeleton's list of constrained objects, which are reset to unconstrained each update.
+	void addConstrainedPosed(Skeleton &skeleton, Posed &object);
 
 	/// The base class for an object with a number of poses:
 	/// - getData(): The setup pose data.
@@ -65,34 +65,6 @@ namespace spine {
 	/// - getAppliedPose(): The pose to use for rendering. Possibly modified by constraints.
 	template<class D, class P, class A>
 	class PosedGeneric : public Posed, public SpineObject {
-		friend class AnimationState;
-		friend class BoneTimeline1;
-		friend class BoneTimeline2;
-		friend class RotateTimeline;
-		friend class IkConstraint;
-		friend class TransformConstraint;
-		friend class VertexAttachment;
-		friend class PathConstraint;
-		friend class PhysicsConstraint;
-		friend class Skeleton;
-		friend class RegionAttachment;
-		friend class PointAttachment;
-		friend class AttachmentTimeline;
-		friend class RGBATimeline;
-		friend class RGBTimeline;
-		friend class AlphaTimeline;
-		friend class RGBA2Timeline;
-		friend class RGB2Timeline;
-		friend class ScaleTimeline;
-		friend class ScaleXTimeline;
-		friend class ScaleYTimeline;
-		friend class ShearTimeline;
-		friend class ShearXTimeline;
-		friend class ShearYTimeline;
-		friend class TranslateTimeline;
-		friend class TranslateXTimeline;
-		friend class TranslateYTimeline;
-		friend class InheritTimeline;
 		friend class Skeleton;
 
 	public:
@@ -113,38 +85,37 @@ namespace spine {
 			return _pose;
 		}
 
-		/// The pose to use for rendering. If no constraints modify this pose, this is the same as getPose(). Otherwise it is a
-		/// copy of getPose() modified by constraints.
+		/// The pose to use for rendering. If no constraints modified this pose during the last
+		/// Skeleton::updateWorldTransform(Physics), this is the same as getPose(). Otherwise it is a copy of getPose() modified by
+		/// constraints. Which pose is applied can change each time the world transform is updated, so the applied pose should not
+		/// be kept across updates.
 		A &getAppliedPose() {
 			return *_appliedPose;
 		}
 
-		/// Returns the constrained pose for a constraint to modify.
+		/// Returns the constrained pose for a constraint to modify. The first time this is called after
+		/// Skeleton::updateWorldTransform(Physics), the unconstrained pose is copied to the constrained pose, which becomes the
+		/// applied pose.
 		P &constrain(Skeleton &skeleton) {
-			constrainPosed(skeleton, *this);
+			if (_appliedPose == &_pose) {
+				resetConstrained(skeleton);
+				_appliedPose = &_constrainedPose;
+				addConstrainedPosed(skeleton, *this);
+			}
 			return _constrainedPose;
 		}
 
-		/// Sets the constrained pose to the unconstrained pose, as a starting point for constraints to be applied.
+		/// Copies the unconstrained pose to the constrained pose.
 		virtual void resetConstrained(Skeleton &skeleton) override {
 			(void) skeleton;
 			_constrainedPose.set(_pose);
 		}
 
-		/// Sets the applied pose to the constrained pose, in anticipation of the applied pose being modified by constraints.
-		virtual void constrained() override {
-			_appliedPose = &_constrainedPose;
-		}
-
-		virtual bool isPoseEqualToApplied() override {
-			return _appliedPose == &_pose;
-		}
-
-	protected:
-		/// Sets the applied pose to the unconstrained pose, for when no constraints will modify the pose.
+		/// Sets the applied pose to the unconstrained pose.
 		virtual void unconstrained() override {
 			_appliedPose = &_pose;
 		}
+
 		/// Sets the unconstrained pose to the setup pose.
 		virtual void setupPose() override {
 			_pose.set(_data.getSetupPose());
@@ -152,9 +123,9 @@ namespace spine {
 
 	protected:
 		D &_data;
-		A _pose;           ///< Stored as A type (concrete pose type) to match Java behavior
-		A _constrainedPose;///< Stored as A type (concrete pose type) to match Java behavior
-		A *_appliedPose;   ///< Points to either _pose or _constrainedPose, reassignable like Java
+		A _pose;
+		A _constrainedPose;
+		A *_appliedPose;///< Points to either _pose or _constrainedPose.
 	};
 }// namespace spine
 

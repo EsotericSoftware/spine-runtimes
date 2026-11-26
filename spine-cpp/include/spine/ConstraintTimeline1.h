@@ -25,8 +25,8 @@
  * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
  * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
  * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
- * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+ * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
 #ifndef Spine_ConstraintTimeline1_h
@@ -42,20 +42,17 @@ namespace spine {
 		RTTI_DECL
 
 	public:
+		/// @param constraintIndex -1 for all constraints of the timeline's type, if supported.
 		ConstraintTimeline1(size_t frameCount, size_t bezierCount, int constraintIndex, Property property);
 		virtual ~ConstraintTimeline1();
 
-		virtual int getConstraintIndex() const override {
+		virtual int getConstraintIndex() override {
 			return _constraintIndex;
-		}
-
-		virtual void setConstraintIndex(int inValue) override {
-			_constraintIndex = inValue;
 		}
 
 	protected:
 		int _constraintIndex;
 	};
-}// namespace spine
+}
 
 #endif /* Spine_ConstraintTimeline1_h */

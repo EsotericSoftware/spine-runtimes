@@ -55,11 +55,11 @@ const int PathConstraint::AFTER = -3;
 
 PathConstraint::PathConstraint(PathConstraintData &data, Skeleton &skeleton) : PathConstraintBase(data) {
 
-	_bones.ensureCapacity(data.getBones().size());
-	for (size_t i = 0; i < data.getBones().size(); i++) {
-		BoneData *boneData = data.getBones()[i];
-		_bones.add(&skeleton._bones[boneData->getIndex()]->_constrainedPose);
-	}
+	size_t boneCount = data.getBones().size();
+	_spaces.ensureCapacity(boneCount + 1);
+	_positions.ensureCapacity((boneCount + 1) * 3 + 2);
+	_bones.ensureCapacity(boneCount);
+	for (size_t i = 0; i < boneCount; i++) _bones.add(skeleton._bones[data.getBones()[i]->getIndex()]);
 
 	_slot = skeleton._slots[data._slot->_index];
 	_segments.setSize(10, 0);
@@ -71,8 +71,9 @@ PathConstraint &PathConstraint::copy(Skeleton &skeleton) {
 	return *copy;
 }
 
-void PathConstraint::update(Skeleton &skeleton, Physics physics) {
-	Attachment *baseAttachment = _slot->_appliedPose->_attachment;
+void PathConstraint::apply(Skeleton &skeleton, Physics physics) {
+	SP_UNUSED(physics);
+	Attachment *baseAttachment = _slot->getAppliedPose().getAttachment();
 	if (baseAttachment == NULL || !baseAttachment->getRTTI().instanceOf(PathAttachment::rtti)) {
 		return;
 	}
@@ -82,11 +83,20 @@ void PathConstraint::update(Skeleton &skeleton, Physics physics) {
 	float mixRotate = p._mixRotate, mixX = p._mixX, mixY = p._mixY;
 	if (mixRotate == 0 && mixX == 0 && mixY == 0) return;
 
+	if (pathAttachment->getUnweightedVertexCount() > 0) _slot->getBone().getAppliedPose().validateWorldTransform(skeleton);
+	Array<int> &pathBones = pathAttachment->getInfluenceBones();
+	if (pathBones.size() > 0) {
+		Array<Bone *> &skeletonBones = skeleton.getBones();
+		for (size_t i = 0, n = pathBones.size(); i < n; i++) skeletonBones[pathBones[i]]->getAppliedPose().validateWorldTransform(skeleton);
+	}
+
+	size_t boneCount = _bones.size();
+	Bone **bones = _bones.buffer();
+	for (size_t i = 0; i < boneCount; i++) bones[i]->constrain(skeleton).validateWorldTransform(skeleton);
+
 	PathConstraintData &data = _data;
 	bool tangents = data._rotateMode == RotateMode_Tangent, scale = data._rotateMode == RotateMode_ChainScale;
-	size_t boneCount = _bones.size();
 	size_t spacesCount = tangents ? boneCount : boneCount + 1;
-	BonePose **bones = _bones.buffer();
 	_spaces.setSize(spacesCount, 0);
 	float *spaces = _spaces.buffer();
 	float *lengths = NULL;
@@ -100,7 +110,7 @@ void PathConstraint::update(Skeleton &skeleton, Physics physics) {
 		case SpacingMode_Percent: {
 			if (scale) {
 				for (size_t i = 0, n = spacesCount - 1; i < n; i++) {
-					BonePose *bone = bones[i];
+					BonePose *bone = &bones[i]->getAppliedPose();
 					float setupLength = bone->_bone->getData().getLength();
 					float x = setupLength * bone->_a;
 					float y = setupLength * bone->_c;
@@ -115,7 +125,7 @@ void PathConstraint::update(Skeleton &skeleton, Physics physics) {
 		case SpacingMode_Proportional: {
 			float sum = 0;
 			for (size_t i = 0, n = spacesCount - 1; i < n;) {
-				BonePose *bone = bones[i];
+				BonePose *bone = &bones[i]->getAppliedPose();
 				float setupLength = bone->_bone->getData().getLength();
 				if (setupLength < epsilon) {
 					if (scale) lengths[i] = 0;
@@ -139,7 +149,7 @@ void PathConstraint::update(Skeleton &skeleton, Physics physics) {
 		default: {
 			bool lengthSpacing = data._spacingMode == SpacingMode_Length;
 			for (size_t i = 0, n = spacesCount - 1; i < n;) {
-				BonePose *bone = bones[i];
+				BonePose *bone = &bones[i]->getAppliedPose();
 				float setupLength = bone->_bone->getData().getLength();
 				if (setupLength < epsilon) {
 					if (scale) lengths[i] = 0;
@@ -163,11 +173,12 @@ void PathConstraint::update(Skeleton &skeleton, Physics physics) {
 	else {
 		tip = false;
 		BonePose &bone = _slot->getBone().getAppliedPose();
+		bone.validateWorldTransform(skeleton);
 		offsetRotation *= bone._a * bone._d - bone._b * bone._c > 0 ? MathUtil::Deg_Rad : -MathUtil::Deg_Rad;
 	}
+	BonePose::modifyWorld(skeleton, _bones, boneCount);
 	for (size_t i = 0, ip = 3; i < boneCount; i++, ip += 3) {
-		BonePose *bone = bones[i];
-		bone->modifyWorld(skeleton);
+		BonePose *bone = &bones[i]->getAppliedPose();
 		bone->_worldX += (boneX - bone->_worldX) * mixX;
 		bone->_worldY += (boneY - bone->_worldY) * mixY;
 		float x = positionsBuffer[ip], y = positionsBuffer[ip + 1], dx = x - boneX, dy = y - boneY;
@@ -211,33 +222,14 @@ void PathConstraint::update(Skeleton &skeleton, Physics physics) {
 			bone->_d = sin * b + cos * d;
 		}
 	}
-}
-
-
-void PathConstraint::sort(Skeleton &skeleton) {
-	int slotIndex = _slot->getData().getIndex();
-	Bone &slotBone = _slot->getBone();
-	if (skeleton.getSkin() != NULL) sortPathSlot(skeleton, *skeleton.getSkin(), slotIndex, slotBone);
-	if (skeleton.getData().getDefaultSkin() != NULL && skeleton.getData().getDefaultSkin() != skeleton.getSkin())
-		sortPathSlot(skeleton, *skeleton.getData().getDefaultSkin(), slotIndex, slotBone);
-	sortPath(skeleton, _slot->_pose._attachment, slotBone);
-	BonePose **bones = _bones.buffer();
-	size_t boneCount = _bones.size();
-	for (size_t i = 0; i < boneCount; i++) {
-		Bone *bone = bones[i]->_bone;
-		skeleton.sortBone(bone);
-		skeleton.constrained(*bone);
-	}
-	skeleton._updateCache.add(this);
-	for (size_t i = 0; i < boneCount; i++) skeleton.sortReset(bones[i]->_bone->getChildren());
-	for (size_t i = 0; i < boneCount; i++) bones[i]->_bone->_sorted = true;
+	BonePose::validateParents(skeleton, _bones, boneCount);
 }
 
 bool PathConstraint::isSourceActive() {
 	return _slot->getBone().isActive();
 }
 
-Array<BonePose *> &PathConstraint::getBones() {
+Array<Bone *> &PathConstraint::getBones() {
 	return _bones;
 }
 
@@ -294,14 +286,14 @@ Array<float> &PathConstraint::computeWorldPositions(Skeleton &skeleton, PathAtta
 			} else if (p < 0) {
 				if (prevCurve != BEFORE) {
 					prevCurve = BEFORE;
-					path.computeWorldVertices(skeleton, *_slot, 2, 4, world, 0, 2);
+					path.computeWorldVertices(skeleton, *_slot, 2, 4, world, 0);
 				}
 				addBeforePosition(p, world, 0, out, o);
 				continue;
 			} else if (p > pathLength) {
 				if (prevCurve != AFTER) {
 					prevCurve = AFTER;
-					path.computeWorldVertices(skeleton, *_slot, verticesLength - 6, 4, world, 0, 2);
+					path.computeWorldVertices(skeleton, *_slot, verticesLength - 6, 4, world, 0);
 				}
 				addAfterPosition(p - pathLength, world, 0, out, o);
 				continue;
@@ -322,10 +314,10 @@ Array<float> &PathConstraint::computeWorldPositions(Skeleton &skeleton, PathAtta
 			if (curve != prevCurve) {
 				prevCurve = curve;
 				if (closed && curve == curveCount) {
-					path.computeWorldVertices(skeleton, *_slot, verticesLength - 4, 4, world, 0, 2);
-					path.computeWorldVertices(skeleton, *_slot, 0, 4, world, 4, 2);
+					path.computeWorldVertices(skeleton, *_slot, verticesLength - 4, 4, world, 0);
+					path.computeWorldVertices(skeleton, *_slot, 0, 4, world, 4);
 				} else
-					path.computeWorldVertices(skeleton, *_slot, curve * 6 + 2, 8, world, 0, 2);
+					path.computeWorldVertices(skeleton, *_slot, curve * 6 + 2, 8, world, 0);
 			}
 			addCurvePosition(p, worldBuffer[0], worldBuffer[1], worldBuffer[2], worldBuffer[3], worldBuffer[4], worldBuffer[5], worldBuffer[6],
 							 worldBuffer[7], out, o, tangents || (i > 0 && space < epsilon));
@@ -338,15 +330,15 @@ Array<float> &PathConstraint::computeWorldPositions(Skeleton &skeleton, PathAtta
 		verticesLength += 2;
 		world.setSize(verticesLength, 0);
 		float *worldBuffer = world.buffer();
-		path.computeWorldVertices(skeleton, *_slot, 2, verticesLength - 4, world, 0, 2);
-		path.computeWorldVertices(skeleton, *_slot, 0, 2, world, verticesLength - 4, 2);
+		path.computeWorldVertices(skeleton, *_slot, 2, verticesLength - 4, world, 0);
+		path.computeWorldVertices(skeleton, *_slot, 0, 2, world, verticesLength - 4);
 		worldBuffer[verticesLength - 2] = worldBuffer[0];
 		worldBuffer[verticesLength - 1] = worldBuffer[1];
 	} else {
 		curveCount--;
 		verticesLength -= 4;
 		world.setSize(verticesLength, 0);
-		path.computeWorldVertices(skeleton, *_slot, 2, verticesLength, world, 0, 2);
+		path.computeWorldVertices(skeleton, *_slot, 2, verticesLength, world, 0);
 	}
 	float *worldBuffer = world.buffer();
 
@@ -526,29 +518,5 @@ void PathConstraint::addCurvePosition(float p, float x1, float y1, float cx1, fl
 			output[o + 2] = MathUtil::atan2(cy1 - y1, cx1 - x1);
 		else
 			output[o + 2] = MathUtil::atan2(y - (y1 * uu + cy1 * ut * 2 + cy2 * tt), x - (x1 * uu + cx1 * ut * 2 + cx2 * tt));
-	}
-}
-
-void PathConstraint::sortPathSlot(Skeleton &skeleton, Skin &skin, int slotIndex, Bone &slotBone) {
-	Array<SkinEntry *> &entries = skin.getAttachments();
-	for (size_t i = 0, n = entries.size(); i < n; i++) {
-		SkinEntry *entry = entries[i];
-		if (entry->getSlotIndex() == (size_t) slotIndex) sortPath(skeleton, entry->getAttachment(), slotBone);
-	}
-}
-
-void PathConstraint::sortPath(Skeleton &skeleton, Attachment *attachment, Bone &slotBone) {
-	if (attachment == NULL || !attachment->getRTTI().instanceOf(PathAttachment::rtti)) return;
-	PathAttachment *pathAttachment = static_cast<PathAttachment *>(attachment);
-	Array<int> &pathBones = pathAttachment->getBones();
-	if (pathBones.size() == 0)
-		skeleton.sortBone(&slotBone);
-	else {
-		Array<Bone *> &bones = skeleton._bones;
-		for (size_t i = 0, n = pathBones.size(); i < n;) {
-			int nn = pathBones[i++];
-			nn += i;
-			while (i < (size_t) nn) skeleton.sortBone(bones[pathBones[i++]]);
-		}
 	}
 }

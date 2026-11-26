@@ -77,14 +77,13 @@ namespace spine {
 		PathConstraint &copy(Skeleton &skeleton);
 
 		/// Applies the constraint to the constrained bones.
-		virtual void update(Skeleton &skeleton, Physics physics) override;
+		virtual void apply(Skeleton &skeleton, Physics physics) override;
 
-		virtual void sort(Skeleton &skeleton) override;
 
 		virtual bool isSourceActive() override;
 
 		/// The bones that will be modified by this path constraint.
-		Array<BonePose *> &getBones();
+		Array<Bone *> &getBones();
 
 		/// The slot whose path attachment will be used to constrained the bones.
 		Slot &getSlot();
@@ -92,7 +91,7 @@ namespace spine {
 		void setSlot(Slot &slot);
 
 	private:
-		Array<BonePose *> _bones;
+		Array<Bone *> _bones;
 		Slot *_slot;
 
 		Array<float> _spaces;
@@ -110,10 +109,6 @@ namespace spine {
 
 		void addCurvePosition(float p, float x1, float y1, float cx1, float cy1, float cx2, float cy2, float x2, float y2, Array<float> &output,
 							  int o, bool tangents);
-
-		void sortPathSlot(Skeleton &skeleton, Skin &skin, int slotIndex, Bone &slotBone);
-
-		void sortPath(Skeleton &skeleton, Attachment *attachment, Bone &slotBone);
 	};
 }
 

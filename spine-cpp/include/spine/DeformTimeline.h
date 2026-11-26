@@ -32,57 +32,51 @@
 #ifndef Spine_DeformTimeline_h
 #define Spine_DeformTimeline_h
 
-#include <spine/SlotCurveTimeline.h>
+#include <spine/CurveTimeline.h>
+#include <spine/SlotTimeline.h>
 
 namespace spine {
 	class VertexAttachment;
+	class Slot;
 
-	/// Changes a slot's deform to deform a VertexAttachment.
-	class SP_API DeformTimeline : public SlotCurveTimeline {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
+	/// Changes SlotPose::getDeform() to deform a VertexAttachment.
+	class SP_API DeformTimeline : public PercentTimeline, public SlotTimeline {
 		RTTI_DECL
 
 	public:
 		explicit DeformTimeline(size_t frameCount, size_t bezierCount, int slotIndex, VertexAttachment &attachment);
 
-		virtual void apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-						   bool appliedPose) override;
+		virtual ~DeformTimeline();
+
+		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+						  bool constrained, int lastFrame) override;
 
 		/// Sets the time and vertices for the specified frame.
-		void setFrame(int frameIndex, float time, Array<float> &vertices);
+		/// @param frame Between 0 and frameCount, inclusive.
+		/// @param time The frame time in seconds.
+		/// @param vertices Absolute vertex positions and deform offsets, VertexAttachment::getDeformLength() values.
+		void setFrame(int frame, float time, Array<float> &vertices);
 
 		/// The vertices for each frame.
 		Array<Array<float>> &getVertices();
 
-		/// The attachment whose vertices will be deformed.
+		/// The attachment that will be deformed.
+		///
+		/// See VertexAttachment::getTimelineAttachment().
 		VertexAttachment &getAttachment();
 
-		void setAttachment(VertexAttachment &inValue);
-
-		virtual void setBezier(size_t bezier, size_t frame, float value, float time1, float value1, float cx1, float cy1, float cx2, float cy2,
-							   float time2, float value2) override;
-
-		float getCurvePercent(float time, int frame);
-
-		size_t getFrameCount() {
-			return _frames.size();
+		virtual int getSlotIndex() override {
+			return _slotIndex;
 		}
 
-	protected:
-		void _apply(Slot &slot, SlotPose &pose, float time, float alpha, MixFrom from, bool add) override;
-
 	private:
-		void applyBeforeFirst(Slot &slot, bool appliedPose, float alpha, MixFrom from);
-		void applyToPose(SlotPose &pose, Array<float> &v1, Array<float> *v2, float percent, size_t vertexCount, float alpha, MixFrom from, bool add);
-		void applyToSlot(Slot &slot, bool appliedPose, Array<float> &v1, Array<float> *v2, float percent, size_t vertexCount, float alpha,
-						 MixFrom from, bool add);
+		void applyBeforeFirst(Skeleton &skeleton, Slot &slot, bool constrained, float alpha, MixFrom from);
+		void applyToSlot(Skeleton &skeleton, Slot &slot, bool constrained, Array<float> &v1, Array<float> *v2, float percent, size_t vertexCount,
+						 float alpha, MixFrom from, bool add);
 
-		Array<Array<float>> _vertices;
-
+		int _slotIndex;
 		VertexAttachment *_attachment;
+		Array<Array<float>> _vertices;
 	};
 }
 

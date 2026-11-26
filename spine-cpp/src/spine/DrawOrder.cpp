@@ -58,14 +58,13 @@ void DrawOrder::unconstrained() {
 	_appliedPose = &_pose;
 }
 
-void DrawOrder::constrained() {
-	_appliedPose = &_constrainedPose;
-}
-
-void DrawOrder::reset() {
-	_constrainedPose.clear();
-	_constrainedPose.setSize(_pose.size(), NULL);
-	for (size_t i = 0, n = _pose.size(); i < n; ++i) {
-		_constrainedPose[i] = _pose[i];
+Array<Slot *> &DrawOrder::constrain(bool copy) {
+	if (_appliedPose == &_pose) {
+		if (copy)
+			_constrainedPose.clearAndAddAll(_pose);
+		else
+			_constrainedPose.setSize(_pose.size(), NULL);
+		_appliedPose = &_constrainedPose;
 	}
+	return _constrainedPose;
 }

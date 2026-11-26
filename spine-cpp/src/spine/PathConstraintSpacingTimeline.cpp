@@ -31,15 +31,11 @@
 
 #include <spine/PathConstraintSpacingTimeline.h>
 
-#include <spine/Event.h>
-#include <spine/Skeleton.h>
-
-#include <spine/Animation.h>
 #include <spine/PathConstraint.h>
 #include <spine/PathConstraintData.h>
-#include <spine/Property.h>
-#include <spine/Slot.h>
-#include <spine/SlotData.h>
+#include <spine/PathConstraintPose.h>
+#include <spine/Event.h>
+#include <spine/Skeleton.h>
 
 using namespace spine;
 
@@ -52,16 +48,17 @@ PathConstraintSpacingTimeline::PathConstraintSpacingTimeline(size_t frameCount, 
 PathConstraintSpacingTimeline::~PathConstraintSpacingTimeline() {
 }
 
-void PathConstraintSpacingTimeline::apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add,
-										  bool out, bool appliedPose) {
+int PathConstraintSpacingTimeline::apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add,
+										 bool mixOut, bool constrained, int lastFrame) {
 	SP_UNUSED(lastTime);
 	SP_UNUSED(events);
-	SP_UNUSED(out);
-
-	PathConstraint *constraint = (PathConstraint *) skeleton._constraints[_constraintIndex];
-	if (constraint->isActive()) {
-		PathConstraintPose &pose = appliedPose ? *constraint->_appliedPose : constraint->_pose;
-		PathConstraintData &data = constraint->_data;
-		pose._spacing = getAbsoluteValue(time, alpha, from, false, pose._spacing, data._setupPose._spacing);
-	}
+	SP_UNUSED(mixOut);
+	SP_UNUSED(add);
+	if (constrained && from == MixFrom_Current && time < _frames[0]) return lastFrame;
+	PathConstraint *constraint = (PathConstraint *) skeleton.getConstraints()[_constraintIndex];
+	if (!constraint->isActive()) return lastFrame;
+	PathConstraintPose &pose = constrained ? constraint->constrain(skeleton) : constraint->getPose();
+	int frame = this->frame(time, lastFrame);
+	pose.setSpacing(getAbsoluteValue(time, frame, alpha, from, false, pose.getSpacing(), constraint->getData().getSetupPose().getSpacing()));
+	return frame < 0 ? lastFrame : frame;
 }

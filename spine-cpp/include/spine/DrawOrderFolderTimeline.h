@@ -39,39 +39,36 @@ namespace spine {
 
 	/// Changes a subset of the Skeleton::getDrawOrder() draw order.
 	class SP_API DrawOrderFolderTimeline : public Timeline {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
+		/// @param slots Skeleton::getSlots() indices controlled by this timeline, in setup order.
+		/// @param slotCount The maximum number of slots in the skeleton.
 		DrawOrderFolderTimeline(size_t frameCount, Array<int> &slots, size_t slotCount);
 
-		virtual void apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-						   bool appliedPose) override;
+		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+						  bool constrained, int lastFrame) override;
 
 		size_t getFrameCount();
 
 		/// The Skeleton::getSlots() indices that this timeline affects, in setup order.
 		Array<int> &getSlots();
 
-		/// The draw order for each frame. See setFrame().
+		/// The draw order for each frame. An empty array uses the setup pose order. See setFrame().
 		Array<Array<int>> &getDrawOrders();
 
 		/// Sets the time and draw order for the specified frame.
 		/// @param frame Between 0 and frameCount, inclusive.
 		/// @param time The frame time in seconds.
-		/// @param drawOrder Ordered getSlots() indices, or null to use setup pose order.
+		/// @param drawOrder Ordered getSlots() indices, or NULL to use setup pose order.
 		void setFrame(size_t frame, float time, Array<int> *drawOrder);
 
 	private:
+		void setup(Slot **pose, Slot **setup);
+
 		Array<int> _slots;
 		Array<bool> _inFolder;
 		Array<Array<int>> _drawOrders;
-
-		void setup(Array<Slot *> &pose, Array<Slot *> &setupPose);
-		void apply(Array<Slot *> &pose, Array<Slot *> &setupPose, Array<int> &drawOrder);
 	};
 }
 

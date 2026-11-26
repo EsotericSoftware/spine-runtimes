@@ -35,50 +35,37 @@
 #include <spine/BoneTimeline.h>
 
 namespace spine {
-
-	/// Changes a bone's local X and Y translation.
+	/// Changes BonePose::getX() and BonePose::getY().
 	class SP_API TranslateTimeline : public BoneTimeline2 {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
 		explicit TranslateTimeline(size_t frameCount, size_t bezierCount, int boneIndex);
 
 	protected:
-		virtual void _apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool out) override;
+		virtual int _apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool mixOut, int lastFrame) override;
 	};
 
-	/// Changes a bone's local X translation.
+	/// Changes BonePose::getX().
 	class SP_API TranslateXTimeline : public BoneTimeline1 {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
 		explicit TranslateXTimeline(size_t frameCount, size_t bezierCount, int boneIndex);
 
 	protected:
-		virtual void _apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool out) override;
+		virtual void _apply(BonePose &pose, BonePose &setup, float time, int frame, float alpha, MixFrom from, bool add, bool mixOut) override;
 	};
 
-	/// Changes a bone's local Y translation.
+	/// Changes BonePose::getY().
 	class SP_API TranslateYTimeline : public BoneTimeline1 {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
 		explicit TranslateYTimeline(size_t frameCount, size_t bezierCount, int boneIndex);
 
 	protected:
-		virtual void _apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool out) override;
+		virtual void _apply(BonePose &pose, BonePose &setup, float time, int frame, float alpha, MixFrom from, bool add, bool mixOut) override;
 	};
 }
 

@@ -38,7 +38,6 @@
 #include <spine/SpineString.h>
 #include <spine/Color.h>
 #include <spine/Physics.h>
-#include <spine/Update.h>
 #include <spine/Posed.h>
 #include <spine/Constraint.h>
 #include <spine/DrawOrder.h>
@@ -172,15 +171,9 @@ namespace spine {
 
 		/// Caches information about bones and constraints. Must be called if the active skin is modified or if bones, constraints, or
 		/// weighted path attachments are added or removed.
-		void updateCache();
-
-		void printUpdateCache();
-
-		void constrained(Posed &object);
-
-		void sortBone(Bone *bone);
-
-		static void sortReset(Array<Bone *> &bones);
+		/// Determines which bones and constraints are active. Must be called if the skin is modified or if bones or constraints
+		/// are added or removed. Deferred until the next updateWorldTransform() when called while constraints are applied.
+		void updateActive();
 
 		/// Updates the world transform for each bone and applies all constraints.
 		///
@@ -211,8 +204,6 @@ namespace spine {
 		SkeletonData &getData();
 
 		Array<Bone *> &getBones();
-
-		Array<Update *> &getUpdateCache();
 
 		Bone *getRootBone();
 
@@ -274,7 +265,7 @@ namespace spine {
 			if (constraintName.isEmpty()) return NULL;
 			for (size_t i = 0; i < _constraints.size(); i++) {
 				Constraint *constraint = _constraints[i];
-				if (constraint->getRTTI().isExactly(T::rtti)) {
+				if (constraint->getRTTI().instanceOf(T::rtti)) {
 					if (constraint->getData().getName() == constraintName) {
 						return (T *) constraint;
 					}
@@ -371,8 +362,9 @@ namespace spine {
 		DrawOrder _drawOrder;
 		Array<Constraint *> _constraints;
 		Array<PhysicsConstraint *> _physics;
-		Array<Update *> _updateCache;
-		Array<Posed *> _resetCache;
+		Array<Bone *> _activeBones;
+		Array<Constraint *> _activeConstraints;
+		Array<Posed *> _constrained;
 		Skin *_skin;
 		Color _color;
 		float _x, _y;
@@ -380,6 +372,10 @@ namespace spine {
 		float _windX, _windY, _gravityX, _gravityY;
 		float _time;
 		int _update;
+		bool _applying, _activeChanged, _skinChanged;
+		Skin *_newSkin;
+
+		friend void addConstrainedPosed(Skeleton &skeleton, Posed &object);
 	};
 }// namespace spine
 

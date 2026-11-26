@@ -37,7 +37,6 @@
 #include <spine/SlotPose.h>
 #include <spine/Array.h>
 #include <spine/Color.h>
-#include <spine/Update.h>
 
 namespace spine {
 	class Bone;
@@ -100,15 +99,20 @@ namespace spine {
 	public:
 		Slot(SlotData &data, Skeleton &skeleton);
 
+		/// Copy constructor.
+		Slot(Slot &slot, Bone &bone, Skeleton &skeleton);
+
 		/// The bone this slot belongs to.
 		Bone &getBone();
 
 		void setupPose() override;
 
+		virtual void resetConstrained(Skeleton &skeleton) override;
+
 	private:
 		Skeleton &_skeleton;
 		Bone &_bone;
-		int _attachmentState;
+		int _attachmentVersion;
 	};
 }
 

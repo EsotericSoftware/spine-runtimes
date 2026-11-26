@@ -347,6 +347,7 @@ namespace spine {
 		Array<int> _timelineMode;
 		Array<TrackEntry *> _timelineHoldMix;
 		Array<float> _timelinesRotation;
+		Array<int> _lastFrames;
 		AnimationStateListener _listener;
 #ifndef SPINE_USE_STD_FUNCTION
 		void *_listenerUserData;
@@ -572,7 +573,7 @@ namespace spine {
 #endif
 		AnimationStateListenerObject *_listenerObject;
 
-		int _unkeyedState;
+		int _unkeyedVersion;
 
 		float _timeScale;
 
@@ -582,12 +583,13 @@ namespace spine {
 
 		/// Applies the rotate timeline, mixing with the current pose while keeping the same rotation direction chosen as the shortest
 		/// the first time the mixing was applied.
-		static void applyRotateTimeline(RotateTimeline *rotateTimeline, Skeleton &skeleton, float time, float alpha, MixFrom from,
-										Array<float> &timelinesRotation, size_t i, bool firstFrame);
+		static int applyRotateTimeline(RotateTimeline *rotateTimeline, Skeleton &skeleton, float time, float alpha, MixFrom from,
+									   Array<float> &timelinesRotation, size_t i, bool firstFrame, int lastFrame);
 
-		/// Applies the attachment timeline and sets Slot::attachmentState.
+		/// Applies the attachment timeline and sets the slot's attachment version.
 		/// @param retain True if the attachment remains after apply, false if temporary for deform timelines.
-		void applyAttachmentTimeline(AttachmentTimeline *attachmentTimeline, Skeleton &skeleton, float animationTime, MixFrom from, bool retain);
+		int applyAttachmentTimeline(AttachmentTimeline *attachmentTimeline, Skeleton &skeleton, float animationTime, MixFrom from, bool retain,
+									int lastFrame);
 
 		/// Returns true when all mixing from entries are complete.
 		bool updateMixingFrom(TrackEntry *to, float delta);

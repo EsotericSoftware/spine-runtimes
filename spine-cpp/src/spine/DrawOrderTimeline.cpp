@@ -31,20 +31,17 @@
 
 #include <spine/DrawOrderTimeline.h>
 
+#include <spine/DrawOrder.h>
 #include <spine/Event.h>
 #include <spine/Skeleton.h>
-
-#include <spine/Animation.h>
-#include <spine/Property.h>
 #include <spine/Slot.h>
-#include <spine/SlotData.h>
 
 using namespace spine;
 
 RTTI_IMPL(DrawOrderTimeline, Timeline)
 
 PropertyId DrawOrderTimeline::getPropertyId() {
-	return ((PropertyId) Property_DrawOrder << 32);
+	return propertyId(Property_DrawOrder, 0);
 }
 
 DrawOrderTimeline::DrawOrderTimeline(size_t frameCount) : Timeline(frameCount, 1) {
@@ -59,40 +56,38 @@ DrawOrderTimeline::DrawOrderTimeline(size_t frameCount) : Timeline(frameCount, 1
 	}
 }
 
-void DrawOrderTimeline::apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-							  bool appliedPose) {
-	SP_UNUSED(appliedPose);
+int DrawOrderTimeline::apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+							 bool constrained, int lastFrame) {
 	SP_UNUSED(lastTime);
 	SP_UNUSED(events);
 	SP_UNUSED(alpha);
 	SP_UNUSED(add);
-
-	Array<Slot *> &pose = appliedPose ? skeleton._drawOrder.getAppliedPose() : skeleton._drawOrder.getPose();
-	Array<Slot *> &setup = skeleton._slots;
-	if (out || time < _frames[0]) {
-		if (from != MixFrom_Current) {
-			pose.setSize(setup.size(), NULL);
-			for (size_t i = 0, n = setup.size(); i < n; ++i) pose[i] = setup[i];
-		}
-		return;
+	bool before = mixOut || time < _frames[0];
+	if (before && from == MixFrom_Current) return lastFrame;
+	DrawOrder &drawOrder = skeleton.getDrawOrder();
+	Slot **pose = (constrained ? drawOrder.constrain(false) : drawOrder.getPose()).buffer();
+	Array<Slot *> &setupArray = skeleton.getSlots();
+	Slot **setup = setupArray.buffer();
+	size_t slotCount = setupArray.size();
+	if (before) {
+		for (size_t i = 0; i < slotCount; i++) pose[i] = setup[i];
+		return lastFrame;
 	}
 
-	Array<int> &drawOrderToSetupIndex = _drawOrders[Animation::search(_frames, time)];
-	if (drawOrderToSetupIndex.size() == 0) {
-		pose.setSize(setup.size(), NULL);
-		for (size_t i = 0, n = setup.size(); i < n; ++i) pose[i] = setup[i];
+	int frame = search(_frames, time, lastFrame);
+	Array<int> &order = _drawOrders[frame];
+	if (order.size() == 0) {
+		for (size_t i = 0; i < slotCount; i++) pose[i] = setup[i];
 	} else {
-		pose.setSize(drawOrderToSetupIndex.size(), NULL);
-		for (size_t i = 0, n = drawOrderToSetupIndex.size(); i < n; ++i) pose[i] = setup[drawOrderToSetupIndex[i]];
+		for (size_t i = 0, n = order.size(); i < n; i++) pose[i] = setup[order[i]];
 	}
+	return frame;
 }
 
 void DrawOrderTimeline::setFrame(size_t frame, float time, Array<int> *drawOrder) {
 	_frames[frame] = time;
 	_drawOrders[frame].clear();
-	if (drawOrder != NULL) {
-		_drawOrders[frame].addAll(*drawOrder);
-	}
+	if (drawOrder != NULL) _drawOrders[frame].addAll(*drawOrder);
 }
 
 size_t DrawOrderTimeline::getFrameCount() {

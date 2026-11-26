@@ -100,6 +100,11 @@ namespace spine {
 
 		static float random();
 
+		/// Clamps the value between the limits, in either order. Within the softness of a limit the value slows quadratically and
+		/// reaches the limit when it is the softness past it.
+		/// @param softness Reduced to half the range. 0 is a hard clamp.
+		static float softClamp(float value, float min, float max, float softness);
+
 		static float randomTriangular(float min, float max);
 
 		static float randomTriangular(float min, float max, float mode);

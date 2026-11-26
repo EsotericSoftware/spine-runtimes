@@ -33,26 +33,12 @@
 #define Spine_AttachmentTimeline_h
 
 #include <spine/Timeline.h>
-#include <spine/SpineObject.h>
-#include <spine/Array.h>
-#include <spine/SpineString.h>
 #include <spine/SlotTimeline.h>
+#include <spine/SpineString.h>
 
 namespace spine {
-
-	class Skeleton;
-
-	class Slot;
-
-	class SlotPose;
-
-	class Event;
-
+	/// Changes SlotPose::getAttachment().
 	class SP_API AttachmentTimeline : public Timeline, public SlotTimeline {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
@@ -60,30 +46,25 @@ namespace spine {
 
 		virtual ~AttachmentTimeline();
 
-		virtual void apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-						   bool appliedPose) override;
+		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+						  bool constrained, int lastFrame) override;
 
 		/// Sets the time and attachment name for the specified frame.
 		/// @param frame Between 0 and frameCount, inclusive.
 		/// @param time The frame time in seconds.
+		/// @param attachmentName An empty string clears the attachment.
 		void setFrame(int frame, float time, const String &attachmentName);
 
-		/// The attachment name for each frame. May contain null values to clear the attachment.
+		/// The attachment name for each frame. May contain empty strings to clear the attachment.
 		Array<String> &getAttachmentNames();
 
 		virtual int getSlotIndex() override {
 			return _slotIndex;
 		}
 
-		virtual void setSlotIndex(int inValue) override {
-			_slotIndex = inValue;
-		}
-
-	protected:
+	private:
 		int _slotIndex;
 		Array<String> _attachmentNames;
-
-		void setAttachment(Skeleton &skeleton, SlotPose &pose, String *attachmentName);
 	};
 }
 

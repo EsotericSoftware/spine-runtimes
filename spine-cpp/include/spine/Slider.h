@@ -34,12 +34,14 @@
 
 #include <spine/Constraint.h>
 #include <spine/SliderData.h>
+#include <spine/BonePose.h>
 #include <spine/SliderPose.h>
 
 namespace spine {
 	class Skeleton;
 	class Bone;
 	class Animation;
+	class Slot;
 
 	/// Applies an animation based on either the slider's SliderPose::getTime() or a bone's transform property.
 	///
@@ -63,19 +65,27 @@ namespace spine {
 
 		Slider &copy(Skeleton &skeleton);
 
-		virtual void update(Skeleton &skeleton, Physics physics) override;
-
-		virtual void sort(Skeleton &skeleton) override;
+		virtual void apply(Skeleton &skeleton, Physics physics) override;
 
 		virtual bool isSourceActive() override;
 
 		/// When set, the bone's transform property is used to set the slider's SliderPose::getTime().
-		Bone &getBone();
+		Bone *getBone();
+		void setBone(Bone *bone);
 
-		void setBone(Bone &bone);
+		/// The slot of the SliderData::getVertexSource() vertex source, else NULL.
+		Slot *getSlot();
+		void setSlot(Slot *slot);
+
+		/// When set, the bone is read relative to this bone.
+		Bone *getRelative();
+		void setRelative(Bone *relative);
 
 	private:
-		Bone *_bone;
+		Bone *_bone, *_relative;
+		Slot *_slot;
+		BonePose _relativePose, _vertexPose;
+		float _vertexWorld[6];
 		static float _offsets[6];
 	};
 }

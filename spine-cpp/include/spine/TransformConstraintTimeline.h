@@ -32,50 +32,42 @@
 #ifndef Spine_TransformConstraintTimeline_h
 #define Spine_TransformConstraintTimeline_h
 
-#include <spine/CurveTimeline.h>
 #include <spine/ConstraintTimeline.h>
+#include <spine/CurveTimeline.h>
 
 namespace spine {
-
-	/// Changes a transform constraint's rotate, x, y, scaleX, scaleY, and shearY mix values.
+	/// Changes TransformConstraintPose::getMixRotate(), TransformConstraintPose::getMixX(),
+	/// TransformConstraintPose::getMixY(), TransformConstraintPose::getMixScaleX(), TransformConstraintPose::getMixScaleY(),
+	/// TransformConstraintPose::getMixShearY(), TransformConstraintPose::getMixDistance(), and
+	/// TransformConstraintPose::getMixDirection().
 	class SP_API TransformConstraintTimeline : public CurveTimeline, public ConstraintTimeline {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
-		explicit TransformConstraintTimeline(size_t frameCount, size_t bezierCount, int transformConstraintIndex);
+		static const int ENTRIES = 9;
+
+		explicit TransformConstraintTimeline(size_t frameCount, size_t bezierCount, int constraintIndex);
 
 		virtual ~TransformConstraintTimeline();
 
-		virtual void apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-						   bool appliedPose) override;
-
-		/// Sets the time, rotate mix, translate mix, scale mix, and shear mix for the specified frame.
-		/// @param frame Between 0 and frameCount, inclusive.
-		/// @param time The frame time in seconds.
-		void setFrame(int frame, float time, float mixRotate, float mixX, float mixY, float mixScaleX, float mixScaleY, float mixShearY);
-
-		virtual int getConstraintIndex() const override {
+		virtual int getConstraintIndex() override {
 			return _constraintIndex;
 		}
 
-		virtual void setConstraintIndex(int inValue) override {
-			_constraintIndex = inValue;
-		}
+		/// SETFRAMEChanges TransformConstraintPose::getMixRotate(), TransformConstraintPose::getMixX(),
+		/// TransformConstraintPose::getMixY(), TransformConstraintPose::getMixScaleX(), TransformConstraintPose::getMixScaleY(),
+		/// TransformConstraintPose::getMixShearY(), TransformConstraintPose::getMixDistance(), and
+		/// TransformConstraintPose::getMixDirection().
+		/// @param frame Between 0 and frameCount, inclusive.
+		/// @param time The frame time in seconds.
+		void setFrame(int frame, float time, float mixRotate, float mixX, float mixY, float mixScaleX, float mixScaleY, float mixShearY,
+					  float mixDistance, float mixDirection);
+
+		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+						  bool constrained, int lastFrame) override;
 
 	private:
 		int _constraintIndex;
-
-		static const int ENTRIES = 7;
-		static const int ROTATE = 1;
-		static const int X = 2;
-		static const int Y = 3;
-		static const int SCALEX = 4;
-		static const int SCALEY = 5;
-		static const int SHEARY = 6;
 	};
 }
 

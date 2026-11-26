@@ -91,4 +91,10 @@ public:                                                                         
 		return rtti;                                                                                                                                 \
 	}
 
+#define RTTI_IMPL_MULTI2(name, parent, interface1, interface2)                                                                                       \
+	const RTTI name::rtti(#name, parent::rtti, &interface1::rtti, &interface2::rtti);                                                                \
+	const RTTI &name::getRTTI() const {                                                                                                              \
+		return rtti;                                                                                                                                 \
+	}
+
 #endif /* Spine_RTTI_h */

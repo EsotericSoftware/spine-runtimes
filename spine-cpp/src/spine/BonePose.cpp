@@ -39,20 +39,23 @@
 
 using namespace spine;
 
-RTTI_IMPL(BonePose, Update);
 
-BonePose::BonePose() : BoneLocal(), _bone(nullptr), _a(0), _b(0), _worldX(0), _c(0), _d(0), _worldY(0), _world(0), _local(0) {
+BonePose::BonePose() : BoneLocal(), _bone(nullptr), _a(0), _b(0), _worldX(0), _c(0), _d(0), _worldY(0), _world(0), _localStale(0) {
 }
 
 BonePose::~BonePose() {
 }
 
-void BonePose::update(Skeleton &skeleton, Physics physics) {
-	if (_world != skeleton._update) updateWorldTransform(skeleton);
+void BonePose::validateWorldTransform(Skeleton &skeleton) {
+	if (_world != skeleton._update && _bone->isActive()) {
+		Bone *parent = _bone->getParent();
+		if (parent != NULL) parent->getAppliedPose().validateWorldTransform(skeleton);
+		updateWorldTransform(skeleton);
+	}
 }
 
 void BonePose::updateWorldTransform(Skeleton &skeleton) {
-	if (_local == skeleton._update)
+	if (_localStale == skeleton._update)
 		updateLocalTransform(skeleton);
 	else
 		_world = skeleton._update;
@@ -156,7 +159,7 @@ void BonePose::updateWorldTransform(Skeleton &skeleton) {
 }
 
 void BonePose::updateLocalTransform(Skeleton &skeleton) {
-	_local = 0;
+	_localStale = 0;
 	_world = skeleton._update;
 
 	float sx = skeleton.getScaleX(), sy = skeleton.getScaleY();
@@ -275,20 +278,47 @@ void BonePose::setLocal(float ra, float rb, float rc, float rd, float ro) {
 }
 
 void BonePose::validateLocalTransform(Skeleton &skeleton) {
-	if (_local == skeleton._update) updateLocalTransform(skeleton);
+	if (_localStale == skeleton._update) updateLocalTransform(skeleton);
 }
 
 void BonePose::modifyLocal(Skeleton &skeleton) {
-	if (_local == skeleton._update) updateLocalTransform(skeleton);
-	_world = 0;
-	resetWorld(skeleton, skeleton._update);
+	int update = skeleton._update;
+	if (_world == update) {// Otherwise the local transform is valid and descendant world transforms are not current.
+		if (_localStale == update) updateLocalTransform(skeleton);
+		_world = 0;
+		resetWorld(skeleton, update);
+	}
 }
 
 void BonePose::modifyWorld(Skeleton &skeleton) {
+	validateParent(skeleton);
 	int update = skeleton._update;
-	_local = update;
+	_localStale = update;
 	_world = update;
 	resetWorld(skeleton, update);
+}
+
+void BonePose::validateParent(Skeleton &skeleton) {
+	Bone *parent = _bone->getParent();
+	if (parent != NULL) parent->getAppliedPose().validateWorldTransform(skeleton);
+}
+
+void BonePose::modifyWorld(Skeleton &skeleton, Array<Bone *> &bones, size_t count) {
+	int update = skeleton._update;
+	for (size_t i = 0; i < count; i++)
+		bones[i]->getAppliedPose()._localStale = 0;// Not decomposed when an ancestor resets it, the world transform will be written.
+	for (size_t i = 0; i < count; i++) bones[i]->getAppliedPose().resetWorld(skeleton, update);
+	for (size_t i = 0; i < count; i++) {
+		BonePose *pose = &bones[i]->getAppliedPose();
+		pose->_localStale = update;
+		pose->_world = update;
+	}
+}
+
+void BonePose::validateParents(Skeleton &skeleton, Array<Bone *> &bones, size_t count) {
+	if (count > 1) {
+		for (size_t i = 0; i < count; i++) bones[i]->getAppliedPose().validateParent(skeleton);
+	}
 }
 
 void BonePose::resetWorld(Skeleton &skeleton, int update) {
@@ -296,7 +326,7 @@ void BonePose::resetWorld(Skeleton &skeleton, int update) {
 	for (size_t i = 0, n = children.size(); i < n; i++) {
 		BonePose &child = children[i]->getAppliedPose();
 		if (child._world == update) {
-			if (child._local == update) child.updateLocalTransform(skeleton);
+			if (child._localStale == update) child.updateLocalTransform(skeleton);
 			child._world = 0;
 			child.resetWorld(skeleton, update);
 		}
@@ -413,9 +443,9 @@ float BonePose::localToWorldRotation(float localRotation) {
 void BonePose::rotateWorld(float degrees) {
 	degrees *= MathUtil::Deg_Rad;
 	float sinRot = MathUtil::sin(degrees), cosRot = MathUtil::cos(degrees);
-	float ra = _a, rb = _b;
-	_a = cosRot * ra - sinRot * _c;
-	_b = cosRot * rb - sinRot * _d;
-	_c = sinRot * ra + cosRot * _c;
-	_d = sinRot * rb + cosRot * _d;
+	float ra = _a, rb = _b, rc = _c, rd = _d;
+	_a = cosRot * ra - sinRot * rc;
+	_b = cosRot * rb - sinRot * rd;
+	_c = sinRot * ra + cosRot * rc;
+	_d = sinRot * rb + cosRot * rd;
 }

@@ -856,7 +856,7 @@ Animation *SkeletonBinary::readAnimation(DataInput &input, const String &name, S
 					break;
 				}
 				case SLOT_RGBA: {
-					RGBATimeline *timeline = new (__FILE__, __LINE__) RGBATimeline(frameCount, input.readInt(true), slotIndex);
+					SlotRGBATimeline *timeline = new (__FILE__, __LINE__) SlotRGBATimeline(frameCount, input.readInt(true), slotIndex);
 					float time = input.readFloat();
 					float r = input.read() / 255.0f, g = input.read() / 255.0f;
 					float b = input.read() / 255.0f, a = input.read() / 255.0f;
@@ -888,7 +888,7 @@ Animation *SkeletonBinary::readAnimation(DataInput &input, const String &name, S
 					break;
 				}
 				case SLOT_RGB: {
-					RGBTimeline *timeline = new (__FILE__, __LINE__) RGBTimeline(frameCount, input.readInt(true), slotIndex);
+					SlotRGBTimeline *timeline = new (__FILE__, __LINE__) SlotRGBTimeline(frameCount, input.readInt(true), slotIndex);
 					float time = input.readFloat();
 					float r = input.read() / 255.0f, g = input.read() / 255.0f, b = input.read() / 255.0f;
 
@@ -917,7 +917,7 @@ Animation *SkeletonBinary::readAnimation(DataInput &input, const String &name, S
 					break;
 				}
 				case SLOT_RGBA2: {
-					RGBA2Timeline *timeline = new (__FILE__, __LINE__) RGBA2Timeline(frameCount, input.readInt(true), slotIndex);
+					SlotRGBA2Timeline *timeline = new (__FILE__, __LINE__) SlotRGBA2Timeline(frameCount, input.readInt(true), slotIndex);
 					float time = input.readFloat();
 					float r = input.read() / 255.0f, g = input.read() / 255.0f;
 					float b = input.read() / 255.0f, a = input.read() / 255.0f;
@@ -958,7 +958,7 @@ Animation *SkeletonBinary::readAnimation(DataInput &input, const String &name, S
 					break;
 				}
 				case SLOT_RGB2: {
-					RGB2Timeline *timeline = new (__FILE__, __LINE__) RGB2Timeline(frameCount, input.readInt(true), slotIndex);
+					SlotRGB2Timeline *timeline = new (__FILE__, __LINE__) SlotRGB2Timeline(frameCount, input.readInt(true), slotIndex);
 					float time = input.readFloat();
 					float r = input.read() / 255.0f, g = input.read() / 255.0f, b = input.read() / 255.0f;
 					float r2 = input.read() / 255.0f, g2 = input.read() / 255.0f, b2 = input.read() / 255.0f;
@@ -995,7 +995,7 @@ Animation *SkeletonBinary::readAnimation(DataInput &input, const String &name, S
 					break;
 				}
 				case SLOT_ALPHA: {
-					AlphaTimeline *timeline = new (__FILE__, __LINE__) AlphaTimeline(frameCount, input.readInt(true), slotIndex);
+					SlotAlphaTimeline *timeline = new (__FILE__, __LINE__) SlotAlphaTimeline(frameCount, input.readInt(true), slotIndex);
 					float time = input.readFloat(), a = input.read() / 255.0f;
 					for (int frame = 0, bezier = 0;; frame++) {
 						timeline->setFrame(frame, time, a);
@@ -1118,7 +1118,7 @@ Animation *SkeletonBinary::readAnimation(DataInput &input, const String &name, S
 		float time = input.readFloat(), mixRotate = input.readFloat(), mixX = input.readFloat(), mixY = input.readFloat(),
 			  mixScaleX = input.readFloat(), mixScaleY = input.readFloat(), mixShearY = input.readFloat();
 		for (int frame = 0, bezier = 0;; frame++) {
-			timeline->setFrame(frame, time, mixRotate, mixX, mixY, mixScaleX, mixScaleY, mixShearY);
+			timeline->setFrame(frame, time, mixRotate, mixX, mixY, mixScaleX, mixScaleY, mixShearY, 0, 0);
 			if (frame == frameLast) break;
 			float time2 = input.readFloat(), mixRotate2 = input.readFloat(), mixX2 = input.readFloat(), mixY2 = input.readFloat(),
 				  mixScaleX2 = input.readFloat(), mixScaleY2 = input.readFloat(), mixShearY2 = input.readFloat();
@@ -1408,7 +1408,7 @@ Animation *SkeletonBinary::readAnimation(DataInput &input, const String &name, S
 		duration = MathUtil::max(duration, (timelines[i])->getDuration());
 	}
 	Animation *animation = new (__FILE__, __LINE__) Animation(String(name));
-	animation->setTimelines(timelines, bones);
+	animation->setTimelines(timelines);
 	animation->setDuration(duration);
 	if (nonessential) Color::rgba8888ToColor(animation->getColor(), input.readInt());
 	return animation;

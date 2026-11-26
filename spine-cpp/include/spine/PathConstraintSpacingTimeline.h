@@ -35,12 +35,8 @@
 #include <spine/ConstraintTimeline1.h>
 
 namespace spine {
-	/// Changes a path constraint's spacing.
+	/// Changes PathConstraintPose::getSpacing().
 	class SP_API PathConstraintSpacingTimeline : public ConstraintTimeline1 {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
 		RTTI_DECL
 
 	public:
@@ -48,8 +44,8 @@ namespace spine {
 
 		virtual ~PathConstraintSpacingTimeline();
 
-		virtual void apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-						   bool appliedPose) override;
+		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+						  bool constrained, int lastFrame) override;
 	};
 }
 

@@ -61,16 +61,16 @@ namespace spine {
 		/// Otherwise it is a copy of getPose() modified by constraints.
 		Array<Slot *> &getAppliedPose();
 
-	private:
-		/// Sets the applied pose to the unconstrained pose, for when no constraints will modify the draw order.
+		/// Sets the applied pose to the unconstrained pose.
 		void unconstrained();
 
-		/// Sets the applied pose to the constrained pose, in anticipation of the applied pose being modified by constraints.
-		void constrained();
+		/// Returns the constrained draw order for a constraint to modify. The first time this is called after
+		/// Skeleton::updateWorldTransform(Physics), the constrained draw order becomes the applied pose.
+		/// @param copy True to copy the unconstrained draw order to the constrained draw order, false when all entries will be
+		/// replaced.
+		Array<Slot *> &constrain(bool copy);
 
-		/// Copies the unconstrained pose to the constrained pose, as a starting point for constraints to be applied.
-		void reset();
-
+	private:
 		Array<Slot *> &_setupPose;
 		Array<Slot *> _pose;
 		Array<Slot *> _constrainedPose;

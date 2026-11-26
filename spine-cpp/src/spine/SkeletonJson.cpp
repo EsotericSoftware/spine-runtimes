@@ -30,6 +30,7 @@
  *****************************************************************************/
 
 #include <spine/SkeletonJson.h>
+#include <spine/Animation.h>
 
 #include <spine/Atlas.h>
 #include <spine/AttachmentLoaderAtlas.h>
@@ -841,7 +842,7 @@ Animation *SkeletonJson::readAnimation(Json *map, SkeletonData *skeletonData) {
 				timelines.add(timeline);
 
 			} else if (strcmp(timelineMap->_name, "rgba") == 0) {
-				RGBATimeline *timeline = new (__FILE__, __LINE__) RGBATimeline(frames, frames << 2, slotIndex);
+				SlotRGBATimeline *timeline = new (__FILE__, __LINE__) SlotRGBATimeline(frames, frames << 2, slotIndex);
 				float time = Json::getFloat(keyMap, "time", 0);
 				Color color;
 				Color::valueOf(Json::getString(keyMap, "color", 0), color);
@@ -868,7 +869,7 @@ Animation *SkeletonJson::readAnimation(Json *map, SkeletonData *skeletonData) {
 				}
 				timelines.add(timeline);
 			} else if (strcmp(timelineMap->_name, "rgb") == 0) {
-				RGBTimeline *timeline = new (__FILE__, __LINE__) RGBTimeline(frames, frames * 3, slotIndex);
+				SlotRGBTimeline *timeline = new (__FILE__, __LINE__) SlotRGBTimeline(frames, frames * 3, slotIndex);
 				float time = Json::getFloat(keyMap, "time", 0);
 				const char *colorStr = Json::getString(keyMap, "color", 0);
 				Color color;
@@ -904,9 +905,9 @@ Animation *SkeletonJson::readAnimation(Json *map, SkeletonData *skeletonData) {
 				}
 				timelines.add(timeline);
 			} else if (strcmp(timelineMap->_name, "alpha") == 0) {
-				readTimeline(timelines, keyMap, new (__FILE__, __LINE__) AlphaTimeline(frames, frames, slotIndex), 0, 1);
+				readTimeline(timelines, keyMap, new (__FILE__, __LINE__) SlotAlphaTimeline(frames, frames, slotIndex), 0, 1);
 			} else if (strcmp(timelineMap->_name, "rgba2") == 0) {
-				RGBA2Timeline *timeline = new (__FILE__, __LINE__) RGBA2Timeline(frames, frames * 7, slotIndex);
+				SlotRGBA2Timeline *timeline = new (__FILE__, __LINE__) SlotRGBA2Timeline(frames, frames * 7, slotIndex);
 				float time = Json::getFloat(keyMap, "time", 0);
 				Color color, color2;
 				Color::valueOf(Json::getString(keyMap, "light", 0), color);
@@ -949,7 +950,7 @@ Animation *SkeletonJson::readAnimation(Json *map, SkeletonData *skeletonData) {
 				}
 				timelines.add(timeline);
 			} else if (strcmp(timelineMap->_name, "rgb2") == 0) {
-				RGB2Timeline *timeline = new (__FILE__, __LINE__) RGB2Timeline(frames, frames * 6, slotIndex);
+				SlotRGB2Timeline *timeline = new (__FILE__, __LINE__) SlotRGB2Timeline(frames, frames * 6, slotIndex);
 				float time = Json::getFloat(keyMap, "time", 0);
 				const char *lightStr = Json::getString(keyMap, "light", 0);
 				Color color, color2;
@@ -1115,7 +1116,7 @@ Animation *SkeletonJson::readAnimation(Json *map, SkeletonData *skeletonData) {
 		float mixScaleX = Json::getFloat(keyMap, "mixScaleX", 1), mixScaleY = Json::getFloat(keyMap, "mixScaleY", 1);
 		float mixShearY = Json::getFloat(keyMap, "mixShearY", 1);
 		for (int frame = 0, bezier = 0;; frame++) {
-			timeline->setFrame(frame, time, mixRotate, mixX, mixY, mixScaleX, mixScaleY, mixShearY);
+			timeline->setFrame(frame, time, mixRotate, mixX, mixY, mixScaleX, mixScaleY, mixShearY, 0, 0);
 			Json *nextMap = keyMap->_next;
 			if (!nextMap) {
 				break;
@@ -1437,7 +1438,7 @@ Animation *SkeletonJson::readAnimation(Json *map, SkeletonData *skeletonData) {
 	float duration = 0;
 	for (size_t i = 0; i < timelines.size(); i++) duration = MathUtil::max(duration, timelines[i]->getDuration());
 	Animation *animation = new (__FILE__, __LINE__) Animation(String(map->_name));
-	animation->setTimelines(timelines, bones);
+	animation->setTimelines(timelines);
 	animation->setDuration(duration);
 	const char *color = Json::getString(map, "color", NULL);
 	if (color) Color::valueOf(color, animation->getColor());

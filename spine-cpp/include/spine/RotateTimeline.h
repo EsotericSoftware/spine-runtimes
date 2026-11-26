@@ -35,21 +35,15 @@
 #include <spine/BoneTimeline.h>
 
 namespace spine {
-	/// Changes a bone's local rotation.
+	/// Changes BonePose::getRotation().
 	class SP_API RotateTimeline : public BoneTimeline1 {
-		friend class SkeletonBinary;
-
-		friend class SkeletonJson;
-
-		friend class AnimationState;
-
 		RTTI_DECL
 
 	public:
 		explicit RotateTimeline(size_t frameCount, size_t bezierCount, int boneIndex);
 
 	protected:
-		virtual void _apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool out) override;
+		virtual void _apply(BonePose &pose, BonePose &setup, float time, int frame, float alpha, MixFrom from, bool add, bool mixOut) override;
 	};
 }
 

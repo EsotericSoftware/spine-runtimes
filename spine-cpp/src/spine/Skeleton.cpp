@@ -31,6 +31,7 @@
 
 #include <spine/Skeleton.h>
 #include <spine/Group.h>
+#include <spine/ShapeAttachment.h>
 
 #include <spine/Attachment.h>
 #include <spine/Bone.h>
@@ -64,7 +65,7 @@ using namespace spine;
 
 Skeleton::Skeleton(SkeletonData &skeletonData)
 	: _data(skeletonData), _drawOrder(_slots), _skin(NULL), _color(1, 1, 1, 1), _x(0), _y(0), _scaleX(1), _scaleY(1), _windX(1), _windY(0),
-	  _gravityX(0), _gravityY(1), _time(0), _update(0) {
+	  _gravityX(0), _gravityY(1), _time(0), _update(1), _applying(false), _activeChanged(false), _skinChanged(false), _newSkin(NULL) {
 
 	_bones.ensureCapacity(_data.getBones().size());
 	for (size_t i = 0; i < _data.getBones().size(); ++i) {
@@ -104,7 +105,7 @@ Skeleton::Skeleton(SkeletonData &skeletonData)
 		_constraints.add(constraint);
 	}
 
-	updateCache();
+	updateActive();
 }
 
 Skeleton::~Skeleton() {
@@ -114,126 +115,69 @@ Skeleton::~Skeleton() {
 	ArrayUtils::deleteElements(_constraints);
 }
 
-void Skeleton::updateCache() {
-	_updateCache.clear();
-	_resetCache.clear();
-
-	_drawOrder.unconstrained();
-	Slot **slots = _slots.buffer();
-	for (size_t i = 0, n = _slots.size(); i < n; i++) {
-		slots[i]->unconstrained();
+void Skeleton::updateActive() {
+	if (_applying) {
+		_activeChanged = true;
+		return;
 	}
+	_activeChanged = false;
 
 	size_t boneCount = _bones.size();
 	Bone **bones = _bones.buffer();
 	for (size_t i = 0; i < boneCount; i++) {
 		Bone *bone = bones[i];
-		bone->_sorted = bone->_data.getSkinRequired();
-		bone->_active = !bone->_sorted;
-		bone->unconstrained();
+		bone->_active = !bone->_data.getSkinRequired();
 	}
-
 	if (_skin) {
 		Array<BoneData *> &skinBones = _skin->getBones();
 		for (size_t i = 0, n = skinBones.size(); i < n; i++) {
 			Bone *bone = _bones[skinBones[i]->getIndex()];
 			do {
-				bone->_sorted = false;
 				bone->_active = true;
 				bone = bone->_parent;
 			} while (bone);
 		}
 	}
+	_activeBones.clear();
+	for (size_t i = 0; i < boneCount; i++)
+		if (bones[i]->_active) _activeBones.add(bones[i]);
 
+	_activeConstraints.clear();
 	Constraint **constraints = _constraints.buffer();
-	size_t n = _constraints.size();
-	for (size_t i = 0; i < n; i++) {
-		constraints[i]->unconstrained();
-	}
-	for (size_t i = 0; i < n; i++) {
+	for (size_t i = 0, n = _constraints.size(); i < n; i++) {
 		Constraint *constraint = constraints[i];
-		constraint->_active = constraint->isSourceActive() &&
+		bool active = constraint->isSourceActive() &&
 			((!constraint->getData().getSkinRequired()) || (_skin && _skin->_constraints.contains(&constraint->getData())));
-		if (constraint->_active) constraint->sort(*this);
-	}
-
-	for (size_t i = 0; i < boneCount; i++) {
-		sortBone(bones[i]);
-	}
-
-	Update **updateCache = _updateCache.buffer();
-	n = _updateCache.size();
-	for (size_t i = 0; i < n; i++) {
-		const RTTI &rtti = updateCache[i]->getRTTI();
-		if (rtti.instanceOf(Bone::rtti)) {
-			Bone *bone = (Bone *) (updateCache[i]);
-			updateCache[i] = bone->_appliedPose;
-		}
+		constraint->setActive(active);
+		if (active) _activeConstraints.add(constraint);
 	}
 }
 
-void Skeleton::printUpdateCache() {
-	for (size_t i = 0; i < _updateCache.size(); i++) {
-		Update *updatable = _updateCache[i];
-		if (updatable->getRTTI().isExactly(Bone::rtti)) {
-			printf("bone %s\n", ((Bone *) updatable)->getData().getName().buffer());
-		} else if (updatable->getRTTI().isExactly(TransformConstraint::rtti)) {
-			printf("transform constraint %s\n", ((TransformConstraint *) updatable)->getData().getName().buffer());
-		} else if (updatable->getRTTI().isExactly(IkConstraint::rtti)) {
-			printf("ik constraint %s\n", ((IkConstraint *) updatable)->getData().getName().buffer());
-		} else if (updatable->getRTTI().isExactly(PathConstraint::rtti)) {
-			printf("path constraint %s\n", ((PathConstraint *) updatable)->getData().getName().buffer());
-		} else if (updatable->getRTTI().isExactly(PhysicsConstraint::rtti)) {
-			printf("physics constraint %s\n", ((PhysicsConstraint *) updatable)->getData().getName().buffer());
-		} else if (updatable->getRTTI().isExactly(Slider::rtti)) {
-			printf("slider %s\n", ((Slider *) updatable)->getData().getName().buffer());
-		}
-	}
-}
-
-void Skeleton::constrained(Posed &object) {
-	if (object.isPoseEqualToApplied()) {
-		object.resetConstrained(*this);
-		object.constrained();
-		_resetCache.add(&object);
-	}
-}
-
-void spine::constrainPosed(Skeleton &skeleton, Posed &object) {
-	skeleton.constrained(object);
-}
-
-void Skeleton::sortBone(Bone *bone) {
-	if (bone->_sorted || !bone->_active) return;
-	Bone *parent = bone->_parent;
-	if (parent != NULL) sortBone(parent);
-	bone->_sorted = true;
-	_updateCache.add((Update *) bone);
-}
-
-void Skeleton::sortReset(Array<Bone *> &bones) {
-	Bone **items = bones.buffer();
-	for (size_t i = 0, n = bones.size(); i < n; i++) {
-		Bone *bone = items[i];
-		if (bone->_active) {
-			if (bone->_sorted) sortReset(bone->getChildren());
-			bone->_sorted = false;
-		}
-	}
+void spine::addConstrainedPosed(Skeleton &skeleton, Posed &object) {
+	skeleton._constrained.add(&object);
 }
 
 void Skeleton::updateWorldTransform(Physics physics) {
-	_update++;
+	int update = ++_update;
+	if (update == 0) _update = update = 1;
 
-	if (_drawOrder._appliedPose == &_drawOrder._constrainedPose) _drawOrder.reset();
-	Posed **resetCache = _resetCache.buffer();
-	for (size_t i = 0, n = _resetCache.size(); i < n; i++) {
-		resetCache[i]->resetConstrained(*this);
-	}
+	if (_skinChanged) setSkin(_newSkin);// Requested while constraints were applied.
+	if (_activeChanged) updateActive();
 
-	Update **updateCache = _updateCache.buffer();
-	for (size_t i = 0, n = _updateCache.size(); i < n; i++) {
-		updateCache[i]->update(*this, physics);
+	Posed **constrained = _constrained.buffer();
+	for (size_t i = 0, n = _constrained.size(); i < n; i++) constrained[i]->unconstrained();
+	_constrained.clear();
+	_drawOrder.unconstrained();
+
+	_applying = true;
+	Constraint **constraints = _activeConstraints.buffer();
+	for (size_t i = 0, n = _activeConstraints.size(); i < n; i++) constraints[i]->apply(*this, physics);
+	_applying = false;
+
+	Bone **bones = _activeBones.buffer();
+	for (size_t i = 0, n = _activeBones.size(); i < n; i++) {
+		BonePose &pose = *bones[i]->_appliedPose;
+		if (pose._world != update) pose.updateWorldTransform(*this);
 	}
 }
 
@@ -286,10 +230,6 @@ Array<Bone *> &Skeleton::getBones() {
 	return _bones;
 }
 
-Array<Update *> &Skeleton::getUpdateCache() {
-	return _updateCache;
-}
-
 Bone *Skeleton::getRootBone() {
 	return _bones.size() == 0 ? NULL : _bones[0];
 }
@@ -331,6 +271,13 @@ void Skeleton::setSkin(const String &skinName) {
 }
 
 void Skeleton::setSkin(Skin *newSkin) {
+	if (_applying) {
+		_newSkin = newSkin;
+		_skinChanged = true;
+		return;
+	}
+	_skinChanged = false;// A newer skin overrides one requested by a constraint.
+	_newSkin = NULL;
 	if (_skin == newSkin) return;
 	if (newSkin != NULL) {
 		if (_skin != NULL) {
@@ -350,7 +297,7 @@ void Skeleton::setSkin(Skin *newSkin) {
 		}
 	}
 	_skin = newSkin;
-	updateCache();
+	updateActive();
 }
 
 Attachment *Skeleton::getAttachment(const String &slotName, const String &placeholder) {
@@ -405,19 +352,23 @@ void Skeleton::getBounds(float &outX, float &outY, float &outWidth, float &outHe
 	Slot **drawOrderSlots = drawOrder.buffer();
 	for (size_t i = 0, n = drawOrder.size(); i < n; ++i) {
 		Slot *slot = drawOrderSlots[i];
-		if (!slot->_bone._active) continue;
+		Attachment *attachment = slot->getAppliedPose().getAttachment();
+		if (!slot->_bone._active ||
+			(slot->getData().getBlendMode() == BlendMode_Hidden && !(attachment && attachment->getRTTI().instanceOf(ClippingAttachment::rtti)))) {
+			if (clipper != NULL) clipper->clipEnd(*slot);
+			continue;
+		}
 		size_t verticesLength = 0;
 		float *vertices = NULL;
 		unsigned short *triangles = NULL;
 		size_t trianglesLength = 0;
-		Attachment *attachment = slot->getAppliedPose().getAttachment();
 
 		if (attachment != NULL) {
 			if (attachment->getRTTI().instanceOf(RegionAttachment::rtti)) {
 				RegionAttachment *regionAttachment = static_cast<RegionAttachment *>(attachment);
 				verticesLength = 8;
 				outVertexBuffer.setSize(8, 0);
-				regionAttachment->computeWorldVertices(*slot, regionAttachment->getOffsets(slot->getAppliedPose()), outVertexBuffer, 0, 2);
+				regionAttachment->computeWorldVertices(*slot, regionAttachment->getOffsets(slot->getAppliedPose()), outVertexBuffer, 0);
 				vertices = outVertexBuffer.buffer();
 				triangles = quadIndices;
 				trianglesLength = 6;
@@ -425,10 +376,18 @@ void Skeleton::getBounds(float &outX, float &outY, float &outWidth, float &outHe
 				MeshAttachment *mesh = static_cast<MeshAttachment *>(attachment);
 				verticesLength = mesh->getWorldVerticesLength();
 				outVertexBuffer.setSize(verticesLength, 0);
-				mesh->computeWorldVertices(*this, *slot, 0, verticesLength, outVertexBuffer.buffer(), 0, 2);
+				mesh->computeWorldVertices(*this, *slot, outVertexBuffer.buffer(), 0);
 				vertices = outVertexBuffer.buffer();
 				triangles = mesh->getTriangles().buffer();
 				trianglesLength = mesh->getTriangles().size();
+			} else if (attachment->getRTTI().instanceOf(ShapeAttachment::rtti)) {
+				float bounds[4];
+				if (static_cast<ShapeAttachment *>(attachment)->getWorldBounds(*this, *slot, bounds, outVertexBuffer)) {
+					minX = MathUtil::min(minX, bounds[0]);
+					minY = MathUtil::min(minY, bounds[1]);
+					maxX = MathUtil::max(maxX, bounds[2]);
+					maxY = MathUtil::max(maxY, bounds[3]);
+				}
 			} else if (attachment->getRTTI().instanceOf(ClippingAttachment::rtti) && clipper != NULL) {
 				clipper->clipEnd(*slot);
 				clipper->clipStart(*this, *slot, static_cast<ClippingAttachment *>(attachment));

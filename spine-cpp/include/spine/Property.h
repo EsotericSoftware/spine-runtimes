@@ -34,6 +34,8 @@
 
 namespace spine {
 	typedef long long PropertyId;
+
+	/// The properties timelines can change, in the same order as spine-libgdx so property IDs match.
 	enum Property {
 		Property_Rotate = 0,
 		Property_X,
@@ -46,10 +48,15 @@ namespace spine {
 		Property_Rgb,
 		Property_Alpha,
 		Property_Rgb2,
+		Property_GroupRgb,
+		Property_GroupAlpha,
+		Property_GroupRgb2,
+		Property_GroupClip,
 		Property_Attachment,
 		Property_Deform,
 		Property_Event,
 		Property_DrawOrder,
+		Property_DrawOrderFolder,
 		Property_IkConstraint,
 		Property_TransformConstraint,
 		Property_PathConstraintPosition,
@@ -66,7 +73,10 @@ namespace spine {
 		Property_Sequence,
 		Property_SliderTime,
 		Property_SliderMix,
-		Property_DrawOrderFolder
+		Property_Style,
+		Property_Scissor,
+		Property_RangeConstraint,
+		Property_RangeConstraintMix
 	};
 }
 

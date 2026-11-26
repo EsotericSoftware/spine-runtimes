@@ -115,6 +115,21 @@ float MathUtil::random() {
 	return ::rand() / (float) RAND_MAX;
 }
 
+float MathUtil::softClamp(float value, float min, float max, float softness) {
+	if (min > max) {
+		float temp = min;
+		min = max;
+		max = temp;
+	}
+	softness = MathUtil::min(softness, (max - min) * 0.5f);
+	if (softness <= 0) return value < min ? min : value > max ? max : value;
+	float d = value - max + softness;
+	if (d > 0) return d >= softness * 2 ? max : value - d * d / (softness * 4);
+	d = min + softness - value;
+	if (d > 0) return d >= softness * 2 ? min : value + d * d / (softness * 4);
+	return value;
+}
+
 float MathUtil::randomTriangular(float min, float max) {
 	return randomTriangular(min, max, (min + max) * 0.5f);
 }

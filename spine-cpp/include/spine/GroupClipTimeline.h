@@ -29,38 +29,41 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-#include <spine/SlotCurveTimeline.h>
+#ifndef Spine_GroupClipTimeline_h
+#define Spine_GroupClipTimeline_h
 
-#include <spine/Bone.h>
-#include <spine/Skeleton.h>
-#include <spine/Slot.h>
-#include <spine/SlotPose.h>
+#include <spine/CurveTimeline.h>
+#include <spine/GroupTimeline.h>
 
-using namespace spine;
+namespace spine {
+	/// Changes GroupPose::getClipThreshold() and GroupPose::getClipSoftness(). Not additive.
+	class SP_API GroupClipTimeline : public CurveTimeline, public GroupTimeline {
+		RTTI_DECL
 
-RTTI_IMPL_MULTI(SlotCurveTimeline, CurveTimeline, SlotTimeline)
+	public:
+		static const int ENTRIES = 3;
 
-SlotCurveTimeline::SlotCurveTimeline(size_t frameCount, size_t frameEntries, size_t bezierCount, int slotIndex)
-	: CurveTimeline(frameCount, frameEntries, bezierCount), SlotTimeline(), _slotIndex(slotIndex) {
+		GroupClipTimeline(size_t frameCount, size_t bezierCount, int groupIndex);
+
+		virtual ~GroupClipTimeline();
+
+		virtual int getGroupIndex() override {
+			return _groupIndex;
+		}
+
+		/// Sets the time, threshold, and softness for the specified frame.
+		/// @param frame Between 0 and frameCount, inclusive.
+		/// @param time The frame time in seconds.
+		void setFrame(int frame, float time, float threshold, float softness);
+
+		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+						  bool constrained, int lastFrame) override;
+
+	private:
+		static const int THRESHOLD = 1, SOFTNESS = 2;
+
+		int _groupIndex;
+	};
 }
 
-SlotCurveTimeline::~SlotCurveTimeline() {
-}
-
-int SlotCurveTimeline::getSlotIndex() {
-	return _slotIndex;
-}
-
-void SlotCurveTimeline::setSlotIndex(int inValue) {
-	_slotIndex = inValue;
-}
-
-void SlotCurveTimeline::apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool out,
-							  bool appliedPose) {
-	SP_UNUSED(lastTime);
-	SP_UNUSED(events);
-	SP_UNUSED(out);
-
-	Slot *slot = skeleton._slots[_slotIndex];
-	if (slot->_bone.isActive()) _apply(*slot, appliedPose ? *slot->_appliedPose : slot->_pose, time, alpha, from, add);
-}
+#endif /* Spine_GroupClipTimeline_h */

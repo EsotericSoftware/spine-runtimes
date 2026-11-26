@@ -29,27 +29,58 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-#ifndef Spine_Update_h
-#define Spine_Update_h
+#include <spine/RangeConstraintPose.h>
 
-#include <spine/dll.h>
-#include <spine/Physics.h>
-#include <spine/RTTI.h>
-#include <spine/SpineObject.h>
+using namespace spine;
 
-namespace spine {
-	class Skeleton;
-
-	/// The interface for items updated by Skeleton::updateWorldTransform().
-	class SP_API Update : public SpineObject {
-		RTTI_DECL_NOPARENT
-	public:
-		Update();
-		virtual ~Update();
-
-		/// @param physics Determines how physics and other non-deterministic updates are applied.
-		virtual void update(Skeleton &skeleton, Physics physics) = 0;
-	};
+RangeConstraintPose::RangeConstraintPose() : _mix(0), _softness(0) {
 }
 
-#endif /* Spine_Update_h */
+RangeConstraintPose::~RangeConstraintPose() {
+}
+
+void RangeConstraintPose::set(RangeConstraintPose &pose) {
+	_mix = pose._mix;
+	_softness = pose._softness;
+	_limits.clearAndAddAll(pose._limits);
+}
+
+float RangeConstraintPose::getMix() {
+	return _mix;
+}
+
+void RangeConstraintPose::setMix(float mix) {
+	_mix = mix;
+}
+
+float RangeConstraintPose::getSoftness() {
+	return _softness;
+}
+
+void RangeConstraintPose::setSoftness(float softness) {
+	_softness = softness;
+}
+
+Array<float> &RangeConstraintPose::getLimits() {
+	return _limits;
+}
+
+void RangeConstraintPose::setLimits(Array<float> &limits) {
+	_limits.clearAndAddAll(limits);
+}
+
+float RangeConstraintPose::getMin(int property) {
+	return _limits[property << 1];
+}
+
+void RangeConstraintPose::setMin(int property, float min) {
+	_limits[property << 1] = min;
+}
+
+float RangeConstraintPose::getMax(int property) {
+	return _limits[(property << 1) + 1];
+}
+
+void RangeConstraintPose::setMax(int property, float max) {
+	_limits[(property << 1) + 1] = max;
+}

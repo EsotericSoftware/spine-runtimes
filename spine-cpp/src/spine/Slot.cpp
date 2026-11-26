@@ -40,13 +40,28 @@
 using namespace spine;
 
 Slot::Slot(SlotData &data, Skeleton &skeleton)
-	: PosedGeneric<SlotData, SlotPose, SlotPose>(data), _skeleton(skeleton), _bone(*skeleton.getBones()[data._boneData._index]), _attachmentState(0) {
+	: PosedGeneric<SlotData, SlotPose, SlotPose>(data), _skeleton(skeleton), _bone(*skeleton.getBones()[data._boneData._index]),
+	  _attachmentVersion(0) {
 
 	if (data.getSetupPose().hasDarkColor()) {
 		_pose._hasDarkColor = true;
 		_constrainedPose._hasDarkColor = true;
 	}
 	setupPose();
+}
+
+Slot::Slot(Slot &slot, Bone &bone, Skeleton &skeleton)
+	: PosedGeneric<SlotData, SlotPose, SlotPose>(slot._data), _skeleton(skeleton), _bone(bone), _attachmentVersion(0) {
+	if (_data.getSetupPose().hasDarkColor()) {
+		_pose._hasDarkColor = true;
+		_constrainedPose._hasDarkColor = true;
+	}
+	_pose.set(slot._pose);
+}
+
+void Slot::resetConstrained(Skeleton &skeleton) {
+	SP_UNUSED(skeleton);
+	_constrainedPose.set(_pose, false);
 }
 
 Bone &Slot::getBone() {

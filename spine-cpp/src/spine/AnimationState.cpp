@@ -339,6 +339,7 @@ void TrackEntry::reset() {
 	_timelineMode.clear();
 	_timelineHoldMix.clear();
 	_timelinesRotation.clear();
+	_lastFrames.clear();
 
 	_listener = dummyOnAnimationEventFunc;
 	SP_ANIMATION_LISTENER_CLEAR_USER_DATA();
@@ -475,7 +476,7 @@ void EventQueue::drain() {
 
 AnimationState::AnimationState(AnimationStateData &data)
 	: _data(&data), _queue(EventQueue::newEventQueue(*this)), _animationsChanged(false), _listener(dummyOnAnimationEventFunc),
-	  SP_ANIMATION_LISTENER_USER_DATA_CTOR _listenerObject(NULL), _unkeyedState(0), _timeScale(1), _manualTrackEntryDisposal(false) {
+	  SP_ANIMATION_LISTENER_USER_DATA_CTOR _listenerObject(NULL), _unkeyedVersion(0), _timeScale(1), _manualTrackEntryDisposal(false) {
 }
 
 AnimationState::~AnimationState() {
@@ -594,64 +595,69 @@ bool AnimationState::apply(Skeleton &skeleton) {
 		current._mixedOut = mixOut;
 
 		// Apply current entry.
+		Animation *animation = current._animation;
+		bool reverse = current._reverse;
 		float animationLast = current._animationLast, animationTime = current.getAnimationTime();
 		float applyTime = animationTime;
 		Array<Event *> *applyEvents = &_events;
-		if (current._reverse) {
-			applyTime = current._animation->getDuration() - applyTime;
+		if (reverse) {
+			applyTime = animation->getDuration() - applyTime;
 			applyEvents = NULL;
 		}
-		size_t timelineCount = current._animation->_timelines.size();
-		Array<Timeline *> &timelines = current._animation->_timelines;
+		Array<Timeline *> &timelines = animation->getTimelines();
+		size_t timelineCount = timelines.size();
+		int *lastFrames = current._lastFrames.buffer();
 		if (i == 0 && alpha == 1) {
 			for (size_t ii = 0; ii < timelineCount; ++ii) {
 				Timeline *timeline = timelines[ii];
 				if (timeline->getRTTI().isExactly(AttachmentTimeline::rtti))
-					applyAttachmentTimeline(static_cast<AttachmentTimeline *>(timeline), skeleton, applyTime, MixFrom_Setup, true);
+					lastFrames[ii] = applyAttachmentTimeline(static_cast<AttachmentTimeline *>(timeline), skeleton, applyTime, MixFrom_Setup, true,
+															 lastFrames[ii]);
 				else
-					timeline->apply(skeleton, animationLast, applyTime, applyEvents, alpha, MixFrom_Setup, false, false, false);
+					lastFrames[ii] = timeline->apply(skeleton, animationLast, applyTime, applyEvents, alpha, MixFrom_Setup, false, false, false,
+													 lastFrames[ii]);
 			}
 		} else {
 			Array<int> &timelineMode = current._timelineMode;
 			bool retainAttachments = !mixOut && alpha >= current._alphaAttachmentThreshold;
 			bool add = current._additive, shortestRotation = add || current._shortestRotation;
-			bool firstFrame = !shortestRotation && current._timelinesRotation.size() != timelines.size() << 1;
-			if (firstFrame) current._timelinesRotation.setSize(timelines.size() << 1, 0);
+			bool firstFrame = !shortestRotation && current._timelinesRotation.size() != timelineCount << 1;
+			if (firstFrame) current._timelinesRotation.setSize(timelineCount << 1, 0);
 			Array<float> &timelinesRotation = current._timelinesRotation;
 
 			for (size_t ii = 0; ii < timelineCount; ++ii) {
 				Timeline *timeline = timelines[ii];
-				assert(timeline);
-
 				MixFrom mixFrom = (MixFrom) (timelineMode[ii] & Mode);
-
 				if (!shortestRotation && timeline->getRTTI().isExactly(RotateTimeline::rtti))
-					applyRotateTimeline(static_cast<RotateTimeline *>(timeline), skeleton, applyTime, alpha, mixFrom, timelinesRotation, ii << 1,
-										firstFrame);
+					lastFrames[ii] = applyRotateTimeline(static_cast<RotateTimeline *>(timeline), skeleton, applyTime, alpha, mixFrom,
+														 timelinesRotation, ii << 1, firstFrame, lastFrames[ii]);
 				else if (timeline->getRTTI().isExactly(AttachmentTimeline::rtti))
-					applyAttachmentTimeline(static_cast<AttachmentTimeline *>(timeline), skeleton, applyTime, mixFrom, retainAttachments);
+					lastFrames[ii] = applyAttachmentTimeline(static_cast<AttachmentTimeline *>(timeline), skeleton, applyTime, mixFrom,
+															 retainAttachments, lastFrames[ii]);
 				else
-					timeline->apply(skeleton, animationLast, applyTime, applyEvents, alpha, mixFrom, add, mixOut, false);
+					lastFrames[ii] = timeline->apply(skeleton, animationLast, applyTime, applyEvents, alpha, mixFrom, add, mixOut, false,
+													 lastFrames[ii]);
 			}
 		}
 
-		if (current._reverse) eventsReverse(currentP, animationLast, animationTime);
+		if (reverse) eventsReverse(currentP, animationLast, animationTime);
 		queueEvents(currentP, animationTime);
 		_events.clear();
 		current._nextAnimationLast = animationTime;
 		current._nextTrackLast = current._trackTime;
 	}
 
-	int setupState = _unkeyedState + AttachSetup;
+	// Set slot attachments to the setup pose if they were set temporarily to apply deform timelines.
+	int setupVersion = _unkeyedVersion + AttachSetup;
 	Array<Slot *> &slots = skeleton.getSlots();
 	for (int i = 0, n = (int) slots.size(); i < n; i++) {
 		Slot *slot = slots[i];
-		if (slot->_attachmentState == setupState) {
+		if (slot->_attachmentVersion == setupVersion) {
 			const String &attachmentName = slot->getData().getAttachmentName();
 			slot->_pose.setAttachment(attachmentName.isEmpty() ? NULL : skeleton.getAttachment(slot->getData().getIndex(), attachmentName));
 		}
 	}
-	_unkeyedState += 2;
+	_unkeyedVersion += 2;
 
 	_queue->drain();
 	return applied;
@@ -840,77 +846,78 @@ void AnimationState::disposeTrackEntry(TrackEntry *entry) {
 
 Animation *AnimationState::getEmptyAnimation() {
 	static Array<Timeline *> timelines;
-	static Array<int> bones;
 	static Animation ret(String("<empty>"));
 	static bool initialized = false;
 	if (!initialized) {
-		ret.setTimelines(timelines, bones);
+		ret.setTimelines(timelines);
 		initialized = true;
 	}
 	return &ret;
 }
 
-void AnimationState::applyAttachmentTimeline(AttachmentTimeline *attachmentTimeline, Skeleton &skeleton, float time, MixFrom from, bool retain) {
+int AnimationState::applyAttachmentTimeline(AttachmentTimeline *attachmentTimeline, Skeleton &skeleton, float time, MixFrom from, bool retain,
+											int lastFrame) {
 	Slot *slot = skeleton.getSlots()[attachmentTimeline->getSlotIndex()];
-	if (!slot->getBone().isActive()) return;
-	if (!retain && slot->_attachmentState == _unkeyedState + AttachRetain) return;
+	if (!slot->getBone().isActive()) return lastFrame;
+	if (!retain && slot->_attachmentVersion == _unkeyedVersion + AttachRetain) return lastFrame;
 
+	int frame = lastFrame;
 	bool setup = time < attachmentTimeline->getFrames()[0];
 	const String *name = NULL;
 	if (!setup) {
-		name = &attachmentTimeline->getAttachmentNames()[Animation::search(attachmentTimeline->getFrames(), time)];
+		frame = Timeline::search(attachmentTimeline->getFrames(), time, lastFrame);
+		name = &attachmentTimeline->getAttachmentNames()[frame];
 		setup = !retain && name->isEmpty();
 	}
 	if (setup) {
-		if (from == MixFrom_Current) return;
+		if (from == MixFrom_Current) return frame;
 		name = &slot->getData().getAttachmentName();
 	}
 	slot->_pose.setAttachment(name->isEmpty() ? NULL : skeleton.getAttachment(slot->getData().getIndex(), *name));
 	if (retain)
-		slot->_attachmentState = _unkeyedState + AttachRetain;
+		slot->_attachmentVersion = _unkeyedVersion + AttachRetain;
 	else if (!setup)
-		slot->_attachmentState = _unkeyedState + AttachSetup;
+		slot->_attachmentVersion = _unkeyedVersion + AttachSetup;
+	return frame;
 }
 
-
-void AnimationState::applyRotateTimeline(RotateTimeline *rotateTimeline, Skeleton &skeleton, float time, float alpha, MixFrom from,
-										 Array<float> &timelinesRotation, size_t i, bool firstFrame) {
+int AnimationState::applyRotateTimeline(RotateTimeline *rotateTimeline, Skeleton &skeleton, float time, float alpha, MixFrom from,
+										Array<float> &timelinesRotation, size_t i, bool firstFrame, int lastFrame) {
 	if (firstFrame) timelinesRotation[i] = 0;
 
-	if (alpha == 1) {
-		static_cast<Timeline *>(rotateTimeline)->apply(skeleton, 0, time, NULL, 1, from, false, false, false);
-		return;
-	}
+	if (alpha == 1) return rotateTimeline->apply(skeleton, 0, time, NULL, 1, from, false, false, false, lastFrame);
 
-	Bone *bone = skeleton._bones[rotateTimeline->_boneIndex];
-	if (!bone->isActive()) return;
-	BonePose &pose = bone->_pose;
-	BonePose &setup = bone->_data._setupPose;
-	Array<float> &frames = rotateTimeline->_frames;
+	Bone *bone = skeleton.getBones()[rotateTimeline->getBoneIndex()];
+	if (!bone->isActive()) return lastFrame;
+	BonePose &pose = bone->getPose();
+	BonePose &setup = bone->getData().getSetupPose();
+	Array<float> &frames = rotateTimeline->getFrames();
 	float r1, r2;
+	int frame = lastFrame;
 	if (time < frames[0]) {
 		switch (from) {
 			case MixFrom_Setup:
-				pose._rotation = setup._rotation;
-				return;
+				pose.setRotation(setup.getRotation());
+				return lastFrame;
 			case MixFrom_Current:
-				return;
-			case MixFrom_First:
+				return lastFrame;
+			default:
 				break;
 		}
-		r1 = pose._rotation;
-		r2 = setup._rotation;
+		r1 = pose.getRotation();
+		r2 = setup.getRotation();
 	} else {
-		r1 = from == MixFrom_Setup ? setup._rotation : pose._rotation;
-		r2 = setup._rotation + rotateTimeline->getCurveValue(time);
+		r1 = from == MixFrom_Setup ? setup.getRotation() : pose.getRotation();
+		frame = Timeline::search(frames, time, CurveTimeline1::ENTRIES, lastFrame);
+		r2 = setup.getRotation() + rotateTimeline->getCurveValue(time, frame);
 	}
 
-	// Mix between rotations using the direction of the shortest route on the first frame while detecting crosses.
+	// Mix between rotations using the direction of the shortest route on the first frame.
 	float total, diff = r2 - r1;
-	diff -= MathUtil::ceil(diff / 360 - 0.5) * 360;
+	diff -= (float) MathUtil::ceil(diff / 360 - 0.5f) * 360;
 	if (diff == 0) {
 		total = timelinesRotation[i];
-		total = timelinesRotation[i] = MathUtil::sign(total) * MathUtil::ceil(MathUtil::abs(total) / 360 - 0.5f) * 360;
+		total = timelinesRotation[i] = MathUtil::sign(total) * (float) MathUtil::ceil(MathUtil::abs(total) / 360 - 0.5f) * 360;
 	} else {
 		float lastTotal, lastDiff;
 		if (firstFrame) {
@@ -925,20 +932,19 @@ void AnimationState::applyRotateTimeline(RotateTimeline *rotateTimeline, Skeleto
 		bool current = diff >= 0, dir = lastTotal >= 0;
 		if (MathUtil::abs(lastDiff) <= 90 && MathUtil::sign(lastDiff) != MathUtil::sign(diff)) {
 			if (MathUtil::abs(lastTotal - loops) > 180) {
-				total += 360.f * MathUtil::sign(lastTotal);
+				total += 360 * MathUtil::sign(lastTotal);
 				dir = current;
 			} else if (loops != 0)
-				total -= 360.f * MathUtil::sign(lastTotal);
+				total -= 360 * MathUtil::sign(lastTotal);
 			else
 				dir = current;
 		}
-		if (dir != current) {
-			total += 360 * MathUtil::sign(lastTotal);
-		}
+		if (dir != current) total += 360 * MathUtil::sign(lastTotal);
 		timelinesRotation[i] = total;
 	}
 	timelinesRotation[i + 1] = diff;
-	pose._rotation = r1 + total * alpha;
+	pose.setRotation(r1 + total * alpha);
+	return frame;
 }
 
 bool AnimationState::updateMixingFrom(TrackEntry *to, float delta) {
@@ -977,26 +983,29 @@ float AnimationState::applyMixingFrom(TrackEntry *to, Skeleton &skeleton) {
 	float a = from->_alpha * fromMix, keep = 1 - mix * to->_alpha;
 	float alphaMix = a * (1 - mix), alphaHold = keep > 0 ? alphaMix / keep : a;
 
-	Array<Timeline *> &timelines = from->_animation->_timelines;
+	Animation *animation = from->_animation;
+	Array<Timeline *> &timelines = animation->getTimelines();
 	size_t timelineCount = timelines.size();
 	Array<int> &timelineMode = from->_timelineMode;
 	Array<TrackEntry *> &timelineHoldMix = from->_timelineHoldMix;
 
 	bool retainAttachments = mix < from->_mixAttachmentThreshold, drawOrder = mix < from->_mixDrawOrderThreshold;
 	bool add = from->_additive, shortestRotation = add || from->_shortestRotation;
-	bool firstFrame = !shortestRotation && from->_timelinesRotation.size() != timelines.size() << 1;
-	if (firstFrame) from->_timelinesRotation.setSize(timelines.size() << 1, 0);
+	bool firstFrame = !shortestRotation && from->_timelinesRotation.size() != timelineCount << 1;
+	if (firstFrame) from->_timelinesRotation.setSize(timelineCount << 1, 0);
 	Array<float> &timelinesRotation = from->_timelinesRotation;
 
+	bool reverse = from->_reverse, fireEvents = mix < from->_eventThreshold;
 	float animationLast = from->_animationLast, animationTime = from->getAnimationTime();
 	float applyTime = animationTime;
 	Array<Event *> *events = NULL;
-	if (from->_reverse)
-		applyTime = from->_animation->_duration - applyTime;
-	else if (mix < from->_eventThreshold)
+	if (reverse)
+		applyTime = animation->getDuration() - applyTime;
+	else if (fireEvents)
 		events = &_events;
 
-	from->_totalAlpha = 0;
+	float totalAlpha = 0;
+	int *lastFrames = from->_lastFrames.buffer();
 	for (size_t i = 0; i < timelineCount; i++) {
 		Timeline *timeline = timelines[i];
 		int mode = timelineMode[i];
@@ -1009,23 +1018,22 @@ float AnimationState::applyMixingFrom(TrackEntry *to, Skeleton &skeleton) {
 			if (!drawOrder && isDrawOrder(timeline) && mixFrom == MixFrom_Current) continue;
 			alpha = alphaMix;
 		}
-		from->_totalAlpha += alpha;
+		totalAlpha += alpha;
 		if (!shortestRotation && timeline->getRTTI().isExactly(RotateTimeline::rtti)) {
-			applyRotateTimeline((RotateTimeline *) timeline, skeleton, applyTime, alpha, mixFrom, timelinesRotation, i << 1, firstFrame);
+			lastFrames[i] = applyRotateTimeline(static_cast<RotateTimeline *>(timeline), skeleton, applyTime, alpha, mixFrom, timelinesRotation,
+												i << 1, firstFrame, lastFrames[i]);
 		} else if (timeline->getRTTI().isExactly(AttachmentTimeline::rtti)) {
-			applyAttachmentTimeline(static_cast<AttachmentTimeline *>(timeline), skeleton, applyTime, mixFrom,
-									retainAttachments && alpha >= from->_alphaAttachmentThreshold);
+			lastFrames[i] = applyAttachmentTimeline(static_cast<AttachmentTimeline *>(timeline), skeleton, applyTime, mixFrom,
+													retainAttachments && alpha >= from->_alphaAttachmentThreshold, lastFrames[i]);
 		} else {
 			bool mixOut = !drawOrder || !isDrawOrder(timeline) || mixFrom == MixFrom_Current;
-			timeline->apply(skeleton, animationLast, applyTime, events, alpha, mixFrom, add, mixOut, false);
+			lastFrames[i] = timeline->apply(skeleton, animationLast, applyTime, events, alpha, mixFrom, add, mixOut, false, lastFrames[i]);
 		}
 	}
+	from->_totalAlpha = totalAlpha;
 
-	if (from->_reverse && mix < from->_eventThreshold) eventsReverse(from, animationLast, animationTime);
-	if (to->_mixDuration > 0) {
-		queueEvents(from, animationTime);
-	}
-
+	if (reverse && fireEvents) eventsReverse(from, animationLast, animationTime);
+	if (to->_mixDuration > 0) queueEvents(from, animationTime);
 	_events.clear();
 
 	from->_nextAnimationLast = animationTime;
@@ -1071,7 +1079,7 @@ void AnimationState::queueEvents(TrackEntry *entry, float animationTime) {
 
 void AnimationState::eventsReverse(TrackEntry *entry, float animationLast, float animationTime) {
 	float duration = entry->_animation->getDuration(), from = duration - animationLast, to = duration - animationTime;
-	Array<Timeline *> &timelines = entry->_animation->_timelines;
+	Array<Timeline *> &timelines = entry->_animation->getTimelines();
 	for (size_t i = 0, n = timelines.size(); i < n; i++) {
 		if (!timelines[i]->getRTTI().isExactly(EventTimeline::rtti)) continue;
 		EventTimeline *eventTimeline = static_cast<EventTimeline *>(timelines[i]);
@@ -1190,13 +1198,17 @@ void AnimationState::animationsChanged() {
 }
 
 void AnimationState::computeHold(TrackEntry *entry, TrackEntry *track) {
-	Array<Timeline *> &timelines = entry->_animation->_timelines;
+	Array<Timeline *> &timelines = entry->_animation->getTimelines();
 	size_t timelinesCount = timelines.size();
 	Array<int> &timelineMode = entry->_timelineMode;
 	timelineMode.setSize(timelinesCount, 0);
 	entry->_timelineHoldMix.clear();
 	Array<TrackEntry *> &timelineHoldMix = entry->_timelineHoldMix;
 	timelineHoldMix.setSize(timelinesCount, NULL);
+	if (entry->_lastFrames.size() != timelinesCount) {
+		entry->_lastFrames.setSize(timelinesCount, 0);
+		for (size_t i = 0; i < timelinesCount; i++) entry->_lastFrames[i] = 0;
+	}
 	bool add = entry->_additive;
 	TrackEntry *to = entry->_mixingTo;
 

@@ -33,8 +33,8 @@
 #define SPINE_BONEPOSE_H_
 
 #include <spine/BoneLocal.h>
-#include <spine/Update.h>
 #include <spine/RTTI.h>
+#include <spine/Array.h>
 
 namespace spine {
 	class Bone;
@@ -49,7 +49,7 @@ namespace spine {
 	/// After changing the world transform, call updateWorldTransform(Skeleton) on every descendant bone. It may be more
 	/// convenient to modify the local transform instead, then call Skeleton::updateWorldTransform(Physics) to update the world
 	/// transforms for all bones and apply constraints.
-	class SP_API BonePose : public BoneLocal, public Update {
+	class SP_API BonePose : public BoneLocal {
 		friend class IkConstraint;
 		friend class PathConstraint;
 		friend class PhysicsConstraint;
@@ -71,15 +71,22 @@ namespace spine {
 		friend class ToShearY;
 		friend class Skeleton;
 		friend class Bone;
-
-		RTTI_DECL
+		friend class Slider;
+		friend class RangeConstraint;
+		friend class VertexSource;
+		friend class FromDistance;
+		friend class ToDistance;
+		friend class FromDirection;
+		friend class ToDirection;
 
 	public:
 		BonePose();
 		virtual ~BonePose();
 
 		/// Called by Skeleton::updateCache() to compute the world transform, if needed.
-		virtual void update(Skeleton &skeleton, Physics physics) override;
+		/// Computes the world transform if it is not current, first computing parent world transforms as needed. Must be called on
+		/// the applied pose before reading world values during Skeleton::updateWorldTransform(Physics), eg by constraints.
+		void validateWorldTransform(Skeleton &skeleton);
 
 		/// Computes the world transform using the parent bone's world transform and this applied local pose. Child bones are not
 		/// updated.
@@ -99,8 +106,20 @@ namespace spine {
 		/// local transform.
 		void validateLocalTransform(Skeleton &skeleton);
 
+		/// Validates the local transform and marks the world transform of this bone and its descendants as not current. Must be
+		/// called on the applied pose before modifying local values during Skeleton::updateWorldTransform(Physics).
 		void modifyLocal(Skeleton &skeleton);
+
+		/// Validates the parent world transform, marks the local transform stale and the world transforms of descendants as not
+		/// current. Must be called on the applied pose before modifying world values during Skeleton::updateWorldTransform(Physics).
 		void modifyWorld(Skeleton &skeleton);
+
+		/// modifyWorld(Skeleton&) for bones that may be descendants of each other, so a bone's new world transform isn't reset by
+		/// an ancestor's. Call validateParents() after the world values were written.
+		static void modifyWorld(Skeleton &skeleton, Array<Bone *> &bones, size_t count);
+
+		/// Computes stale bones between bones whose world values were written after modifyWorld(Skeleton&, Array<Bone*>&, size_t).
+		static void validateParents(Skeleton &skeleton, Array<Bone *> &bones, size_t count);
 
 		/// The world transform <code>[a b][c d]</code> x-axis x component.
 		float getA();
@@ -163,12 +182,13 @@ namespace spine {
 		void setLocal(float ra, float rb, float rc, float rd);
 		void setLocal(float ra, float rb, float rc, float rd, float ro);
 		void resetWorld(Skeleton &skeleton, int update);
+		void validateParent(Skeleton &skeleton);
 
 	protected:
 		Bone *_bone;
 		float _a, _b, _worldX;
 		float _c, _d, _worldY;
-		int _world, _local;
+		int _world, _localStale;
 	};
 }// namespace spine
 

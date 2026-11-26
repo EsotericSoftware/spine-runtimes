@@ -46,7 +46,7 @@ namespace spine {
 	/// - getAppliedPose(): The local pose to use for rendering. Possibly modified by constraints.
 	/// - World transform: the local pose combined with the parent world transform. Computed on a pose by
 	///   BonePose::updateWorldTransform(Skeleton) and Skeleton::updateWorldTransform(Physics).
-	class SP_API Bone : public PosedGeneric<BoneData, BonePose, BonePose>, public PosedActive, public Update {
+	class SP_API Bone : public PosedGeneric<BoneData, BonePose, BonePose>, public PosedActive {
 		friend class AnimationState;
 		friend class RotateTimeline;
 		friend class IkConstraint;
@@ -75,7 +75,10 @@ namespace spine {
 		friend class TranslateYTimeline;
 		friend class InheritTimeline;
 
-		RTTI_DECL
+		friend class BonePose;
+		friend class RangeConstraint;
+
+		RTTI_DECL_NOPARENT
 
 	public:
 		/// @param parent May be NULL.
@@ -97,18 +100,15 @@ namespace spine {
 			yDown = value;
 		}
 
-		virtual void update(Skeleton &skeleton, Physics physics) override {
-			// No-op, need to extend Update so we can stuff Bone into Skeleton.updateCache temporarily.
-			// See Skeleton::updateCache().
-		}
-
 		virtual void resetConstrained(Skeleton &skeleton) override;
+
+		/// Returns the constrained pose after calling BonePose::modifyLocal(Skeleton&).
+		BonePose &modifyLocal(Skeleton &skeleton);
 
 	private:
 		static bool yDown;
 		Bone *const _parent;
 		Array<Bone *> _children;
-		bool _sorted;
 	};
 }
 

@@ -31,14 +31,10 @@
 
 #include <spine/TranslateTimeline.h>
 
-#include <spine/Event.h>
-#include <spine/Skeleton.h>
-#include <spine/Animation.h>
-
 #include <spine/Bone.h>
-#include <spine/BoneData.h>
-#include <spine/Slot.h>
-#include <spine/SlotData.h>
+#include <spine/BonePose.h>
+#include <spine/MathUtil.h>
+#include <spine/Skeleton.h>
 
 using namespace spine;
 
@@ -48,58 +44,37 @@ TranslateTimeline::TranslateTimeline(size_t frameCount, size_t bezierCount, int 
 	: BoneTimeline2(frameCount, bezierCount, boneIndex, Property_X, Property_Y) {
 }
 
-void TranslateTimeline::_apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool out) {
-	SP_UNUSED(out);
+int TranslateTimeline::_apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool mixOut, int lastFrame) {
+	SP_UNUSED(mixOut);
 	if (time < _frames[0]) {
 		switch (from) {
 			case MixFrom_Setup:
-				pose._x = setup._x;
-				pose._y = setup._y;
+				pose.setX(setup.getX());
+				pose.setY(setup.getY());
 				break;
 			case MixFrom_First:
-				pose._x += (setup._x - pose._x) * alpha;
-				pose._y += (setup._y - pose._y) * alpha;
+				pose.setX(pose.getX() + (setup.getX() - pose.getX()) * alpha);
+				pose.setY(pose.getY() + (setup.getY() - pose.getY()) * alpha);
 				break;
-			case MixFrom_Current:
+			default:
 				break;
 		}
-		return;
+		return lastFrame;
 	}
 
 	float x, y;
-	int i = Animation::search(_frames, time, BoneTimeline2::ENTRIES);
-	int curveType = (int) _curves[i / BoneTimeline2::ENTRIES];
-	switch (curveType) {
-		case CurveTimeline::LINEAR: {
-			float before = _frames[i];
-			x = _frames[i + BoneTimeline2::VALUE1];
-			y = _frames[i + BoneTimeline2::VALUE2];
-			float t = (time - before) / (_frames[i + BoneTimeline2::ENTRIES] - before);
-			x += (_frames[i + BoneTimeline2::ENTRIES + BoneTimeline2::VALUE1] - x) * t;
-			y += (_frames[i + BoneTimeline2::ENTRIES + BoneTimeline2::VALUE2] - y) * t;
-			break;
-		}
-		case CurveTimeline::STEPPED: {
-			x = _frames[i + BoneTimeline2::VALUE1];
-			y = _frames[i + BoneTimeline2::VALUE2];
-			break;
-		}
-		default: {
-			x = getBezierValue(time, i, BoneTimeline2::VALUE1, curveType - BoneTimeline2::BEZIER);
-			y = getBezierValue(time, i, BoneTimeline2::VALUE2, curveType + BoneTimeline2::BEZIER_SIZE - BoneTimeline2::BEZIER);
-		}
-	}
-
+	int i = getValues(time, lastFrame, x, y);
 	if (from == MixFrom_Setup) {
-		pose._x = setup._x + x * alpha;
-		pose._y = setup._y + y * alpha;
+		pose.setX(setup.getX() + x * alpha);
+		pose.setY(setup.getY() + y * alpha);
 	} else if (add) {
-		pose._x += x * alpha;
-		pose._y += y * alpha;
+		pose.setX(pose.getX() + x * alpha);
+		pose.setY(pose.getY() + y * alpha);
 	} else {
-		pose._x += (setup._x + x - pose._x) * alpha;
-		pose._y += (setup._y + y - pose._y) * alpha;
+		pose.setX(pose.getX() + (setup.getX() + x - pose.getX()) * alpha);
+		pose.setY(pose.getY() + (setup.getY() + y - pose.getY()) * alpha);
 	}
+	return i;
 }
 
 RTTI_IMPL(TranslateXTimeline, BoneTimeline1)
@@ -108,9 +83,9 @@ TranslateXTimeline::TranslateXTimeline(size_t frameCount, size_t bezierCount, in
 	: BoneTimeline1(frameCount, bezierCount, boneIndex, Property_X) {
 }
 
-void TranslateXTimeline::_apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool out) {
-	SP_UNUSED(out);
-	pose._x = getRelativeValue(time, alpha, from, add, pose._x, setup._x);
+void TranslateXTimeline::_apply(BonePose &pose, BonePose &setup, float time, int frame, float alpha, MixFrom from, bool add, bool mixOut) {
+	SP_UNUSED(mixOut);
+	pose.setX(getRelativeValue(time, frame, alpha, from, add, pose.getX(), setup.getX()));
 }
 
 RTTI_IMPL(TranslateYTimeline, BoneTimeline1)
@@ -119,7 +94,7 @@ TranslateYTimeline::TranslateYTimeline(size_t frameCount, size_t bezierCount, in
 	: BoneTimeline1(frameCount, bezierCount, boneIndex, Property_Y) {
 }
 
-void TranslateYTimeline::_apply(BonePose &pose, BonePose &setup, float time, float alpha, MixFrom from, bool add, bool out) {
-	SP_UNUSED(out);
-	pose._y = getRelativeValue(time, alpha, from, add, pose._y, setup._y);
+void TranslateYTimeline::_apply(BonePose &pose, BonePose &setup, float time, int frame, float alpha, MixFrom from, bool add, bool mixOut) {
+	SP_UNUSED(mixOut);
+	pose.setY(getRelativeValue(time, frame, alpha, from, add, pose.getY(), setup.getY()));
 }

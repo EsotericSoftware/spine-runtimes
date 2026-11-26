@@ -52,13 +52,15 @@ namespace spine {
 		friend class ToScaleY;
 		friend class FromShearY;
 		friend class ToShearY;
+		friend class ToDistance;
+		friend class ToDirection;
 		friend class TransformConstraint;
 		friend class TransformConstraintTimeline;
 		friend class SkeletonJson;
 		friend class SkeletonBinary;
 
 	private:
-		float _mixRotate, _mixX, _mixY, _mixScaleX, _mixScaleY, _mixShearY;
+		float _mixRotate, _mixX, _mixY, _mixScaleX, _mixScaleY, _mixShearY, _mixDistance, _mixDirection;
 
 	public:
 		TransformConstraintPose();
@@ -89,6 +91,14 @@ namespace spine {
 		/// A percentage (unbounded) that controls the mix between the constrained and unconstrained shear Y.
 		float getMixShearY();
 		void setMixShearY(float mixShearY);
+
+		/// A percentage (unbounded) that controls the mix between the constrained and unconstrained distance.
+		float getMixDistance();
+		void setMixDistance(float mixDistance);
+
+		/// A percentage (unbounded) that controls the mix between the constrained and unconstrained direction.
+		float getMixDirection();
+		void setMixDirection(float mixDirection);
 	};
 }
 

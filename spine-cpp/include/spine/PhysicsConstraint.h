@@ -71,8 +71,7 @@ namespace spine {
 
 		PhysicsConstraint(PhysicsConstraintData &data, Skeleton &skeleton);
 
-		void update(Skeleton &skeleton, Physics physics) override;
-		void sort(Skeleton &skeleton) override;
+		virtual void apply(Skeleton &skeleton, Physics physics) override;
 		bool isSourceActive() override;
 		PhysicsConstraint &copy(Skeleton &skeleton);
 
@@ -80,18 +79,18 @@ namespace spine {
 		/// from reacting to the movement.
 		void reset(Skeleton &skeleton);
 
-		/// Translates the physics constraint so the next update() forces are applied as if the bone moved an additional amount in world space.
+		/// Translates the physics constraint so the next apply() forces are applied as if the bone moved an additional amount in world space.
 		void translate(float x, float y);
 
-		/// Rotates the physics constraint so the next update() forces are applied as if the bone rotated around the specified point in world space.
+		/// Rotates the physics constraint so the next apply() forces are applied as if the bone rotated around the specified point in world space.
 		void rotate(float x, float y, float degrees);
 
 		/// The bone constrained by this physics constraint.
-		BonePose &getBone();
-		void setBone(BonePose &bone);
+		Bone &getBone();
+		void setBone(Bone &bone);
 
 	private:
-		BonePose *_bone;
+		Bone *_bone;
 
 		bool _reset;
 		float _ux, _uy, _cx, _cy, _tx, _ty;
