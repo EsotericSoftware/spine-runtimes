@@ -47,7 +47,7 @@ namespace spine {
 	class SP_API RegionAttachment : public Attachment {
 		friend class SkeletonBinary;
 		friend class SkeletonJson;
-		friend class AtlasAttachmentLoader;
+		friend class AttachmentLoaderAtlas;
 
 		RTTI_DECL
 

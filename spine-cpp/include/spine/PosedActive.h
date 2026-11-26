@@ -41,14 +41,14 @@ namespace spine {
 		bool _active;
 
 	public:
-		PosedActive() : _active(true) {
+		PosedActive() : _active(false) {
 		}
 		virtual ~PosedActive() {
 		}
 
 		/// Returns false when this won't be updated by Skeleton::updateWorldTransform(Physics) because a skin is
 		/// required and the active skin does not contain this item. See Skin::getBones(), Skin::getConstraints(),
-		/// PosedData::getSkinRequired(), and Skeleton::updateCache().
+		/// PosedData::getSkinRequired(), and Skeleton::updateActive().
 		bool isActive() const {
 			return _active;
 		}

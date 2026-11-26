@@ -32,6 +32,7 @@
 #include <spine/Bone.h>
 #include <spine/BoneData.h>
 #include <spine/BonePose.h>
+#include <spine/Skeleton.h>
 
 using namespace spine;
 
@@ -50,6 +51,19 @@ Bone::Bone(Bone &bone, Bone *parent)
 	_constrainedPose._bone = this;
 	_appliedPose->_bone = this;
 	_pose.set(bone._pose);
+}
+
+void Bone::resetConstrained(Skeleton &skeleton) {
+	_constrainedPose.set(_pose);
+	if (_pose._world == skeleton._update) {
+		_constrainedPose._a = _pose._a;
+		_constrainedPose._b = _pose._b;
+		_constrainedPose._c = _pose._c;
+		_constrainedPose._d = _pose._d;
+		_constrainedPose._worldX = _pose._worldX;
+		_constrainedPose._worldY = _pose._worldY;
+		_constrainedPose._world = _pose._world;
+	}
 }
 
 Bone *Bone::getParent() {

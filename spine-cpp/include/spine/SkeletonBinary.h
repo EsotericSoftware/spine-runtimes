@@ -34,7 +34,7 @@
 
 #include <spine/Inherit.h>
 #include <spine/Array.h>
-#include <spine/SpineObject.h>
+#include <spine/SkeletonLoader.h>
 #include <spine/SpineString.h>
 #include <spine/Color.h>
 #include <spine/BoneTimeline.h>
@@ -67,7 +67,7 @@ namespace spine {
 
 	class Sequence;
 
-	class SP_API SkeletonBinary : public SpineObject {
+	class SP_API SkeletonBinary : public SkeletonLoader {
 	public:
 		static const int BONE_ROTATE = 0;
 		static const int BONE_TRANSLATE = 1;
@@ -126,10 +126,6 @@ namespace spine {
 		SkeletonData *readSkeletonData(const unsigned char *binary, int length);
 
 		SkeletonData *readSkeletonDataFile(const String &path);
-
-		void setScale(float scale) {
-			_scale = scale;
-		}
 
 		const String &getError() const {
 			return _error;
@@ -232,11 +228,8 @@ namespace spine {
 			}
 		};
 
-		AttachmentLoader *_attachmentLoader;
 		Array<LinkedMesh *> _linkedMeshes;
 		String _error;
-		float _scale;
-		const bool _ownsLoader;
 
 		void setError(const char *value1, const char *value2);
 
@@ -247,7 +240,7 @@ namespace spine {
 
 		Sequence *readSequence(DataInput &input, bool hasPathSuffix);
 
-		int readVertices(DataInput &input, Array<float> &vertices, Array<int> &bones, bool weighted);
+		int readVertices(DataInput &input, Array<float> &vertices, Array<int> &bones, bool hasWeights, int &weightedVertexCount);
 
 		void readFloatArray(DataInput &input, int n, float scale, Array<float> &array);
 
@@ -260,6 +253,8 @@ namespace spine {
 		void readTimeline(DataInput &input, Array<Timeline *> &timelines, BoneTimeline2 &timeline, float scale);
 
 		void readDrawOrder(DataInput &input, size_t slotCount, Array<int> &drawOrder);
+
+		void skipAttachmentTimeline(DataInput &input, int timelineType, int frameCount);
 
 		void setBezier(DataInput &input, CurveTimeline &timeline, int bezier, int frame, int value, float time1, float time2, float value1,
 					   float value2, float scale);

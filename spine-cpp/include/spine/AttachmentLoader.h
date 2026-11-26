@@ -79,6 +79,32 @@ namespace spine {
 
 		virtual ClippingAttachment *newClippingAttachment(Skin &skin, const String &placeholder, const String &name) = 0;
 	};
+
+	/// An attachment loader that creates attachments but does not resolve texture regions.
+	class SP_API AttachmentLoaderBase : public AttachmentLoader {
+	public:
+		virtual RegionAttachment *newRegionAttachment(Skin &skin, const String &placeholder, const String &name, const String &path,
+													  Sequence *sequence) override;
+		virtual MeshAttachment *newMeshAttachment(Skin &skin, const String &placeholder, const String &name, const String &path,
+												  Sequence *sequence) override;
+		virtual BoundingBoxAttachment *newBoundingBoxAttachment(Skin &skin, const String &placeholder, const String &name) override;
+		virtual PathAttachment *newPathAttachment(Skin &skin, const String &placeholder, const String &name) override;
+		virtual PointAttachment *newPointAttachment(Skin &skin, const String &placeholder, const String &name) override;
+		virtual ClippingAttachment *newClippingAttachment(Skin &skin, const String &placeholder, const String &name) override;
+	};
+
+	/// An attachment loader that declines all attachments.
+	class SP_API AttachmentLoaderNull : public AttachmentLoader {
+	public:
+		virtual RegionAttachment *newRegionAttachment(Skin &skin, const String &placeholder, const String &name, const String &path,
+													  Sequence *sequence) override;
+		virtual MeshAttachment *newMeshAttachment(Skin &skin, const String &placeholder, const String &name, const String &path,
+												  Sequence *sequence) override;
+		virtual BoundingBoxAttachment *newBoundingBoxAttachment(Skin &skin, const String &placeholder, const String &name) override;
+		virtual PathAttachment *newPathAttachment(Skin &skin, const String &placeholder, const String &name) override;
+		virtual PointAttachment *newPointAttachment(Skin &skin, const String &placeholder, const String &name) override;
+		virtual ClippingAttachment *newClippingAttachment(Skin &skin, const String &placeholder, const String &name) override;
+	};
 }
 
 #endif /* Spine_AttachmentLoader_h */

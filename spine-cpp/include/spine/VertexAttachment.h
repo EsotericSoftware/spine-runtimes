@@ -32,71 +32,65 @@
 #ifndef Spine_VertexAttachment_h
 #define Spine_VertexAttachment_h
 
+#include <spine/Array.h>
 #include <spine/Attachment.h>
 
-#include <spine/Array.h>
-
 namespace spine {
-	class Slot;
+	class Bone;
 	class Skeleton;
+	class Slot;
 
-	/// An attachment with vertices that are transformed by one or more bones and can be deformed by
+	/// Base class for an attachment with vertices that are transformed by one or more bones and can be deformed by
 	/// SlotPose::getDeform().
 	class SP_API VertexAttachment : public Attachment {
 		friend class SkeletonBinary;
-
 		friend class SkeletonJson;
-
 		friend class DeformTimeline;
 
 		RTTI_DECL
 
 	public:
 		explicit VertexAttachment(const String &name);
-
 		virtual ~VertexAttachment();
 
+		/// Transforms all local vertices to world coordinates, writing x,y pairs.
+		void computeWorldVertices(Skeleton &skeleton, Slot &slot, float *worldVertices, int offset);
+		void computeWorldVertices(Skeleton &skeleton, Slot &slot, Array<float> &worldVertices, int offset);
 
-		/// Transforms the attachment's local vertices to world coordinates. If SlotPose::getDeform() is not empty,
-		/// it is used to deform the vertices.
-		///
-		/// See https://esotericsoftware.com/spine-runtime-skeletons#World-transforms World transforms in the Spine
-		/// Runtimes Guide.
-		/// @param start The index of the first vertices value to transform. Each vertex has 2 values, x and y.
-		/// @param count The number of world vertex values to output. Must be <= WorldVerticesLength - start.
-		/// @param worldVertices The output world vertices. Must have a length >= offset + count * stride / 2.
-		/// @param offset The worldVertices index to begin writing values.
-		/// @param stride The number of worldVertices entries between the value pairs written.
+		/// Transforms a range of world vertex values to world coordinates, writing tightly packed x,y pairs.
+		virtual void computeWorldVertices(Skeleton &skeleton, Slot &slot, int start, int count, float *worldVertices, int offset);
+		void computeWorldVertices(Skeleton &skeleton, Slot &slot, int start, int count, Array<float> &worldVertices, int offset);
+
+		/// Uses the specified bones for weighted vertices. Unweighted vertices always use the slot's bone.
+		void computeWorldVertices(Array<Bone *> &skeletonBones, Slot &slot, int start, int count, float *worldVertices, int offset);
+
+		/// Transforms weighted vertices from precomputed bones and vertices offsets, without deform.
+		void computeWeightedVertices(Array<Bone *> &skeletonBones, int bonesOffset, int verticesOffset, int count, float *worldVertices, int offset);
+
+		/// Compatibility overload for the pre-5.0 strided API.
 		virtual void computeWorldVertices(Skeleton &skeleton, Slot &slot, size_t start, size_t count, float *worldVertices, size_t offset,
-										  size_t stride = 2);
+										  size_t stride);
+		void computeWorldVertices(Skeleton &skeleton, Slot &slot, size_t start, size_t count, Array<float> &worldVertices, size_t offset,
+								  size_t stride);
 
-		virtual void computeWorldVertices(Skeleton &skeleton, Slot &slot, size_t start, size_t count, Array<float> &worldVertices, size_t offset,
-										  size_t stride = 2);
-
-		/// Gets a unique ID for this attachment.
-		int getId();
-
-		/// The bones that affect the vertices. The entries are, for each vertex, the number of bones affecting the
-		/// vertex followed by that many bone indices, which is Skeleton::getBones() index. Empty if this attachment
-		/// has no weights.
+		/// The bones that affect weighted vertices. Empty when getWeightedVertexCount() is zero.
 		Array<int> &getBones();
-
 		void setBones(Array<int> &bones);
 
-		/// The vertex positions in the bone's coordinate system. For a non-weighted attachment, the values are x,y pairs
-		/// for each vertex. For a weighted attachment, the values are x,y,weight triplets for each bone affecting each
-		/// vertex.
+		/// First getUnweightedVertexCount() values are x,y pairs. Remaining values are x,y,weight influence triplets.
 		Array<float> &getVertices();
-
 		void setVertices(Array<float> &vertices);
 
 		size_t getWorldVerticesLength();
+		void setWorldVerticesLength(size_t value);
 
-		void setWorldVerticesLength(size_t inValue);
+		size_t getWeightedVertexCount();
+		void setWeightedVertexCount(size_t value);
 
-		Attachment *getTimelineAttachment();
+		size_t getUnweightedVertexCount();
 
-		void setTimelineAttachment(Attachment *attachment);
+		/// The number of deform values required by this attachment.
+		size_t getDeformLength();
 
 		void copyTo(VertexAttachment &other);
 
@@ -104,11 +98,18 @@ namespace spine {
 		Array<int> _bones;
 		Array<float> _vertices;
 		size_t _worldVerticesLength;
+		size_t _weightedVertexCount;
+		int _fixedInfluence;
 
 	private:
-		const int _id;
-
-		static int getNextID();
+		void unweighted(Slot &slot, Array<float> &deform, float *worldVertices, int w, int v, int n);
+		void fixed1(Array<Bone *> &skeletonBones, float *worldVertices, int w, int end, int v, int b);
+		void fixedDeform1(Array<Bone *> &skeletonBones, Array<float> &deform, float *worldVertices, int w, int end, int v, int b, int f);
+		void fixed2(Array<Bone *> &skeletonBones, float *worldVertices, int w, int end, int v, int b);
+		void fixedDeform2(Array<Bone *> &skeletonBones, Array<float> &deform, float *worldVertices, int w, int end, int v, int b, int f);
+		void varied(Array<Bone *> &skeletonBones, float *worldVertices, int w, int end, int v, int b);
+		void variedDeform(Array<Bone *> &skeletonBones, Array<float> &deform, float *worldVertices, int w, int end, int v, int b, int f);
+		int influencesBefore(int vertex);
 	};
 }
 

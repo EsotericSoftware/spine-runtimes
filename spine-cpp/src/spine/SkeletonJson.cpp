@@ -32,7 +32,7 @@
 #include <spine/SkeletonJson.h>
 
 #include <spine/Atlas.h>
-#include <spine/AtlasAttachmentLoader.h>
+#include <spine/AttachmentLoaderAtlas.h>
 #include <spine/CurveTimeline.h>
 #include <spine/Json.h>
 #include <spine/LinkedMesh.h>
@@ -124,17 +124,14 @@ static float propertyScale(const char *type, float scale) {
 		return 1;
 }
 
-SkeletonJson::SkeletonJson(Atlas &atlas) : _attachmentLoader(new(__FILE__, __LINE__) AtlasAttachmentLoader(atlas)), _scale(1), _ownsLoader(true) {
+SkeletonJson::SkeletonJson(Atlas &atlas) : SkeletonLoader(atlas) {
 }
 
-SkeletonJson::SkeletonJson(AttachmentLoader &attachmentLoader, bool ownsLoader)
-	: _attachmentLoader(&attachmentLoader), _scale(1), _ownsLoader(ownsLoader) {
+SkeletonJson::SkeletonJson(AttachmentLoader &attachmentLoader, bool ownsLoader) : SkeletonLoader(attachmentLoader, ownsLoader) {
 }
 
 SkeletonJson::~SkeletonJson() {
 	ArrayUtils::deleteElements(_linkedMeshes);
-
-	if (_ownsLoader) delete _attachmentLoader;
 }
 
 SkeletonData *SkeletonJson::readSkeletonDataFile(const String &path) {
@@ -188,9 +185,10 @@ SkeletonData *SkeletonJson::readSkeletonData(const char *json) {
 	if (skeleton) {
 		skeletonData->_hash = Json::getString(skeleton, "hash", 0);
 		skeletonData->_version = Json::getString(skeleton, "spine", 0);
-		if (!skeletonData->_version.startsWith(SPINE_VERSION_STRING)) {
+		if (!checkVersion(skeletonData->_version)) {
 			char errorMsg[255];
-			snprintf(errorMsg, 255, "Skeleton version %s does not match runtime version %s", skeletonData->_version.buffer(), SPINE_VERSION_STRING);
+			snprintf(errorMsg, 255, "Skeleton data exported by Spine %s is incompatible with this runtime, which requires Spine 5.0 exports.",
+					 skeletonData->_version.buffer());
 			SKELETON_JSON_ERROR(NULL, errorMsg, "");
 		}
 		skeletonData->_x = Json::getFloat(skeleton, "x", 0);
@@ -788,21 +786,25 @@ Sequence *SkeletonJson::readSequence(Json *item) {
 void SkeletonJson::readVertices(Json *map, VertexAttachment *attachment, size_t verticesLength) {
 	attachment->setWorldVerticesLength(verticesLength);
 	Array<float> vertices;
-	if (!Json::asFloatArray(Json::getItem(map, "vertices"), vertices)) {
-		return;
-	}
-	if (verticesLength == vertices.size()) {
+	if (!Json::asFloatArray(Json::getItem(map, "vertices"), vertices)) return;
+
+	int weighted = Json::getInt(map, "weighted", 0);
+	if (weighted == 0) {
 		if (_scale != 1) {
-			for (int i = 0; i < (int) vertices.size(); ++i) vertices[i] *= _scale;
+			for (size_t i = 0, n = vertices.size(); i < n; i++) vertices[i] *= _scale;
 		}
-		attachment->getVertices().clearAndAddAll(vertices);
+		attachment->setVertices(vertices);
 		return;
 	}
 
+	attachment->setWeightedVertexCount(weighted << 1);
+	int unweighted = (int) verticesLength - (weighted << 1);
 	Vertices bonesAndWeights;
 	bonesAndWeights._weights.ensureCapacity(verticesLength * 3 * 3);
 	bonesAndWeights._bones.ensureCapacity(verticesLength * 3);
-	for (int i = 0, n = (int) vertices.size(); i < n;) {
+	int i = 0;
+	for (; i < unweighted && i < (int) vertices.size(); i++) bonesAndWeights._weights.add(vertices[i] * _scale);
+	for (int ii = 0; ii < weighted && i < (int) vertices.size(); ii++) {
 		int boneCount = (int) vertices[i++];
 		bonesAndWeights._bones.add(boneCount);
 		for (int nn = i + (boneCount << 2); i < nn; i += 4) {
@@ -812,8 +814,8 @@ void SkeletonJson::readVertices(Json *map, VertexAttachment *attachment, size_t 
 			bonesAndWeights._weights.add(vertices[i + 3]);
 		}
 	}
-	attachment->getBones().clearAndAddAll(bonesAndWeights._bones);
-	attachment->getVertices().clearAndAddAll(bonesAndWeights._weights);
+	attachment->setBones(bonesAndWeights._bones);
+	attachment->setVertices(bonesAndWeights._weights);
 }
 
 Animation *SkeletonJson::readAnimation(Json *map, SkeletonData *skeletonData) {
@@ -1289,19 +1291,17 @@ Animation *SkeletonJson::readAnimation(Json *map, SkeletonData *skeletonData) {
 			int slotIndex = slot->getIndex();
 			for (Json *attachmentMap = slotMap->_child; attachmentMap; attachmentMap = attachmentMap->_next) {
 				Attachment *attachment = skin->getAttachment(slotIndex, attachmentMap->_name);
-				if (!attachment) {
-					ArrayUtils::deleteElements(timelines);
-					return NULL;
-				}
+				if (!attachment) continue;// Declined by the attachment loader.
 				for (Json *timelineMap = attachmentMap->_child; timelineMap; timelineMap = timelineMap->_next) {
 					Json *keyMap = timelineMap->_child;
 					int frames = timelineMap->_size;
 					String timelineName = timelineMap->_name;
 					if (timelineName == "deform") {
 						VertexAttachment *vertexAttachment = static_cast<VertexAttachment *>(attachment);
-						bool weighted = vertexAttachment->_bones.size() != 0;
 						Array<float> &vertices = vertexAttachment->_vertices;
-						int deformLength = weighted ? (int) vertices.size() / 3 * 2 : (int) vertices.size();
+						int deformLength = (int) vertexAttachment->getDeformLength();
+						int split = (int) vertexAttachment->getUnweightedVertexCount();
+						bool unweighted = split == deformLength;
 
 						DeformTimeline *timeline = new (__FILE__, __LINE__) DeformTimeline(frames, frames, slotIndex, *vertexAttachment);
 						float time = Json::getFloat(keyMap, "time", 0);
@@ -1309,10 +1309,11 @@ Animation *SkeletonJson::readAnimation(Json *map, SkeletonData *skeletonData) {
 							Array<float> deform;
 							Json *verticesValue = Json::getItem(keyMap, "vertices");
 							if (!verticesValue) {
-								if (weighted) {
+								if (unweighted)
+									deform.clearAndAddAll(vertices);
+								else {
 									deform.setSize(deformLength, 0);
-								} else {
-									deform.clearAndAddAll(vertexAttachment->_vertices);
+									for (int i = 0; i < split; i++) deform[i] = vertices[i];
 								}
 							} else {
 								deform.setSize(deformLength, 0);
@@ -1326,11 +1327,7 @@ Animation *SkeletonJson::readAnimation(Json *map, SkeletonData *skeletonData) {
 										deform[i] *= _scale;
 									}
 								}
-								if (!weighted) {
-									for (i = 0; i < deformLength; ++i) {
-										deform[i] += vertices[i];
-									}
-								}
+								for (i = 0; i < split; ++i) deform[i] += vertices[i];
 							}
 
 							timeline->setFrame(frame, time, deform);

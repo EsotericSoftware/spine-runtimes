@@ -102,6 +102,8 @@ namespace spine {
 			// See Skeleton::updateCache().
 		}
 
+		virtual void resetConstrained(Skeleton &skeleton) override;
+
 	private:
 		static bool yDown;
 		Bone *const _parent;

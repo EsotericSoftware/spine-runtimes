@@ -33,7 +33,7 @@
 #define Spine_SkeletonJson_h
 
 #include <spine/Array.h>
-#include <spine/SpineObject.h>
+#include <spine/SkeletonLoader.h>
 #include <spine/SpineString.h>
 
 namespace spine {
@@ -67,7 +67,7 @@ namespace spine {
 
 	class Attachment;
 
-	class SP_API SkeletonJson : public SpineObject {
+	class SP_API SkeletonJson : public SkeletonLoader {
 	public:
 		explicit SkeletonJson(Atlas &atlas);
 
@@ -79,19 +79,12 @@ namespace spine {
 
 		SkeletonData *readSkeletonData(const char *json);
 
-		void setScale(float scale) {
-			_scale = scale;
-		}
-
 		const String &getError() const {
 			return _error;
 		}
 
 	private:
-		AttachmentLoader *_attachmentLoader;
 		Array<LinkedMesh *> _linkedMeshes;
-		float _scale;
-		const bool _ownsLoader;
 		String _error;
 
 		static Sequence *readSequence(Json *sequence);

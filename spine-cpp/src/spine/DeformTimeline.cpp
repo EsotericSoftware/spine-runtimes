@@ -47,7 +47,7 @@ RTTI_IMPL(DeformTimeline, SlotCurveTimeline)
 
 DeformTimeline::DeformTimeline(size_t frameCount, size_t bezierCount, int slotIndex, VertexAttachment &attachment)
 	: SlotCurveTimeline(frameCount, 1, bezierCount, slotIndex), _attachment(&attachment) {
-	PropertyId ids[] = {((PropertyId) Property_Deform << 32) | ((slotIndex << 16 | attachment._id) & 0xffffffff)};
+	PropertyId ids[] = {((PropertyId) Property_Deform << 32) | ((slotIndex << 16 | attachment.getId()) & 0xffffffff)};
 	setPropertyIds(ids, 1);
 	_additive = true;
 
@@ -113,13 +113,11 @@ void DeformTimeline::applyBeforeFirst(Slot &slot, bool appliedPose, float alpha,
 			size_t vertexCount = _vertices[0].size();
 			deformArray.setSize(vertexCount, 0);
 			VertexAttachment *vertexAttachment = static_cast<VertexAttachment *>(attachment);
-			if (vertexAttachment->getBones().size() == 0) {
-				Array<float> &setupVertices = vertexAttachment->getVertices();
-				for (size_t i = 0; i < vertexCount; i++) deformArray[i] += (setupVertices[i] - deformArray[i]) * alpha;
-			} else {
-				float a = 1 - alpha;
-				for (size_t i = 0; i < vertexCount; i++) deformArray[i] *= a;
-			}
+			size_t split = vertexAttachment->getUnweightedVertexCount();
+			Array<float> &setupVertices = vertexAttachment->getVertices();
+			for (size_t i = 0; i < split; i++) deformArray[i] += (setupVertices[i] - deformArray[i]) * alpha;
+			float a = 1 - alpha;
+			for (size_t i = split; i < vertexCount; i++) deformArray[i] *= a;
 			break;
 		}
 		case MixFrom_Current:
@@ -144,32 +142,26 @@ void DeformTimeline::applyToPose(SlotPose &pose, Array<float> &v1, Array<float> 
 	if (v2 == NULL) {
 		if (alpha == 1) {
 			if (add && !fromSetup) {
-				if (vertexAttachment->getBones().size() == 0) {
-					Array<float> &setupVertices = vertexAttachment->getVertices();
-					for (size_t i = 0; i < vertexCount; i++) deform[i] += v1[i] - setupVertices[i];
-				} else {
-					for (size_t i = 0; i < vertexCount; i++) deform[i] += v1[i];
-				}
+				size_t split = vertexAttachment->getUnweightedVertexCount();
+				Array<float> &setupVertices = vertexAttachment->getVertices();
+				for (size_t i = 0; i < split; i++) deform[i] += v1[i] - setupVertices[i];
+				for (size_t i = split; i < vertexCount; i++) deform[i] += v1[i];
 			} else {
 				memcpy(deform.buffer(), v1.buffer(), vertexCount * sizeof(float));
 			}
 		} else if (fromSetup) {
-			if (vertexAttachment->getBones().size() == 0) {
-				Array<float> &setupVertices = vertexAttachment->getVertices();
-				for (size_t i = 0; i < vertexCount; i++) {
-					float setup = setupVertices[i];
-					deform[i] = setup + (v1[i] - setup) * alpha;
-				}
-			} else {
-				for (size_t i = 0; i < vertexCount; i++) deform[i] = v1[i] * alpha;
+			size_t split = vertexAttachment->getUnweightedVertexCount();
+			Array<float> &setupVertices = vertexAttachment->getVertices();
+			for (size_t i = 0; i < split; i++) {
+				float setup = setupVertices[i];
+				deform[i] = setup + (v1[i] - setup) * alpha;
 			}
+			for (size_t i = split; i < vertexCount; i++) deform[i] = v1[i] * alpha;
 		} else if (add) {
-			if (vertexAttachment->getBones().size() == 0) {
-				Array<float> &setupVertices = vertexAttachment->getVertices();
-				for (size_t i = 0; i < vertexCount; i++) deform[i] += (v1[i] - setupVertices[i]) * alpha;
-			} else {
-				for (size_t i = 0; i < vertexCount; i++) deform[i] += v1[i] * alpha;
-			}
+			size_t split = vertexAttachment->getUnweightedVertexCount();
+			Array<float> &setupVertices = vertexAttachment->getVertices();
+			for (size_t i = 0; i < split; i++) deform[i] += (v1[i] - setupVertices[i]) * alpha;
+			for (size_t i = split; i < vertexCount; i++) deform[i] += v1[i] * alpha;
 		} else {
 			for (size_t i = 0; i < vertexCount; i++) deform[i] += (v1[i] - deform[i]) * alpha;
 		}
@@ -178,17 +170,15 @@ void DeformTimeline::applyToPose(SlotPose &pose, Array<float> &v1, Array<float> 
 
 	if (alpha == 1) {
 		if (add && !fromSetup) {
-			if (vertexAttachment->getBones().size() == 0) {
-				Array<float> &setupVertices = vertexAttachment->getVertices();
-				for (size_t i = 0; i < vertexCount; i++) {
-					float prev = v1[i];
-					deform[i] += prev + ((*v2)[i] - prev) * percent - setupVertices[i];
-				}
-			} else {
-				for (size_t i = 0; i < vertexCount; i++) {
-					float prev = v1[i];
-					deform[i] += prev + ((*v2)[i] - prev) * percent;
-				}
+			size_t split = vertexAttachment->getUnweightedVertexCount();
+			Array<float> &setupVertices = vertexAttachment->getVertices();
+			for (size_t i = 0; i < split; i++) {
+				float prev = v1[i];
+				deform[i] += prev + ((*v2)[i] - prev) * percent - setupVertices[i];
+			}
+			for (size_t i = split; i < vertexCount; i++) {
+				float prev = v1[i];
+				deform[i] += prev + ((*v2)[i] - prev) * percent;
 			}
 		} else if (percent == 0) {
 			memcpy(deform.buffer(), v1.buffer(), vertexCount * sizeof(float));
@@ -199,30 +189,26 @@ void DeformTimeline::applyToPose(SlotPose &pose, Array<float> &v1, Array<float> 
 			}
 		}
 	} else if (fromSetup) {
-		if (vertexAttachment->getBones().size() == 0) {
-			Array<float> &setupVertices = vertexAttachment->getVertices();
-			for (size_t i = 0; i < vertexCount; i++) {
-				float prev = v1[i], setup = setupVertices[i];
-				deform[i] = setup + (prev + ((*v2)[i] - prev) * percent - setup) * alpha;
-			}
-		} else {
-			for (size_t i = 0; i < vertexCount; i++) {
-				float prev = v1[i];
-				deform[i] = (prev + ((*v2)[i] - prev) * percent) * alpha;
-			}
+		size_t split = vertexAttachment->getUnweightedVertexCount();
+		Array<float> &setupVertices = vertexAttachment->getVertices();
+		for (size_t i = 0; i < split; i++) {
+			float prev = v1[i], setup = setupVertices[i];
+			deform[i] = setup + (prev + ((*v2)[i] - prev) * percent - setup) * alpha;
+		}
+		for (size_t i = split; i < vertexCount; i++) {
+			float prev = v1[i];
+			deform[i] = (prev + ((*v2)[i] - prev) * percent) * alpha;
 		}
 	} else if (add) {
-		if (vertexAttachment->getBones().size() == 0) {
-			Array<float> &setupVertices = vertexAttachment->getVertices();
-			for (size_t i = 0; i < vertexCount; i++) {
-				float prev = v1[i];
-				deform[i] += (prev + ((*v2)[i] - prev) * percent - setupVertices[i]) * alpha;
-			}
-		} else {
-			for (size_t i = 0; i < vertexCount; i++) {
-				float prev = v1[i];
-				deform[i] += (prev + ((*v2)[i] - prev) * percent) * alpha;
-			}
+		size_t split = vertexAttachment->getUnweightedVertexCount();
+		Array<float> &setupVertices = vertexAttachment->getVertices();
+		for (size_t i = 0; i < split; i++) {
+			float prev = v1[i];
+			deform[i] += (prev + ((*v2)[i] - prev) * percent - setupVertices[i]) * alpha;
+		}
+		for (size_t i = split; i < vertexCount; i++) {
+			float prev = v1[i];
+			deform[i] += (prev + ((*v2)[i] - prev) * percent) * alpha;
 		}
 	} else {
 		for (size_t i = 0; i < vertexCount; i++) {
@@ -258,13 +244,11 @@ void DeformTimeline::_apply(Slot &slot, SlotPose &pose, float time, float alpha,
 				size_t vertexCount = _vertices[0].size();
 				deformArray.setSize(vertexCount, 0);
 				VertexAttachment *vertexAttachment = static_cast<VertexAttachment *>(pose.getAttachment());
-				if (vertexAttachment->getBones().size() == 0) {
-					Array<float> &setupVertices = vertexAttachment->getVertices();
-					for (size_t i = 0; i < vertexCount; i++) deformArray[i] += (setupVertices[i] - deformArray[i]) * alpha;
-				} else {
-					float a = 1 - alpha;
-					for (size_t i = 0; i < vertexCount; i++) deformArray[i] *= a;
-				}
+				size_t split = vertexAttachment->getUnweightedVertexCount();
+				Array<float> &setupVertices = vertexAttachment->getVertices();
+				for (size_t i = 0; i < split; i++) deformArray[i] += (setupVertices[i] - deformArray[i]) * alpha;
+				float a = 1 - alpha;
+				for (size_t i = split; i < vertexCount; i++) deformArray[i] *= a;
 				break;
 			}
 			case MixFrom_Current:

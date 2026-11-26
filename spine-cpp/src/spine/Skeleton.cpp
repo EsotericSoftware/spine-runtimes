@@ -188,9 +188,14 @@ void Skeleton::printUpdateCache() {
 
 void Skeleton::constrained(Posed &object) {
 	if (object.isPoseEqualToApplied()) {
+		object.resetConstrained(*this);
 		object.constrained();
 		_resetCache.add(&object);
 	}
+}
+
+void spine::constrainPosed(Skeleton &skeleton, Posed &object) {
+	skeleton.constrained(object);
 }
 
 void Skeleton::sortBone(Bone *bone) {
@@ -218,7 +223,7 @@ void Skeleton::updateWorldTransform(Physics physics) {
 	if (_drawOrder._appliedPose == &_drawOrder._constrainedPose) _drawOrder.reset();
 	Posed **resetCache = _resetCache.buffer();
 	for (size_t i = 0, n = _resetCache.size(); i < n; i++) {
-		resetCache[i]->resetConstrained();
+		resetCache[i]->resetConstrained(*this);
 	}
 
 	Update **updateCache = _updateCache.buffer();

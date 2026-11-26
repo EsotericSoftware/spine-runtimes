@@ -81,7 +81,7 @@ namespace {
 		return NULL;
 	}
 
-	void constrain(Skeleton &skeleton, Constraint *constraint) {
+	void constrainConstraint(Skeleton &skeleton, Constraint *constraint) {
 		if (constraint->getRTTI().instanceOf(IkConstraint::rtti))
 			skeleton.constrained(*static_cast<IkConstraint *>(constraint));
 		else if (constraint->getRTTI().instanceOf(PathConstraint::rtti))
@@ -165,7 +165,7 @@ void Slider::sort(Skeleton &skeleton) {
 				for (size_t ii = 0; ii < physicsCount; ii++) skeleton.constrained(*physics[ii]);
 			} else {
 				int index = constraintTimeline->getConstraintIndex();
-				if (index != -1) constrain(skeleton, constraints[index]);
+				if (index != -1) constrainConstraint(skeleton, constraints[index]);
 			}
 		}
 	}

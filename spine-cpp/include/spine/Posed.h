@@ -35,6 +35,8 @@
 #include <spine/SpineObject.h>
 
 namespace spine {
+	class Skeleton;
+
 	/// Base interface for posed objects.
 	class SP_API Posed {
 	public:
@@ -45,7 +47,7 @@ namespace spine {
 
 		virtual void constrained() = 0;
 
-		virtual void resetConstrained() = 0;
+		virtual void resetConstrained(Skeleton &skeleton) = 0;
 
 		virtual bool isPoseEqualToApplied() = 0;
 
@@ -54,6 +56,8 @@ namespace spine {
 
 		virtual void unconstrained() = 0;
 	};
+
+	void constrainPosed(Skeleton &skeleton, Posed &object);
 
 	/// The base class for an object with a number of poses:
 	/// - getData(): The setup pose data.
@@ -115,8 +119,15 @@ namespace spine {
 			return *_appliedPose;
 		}
 
+		/// Returns the constrained pose for a constraint to modify.
+		P &constrain(Skeleton &skeleton) {
+			constrainPosed(skeleton, *this);
+			return _constrainedPose;
+		}
+
 		/// Sets the constrained pose to the unconstrained pose, as a starting point for constraints to be applied.
-		virtual void resetConstrained() override {
+		virtual void resetConstrained(Skeleton &skeleton) override {
+			(void) skeleton;
 			_constrainedPose.set(_pose);
 		}
 

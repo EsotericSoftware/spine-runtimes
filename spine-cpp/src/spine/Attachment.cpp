@@ -40,15 +40,37 @@ using namespace spine;
 
 RTTI_IMPL_NOPARENT(Attachment)
 
-Attachment::Attachment(const String &name) : _name(name), _timelineAttachment(this), _refCount(0) {
+Attachment::Attachment(const String &name) : _name(name), _id(getNextID()), _hasGroups(false), _timelineAttachment(this), _refCount(0) {
 	assert(_name.length() > 0);
 }
 
 Attachment::~Attachment() {
 }
 
+Array<GroupData *> &Attachment::getGroups() {
+	return _groups;
+}
+
+bool Attachment::hasGroups() const {
+	return _hasGroups;
+}
+
+void Attachment::setGroups(Array<GroupData *> &groups) {
+	_groups.clearAndAddAll(groups);
+	_hasGroups = true;
+}
+
+void Attachment::clearGroups() {
+	_groups.clear();
+	_hasGroups = false;
+}
+
 const String &Attachment::getName() const {
 	return _name;
+}
+
+int Attachment::getId() const {
+	return _id;
 }
 
 Attachment *Attachment::getTimelineAttachment() {
@@ -65,6 +87,11 @@ Array<int> &Attachment::getTimelineSlots() {
 
 void Attachment::setTimelineSlots(Array<int> &timelineSlots) {
 	_timelineSlots.clearAndAddAll(timelineSlots);
+}
+
+Array<float> &Attachment::getSetupBlock() {
+	static Array<float> empty;
+	return empty;
 }
 
 bool Attachment::isTimelineActive(Array<Slot *> &slots, int slotIndex, bool appliedPose) {
@@ -92,4 +119,16 @@ void Attachment::reference() {
 
 void Attachment::dereference() {
 	_refCount--;
+}
+
+void Attachment::copyTo(Attachment &other) {
+	other._groups.clearAndAddAll(_groups);
+	other._hasGroups = _hasGroups;
+	other._timelineAttachment = _timelineAttachment;
+	other._timelineSlots.clearAndAddAll(_timelineSlots);
+}
+
+int Attachment::getNextID() {
+	static int nextID = 0;
+	return nextID++;
 }

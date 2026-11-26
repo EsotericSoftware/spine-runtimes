@@ -44,7 +44,7 @@ namespace spine {
 	class SP_API MeshAttachment : public VertexAttachment {
 		friend class SkeletonBinary;
 		friend class SkeletonJson;
-		friend class AtlasAttachmentLoader;
+		friend class AttachmentLoaderAtlas;
 
 		RTTI_DECL
 

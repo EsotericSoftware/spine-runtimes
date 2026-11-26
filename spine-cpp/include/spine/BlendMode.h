@@ -39,7 +39,12 @@ namespace spine {
 		BlendMode_Normal = 0,
 		BlendMode_Additive,
 		BlendMode_Multiply,
-		BlendMode_Screen
+		BlendMode_Screen,
+		BlendMode_Darken,
+		BlendMode_Lighten,
+		BlendMode_Subtract,
+		BlendMode_Exclusion,
+		BlendMode_Hidden
 	};
 
 	inline BlendMode BlendMode_valueOf(const char *value) {
@@ -51,6 +56,16 @@ namespace spine {
 			return BlendMode_Multiply;
 		else if (strcmp(value, "screen") == 0)
 			return BlendMode_Screen;
+		else if (strcmp(value, "darken") == 0)
+			return BlendMode_Darken;
+		else if (strcmp(value, "lighten") == 0)
+			return BlendMode_Lighten;
+		else if (strcmp(value, "subtract") == 0)
+			return BlendMode_Subtract;
+		else if (strcmp(value, "exclusion") == 0)
+			return BlendMode_Exclusion;
+		else if (strcmp(value, "hidden") == 0)
+			return BlendMode_Hidden;
 		else
 			return BlendMode_Normal;// default
 	}

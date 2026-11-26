@@ -29,7 +29,7 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-#include <spine/AtlasAttachmentLoader.h>
+#include <spine/AttachmentLoaderAtlas.h>
 #include <spine/BoundingBoxAttachment.h>
 #include <spine/ClippingAttachment.h>
 #include <spine/MeshAttachment.h>
@@ -42,57 +42,78 @@
 
 using namespace spine;
 
-AtlasAttachmentLoader::AtlasAttachmentLoader(Atlas &atlas) : AttachmentLoader(), _atlas(&atlas) {
+AttachmentLoaderAtlas::AttachmentLoaderAtlas(Atlas &atlas) : AttachmentLoaderBase(), _atlas(&atlas), _allowMissingRegions(false) {
 }
 
-static void findRegions(Atlas *atlas, AtlasAttachmentLoader *loader, const String &name, const String &basePath, Sequence *sequence) {
+bool AttachmentLoaderAtlas::getAllowMissingRegions() const {
+	return _allowMissingRegions;
+}
+
+void AttachmentLoaderAtlas::setAllowMissingRegions(bool allowMissingRegions) {
+	_allowMissingRegions = allowMissingRegions;
+}
+
+bool AttachmentLoaderAtlas::findSequenceRegions(const String &name, const String &basePath, Sequence *sequence) {
 	Array<TextureRegion *> &regions = sequence->getRegions();
 	for (int i = 0, n = (int) regions.size(); i < n; i++) {
 		String path = sequence->getPath(basePath, i);
-		regions[i] = loader->findRegion(path);
+		regions[i] = findRegion(name, path);
+		if (!regions[i] && !_allowMissingRegions) return false;
 	}
+	return true;
 }
 
-RegionAttachment *AtlasAttachmentLoader::newRegionAttachment(Skin &skin, const String &placeholder, const String &name, const String &path,
+RegionAttachment *AttachmentLoaderAtlas::newRegionAttachment(Skin &skin, const String &placeholder, const String &name, const String &path,
 															 Sequence *sequence) {
 	SP_UNUSED(skin);
 	SP_UNUSED(placeholder);
-	findRegions(_atlas, this, name, path, sequence);
+	if (!findSequenceRegions(name, path, sequence)) {
+		delete sequence;
+		return NULL;
+	}
 	return new (__FILE__, __LINE__) RegionAttachment(name, sequence);
 }
 
-MeshAttachment *AtlasAttachmentLoader::newMeshAttachment(Skin &skin, const String &placeholder, const String &name, const String &path,
+MeshAttachment *AttachmentLoaderAtlas::newMeshAttachment(Skin &skin, const String &placeholder, const String &name, const String &path,
 														 Sequence *sequence) {
 	SP_UNUSED(skin);
 	SP_UNUSED(placeholder);
-	findRegions(_atlas, this, name, path, sequence);
+	if (!findSequenceRegions(name, path, sequence)) {
+		delete sequence;
+		return NULL;
+	}
 	return new (__FILE__, __LINE__) MeshAttachment(name, sequence);
 }
 
-BoundingBoxAttachment *AtlasAttachmentLoader::newBoundingBoxAttachment(Skin &skin, const String &placeholder, const String &name) {
+BoundingBoxAttachment *AttachmentLoaderAtlas::newBoundingBoxAttachment(Skin &skin, const String &placeholder, const String &name) {
 	SP_UNUSED(skin);
 	SP_UNUSED(placeholder);
 	return new (__FILE__, __LINE__) BoundingBoxAttachment(name);
 }
 
-PathAttachment *AtlasAttachmentLoader::newPathAttachment(Skin &skin, const String &placeholder, const String &name) {
+PathAttachment *AttachmentLoaderAtlas::newPathAttachment(Skin &skin, const String &placeholder, const String &name) {
 	SP_UNUSED(skin);
 	SP_UNUSED(placeholder);
 	return new (__FILE__, __LINE__) PathAttachment(name);
 }
 
-PointAttachment *AtlasAttachmentLoader::newPointAttachment(Skin &skin, const String &placeholder, const String &name) {
+PointAttachment *AttachmentLoaderAtlas::newPointAttachment(Skin &skin, const String &placeholder, const String &name) {
 	SP_UNUSED(skin);
 	SP_UNUSED(placeholder);
 	return new (__FILE__, __LINE__) PointAttachment(name);
 }
 
-ClippingAttachment *AtlasAttachmentLoader::newClippingAttachment(Skin &skin, const String &placeholder, const String &name) {
+ClippingAttachment *AttachmentLoaderAtlas::newClippingAttachment(Skin &skin, const String &placeholder, const String &name) {
 	SP_UNUSED(skin);
 	SP_UNUSED(placeholder);
 	return new (__FILE__, __LINE__) ClippingAttachment(name);
 }
 
-AtlasRegion *AtlasAttachmentLoader::findRegion(const String &name) {
-	return _atlas->findRegion(name);
+AtlasRegion *AttachmentLoaderAtlas::findRegion(const String &path) {
+	return _atlas->findRegion(path);
+}
+
+AtlasRegion *AttachmentLoaderAtlas::findRegion(const String &name, const String &path) {
+	SP_UNUSED(name);
+	return _atlas->findRegion(path);
 }

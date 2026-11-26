@@ -149,6 +149,8 @@ namespace spine {
 
 		friend class PhysicsConstraint;
 
+		friend class Bone;
+
 		friend class BonePose;
 
 		friend class IkConstraint;

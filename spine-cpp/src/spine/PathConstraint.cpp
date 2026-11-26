@@ -530,10 +530,10 @@ void PathConstraint::addCurvePosition(float p, float x1, float y1, float cx1, fl
 }
 
 void PathConstraint::sortPathSlot(Skeleton &skeleton, Skin &skin, int slotIndex, Bone &slotBone) {
-	Skin::AttachmentMap::Entries entries = skin.getAttachments();
-	while (entries.hasNext()) {
-		Skin::AttachmentMap::Entry &entry = entries.next();
-		if (entry._slotIndex == (size_t) slotIndex) sortPath(skeleton, entry._attachment, slotBone);
+	Array<SkinEntry *> &entries = skin.getAttachments();
+	for (size_t i = 0, n = entries.size(); i < n; i++) {
+		SkinEntry *entry = entries[i];
+		if (entry->getSlotIndex() == (size_t) slotIndex) sortPath(skeleton, entry->getAttachment(), slotBone);
 	}
 }
 

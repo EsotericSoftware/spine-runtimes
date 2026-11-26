@@ -33,7 +33,7 @@
 
 #include <spine/Animation.h>
 #include <spine/Atlas.h>
-#include <spine/AtlasAttachmentLoader.h>
+#include <spine/AttachmentLoaderAtlas.h>
 #include <spine/Attachment.h>
 #include <spine/CurveTimeline.h>
 #include <spine/LinkedMesh.h>
@@ -82,19 +82,15 @@
 
 using namespace spine;
 
-SkeletonBinary::SkeletonBinary(Atlas &atlas)
-	: _attachmentLoader(new(__FILE__, __LINE__) AtlasAttachmentLoader(atlas)), _error(), _scale(1), _ownsLoader(true) {
+SkeletonBinary::SkeletonBinary(Atlas &atlas) : SkeletonLoader(atlas), _error() {
 }
 
-SkeletonBinary::SkeletonBinary(AttachmentLoader &attachmentLoader, bool ownsLoader)
-	: _attachmentLoader(&attachmentLoader), _error(), _scale(1), _ownsLoader(ownsLoader) {
+SkeletonBinary::SkeletonBinary(AttachmentLoader &attachmentLoader, bool ownsLoader) : SkeletonLoader(attachmentLoader, ownsLoader), _error() {
 }
 
 SkeletonBinary::~SkeletonBinary() {
 	ArrayUtils::deleteElements(_linkedMeshes);
 	_linkedMeshes.clear();
-
-	if (_ownsLoader) delete _attachmentLoader;
 }
 
 SkeletonData *SkeletonBinary::readSkeletonDataFile(const String &path) {
@@ -152,11 +148,10 @@ SkeletonData *SkeletonBinary::readSkeletonData(const unsigned char *binary, cons
 		skeletonData->_version.own(input.readString());
 		if (skeletonData->_version.isEmpty()) skeletonData->_version = "";
 		version = skeletonData->_version;
-		if (!skeletonData->_version.startsWith(SPINE_VERSION_STRING)) {
-			String errorMsg = "Skeleton version ";
+		if (!checkVersion(skeletonData->_version)) {
+			String errorMsg = "Skeleton data exported by Spine ";
 			errorMsg.append(skeletonData->_version);
-			errorMsg.append(" does not match runtime version ");
-			errorMsg.append(SPINE_VERSION_STRING);
+			errorMsg.append(" is incompatible with this runtime, which requires Spine 5.0 exports.");
 			setError(errorMsg.buffer(), "");
 			delete skeletonData;
 			return NULL;
@@ -630,12 +625,14 @@ Attachment *SkeletonBinary::readAttachment(DataInput &input, Skin &skin, int slo
 		case AttachmentType_Boundingbox: {
 			Array<float> vertices;
 			Array<int> bones;
-			int verticesLength = readVertices(input, vertices, bones, (flags & 16) != 0);
+			int weightedVertexCount;
+			int verticesLength = readVertices(input, vertices, bones, (flags & 16) != 0, weightedVertexCount);
 			int color = nonessential ? input.readInt() : 0;
 
 			BoundingBoxAttachment *box = _attachmentLoader->newBoundingBoxAttachment(skin, placeholder, name);
 			if (!box) return NULL;
 			box->setWorldVerticesLength(verticesLength);
+			box->setWeightedVertexCount(weightedVertexCount);
 			box->setVertices(vertices);
 			box->setBones(bones);
 			if (nonessential) Color::rgba8888ToColor(box->getColor(), color);
@@ -648,7 +645,8 @@ Attachment *SkeletonBinary::readAttachment(DataInput &input, Skin &skin, int slo
 			int hullLength = input.readInt(true);
 			Array<float> vertices;
 			Array<int> bones;
-			int verticesLength = readVertices(input, vertices, bones, (flags & 128) != 0);
+			int weightedVertexCount;
+			int verticesLength = readVertices(input, vertices, bones, (flags & 128) != 0, weightedVertexCount);
 			Array<float> uvs;
 			readFloatArray(input, verticesLength, 1, uvs);
 			Array<unsigned short> triangles;
@@ -674,6 +672,7 @@ Attachment *SkeletonBinary::readAttachment(DataInput &input, Skin &skin, int slo
 			mesh->setBones(bones);
 			mesh->setVertices(vertices);
 			mesh->setWorldVerticesLength(verticesLength);
+			mesh->setWeightedVertexCount(weightedVertexCount);
 			mesh->setRegionUVs(uvs);
 			mesh->setTriangles(triangles);
 			if (timelineSlots.size() > 0) mesh->setTimelineSlots(timelineSlots);
@@ -715,7 +714,8 @@ Attachment *SkeletonBinary::readAttachment(DataInput &input, Skin &skin, int slo
 			bool constantSpeed = (flags & 32) != 0;
 			Array<float> vertices;
 			Array<int> bones;
-			int verticesLength = readVertices(input, vertices, bones, (flags & 64) != 0);
+			int weightedVertexCount;
+			int verticesLength = readVertices(input, vertices, bones, (flags & 64) != 0, weightedVertexCount);
 			Array<float> lengths;
 			readFloatArray(input, verticesLength / 6, scale, lengths);
 			int color = nonessential ? input.readInt() : 0;
@@ -725,6 +725,7 @@ Attachment *SkeletonBinary::readAttachment(DataInput &input, Skin &skin, int slo
 			path->setClosed(closed);
 			path->setConstantSpeed(constantSpeed);
 			path->setWorldVerticesLength(verticesLength);
+			path->setWeightedVertexCount(weightedVertexCount);
 			path->setVertices(vertices);
 			path->setBones(bones);
 			path->setLengths(lengths);
@@ -749,7 +750,8 @@ Attachment *SkeletonBinary::readAttachment(DataInput &input, Skin &skin, int slo
 			int endSlotIndex = input.readInt(true);
 			Array<float> vertices;
 			Array<int> bones;
-			int verticesLength = readVertices(input, vertices, bones, (flags & 16) != 0);
+			int weightedVertexCount;
+			int verticesLength = readVertices(input, vertices, bones, (flags & 16) != 0, weightedVertexCount);
 			int color = nonessential ? input.readInt() : 0;
 
 			ClippingAttachment *clip = _attachmentLoader->newClippingAttachment(skin, placeholder, name);
@@ -758,11 +760,16 @@ Attachment *SkeletonBinary::readAttachment(DataInput &input, Skin &skin, int slo
 			clip->setConvex((flags & 32) != 0);
 			clip->setInverse((flags & 64) != 0);
 			clip->setWorldVerticesLength(verticesLength);
+			clip->setWeightedVertexCount(weightedVertexCount);
 			clip->setVertices(vertices);
 			clip->setBones(bones);
 			if (nonessential) Color::rgba8888ToColor(clip->getColor(), color);
 			return clip;
 		}
+		case AttachmentType_Shape:
+		case AttachmentType_Scissor:
+			// TODO(render): Shape and scissor data loading is ported in the vector data model phase.
+			return NULL;
 	}
 	return NULL;
 }
@@ -776,18 +783,23 @@ Sequence *SkeletonBinary::readSequence(DataInput &input, bool hasPathSuffix) {
 	return sequence;
 }
 
-int SkeletonBinary::readVertices(DataInput &input, Array<float> &vertices, Array<int> &bones, bool weighted) {
+int SkeletonBinary::readVertices(DataInput &input, Array<float> &vertices, Array<int> &bones, bool hasWeights, int &weightedVertexCount) {
 	float scale = _scale;
 	int vertexCount = input.readInt(true);
 	int verticesLength = vertexCount << 1;
-	if (!weighted) {
+	weightedVertexCount = 0;
+	if (!hasWeights) {
 		readFloatArray(input, verticesLength, scale, vertices.setSize(verticesLength, 0));
 		return verticesLength;
 	}
+	int weighted = vertexCount - input.readInt(true);
+	weightedVertexCount = weighted << 1;
+	int unweighted = (vertexCount - weighted) << 1;
 	int n = input.readInt(true);
 	bones.setSize(n, 0);
-	vertices.setSize((n - vertexCount) * 3, 0);
-	for (int b = 0, w = 0; b < n;) {
+	vertices.setSize(unweighted + (n - weighted) * 3, 0);
+	for (int i = 0; i < unweighted; i++) vertices[i] = input.readFloat() * scale;
+	for (int b = 0, w = unweighted; b < n;) {
 		int boneCount = input.readInt(true);
 		bones[b++] = boneCount;
 		for (int ii = 0; ii < boneCount; ++ii, w += 3) {
@@ -1258,18 +1270,18 @@ Animation *SkeletonBinary::readAnimation(DataInput &input, const String &name, S
 			for (int iii = 0, nnn = input.readInt(true); iii < nnn; iii++) {
 				const char *attachmentName = input.readStringRef();
 				Attachment *attachment = skin->getAttachment(slotIndex, String(attachmentName));
-				if (!attachment) {
-					ArrayUtils::deleteElements(timelines);
-					setError("Timeline attachment not found: ", attachmentName);
-					return NULL;
-				}
 				int timelineType = input.readByte(), frameCount = input.readInt(true), frameLast = frameCount - 1;
+				if (!attachment) {
+					skipAttachmentTimeline(input, timelineType, frameCount);
+					continue;
+				}
 				switch (timelineType) {
 					case ATTACHMENT_DEFORM: {
 						VertexAttachment *vertexAttachment = static_cast<VertexAttachment *>(attachment);
-						bool weighted = vertexAttachment->_bones.size() > 0;
 						Array<float> &vertices = vertexAttachment->_vertices;
-						int deformLength = weighted ? (int) vertices.size() / 3 * 2 : (int) vertices.size();
+						int deformLength = (int) vertexAttachment->getDeformLength();
+						int split = (int) vertexAttachment->getUnweightedVertexCount();
+						bool unweighted = split == deformLength;
 
 						DeformTimeline *timeline = new (__FILE__, __LINE__)
 							DeformTimeline(frameCount, input.readInt(true), slotIndex, *vertexAttachment);
@@ -1279,11 +1291,11 @@ Animation *SkeletonBinary::readAnimation(DataInput &input, const String &name, S
 							Array<float> deform;
 							size_t end = (size_t) input.readInt(true);
 							if (end == 0) {
-								if (weighted) {
-									deform.setSize(deformLength, 0);
-									for (int iiii = 0; iiii < deformLength; ++iiii) deform[iiii] = 0;
-								} else {
+								if (unweighted)
 									deform.clearAndAddAll(vertices);
+								else {
+									deform.setSize(deformLength, 0);
+									for (int v = 0; v < split; v++) deform[v] = vertices[v];
 								}
 							} else {
 								deform.setSize(deformLength, 0);
@@ -1294,9 +1306,7 @@ Animation *SkeletonBinary::readAnimation(DataInput &input, const String &name, S
 								} else {
 									for (size_t v = start; v < end; ++v) deform[v] = input.readFloat() * scale;
 								}
-								if (!weighted) {
-									for (size_t v = 0, vn = deform.size(); v < vn; ++v) deform[v] += vertices[v];
-								}
+								for (int v = 0; v < split; ++v) deform[v] += vertices[v];
 							}
 							timeline->setFrame(frame, time, deform);
 							if (frame == frameLast) break;
@@ -1444,6 +1454,28 @@ void SkeletonBinary::readTimeline(DataInput &input, Array<Timeline *> &timelines
 		value2 = nvalue2;
 	}
 	timelines.add(&timeline);
+}
+
+void SkeletonBinary::skipAttachmentTimeline(DataInput &input, int timelineType, int frameCount) {
+	switch (timelineType) {
+		case ATTACHMENT_DEFORM:
+			input.readInt(true);// Bezier count.
+			input.readFloat();
+			for (int frame = 0;; frame++) {
+				int end = input.readInt(true);
+				if (end != 0) {
+					input.readInt(true);
+					input.cursor += end << 2;
+				}
+				if (frame == frameCount - 1) break;
+				input.readFloat();
+				if (input.readByte() == CURVE_BEZIER) input.cursor += 16;
+			}
+			break;
+		case ATTACHMENT_SEQUENCE:
+			input.cursor += frameCount * 12;
+			break;
+	}
 }
 
 void SkeletonBinary::readDrawOrder(DataInput &input, size_t slotCount, Array<int> &drawOrder) {

@@ -36,6 +36,7 @@
 #include <spine/AnimationState.h>
 #include <spine/AnimationStateData.h>
 #include <spine/Atlas.h>
+#include <spine/AttachmentLoaderAtlas.h>
 #include <spine/AtlasAttachmentLoader.h>
 #include <spine/Attachment.h>
 #include <spine/AttachmentLoader.h>
@@ -111,6 +112,7 @@
 #include <spine/SkeletonClipping.h>
 #include <spine/SkeletonData.h>
 #include <spine/SkeletonJson.h>
+#include <spine/SkeletonLoader.h>
 #include <spine/SkeletonRenderer.h>
 #include <spine/Skin.h>
 #include <spine/Slider.h>

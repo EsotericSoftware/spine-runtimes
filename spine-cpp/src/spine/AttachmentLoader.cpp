@@ -37,7 +37,6 @@
 #include <spine/PathAttachment.h>
 #include <spine/PointAttachment.h>
 #include <spine/RegionAttachment.h>
-#include <spine/Skin.h>
 
 using namespace spine;
 
@@ -45,4 +44,92 @@ AttachmentLoader::AttachmentLoader() {
 }
 
 AttachmentLoader::~AttachmentLoader() {
+}
+
+RegionAttachment *AttachmentLoaderBase::newRegionAttachment(Skin &skin, const String &placeholder, const String &name, const String &path,
+															Sequence *sequence) {
+	SP_UNUSED(skin);
+	SP_UNUSED(placeholder);
+	SP_UNUSED(path);
+	return new (__FILE__, __LINE__) RegionAttachment(name, sequence);
+}
+
+MeshAttachment *AttachmentLoaderBase::newMeshAttachment(Skin &skin, const String &placeholder, const String &name, const String &path,
+														Sequence *sequence) {
+	SP_UNUSED(skin);
+	SP_UNUSED(placeholder);
+	SP_UNUSED(path);
+	return new (__FILE__, __LINE__) MeshAttachment(name, sequence);
+}
+
+BoundingBoxAttachment *AttachmentLoaderBase::newBoundingBoxAttachment(Skin &skin, const String &placeholder, const String &name) {
+	SP_UNUSED(skin);
+	SP_UNUSED(placeholder);
+	return new (__FILE__, __LINE__) BoundingBoxAttachment(name);
+}
+
+PathAttachment *AttachmentLoaderBase::newPathAttachment(Skin &skin, const String &placeholder, const String &name) {
+	SP_UNUSED(skin);
+	SP_UNUSED(placeholder);
+	return new (__FILE__, __LINE__) PathAttachment(name);
+}
+
+PointAttachment *AttachmentLoaderBase::newPointAttachment(Skin &skin, const String &placeholder, const String &name) {
+	SP_UNUSED(skin);
+	SP_UNUSED(placeholder);
+	return new (__FILE__, __LINE__) PointAttachment(name);
+}
+
+ClippingAttachment *AttachmentLoaderBase::newClippingAttachment(Skin &skin, const String &placeholder, const String &name) {
+	SP_UNUSED(skin);
+	SP_UNUSED(placeholder);
+	return new (__FILE__, __LINE__) ClippingAttachment(name);
+}
+
+RegionAttachment *AttachmentLoaderNull::newRegionAttachment(Skin &skin, const String &placeholder, const String &name, const String &path,
+															Sequence *sequence) {
+	SP_UNUSED(skin);
+	SP_UNUSED(placeholder);
+	SP_UNUSED(name);
+	SP_UNUSED(path);
+	delete sequence;
+	return NULL;
+}
+
+MeshAttachment *AttachmentLoaderNull::newMeshAttachment(Skin &skin, const String &placeholder, const String &name, const String &path,
+														Sequence *sequence) {
+	SP_UNUSED(skin);
+	SP_UNUSED(placeholder);
+	SP_UNUSED(name);
+	SP_UNUSED(path);
+	delete sequence;
+	return NULL;
+}
+
+BoundingBoxAttachment *AttachmentLoaderNull::newBoundingBoxAttachment(Skin &skin, const String &placeholder, const String &name) {
+	SP_UNUSED(skin);
+	SP_UNUSED(placeholder);
+	SP_UNUSED(name);
+	return NULL;
+}
+
+PathAttachment *AttachmentLoaderNull::newPathAttachment(Skin &skin, const String &placeholder, const String &name) {
+	SP_UNUSED(skin);
+	SP_UNUSED(placeholder);
+	SP_UNUSED(name);
+	return NULL;
+}
+
+PointAttachment *AttachmentLoaderNull::newPointAttachment(Skin &skin, const String &placeholder, const String &name) {
+	SP_UNUSED(skin);
+	SP_UNUSED(placeholder);
+	SP_UNUSED(name);
+	return NULL;
+}
+
+ClippingAttachment *AttachmentLoaderNull::newClippingAttachment(Skin &skin, const String &placeholder, const String &name) {
+	SP_UNUSED(skin);
+	SP_UNUSED(placeholder);
+	SP_UNUSED(name);
+	return NULL;
 }

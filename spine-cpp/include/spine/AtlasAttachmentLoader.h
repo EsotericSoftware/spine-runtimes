@@ -32,42 +32,11 @@
 #ifndef Spine_AtlasAttachmentLoader_h
 #define Spine_AtlasAttachmentLoader_h
 
-#include <spine/AttachmentLoader.h>
-#include <spine/Array.h>
-#include <spine/SpineString.h>
-
+#include <spine/AttachmentLoaderAtlas.h>
 
 namespace spine {
-	class Atlas;
-
-	class AtlasRegion;
-
-	/// An AttachmentLoader that configures attachments using texture regions from an Atlas.
-	///
-	/// See https://esotericsoftware.com/spine-loading-skeleton-data#JSON-and-binary-data Loading skeleton data in the
-	/// Spine Runtimes Guide.
-	class SP_API AtlasAttachmentLoader : public AttachmentLoader {
-	public:
-		explicit AtlasAttachmentLoader(Atlas &atlas);
-
-		virtual RegionAttachment *newRegionAttachment(Skin &skin, const String &placeholder, const String &name, const String &path,
-													  Sequence *sequence);
-
-		virtual MeshAttachment *newMeshAttachment(Skin &skin, const String &placeholder, const String &name, const String &path, Sequence *sequence);
-
-		virtual BoundingBoxAttachment *newBoundingBoxAttachment(Skin &skin, const String &placeholder, const String &name);
-
-		virtual PathAttachment *newPathAttachment(Skin &skin, const String &placeholder, const String &name);
-
-		virtual PointAttachment *newPointAttachment(Skin &skin, const String &placeholder, const String &name);
-
-		virtual ClippingAttachment *newClippingAttachment(Skin &skin, const String &placeholder, const String &name);
-
-		AtlasRegion *findRegion(const String &name);
-
-	private:
-		Atlas *_atlas;
-	};
+	/// Compatibility name. Use AttachmentLoaderAtlas for the Spine 5.0 API.
+	typedef AttachmentLoaderAtlas AtlasAttachmentLoader;
 }
 
 #endif /* Spine_AtlasAttachmentLoader_h */

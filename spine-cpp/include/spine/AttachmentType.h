@@ -42,7 +42,9 @@ namespace spine {
 		AttachmentType_Linkedmesh,
 		AttachmentType_Path,
 		AttachmentType_Point,
-		AttachmentType_Clipping
+		AttachmentType_Clipping,
+		AttachmentType_Shape,
+		AttachmentType_Scissor
 	};
 
 	inline AttachmentType AttachmentType_valueOf(const char *value) {
@@ -60,6 +62,10 @@ namespace spine {
 			return AttachmentType_Clipping;
 		else if (strcmp(value, "point") == 0)
 			return AttachmentType_Point;
+		else if (strcmp(value, "shape") == 0)
+			return AttachmentType_Shape;
+		else if (strcmp(value, "scissor") == 0)
+			return AttachmentType_Scissor;
 		else
 			return AttachmentType_Region;// default
 	}

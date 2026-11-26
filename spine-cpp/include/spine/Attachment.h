@@ -38,6 +38,7 @@
 #include <spine/SpineString.h>
 
 namespace spine {
+	class GroupData;
 	class Slot;
 
 	/// The base class for all attachments. Multiple Skeleton instances, slots, or skins can use the same attachments.
@@ -49,7 +50,19 @@ namespace spine {
 
 		virtual ~Attachment();
 
+		/// Ordered group memberships, outer to inner. An empty array inherits the slot's groups.
+		Array<GroupData *> &getGroups();
+
+		/// False means the attachment inherits its slot's groups. True with an empty array means no group memberships.
+		bool hasGroups() const;
+
+		void setGroups(Array<GroupData *> &groups);
+		void clearGroups();
+
 		const String &getName() const;
+
+		/// Returns a unique ID for this attachment.
+		int getId() const;
 
 		virtual Attachment &copy() = 0;
 
@@ -66,17 +79,28 @@ namespace spine {
 		/// @param slotIndex The timeline's primary slot index.
 		bool isTimelineActive(Array<Slot *> &slots, int slotIndex, bool appliedPose);
 
+		/// The setup values of the attachment's keyable properties, or an empty array if the attachment has none.
+		virtual Array<float> &getSetupBlock();
+
 		int getRefCount();
 
 		void reference();
 
 		void dereference();
 
+	protected:
+		void copyTo(Attachment &other);
+
 	private:
 		const String _name;
+		const int _id;
+		Array<GroupData *> _groups;
+		bool _hasGroups;
 		Attachment *_timelineAttachment;
 		Array<int> _timelineSlots;
 		int _refCount;
+
+		static int getNextID();
 	};
 }
 
