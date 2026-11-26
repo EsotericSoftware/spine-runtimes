@@ -38,35 +38,32 @@
 
 namespace spine {
 	class Timeline;
-
 	class CurveTimeline;
-
 	class CurveTimeline1;
-
-	class BoneTimeline2;
-
+	class StyleArrayTimeline;
 	class VertexAttachment;
-
-	class Animation;
-
+	class VertexSource;
 	class Json;
-
 	class SkeletonData;
-
 	class Atlas;
-
 	class AttachmentLoader;
-
 	class LinkedMesh;
-
-	class String;
-
+	class LinkedShape;
 	class Sequence;
-
 	class Skin;
-
 	class Attachment;
+	class ShapeAttachment;
+	class Style;
+	class BoneData;
+	class FromProperty;
 
+	/// Loads skeleton data in the Spine JSON format.
+	///
+	/// JSON is human readable but the binary format is much smaller on disk and faster to load. See SkeletonBinary.
+	///
+	/// See [Spine JSON format](https://esotericsoftware.com/spine-json-format) and
+	/// [JSON and binary data](https://esotericsoftware.com/spine-loading-skeleton-data#JSON-and-binary-data) in the Spine
+	/// Runtimes Guide.
 	class SP_API SkeletonJson : public SkeletonLoader {
 	public:
 		explicit SkeletonJson(Atlas &atlas);
@@ -75,8 +72,10 @@ namespace spine {
 
 		~SkeletonJson();
 
+		/// Returns NULL on failure, see getError().
 		SkeletonData *readSkeletonDataFile(const String &path);
 
+		/// Returns NULL on failure, see getError().
 		SkeletonData *readSkeletonData(const char *json);
 
 		const String &getError() const {
@@ -85,32 +84,63 @@ namespace spine {
 
 	private:
 		Array<LinkedMesh *> _linkedMeshes;
+		Array<LinkedShape *> _linkedShapes;
 		String _error;
 
-		static Sequence *readSequence(Json *sequence);
+		bool readSkeletonData(Json *root, SkeletonData *skeletonData);
 
-		static void setBezier(CurveTimeline *timeline, int frame, int value, int bezier, float time1, float value1, float cx1, float cy1, float cx2,
-							  float cy2, float time2, float value2);
+		FromProperty *fromProperty(const char *type);
+
+		VertexSource *readVertexSource(Json *map, SkeletonData *skeletonData);
+
+		bool bone(SkeletonData *skeletonData, Json *constraintMap, const char *key, BoneData *&bone);
+
+		Attachment *readAttachment(Json *map, Skin *skin, int slotIndex, const char *placeholder, SkeletonData *skeletonData);
+
+		Style *readStyle(Json *map, SkeletonData *skeletonData);
+
+		static Sequence *readSequence(Json *map);
+
+		bool readVertices(Json *map, VertexAttachment *attachment, int verticesLength);
+
+		bool readAnimation(Json *map, const char *name, SkeletonData *skeletonData);
+
+		bool readTimelines(Json *map, SkeletonData *skeletonData, Array<Timeline *> &timelines);
+
+		bool readStyleTimelines(Json *timelineMap, ShapeAttachment *shape, int slotIndex, Array<Timeline *> &timelines);
+
+		void readStyleArrayTimeline(Array<Timeline *> &timelines, Json *keyMap, StyleArrayTimeline *timeline, int scaled);
+
+		bool readColorTimeline(Array<Timeline *> &timelines, Json *keyMap, CurveTimeline *timeline, int n);
+
+		void readTimeline(Array<Timeline *> &timelines, Json *keyMap, CurveTimeline1 *timeline, float defaultValue, float scale);
+
+		void readTimeline(Array<Timeline *> &timelines, Json *keyMap, CurveTimeline *timeline, const float *defaults, float scale, int mapped,
+						  const char **names, int n);
+
+		void readTimeline(Array<Timeline *> &timelines, Json *keyMap, CurveTimeline *timeline, Array<String> &names, Array<float> &scales);
+
+		bool readDrawOrder(SkeletonData *skeletonData, Json *keyMap, int slotCount, Array<int> *folderSlots, Array<int> *&drawOrder);
 
 		static int readCurve(Json *curve, CurveTimeline *timeline, int bezier, int frame, int value, float time1, float time2, float value1,
 							 float value2, float scale);
 
-		static void readTimeline(Array<Timeline *> &timelines, Json *keyMap, CurveTimeline1 *timeline, float defaultValue, float scale);
+		static int readCurve(Json *curve, CurveTimeline *timeline, int bezier, int frame, int value, int index, float time1, float time2,
+							 float value1, float value2, float scale);
 
-		static void readTimeline(Array<Timeline *> &timelines, Json *keyMap, BoneTimeline2 *timeline, const char *name1, const char *name2,
-								 float defaultValue, float scale);
+		static void addTimelineSlot(Attachment *source, int slotIndex);
 
-		Animation *readAnimation(Json *root, SkeletonData *skeletonData);
+		bool validateShape(ShapeAttachment *shape, SkeletonData *skeletonData);
 
-		Attachment *readAttachment(Json *map, Skin *skin, int slotIndex, const char *placeholder, SkeletonData *skeletonData);
+		bool validateAnchor(int anchor, int floats, int length, Style *style, const String &name);
 
-		void readVertices(Json *attachmentMap, VertexAttachment *attachment, size_t verticesLength);
+		int styleOffset(ShapeAttachment *shape, int offset, int count);
 
-		bool readDrawOrder(SkeletonData *skeletonData, Json *keyMap, int slotCount, const Array<int> *folderSlots, Array<int> &drawOrder);
+		void setError(const String &message, const String &value);
 
-		void setError(Json *root, const String &value1, const String &value2);
-
-		int findSlotIndex(SkeletonData *skeletonData, const String &slotName, Array<Timeline *> timelines);
+		bool failed() const {
+			return _error.length() > 0;
+		}
 	};
 }
 

@@ -39,6 +39,7 @@
 #include <spine/Color.h>
 #include <spine/BoneTimeline.h>
 #include <spine/SkeletonData.h>
+#include <spine/RangeConstraintData.h>
 
 namespace spine {
 	class SkeletonData;
@@ -48,6 +49,10 @@ namespace spine {
 	class AttachmentLoader;
 
 	class LinkedMesh;
+	class LinkedShape;
+	class Style;
+	class VertexSource;
+	class BoneData;
 
 	class Skin;
 
@@ -88,14 +93,31 @@ namespace spine {
 		static const int SLOT_RGB2 = 4;
 		static const int SLOT_ALPHA = 5;
 
+		static const int GROUP_RGBA = 0;
+		static const int GROUP_RGB = 1;
+		static const int GROUP_RGBA2 = 2;
+		static const int GROUP_RGB2 = 3;
+		static const int GROUP_ALPHA = 4;
+		static const int GROUP_CLIP = 5;
+
 		static const int CONSTRAINT_IK = 0;
 		static const int CONSTRAINT_PATH = 1;
 		static const int CONSTRAINT_TRANSFORM = 2;
 		static const int CONSTRAINT_PHYSICS = 3;
 		static const int CONSTRAINT_SLIDER = 4;
+		static const int CONSTRAINT_RANGE = 5;
 
 		static const int ATTACHMENT_DEFORM = 0;
 		static const int ATTACHMENT_SEQUENCE = 1;
+		static const int ATTACHMENT_STYLE = 2;
+		static const int ATTACHMENT_SCISSOR = 3;
+
+		static const int STYLE_VALUE = 0;
+		static const int STYLE_COLOR = 1;
+		static const int STYLE_BOOL = 2;
+		static const int STYLE_ARRAY = 3;
+		static const int STYLE_SEQUENCE = 4;
+		static const int STYLE_SCALED = 8;
 
 		static const int PATH_POSITION = 0;
 		static const int PATH_SPACING = 1;
@@ -112,6 +134,9 @@ namespace spine {
 
 		static const int SLIDER_TIME = 0;
 		static const int SLIDER_MIX = 1;
+
+		static const int RANGE_MIX = 0;
+		static const int RANGE_LIMITS = 1;
 
 		static const int CURVE_LINEAR = 0;
 		static const int CURVE_STEPPED = 1;
@@ -136,20 +161,34 @@ namespace spine {
 			const unsigned char *cursor;
 			const unsigned char *end;
 			SkeletonData *skeletonData;
+			bool overflow;
 
 			DataInput(SkeletonData *skeletonData, const unsigned char *data, size_t length)
-				: cursor(data), end(data + length), skeletonData(skeletonData) {
+				: cursor(data), end(data + length), skeletonData(skeletonData), overflow(false) {
 			}
 
 			inline int read() {
 				return readUnsignedByte();
 			}
 
+			inline void skip(int bytes) {
+				if (bytes < 0 || (size_t) bytes > (size_t) (end - cursor)) {
+					overflow = true;
+					cursor = end;
+					return;
+				}
+				cursor += bytes;
+			}
+
 			inline signed char readByte() {
-				return (signed char) *cursor++;
+				return (signed char) readUnsignedByte();
 			}
 
 			inline unsigned char readUnsignedByte() {
+				if (cursor >= end) {
+					overflow = true;
+					return 0;
+				}
 				return (unsigned char) *cursor++;
 			}
 
@@ -215,6 +254,11 @@ namespace spine {
 				int length = readInt(true);
 				char *string;
 				if (length == 0) return NULL;
+				if (length < 0 || (size_t) (length - 1) > (size_t) (end - cursor)) {
+					overflow = true;
+					cursor = end;
+					return NULL;
+				}
 				string = SpineExtension::alloc<char>(length, __FILE__, __LINE__);
 				memcpy(string, cursor, length - 1);
 				cursor += length - 1;
@@ -224,39 +268,67 @@ namespace spine {
 
 			char *readStringRef() {
 				int index = readInt(true);
-				return index == 0 ? NULL : skeletonData->_strings[index - 1];
+				if (index == 0) return NULL;
+				if (index < 0 || (size_t) index > skeletonData->_strings.size()) {
+					overflow = true;
+					return NULL;
+				}
+				return skeletonData->_strings[index - 1];
 			}
 		};
 
 		Array<LinkedMesh *> _linkedMeshes;
+		Array<LinkedShape *> _linkedShapes;
 		String _error;
 
-		void setError(const char *value1, const char *value2);
+		void setError(const String &message, const String &value);
+
+		bool failed() const {
+			return _error.length() > 0;
+		}
+
+		bool readSkeletonData(DataInput &input, SkeletonData *skeletonData);
 
 		Skin *readSkin(DataInput &input, SkeletonData &skeletonData, bool defaultSkin, bool nonessential);
 
-		Attachment *readAttachment(DataInput &input, Skin &skin, int slotIndex, const String &placeholder, SkeletonData &skeletonData,
+		Attachment *readAttachment(DataInput &input, SkeletonData &skeletonData, Skin &skin, int slotIndex, const String &placeholder,
 								   bool nonessential);
+
+		Style *readStyle(DataInput &input);
+
+		void readContours(DataInput &input, Array<int> &contours);
 
 		Sequence *readSequence(DataInput &input, bool hasPathSuffix);
 
-		int readVertices(DataInput &input, Array<float> &vertices, Array<int> &bones, bool hasWeights, int &weightedVertexCount);
+		void readVertices(DataInput &input, bool hasWeights, int &length, int &weighted, Array<float> &vertices, Array<int> &bones);
 
 		void readFloatArray(DataInput &input, int n, float scale, Array<float> &array);
 
-		void readUnsignedShortArray(DataInput &input, Array<unsigned short> &array, int n);
+		void readUnsignedShortArray(DataInput &input, int n, Array<unsigned short> &array);
 
 		Animation *readAnimation(DataInput &input, const String &name, SkeletonData &skeletonData, bool nonessential);
 
-		void readTimeline(DataInput &input, Array<Timeline *> &timelines, CurveTimeline1 &timeline, float scale);
-
-		void readTimeline(DataInput &input, Array<Timeline *> &timelines, BoneTimeline2 &timeline, float scale);
-
-		void readDrawOrder(DataInput &input, size_t slotCount, Array<int> &drawOrder);
+		bool readTimelines(DataInput &input, SkeletonData &skeletonData, Array<Timeline *> &timelines);
 
 		void skipAttachmentTimeline(DataInput &input, int timelineType, int frameCount);
 
-		void setBezier(DataInput &input, CurveTimeline &timeline, int bezier, int frame, int value, float time1, float time2, float value1,
+		void skipCurves(DataInput &input, int frameCount, int valueBytes, int bezierBytes);
+
+		void readColorTimeline(DataInput &input, Array<Timeline *> &timelines, CurveTimeline *timeline, int n);
+
+		void readTimeline(DataInput &input, Array<Timeline *> &timelines, CurveTimeline *timeline, int n, float scale, int mapped = -1);
+
+		void readTimeline(DataInput &input, Array<Timeline *> &timelines, CurveTimeline *timeline, Array<float> &scales);
+
+		float rangeScale(RangeProperty property);
+
+		VertexSource *readVertexSource(DataInput &input, SkeletonData &skeletonData);
+
+		BoneData *readOptionalBone(DataInput &input, Array<BoneData *> &bones);
+
+		Array<int> *readDrawOrder(DataInput &input, int slotCount);
+
+		void setBezier(DataInput &input, CurveTimeline *timeline, int bezier, int frame, int value, float time1, float time2, float value1,
 					   float value2, float scale);
 	};
 }// namespace spine

@@ -37,6 +37,7 @@
 
 namespace spine {
 	class MeshAttachment;
+	class ShapeAttachment;
 
 	class SP_API LinkedMesh : public SpineObject {
 		friend class SkeletonBinary;
@@ -54,6 +55,31 @@ namespace spine {
 		String _skin;
 		size_t _slotIndex;
 		size_t _sourceIndex;
+		String _source;
+		bool _inheritTimelines;
+	};
+
+	class SP_API LinkedShape : public SpineObject {
+		friend class SkeletonBinary;
+		friend class SkeletonJson;
+
+	public:
+		LinkedShape(ShapeAttachment &shape, int skinIndex, int slotIndex, int sourceIndex, const String &source, bool inheritTimelines)
+			: _shape(&shape), _skinIndex(skinIndex), _skin(""), _slotIndex(slotIndex), _sourceIndex(sourceIndex), _source(source),
+			  _inheritTimelines(inheritTimelines) {
+		}
+
+		LinkedShape(ShapeAttachment &shape, const String &skin, int slotIndex, int sourceIndex, const String &source, bool inheritTimelines)
+			: _shape(&shape), _skinIndex(-1), _skin(skin), _slotIndex(slotIndex), _sourceIndex(sourceIndex), _source(source),
+			  _inheritTimelines(inheritTimelines) {
+		}
+
+	private:
+		ShapeAttachment *_shape;
+		int _skinIndex;
+		String _skin;
+		int _slotIndex;
+		int _sourceIndex;
 		String _source;
 		bool _inheritTimelines;
 	};
