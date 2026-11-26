@@ -79,7 +79,10 @@ function generatePropertyCode (property: Property, indent: string, method?: Writ
 
 			if (isSkinAttachments) {
 				lines.push(`${indent}Array<${property.elementType}> sortedAttachments = new Array<>(${accessor});`);
-				lines.push(`${indent}sortedAttachments.sort((a, b) -> Integer.compare(a.getSlotIndex(), b.getSlotIndex()));`);
+				lines.push(`${indent}sortedAttachments.sort((a, b) -> {`);
+				lines.push(`${indent}    int slotCompare = Integer.compare(a.getSlotIndex(), b.getSlotIndex());`);
+				lines.push(`${indent}    return slotCompare != 0 ? slotCompare : a.getPlaceholder().compareTo(b.getPlaceholder());`);
+				lines.push(`${indent}});`);
 			}
 
 			if (property.isNullable) {
@@ -90,8 +93,11 @@ function generatePropertyCode (property: Property, indent: string, method?: Writ
 				lines.push(`${indent}    for (${property.elementType} item : ${sortedAccessor}) {`);
 				if (property.elementKind === "primitive") {
 					lines.push(`${indent}        json.writeValue(item);`);
+				} else if (property.elementKind === "enum") {
+					lines.push(`${indent}        json.writeValue(item == null ? null : item.name());`);
 				} else {
-					lines.push(`${indent}        ${property.writeMethodCall}(item);`);
+					lines.push(`${indent}        if (item == null) json.writeNull();`);
+					lines.push(`${indent}        else ${property.writeMethodCall}(item);`);
 				}
 				lines.push(`${indent}    }`);
 				lines.push(`${indent}    json.writeArrayEnd();`);
@@ -101,8 +107,11 @@ function generatePropertyCode (property: Property, indent: string, method?: Writ
 				lines.push(`${indent}for (${property.elementType} item : ${sortedAccessor}) {`);
 				if (property.elementKind === "primitive") {
 					lines.push(`${indent}    json.writeValue(item);`);
+				} else if (property.elementKind === "enum") {
+					lines.push(`${indent}    json.writeValue(item == null ? null : item.name());`);
 				} else {
-					lines.push(`${indent}    ${property.writeMethodCall}(item);`);
+					lines.push(`${indent}    if (item == null) json.writeNull();`);
+					lines.push(`${indent}    else ${property.writeMethodCall}(item);`);
 				}
 				lines.push(`${indent}}`);
 				lines.push(`${indent}json.writeArrayEnd();`);
@@ -131,11 +140,15 @@ function generatePropertyCode (property: Property, indent: string, method?: Writ
 			} else {
 				lines.push(`${indent}json.writeArrayStart();`);
 				lines.push(`${indent}for (${property.elementType}[] nestedArray : ${accessor}) {`);
-				lines.push(`${indent}    json.writeArrayStart();`);
-				lines.push(`${indent}    for (${property.elementType} elem : nestedArray) {`);
-				lines.push(`${indent}        json.writeValue(elem);`);
+				lines.push(`${indent}    if (nestedArray == null) {`);
+				lines.push(`${indent}        json.writeNull();`);
+				lines.push(`${indent}    } else {`);
+				lines.push(`${indent}        json.writeArrayStart();`);
+				lines.push(`${indent}        for (${property.elementType} elem : nestedArray) {`);
+				lines.push(`${indent}            json.writeValue(elem);`);
+				lines.push(`${indent}        }`);
+				lines.push(`${indent}        json.writeArrayEnd();`);
 				lines.push(`${indent}    }`);
-				lines.push(`${indent}    json.writeArrayEnd();`);
 				lines.push(`${indent}}`);
 				lines.push(`${indent}json.writeArrayEnd();`);
 			}
@@ -158,8 +171,10 @@ function generateJavaFromIR (ir: SerializerIR): string {
 	javaOutput.push('import com.esotericsoftware.spine.BoneData.Inherit;');
 	javaOutput.push('import com.esotericsoftware.spine.Skin.SkinEntry;');
 	javaOutput.push('import com.esotericsoftware.spine.PathConstraintData.*;');
+	javaOutput.push('import com.esotericsoftware.spine.RangeConstraintData.*;');
 	javaOutput.push('import com.esotericsoftware.spine.TransformConstraintData.*;');
 	javaOutput.push('import com.esotericsoftware.spine.attachments.*;');
+	javaOutput.push('import com.esotericsoftware.spine.vector.*;');
 	javaOutput.push('import com.badlogic.gdx.graphics.Color;');
 	javaOutput.push('import com.badlogic.gdx.graphics.g2d.TextureRegion;');
 	javaOutput.push('import com.badlogic.gdx.utils.Array;');

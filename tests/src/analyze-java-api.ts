@@ -92,12 +92,34 @@ function generateLspData (outputDir: string): string {
 function analyzeClasses (symbols: SymbolInfo[]): Map<string, ClassInfo> {
 	const classMap = new Map<string, ClassInfo>();
 	const srcPath = path.resolve(__dirname, '../../spine-libgdx/spine-libgdx/src/');
+	const spinePackagePath = path.join(srcPath, 'com/esotericsoftware/spine');
+	const vectorDataModelFiles = new Set([
+		'Feather.java',
+		'Fill.java',
+		'Paint.java',
+		'ShapeAttachment.java',
+		'Stroke.java',
+		'Style.java'
+	]);
+
+	function isInSerializerScope (file: string): boolean {
+		const relative = path.relative(spinePackagePath, file);
+		if (relative.startsWith('..') || path.isAbsolute(relative)) return false;
+
+		const parts = relative.split(path.sep);
+		if (parts.length === 1) return true; // Core data model and loaders.
+		if (parts[0] === 'attachments') return true;
+		if (parts[0] === 'vector' && parts.length === 2) return vectorDataModelFiles.has(parts[1]);
+
+		// render, gdx, scene2d, utils, and vector compiler/binner/cache implementation types are not serialized.
+		return false;
+	}
 
 	function processSymbol (symbol: SymbolInfo, parentName?: string) {
 		if (symbol.kind !== 'class' && symbol.kind !== 'enum' && symbol.kind !== 'interface') return;
 
-		// Filter: only process symbols in spine-libgdx/src, excluding SkeletonSerializer
-		if (!symbol.file.startsWith(srcPath)) return;
+		// Keep the runtime data model and loading API, but not renderer/framework/compiler implementation packages.
+		if (!symbol.file.startsWith(srcPath) || !isInSerializerScope(symbol.file)) return;
 		if (symbol.file.endsWith('SkeletonSerializer.java')) return;
 
 		const className = parentName ? `${parentName}.${symbol.name}` : symbol.name;
@@ -146,13 +168,14 @@ function analyzeClasses (symbols: SymbolInfo[]): Map<string, ClassInfo> {
 						}
 					}
 				} else if (child.kind === 'method' &&
-					child.name.startsWith('get') &&
-					child.name !== 'getClass()' &&
-					child.name.endsWith('()')) { // Only parameterless getters
+					child.preview?.includes('public ') &&
+					/^(get|is|was)[A-Z].*\(\)$/.test(child.name) &&
+					child.name !== 'getClass()') { // Public parameterless JavaBean/state accessors.
 
 					const methodName = child.name.slice(0, -2); // Remove ()
+					const prefixLength = methodName.startsWith('get') || methodName.startsWith('was') ? 3 : 2;
 
-					if (methodName.length > 3 && methodName[3] === methodName[3].toUpperCase()) {
+					if (methodName.length > prefixLength && methodName[prefixLength] === methodName[prefixLength].toUpperCase()) {
 						// Extract return type from preview
 						let returnType = 'unknown';
 						if (child.preview) {

@@ -1,95 +1,28 @@
-/******************************************************************************
- * Spine Runtimes License Agreement
- * Last updated November 14, 2026. Replaces all prior versions.
- *
- * Copyright (c) 2013-2026, Esoteric Software LLC
- *
- * You may integrate the Spine Runtimes into software or otherwise create
- * derivative works of the Spine Runtimes (collectively, "Products"), provided
- * that:
- *   (a) each user of the Products obtains their own Spine Editor license, unless
- *   you have licensed the Spine Editor and comply with Section 2 of the Spine
- *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
- *   (b) Products made available to others do not substitute for the Spine Editor
- *   in creating or editing skeletons or animations for the Spine Runtimes; and
- *   (c) redistribution of the Products in any form includes this license and
- *   copyright notice.
- * A user is any person or entity that uses a Product other than to integrate
- * or evaluate the Spine Runtimes.
- *
- * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
- * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
- * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
- * DISCLAIMED. IN NO EVENT SHALL ESOTERIC SOFTWARE LLC BE LIABLE FOR ANY
- * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
- * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
- * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
- * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- *****************************************************************************/
 
 package com.esotericsoftware.spine.utils;
 
-import java.util.HashMap;
-import java.util.Map;
-
+import com.esotericsoftware.spine.*;
+import com.esotericsoftware.spine.Animation.*;
+import com.esotericsoftware.spine.AnimationState.*;
+import com.esotericsoftware.spine.BoneData.Inherit;
+import com.esotericsoftware.spine.Skin.SkinEntry;
+import com.esotericsoftware.spine.PathConstraintData.*;
+import com.esotericsoftware.spine.RangeConstraintData.*;
+import com.esotericsoftware.spine.TransformConstraintData.*;
+import com.esotericsoftware.spine.attachments.*;
+import com.esotericsoftware.spine.vector.*;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.Array;
-import com.badlogic.gdx.utils.FloatArray;
 import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.FloatArray;
 
-import com.esotericsoftware.spine.Animation;
-import com.esotericsoftware.spine.Animation.GroupTimeline;
-import com.esotericsoftware.spine.Animation.SlotTimeline;
-import com.esotericsoftware.spine.Animation.Timeline;
-import com.esotericsoftware.spine.AnimationState;
-import com.esotericsoftware.spine.AnimationState.TrackEntry;
-import com.esotericsoftware.spine.AnimationStateData;
-import com.esotericsoftware.spine.Bone;
-import com.esotericsoftware.spine.BoneData;
-import com.esotericsoftware.spine.BonePose;
-import com.esotericsoftware.spine.Constraint;
-import com.esotericsoftware.spine.ConstraintData;
-import com.esotericsoftware.spine.Event;
-import com.esotericsoftware.spine.EventData;
-import com.esotericsoftware.spine.IkConstraint;
-import com.esotericsoftware.spine.IkConstraintData;
-import com.esotericsoftware.spine.IkConstraintPose;
-import com.esotericsoftware.spine.PathConstraint;
-import com.esotericsoftware.spine.PathConstraintData;
-import com.esotericsoftware.spine.PathConstraintPose;
-import com.esotericsoftware.spine.PhysicsConstraint;
-import com.esotericsoftware.spine.PhysicsConstraintData;
-import com.esotericsoftware.spine.PhysicsConstraintPose;
-import com.esotericsoftware.spine.Skeleton;
-import com.esotericsoftware.spine.SkeletonData;
-import com.esotericsoftware.spine.Skin;
-import com.esotericsoftware.spine.Skin.SkinEntry;
-import com.esotericsoftware.spine.Slider;
-import com.esotericsoftware.spine.SliderData;
-import com.esotericsoftware.spine.SliderPose;
-import com.esotericsoftware.spine.Slot;
-import com.esotericsoftware.spine.SlotData;
-import com.esotericsoftware.spine.SlotPose;
-import com.esotericsoftware.spine.TransformConstraint;
-import com.esotericsoftware.spine.TransformConstraintData;
-import com.esotericsoftware.spine.TransformConstraintData.FromProperty;
-import com.esotericsoftware.spine.TransformConstraintData.ToProperty;
-import com.esotericsoftware.spine.TransformConstraintPose;
-import com.esotericsoftware.spine.attachments.Attachment;
-import com.esotericsoftware.spine.attachments.BoundingBoxAttachment;
-import com.esotericsoftware.spine.attachments.ClippingAttachment;
-import com.esotericsoftware.spine.attachments.MeshAttachment;
-import com.esotericsoftware.spine.attachments.PathAttachment;
-import com.esotericsoftware.spine.attachments.PointAttachment;
-import com.esotericsoftware.spine.attachments.RegionAttachment;
-import com.esotericsoftware.spine.attachments.Sequence;
-import com.esotericsoftware.spine.attachments.VertexAttachment;
+import java.util.Locale;
+import java.util.Map;
+import java.util.HashMap;
 
 public class SkeletonSerializer {
-	private final Map<Object, String> visitedObjects = new HashMap();
+	private final Map<Object, String> visitedObjects = new HashMap<>();
 	private int nextId = 1;
 	private JsonWriter json;
 
@@ -137,67 +70,21 @@ public class SkeletonSerializer {
 		json.writeName("timelines");
 		json.writeArrayStart();
 		for (Timeline item : obj.getTimelines()) {
-			writeTimeline(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeTimeline(item);
 		}
 		json.writeArrayEnd();
 
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
-
-		json.writeName("color");
-		writeColor(obj.getColor());
 
 		json.writeName("name");
 		json.writeValue(obj.getName());
 
-		json.writeObjectEnd();
-	}
-
-	private void writeAlphaTimeline (Animation.AlphaTimeline obj) {
-		if (visitedObjects.containsKey(obj)) {
-			json.writeValue(visitedObjects.get(obj));
-			return;
-		}
-		String refString = "<AlphaTimeline-" + (nextId++) + ">";
-		visitedObjects.put(obj, refString);
-
-		json.writeObjectStart();
-		json.writeName("refString");
-		json.writeValue(refString);
-		json.writeName("type");
-		json.writeValue("AlphaTimeline");
-
-		if (obj instanceof SlotTimeline slotTimeline) {
-			json.writeName("slotIndex");
-			json.writeValue(slotTimeline.getSlotIndex());
-		} else if (obj instanceof GroupTimeline groupTimeline) {
-			json.writeName("groupIndex");
-			json.writeValue(groupTimeline.getGroupIndex());
-		} else
-			throw new RuntimeException("Unknown Timeline type: " + obj.getClass().getName());
-
-		json.writeName("frameEntries");
-		json.writeValue(obj.getFrameEntries());
-
-		json.writeName("propertyIds");
-		json.writeArrayStart();
-		for (long item : obj.getPropertyIds()) {
-			json.writeValue(item);
-		}
-		json.writeArrayEnd();
-
-		json.writeName("frames");
-		json.writeArrayStart();
-		for (float item : obj.getFrames()) {
-			json.writeValue(item);
-		}
-		json.writeArrayEnd();
-
-		json.writeName("frameCount");
-		json.writeValue(obj.getFrameCount());
-
-		json.writeName("duration");
-		json.writeValue(obj.getDuration());
+		json.writeName("color");
+		writeColor(obj.getColor());
 
 		json.writeObjectEnd();
 	}
@@ -249,6 +136,12 @@ public class SkeletonSerializer {
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
 
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
 		json.writeObjectEnd();
 	}
 
@@ -269,22 +162,26 @@ public class SkeletonSerializer {
 		json.writeName("frameCount");
 		json.writeValue(obj.getFrameCount());
 
+		json.writeName("slotIndex");
+		json.writeValue(obj.getSlotIndex());
+
 		json.writeName("attachment");
 		writeVertexAttachment(obj.getAttachment());
 
 		json.writeName("vertices");
 		json.writeArrayStart();
 		for (float[] nestedArray : obj.getVertices()) {
-			json.writeArrayStart();
-			for (float elem : nestedArray) {
-				json.writeValue(elem);
+			if (nestedArray == null) {
+				json.writeNull();
+			} else {
+				json.writeArrayStart();
+				for (float elem : nestedArray) {
+					json.writeValue(elem);
+				}
+				json.writeArrayEnd();
 			}
-			json.writeArrayEnd();
 		}
 		json.writeArrayEnd();
-
-		json.writeName("slotIndex");
-		json.writeValue(obj.getSlotIndex());
 
 		json.writeName("propertyIds");
 		json.writeArrayStart();
@@ -305,6 +202,80 @@ public class SkeletonSerializer {
 
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeDrawOrderFolderTimeline (Animation.DrawOrderFolderTimeline obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<DrawOrderFolderTimeline-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("DrawOrderFolderTimeline");
+
+		json.writeName("frameCount");
+		json.writeValue(obj.getFrameCount());
+
+		json.writeName("slots");
+		json.writeArrayStart();
+		for (int item : obj.getSlots()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("drawOrders");
+		json.writeArrayStart();
+		for (int[] nestedArray : obj.getDrawOrders()) {
+			if (nestedArray == null) {
+				json.writeNull();
+			} else {
+				json.writeArrayStart();
+				for (int elem : nestedArray) {
+					json.writeValue(elem);
+				}
+				json.writeArrayEnd();
+			}
+		}
+		json.writeArrayEnd();
+
+		json.writeName("propertyIds");
+		json.writeArrayStart();
+		for (long item : obj.getPropertyIds()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frames");
+		json.writeArrayStart();
+		for (float item : obj.getFrames()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frameEntries");
+		json.writeValue(obj.getFrameEntries());
+
+		json.writeName("duration");
+		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
 
 		json.writeObjectEnd();
 	}
@@ -329,11 +300,15 @@ public class SkeletonSerializer {
 		json.writeName("drawOrders");
 		json.writeArrayStart();
 		for (int[] nestedArray : obj.getDrawOrders()) {
-			json.writeArrayStart();
-			for (int elem : nestedArray) {
-				json.writeValue(elem);
+			if (nestedArray == null) {
+				json.writeNull();
+			} else {
+				json.writeArrayStart();
+				for (int elem : nestedArray) {
+					json.writeValue(elem);
+				}
+				json.writeArrayEnd();
 			}
-			json.writeArrayEnd();
 		}
 		json.writeArrayEnd();
 
@@ -356,6 +331,12 @@ public class SkeletonSerializer {
 
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
 
 		json.writeObjectEnd();
 	}
@@ -380,7 +361,10 @@ public class SkeletonSerializer {
 		json.writeName("events");
 		json.writeArrayStart();
 		for (Event item : obj.getEvents()) {
-			writeEvent(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeEvent(item);
 		}
 		json.writeArrayEnd();
 
@@ -403,6 +387,306 @@ public class SkeletonSerializer {
 
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeGroupAlphaTimeline (Animation.GroupAlphaTimeline obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<GroupAlphaTimeline-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("GroupAlphaTimeline");
+
+		json.writeName("groupIndex");
+		json.writeValue(obj.getGroupIndex());
+
+		json.writeName("frameEntries");
+		json.writeValue(obj.getFrameEntries());
+
+		json.writeName("propertyIds");
+		json.writeArrayStart();
+		for (long item : obj.getPropertyIds()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frames");
+		json.writeArrayStart();
+		for (float item : obj.getFrames()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frameCount");
+		json.writeValue(obj.getFrameCount());
+
+		json.writeName("duration");
+		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeGroupClipTimeline (Animation.GroupClipTimeline obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<GroupClipTimeline-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("GroupClipTimeline");
+
+		json.writeName("frameEntries");
+		json.writeValue(obj.getFrameEntries());
+
+		json.writeName("groupIndex");
+		json.writeValue(obj.getGroupIndex());
+
+		json.writeName("propertyIds");
+		json.writeArrayStart();
+		for (long item : obj.getPropertyIds()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frames");
+		json.writeArrayStart();
+		for (float item : obj.getFrames()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frameCount");
+		json.writeValue(obj.getFrameCount());
+
+		json.writeName("duration");
+		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeGroupRGB2Timeline (Animation.GroupRGB2Timeline obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<GroupRGB2Timeline-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("GroupRGB2Timeline");
+
+		json.writeName("groupIndex");
+		json.writeValue(obj.getGroupIndex());
+
+		json.writeName("frameEntries");
+		json.writeValue(obj.getFrameEntries());
+
+		json.writeName("propertyIds");
+		json.writeArrayStart();
+		for (long item : obj.getPropertyIds()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frames");
+		json.writeArrayStart();
+		for (float item : obj.getFrames()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frameCount");
+		json.writeValue(obj.getFrameCount());
+
+		json.writeName("duration");
+		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeGroupRGBA2Timeline (Animation.GroupRGBA2Timeline obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<GroupRGBA2Timeline-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("GroupRGBA2Timeline");
+
+		json.writeName("groupIndex");
+		json.writeValue(obj.getGroupIndex());
+
+		json.writeName("frameEntries");
+		json.writeValue(obj.getFrameEntries());
+
+		json.writeName("propertyIds");
+		json.writeArrayStart();
+		for (long item : obj.getPropertyIds()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frames");
+		json.writeArrayStart();
+		for (float item : obj.getFrames()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frameCount");
+		json.writeValue(obj.getFrameCount());
+
+		json.writeName("duration");
+		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeGroupRGBATimeline (Animation.GroupRGBATimeline obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<GroupRGBATimeline-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("GroupRGBATimeline");
+
+		json.writeName("groupIndex");
+		json.writeValue(obj.getGroupIndex());
+
+		json.writeName("frameEntries");
+		json.writeValue(obj.getFrameEntries());
+
+		json.writeName("propertyIds");
+		json.writeArrayStart();
+		for (long item : obj.getPropertyIds()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frames");
+		json.writeArrayStart();
+		for (float item : obj.getFrames()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frameCount");
+		json.writeValue(obj.getFrameCount());
+
+		json.writeName("duration");
+		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeGroupRGBTimeline (Animation.GroupRGBTimeline obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<GroupRGBTimeline-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("GroupRGBTimeline");
+
+		json.writeName("groupIndex");
+		json.writeValue(obj.getGroupIndex());
+
+		json.writeName("frameEntries");
+		json.writeValue(obj.getFrameEntries());
+
+		json.writeName("propertyIds");
+		json.writeArrayStart();
+		for (long item : obj.getPropertyIds()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frames");
+		json.writeArrayStart();
+		for (float item : obj.getFrames()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frameCount");
+		json.writeValue(obj.getFrameCount());
+
+		json.writeName("duration");
+		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
 
 		json.writeObjectEnd();
 	}
@@ -447,6 +731,12 @@ public class SkeletonSerializer {
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
 
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
 		json.writeObjectEnd();
 	}
 
@@ -489,6 +779,12 @@ public class SkeletonSerializer {
 
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
 
 		json.writeObjectEnd();
 	}
@@ -533,6 +829,12 @@ public class SkeletonSerializer {
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
 
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
 		json.writeObjectEnd();
 	}
 
@@ -575,6 +877,12 @@ public class SkeletonSerializer {
 
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
 
 		json.writeObjectEnd();
 	}
@@ -619,6 +927,12 @@ public class SkeletonSerializer {
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
 
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
 		json.writeObjectEnd();
 	}
 
@@ -661,6 +975,12 @@ public class SkeletonSerializer {
 
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
 
 		json.writeObjectEnd();
 	}
@@ -705,6 +1025,12 @@ public class SkeletonSerializer {
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
 
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
 		json.writeObjectEnd();
 	}
 
@@ -747,6 +1073,12 @@ public class SkeletonSerializer {
 
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
 
 		json.writeObjectEnd();
 	}
@@ -791,6 +1123,12 @@ public class SkeletonSerializer {
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
 
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
 		json.writeObjectEnd();
 	}
 
@@ -833,6 +1171,12 @@ public class SkeletonSerializer {
 
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
 
 		json.writeObjectEnd();
 	}
@@ -877,6 +1221,12 @@ public class SkeletonSerializer {
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
 
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
 		json.writeObjectEnd();
 	}
 
@@ -919,6 +1269,12 @@ public class SkeletonSerializer {
 
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
 
 		json.writeObjectEnd();
 	}
@@ -963,34 +1319,34 @@ public class SkeletonSerializer {
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
 
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
 		json.writeObjectEnd();
 	}
 
-	private void writeRGB2Timeline (Animation.RGB2Timeline obj) {
+	private void writeRangeConstraintMixTimeline (Animation.RangeConstraintMixTimeline obj) {
 		if (visitedObjects.containsKey(obj)) {
 			json.writeValue(visitedObjects.get(obj));
 			return;
 		}
-		String refString = "<RGB2Timeline-" + (nextId++) + ">";
+		String refString = "<RangeConstraintMixTimeline-" + (nextId++) + ">";
 		visitedObjects.put(obj, refString);
 
 		json.writeObjectStart();
 		json.writeName("refString");
 		json.writeValue(refString);
 		json.writeName("type");
-		json.writeValue("RGB2Timeline");
+		json.writeValue("RangeConstraintMixTimeline");
+
+		json.writeName("constraintIndex");
+		json.writeValue(obj.getConstraintIndex());
 
 		json.writeName("frameEntries");
 		json.writeValue(obj.getFrameEntries());
-
-		if (obj instanceof SlotTimeline slotTimeline) {
-			json.writeName("slotIndex");
-			json.writeValue(slotTimeline.getSlotIndex());
-		} else if (obj instanceof GroupTimeline groupTimeline) {
-			json.writeName("groupIndex");
-			json.writeValue(groupTimeline.getGroupIndex());
-		} else
-			throw new RuntimeException("Unknown Timeline type: " + obj.getClass().getName());
 
 		json.writeName("propertyIds");
 		json.writeArrayStart();
@@ -1012,34 +1368,34 @@ public class SkeletonSerializer {
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
 
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
 		json.writeObjectEnd();
 	}
 
-	private void writeRGBA2Timeline (Animation.RGBA2Timeline obj) {
+	private void writeRangeConstraintTimeline (Animation.RangeConstraintTimeline obj) {
 		if (visitedObjects.containsKey(obj)) {
 			json.writeValue(visitedObjects.get(obj));
 			return;
 		}
-		String refString = "<RGBA2Timeline-" + (nextId++) + ">";
+		String refString = "<RangeConstraintTimeline-" + (nextId++) + ">";
 		visitedObjects.put(obj, refString);
 
 		json.writeObjectStart();
 		json.writeName("refString");
 		json.writeValue(refString);
 		json.writeName("type");
-		json.writeValue("RGBA2Timeline");
+		json.writeValue("RangeConstraintTimeline");
 
 		json.writeName("frameEntries");
 		json.writeValue(obj.getFrameEntries());
 
-		if (obj instanceof SlotTimeline slotTimeline) {
-			json.writeName("slotIndex");
-			json.writeValue(slotTimeline.getSlotIndex());
-		} else if (obj instanceof GroupTimeline groupTimeline) {
-			json.writeName("groupIndex");
-			json.writeValue(groupTimeline.getGroupIndex());
-		} else
-			throw new RuntimeException("Unknown Timeline type: " + obj.getClass().getName());
+		json.writeName("constraintIndex");
+		json.writeValue(obj.getConstraintIndex());
 
 		json.writeName("propertyIds");
 		json.writeArrayStart();
@@ -1061,103 +1417,11 @@ public class SkeletonSerializer {
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
 
-		json.writeObjectEnd();
-	}
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
 
-	private void writeRGBATimeline (Animation.RGBATimeline obj) {
-		if (visitedObjects.containsKey(obj)) {
-			json.writeValue(visitedObjects.get(obj));
-			return;
-		}
-		String refString = "<RGBATimeline-" + (nextId++) + ">";
-		visitedObjects.put(obj, refString);
-
-		json.writeObjectStart();
-		json.writeName("refString");
-		json.writeValue(refString);
-		json.writeName("type");
-		json.writeValue("RGBATimeline");
-
-		json.writeName("frameEntries");
-		json.writeValue(obj.getFrameEntries());
-
-		if (obj instanceof SlotTimeline slotTimeline) {
-			json.writeName("slotIndex");
-			json.writeValue(slotTimeline.getSlotIndex());
-		} else if (obj instanceof GroupTimeline groupTimeline) {
-			json.writeName("groupIndex");
-			json.writeValue(groupTimeline.getGroupIndex());
-		} else
-			throw new RuntimeException("Unknown Timeline type: " + obj.getClass().getName());
-
-		json.writeName("propertyIds");
-		json.writeArrayStart();
-		for (long item : obj.getPropertyIds()) {
-			json.writeValue(item);
-		}
-		json.writeArrayEnd();
-
-		json.writeName("frames");
-		json.writeArrayStart();
-		for (float item : obj.getFrames()) {
-			json.writeValue(item);
-		}
-		json.writeArrayEnd();
-
-		json.writeName("frameCount");
-		json.writeValue(obj.getFrameCount());
-
-		json.writeName("duration");
-		json.writeValue(obj.getDuration());
-
-		json.writeObjectEnd();
-	}
-
-	private void writeRGBTimeline (Animation.RGBTimeline obj) {
-		if (visitedObjects.containsKey(obj)) {
-			json.writeValue(visitedObjects.get(obj));
-			return;
-		}
-		String refString = "<RGBTimeline-" + (nextId++) + ">";
-		visitedObjects.put(obj, refString);
-
-		json.writeObjectStart();
-		json.writeName("refString");
-		json.writeValue(refString);
-		json.writeName("type");
-		json.writeValue("RGBTimeline");
-
-		json.writeName("frameEntries");
-		json.writeValue(obj.getFrameEntries());
-
-		if (obj instanceof SlotTimeline slotTimeline) {
-			json.writeName("slotIndex");
-			json.writeValue(slotTimeline.getSlotIndex());
-		} else if (obj instanceof GroupTimeline groupTimeline) {
-			json.writeName("groupIndex");
-			json.writeValue(groupTimeline.getGroupIndex());
-		} else
-			throw new RuntimeException("Unknown Timeline type: " + obj.getClass().getName());
-
-		json.writeName("propertyIds");
-		json.writeArrayStart();
-		for (long item : obj.getPropertyIds()) {
-			json.writeValue(item);
-		}
-		json.writeArrayEnd();
-
-		json.writeName("frames");
-		json.writeArrayStart();
-		for (float item : obj.getFrames()) {
-			json.writeValue(item);
-		}
-		json.writeArrayEnd();
-
-		json.writeName("frameCount");
-		json.writeValue(obj.getFrameCount());
-
-		json.writeName("duration");
-		json.writeValue(obj.getDuration());
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
 
 		json.writeObjectEnd();
 	}
@@ -1202,6 +1466,12 @@ public class SkeletonSerializer {
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
 
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
 		json.writeObjectEnd();
 	}
 
@@ -1244,6 +1514,12 @@ public class SkeletonSerializer {
 
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
 
 		json.writeObjectEnd();
 	}
@@ -1288,6 +1564,12 @@ public class SkeletonSerializer {
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
 
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
 		json.writeObjectEnd();
 	}
 
@@ -1330,6 +1612,64 @@ public class SkeletonSerializer {
 
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeScissorTimeline (Animation.ScissorTimeline obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<ScissorTimeline-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("ScissorTimeline");
+
+		json.writeName("frameEntries");
+		json.writeValue(obj.getFrameEntries());
+
+		json.writeName("slotIndex");
+		json.writeValue(obj.getSlotIndex());
+
+		json.writeName("attachment");
+		writeScissorAttachment(obj.getAttachment());
+
+		json.writeName("propertyIds");
+		json.writeArrayStart();
+		for (long item : obj.getPropertyIds()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frames");
+		json.writeArrayStart();
+		for (float item : obj.getFrames()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frameCount");
+		json.writeValue(obj.getFrameCount());
+
+		json.writeName("duration");
+		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
 
 		json.writeObjectEnd();
 	}
@@ -1377,6 +1717,12 @@ public class SkeletonSerializer {
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
 
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
 		json.writeObjectEnd();
 	}
 
@@ -1419,6 +1765,12 @@ public class SkeletonSerializer {
 
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
 
 		json.writeObjectEnd();
 	}
@@ -1463,6 +1815,12 @@ public class SkeletonSerializer {
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
 
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
 		json.writeObjectEnd();
 	}
 
@@ -1505,6 +1863,12 @@ public class SkeletonSerializer {
 
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
 
 		json.writeObjectEnd();
 	}
@@ -1549,6 +1913,12 @@ public class SkeletonSerializer {
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
 
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
 		json.writeObjectEnd();
 	}
 
@@ -1592,20 +1962,576 @@ public class SkeletonSerializer {
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
 
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeSlotAlphaTimeline (Animation.SlotAlphaTimeline obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<SlotAlphaTimeline-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("SlotAlphaTimeline");
+
+		json.writeName("slotIndex");
+		json.writeValue(obj.getSlotIndex());
+
+		json.writeName("frameEntries");
+		json.writeValue(obj.getFrameEntries());
+
+		json.writeName("propertyIds");
+		json.writeArrayStart();
+		for (long item : obj.getPropertyIds()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frames");
+		json.writeArrayStart();
+		for (float item : obj.getFrames()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frameCount");
+		json.writeValue(obj.getFrameCount());
+
+		json.writeName("duration");
+		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeSlotRGB2Timeline (Animation.SlotRGB2Timeline obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<SlotRGB2Timeline-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("SlotRGB2Timeline");
+
+		json.writeName("slotIndex");
+		json.writeValue(obj.getSlotIndex());
+
+		json.writeName("frameEntries");
+		json.writeValue(obj.getFrameEntries());
+
+		json.writeName("propertyIds");
+		json.writeArrayStart();
+		for (long item : obj.getPropertyIds()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frames");
+		json.writeArrayStart();
+		for (float item : obj.getFrames()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frameCount");
+		json.writeValue(obj.getFrameCount());
+
+		json.writeName("duration");
+		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeSlotRGBA2Timeline (Animation.SlotRGBA2Timeline obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<SlotRGBA2Timeline-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("SlotRGBA2Timeline");
+
+		json.writeName("slotIndex");
+		json.writeValue(obj.getSlotIndex());
+
+		json.writeName("frameEntries");
+		json.writeValue(obj.getFrameEntries());
+
+		json.writeName("propertyIds");
+		json.writeArrayStart();
+		for (long item : obj.getPropertyIds()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frames");
+		json.writeArrayStart();
+		for (float item : obj.getFrames()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frameCount");
+		json.writeValue(obj.getFrameCount());
+
+		json.writeName("duration");
+		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeSlotRGBATimeline (Animation.SlotRGBATimeline obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<SlotRGBATimeline-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("SlotRGBATimeline");
+
+		json.writeName("slotIndex");
+		json.writeValue(obj.getSlotIndex());
+
+		json.writeName("frameEntries");
+		json.writeValue(obj.getFrameEntries());
+
+		json.writeName("propertyIds");
+		json.writeArrayStart();
+		for (long item : obj.getPropertyIds()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frames");
+		json.writeArrayStart();
+		for (float item : obj.getFrames()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frameCount");
+		json.writeValue(obj.getFrameCount());
+
+		json.writeName("duration");
+		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeSlotRGBTimeline (Animation.SlotRGBTimeline obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<SlotRGBTimeline-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("SlotRGBTimeline");
+
+		json.writeName("slotIndex");
+		json.writeValue(obj.getSlotIndex());
+
+		json.writeName("frameEntries");
+		json.writeValue(obj.getFrameEntries());
+
+		json.writeName("propertyIds");
+		json.writeArrayStart();
+		for (long item : obj.getPropertyIds()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frames");
+		json.writeArrayStart();
+		for (float item : obj.getFrames()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frameCount");
+		json.writeValue(obj.getFrameCount());
+
+		json.writeName("duration");
+		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeStyleArrayTimeline (Animation.StyleArrayTimeline obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<StyleArrayTimeline-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("StyleArrayTimeline");
+
+		json.writeName("slotIndex");
+		json.writeValue(obj.getSlotIndex());
+
+		json.writeName("attachment");
+		writeShapeAttachment(obj.getAttachment());
+
+		json.writeName("offset");
+		json.writeValue(obj.getOffset());
+
+		json.writeName("count");
+		json.writeValue(obj.getCount());
+
+		json.writeName("values");
+		json.writeArrayStart();
+		for (float[] nestedArray : obj.getValues()) {
+			if (nestedArray == null) {
+				json.writeNull();
+			} else {
+				json.writeArrayStart();
+				for (float elem : nestedArray) {
+					json.writeValue(elem);
+				}
+				json.writeArrayEnd();
+			}
+		}
+		json.writeArrayEnd();
+
+		json.writeName("propertyIds");
+		json.writeArrayStart();
+		for (long item : obj.getPropertyIds()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frames");
+		json.writeArrayStart();
+		for (float item : obj.getFrames()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frameEntries");
+		json.writeValue(obj.getFrameEntries());
+
+		json.writeName("frameCount");
+		json.writeValue(obj.getFrameCount());
+
+		json.writeName("duration");
+		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeStyleBoolTimeline (Animation.StyleBoolTimeline obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<StyleBoolTimeline-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("StyleBoolTimeline");
+
+		json.writeName("frameEntries");
+		json.writeValue(obj.getFrameEntries());
+
+		json.writeName("slotIndex");
+		json.writeValue(obj.getSlotIndex());
+
+		json.writeName("attachment");
+		writeShapeAttachment(obj.getAttachment());
+
+		json.writeName("offset");
+		json.writeValue(obj.getOffset());
+
+		json.writeName("propertyIds");
+		json.writeArrayStart();
+		for (long item : obj.getPropertyIds()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frames");
+		json.writeArrayStart();
+		for (float item : obj.getFrames()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frameCount");
+		json.writeValue(obj.getFrameCount());
+
+		json.writeName("duration");
+		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeStyleColorTimeline (Animation.StyleColorTimeline obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<StyleColorTimeline-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("StyleColorTimeline");
+
+		json.writeName("frameEntries");
+		json.writeValue(obj.getFrameEntries());
+
+		json.writeName("slotIndex");
+		json.writeValue(obj.getSlotIndex());
+
+		json.writeName("attachment");
+		writeShapeAttachment(obj.getAttachment());
+
+		json.writeName("offset");
+		json.writeValue(obj.getOffset());
+
+		json.writeName("propertyIds");
+		json.writeArrayStart();
+		for (long item : obj.getPropertyIds()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frames");
+		json.writeArrayStart();
+		for (float item : obj.getFrames()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frameCount");
+		json.writeValue(obj.getFrameCount());
+
+		json.writeName("duration");
+		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeStyleSequenceTimeline (Animation.StyleSequenceTimeline obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<StyleSequenceTimeline-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("StyleSequenceTimeline");
+
+		json.writeName("frameEntries");
+		json.writeValue(obj.getFrameEntries());
+
+		json.writeName("slotIndex");
+		json.writeValue(obj.getSlotIndex());
+
+		json.writeName("attachment");
+		writeShapeAttachment(obj.getAttachment());
+
+		json.writeName("offset");
+		json.writeValue(obj.getOffset());
+
+		json.writeName("propertyIds");
+		json.writeArrayStart();
+		for (long item : obj.getPropertyIds()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frames");
+		json.writeArrayStart();
+		for (float item : obj.getFrames()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frameCount");
+		json.writeValue(obj.getFrameCount());
+
+		json.writeName("duration");
+		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeStyleTimeline1 (Animation.StyleTimeline1 obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<StyleTimeline1-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("StyleTimeline1");
+
+		json.writeName("slotIndex");
+		json.writeValue(obj.getSlotIndex());
+
+		json.writeName("attachment");
+		writeShapeAttachment(obj.getAttachment());
+
+		json.writeName("offset");
+		json.writeValue(obj.getOffset());
+
+		json.writeName("frameEntries");
+		json.writeValue(obj.getFrameEntries());
+
+		json.writeName("propertyIds");
+		json.writeArrayStart();
+		for (long item : obj.getPropertyIds()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frames");
+		json.writeArrayStart();
+		for (float item : obj.getFrames()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frameCount");
+		json.writeValue(obj.getFrameCount());
+
+		json.writeName("duration");
+		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
 		json.writeObjectEnd();
 	}
 
 	private void writeTimeline (Animation.Timeline obj) {
-		if (obj instanceof Animation.AlphaTimeline) {
-			writeAlphaTimeline((Animation.AlphaTimeline)obj);
-		} else if (obj instanceof Animation.AttachmentTimeline) {
+		if (obj instanceof Animation.AttachmentTimeline) {
 			writeAttachmentTimeline((Animation.AttachmentTimeline)obj);
 		} else if (obj instanceof Animation.DeformTimeline) {
 			writeDeformTimeline((Animation.DeformTimeline)obj);
+		} else if (obj instanceof Animation.DrawOrderFolderTimeline) {
+			writeDrawOrderFolderTimeline((Animation.DrawOrderFolderTimeline)obj);
 		} else if (obj instanceof Animation.DrawOrderTimeline) {
 			writeDrawOrderTimeline((Animation.DrawOrderTimeline)obj);
 		} else if (obj instanceof Animation.EventTimeline) {
 			writeEventTimeline((Animation.EventTimeline)obj);
+		} else if (obj instanceof Animation.GroupAlphaTimeline) {
+			writeGroupAlphaTimeline((Animation.GroupAlphaTimeline)obj);
+		} else if (obj instanceof Animation.GroupClipTimeline) {
+			writeGroupClipTimeline((Animation.GroupClipTimeline)obj);
+		} else if (obj instanceof Animation.GroupRGB2Timeline) {
+			writeGroupRGB2Timeline((Animation.GroupRGB2Timeline)obj);
+		} else if (obj instanceof Animation.GroupRGBA2Timeline) {
+			writeGroupRGBA2Timeline((Animation.GroupRGBA2Timeline)obj);
+		} else if (obj instanceof Animation.GroupRGBATimeline) {
+			writeGroupRGBATimeline((Animation.GroupRGBATimeline)obj);
+		} else if (obj instanceof Animation.GroupRGBTimeline) {
+			writeGroupRGBTimeline((Animation.GroupRGBTimeline)obj);
 		} else if (obj instanceof Animation.IkConstraintTimeline) {
 			writeIkConstraintTimeline((Animation.IkConstraintTimeline)obj);
 		} else if (obj instanceof Animation.InheritTimeline) {
@@ -1632,14 +2558,10 @@ public class SkeletonSerializer {
 			writePhysicsConstraintStrengthTimeline((Animation.PhysicsConstraintStrengthTimeline)obj);
 		} else if (obj instanceof Animation.PhysicsConstraintWindTimeline) {
 			writePhysicsConstraintWindTimeline((Animation.PhysicsConstraintWindTimeline)obj);
-		} else if (obj instanceof Animation.RGB2Timeline) {
-			writeRGB2Timeline((Animation.RGB2Timeline)obj);
-		} else if (obj instanceof Animation.RGBA2Timeline) {
-			writeRGBA2Timeline((Animation.RGBA2Timeline)obj);
-		} else if (obj instanceof Animation.RGBATimeline) {
-			writeRGBATimeline((Animation.RGBATimeline)obj);
-		} else if (obj instanceof Animation.RGBTimeline) {
-			writeRGBTimeline((Animation.RGBTimeline)obj);
+		} else if (obj instanceof Animation.RangeConstraintMixTimeline) {
+			writeRangeConstraintMixTimeline((Animation.RangeConstraintMixTimeline)obj);
+		} else if (obj instanceof Animation.RangeConstraintTimeline) {
+			writeRangeConstraintTimeline((Animation.RangeConstraintTimeline)obj);
 		} else if (obj instanceof Animation.RotateTimeline) {
 			writeRotateTimeline((Animation.RotateTimeline)obj);
 		} else if (obj instanceof Animation.ScaleTimeline) {
@@ -1648,6 +2570,8 @@ public class SkeletonSerializer {
 			writeScaleXTimeline((Animation.ScaleXTimeline)obj);
 		} else if (obj instanceof Animation.ScaleYTimeline) {
 			writeScaleYTimeline((Animation.ScaleYTimeline)obj);
+		} else if (obj instanceof Animation.ScissorTimeline) {
+			writeScissorTimeline((Animation.ScissorTimeline)obj);
 		} else if (obj instanceof Animation.SequenceTimeline) {
 			writeSequenceTimeline((Animation.SequenceTimeline)obj);
 		} else if (obj instanceof Animation.ShearTimeline) {
@@ -1660,6 +2584,26 @@ public class SkeletonSerializer {
 			writeSliderMixTimeline((Animation.SliderMixTimeline)obj);
 		} else if (obj instanceof Animation.SliderTimeline) {
 			writeSliderTimeline((Animation.SliderTimeline)obj);
+		} else if (obj instanceof Animation.SlotAlphaTimeline) {
+			writeSlotAlphaTimeline((Animation.SlotAlphaTimeline)obj);
+		} else if (obj instanceof Animation.SlotRGB2Timeline) {
+			writeSlotRGB2Timeline((Animation.SlotRGB2Timeline)obj);
+		} else if (obj instanceof Animation.SlotRGBA2Timeline) {
+			writeSlotRGBA2Timeline((Animation.SlotRGBA2Timeline)obj);
+		} else if (obj instanceof Animation.SlotRGBATimeline) {
+			writeSlotRGBATimeline((Animation.SlotRGBATimeline)obj);
+		} else if (obj instanceof Animation.SlotRGBTimeline) {
+			writeSlotRGBTimeline((Animation.SlotRGBTimeline)obj);
+		} else if (obj instanceof Animation.StyleArrayTimeline) {
+			writeStyleArrayTimeline((Animation.StyleArrayTimeline)obj);
+		} else if (obj instanceof Animation.StyleBoolTimeline) {
+			writeStyleBoolTimeline((Animation.StyleBoolTimeline)obj);
+		} else if (obj instanceof Animation.StyleColorTimeline) {
+			writeStyleColorTimeline((Animation.StyleColorTimeline)obj);
+		} else if (obj instanceof Animation.StyleSequenceTimeline) {
+			writeStyleSequenceTimeline((Animation.StyleSequenceTimeline)obj);
+		} else if (obj instanceof Animation.StyleTimeline1) {
+			writeStyleTimeline1((Animation.StyleTimeline1)obj);
 		} else if (obj instanceof Animation.TransformConstraintTimeline) {
 			writeTransformConstraintTimeline((Animation.TransformConstraintTimeline)obj);
 		} else if (obj instanceof Animation.TranslateTimeline) {
@@ -1713,6 +2657,12 @@ public class SkeletonSerializer {
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
 
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
 		json.writeObjectEnd();
 	}
 
@@ -1755,6 +2705,12 @@ public class SkeletonSerializer {
 
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
 
 		json.writeObjectEnd();
 	}
@@ -1799,6 +2755,12 @@ public class SkeletonSerializer {
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
 
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
 		json.writeObjectEnd();
 	}
 
@@ -1842,6 +2804,12 @@ public class SkeletonSerializer {
 		json.writeName("duration");
 		json.writeValue(obj.getDuration());
 
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
 		json.writeObjectEnd();
 	}
 
@@ -1868,7 +2836,10 @@ public class SkeletonSerializer {
 		json.writeName("tracks");
 		json.writeArrayStart();
 		for (TrackEntry item : obj.getTracks()) {
-			writeTrackEntry(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeTrackEntry(item);
 		}
 		json.writeArrayEnd();
 
@@ -1954,6 +2925,15 @@ public class SkeletonSerializer {
 			writeTrackEntry(obj.getPrevious());
 		}
 
+		json.writeName("wasApplied");
+		json.writeValue(obj.wasApplied());
+
+		json.writeName("nextReady");
+		json.writeValue(obj.isNextReady());
+
+		json.writeName("complete");
+		json.writeValue(obj.isComplete());
+
 		json.writeName("mixTime");
 		json.writeValue(obj.getMixTime());
 
@@ -1982,6 +2962,9 @@ public class SkeletonSerializer {
 
 		json.writeName("reverse");
 		json.writeValue(obj.getReverse());
+
+		json.writeName("emptyAnimation");
+		json.writeValue(obj.isEmptyAnimation());
 
 		json.writeObjectEnd();
 	}
@@ -2022,6 +3005,10 @@ public class SkeletonSerializer {
 			writePointAttachment((PointAttachment)obj);
 		} else if (obj instanceof RegionAttachment) {
 			writeRegionAttachment((RegionAttachment)obj);
+		} else if (obj instanceof ScissorAttachment) {
+			writeScissorAttachment((ScissorAttachment)obj);
+		} else if (obj instanceof ShapeAttachment) {
+			writeShapeAttachment((ShapeAttachment)obj);
 		} else {
 			throw new RuntimeException("Unknown Attachment type: " + obj.getClass().getName());
 		}
@@ -2051,9 +3038,15 @@ public class SkeletonSerializer {
 		json.writeName("children");
 		json.writeArrayStart();
 		for (Bone item : obj.getChildren()) {
-			writeBone(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeBone(item);
 		}
 		json.writeArrayEnd();
+
+		json.writeName("active");
+		json.writeValue(obj.isActive());
 
 		json.writeName("data");
 		writeBoneData(obj.getData());
@@ -2080,6 +3073,9 @@ public class SkeletonSerializer {
 		json.writeValue(refString);
 		json.writeName("type");
 		json.writeValue("BoneData");
+
+		json.writeName("name");
+		json.writeValue(obj.getName());
 
 		json.writeName("index");
 		json.writeValue(obj.getIndex());
@@ -2109,9 +3105,6 @@ public class SkeletonSerializer {
 		json.writeName("visible");
 		json.writeValue(obj.getVisible());
 
-		json.writeName("name");
-		json.writeValue(obj.getName());
-
 		json.writeName("setupPose");
 		writeBonePose(obj.getSetupPose());
 
@@ -2134,6 +3127,30 @@ public class SkeletonSerializer {
 		json.writeValue(refString);
 		json.writeName("type");
 		json.writeValue("BonePose");
+
+		json.writeName("x");
+		json.writeValue(obj.getX());
+
+		json.writeName("y");
+		json.writeValue(obj.getY());
+
+		json.writeName("rotation");
+		json.writeValue(obj.getRotation());
+
+		json.writeName("scaleX");
+		json.writeValue(obj.getScaleX());
+
+		json.writeName("scaleY");
+		json.writeValue(obj.getScaleY());
+
+		json.writeName("shearX");
+		json.writeValue(obj.getShearX());
+
+		json.writeName("shearY");
+		json.writeValue(obj.getShearY());
+
+		json.writeName("inherit");
+		json.writeValue(obj.getInherit().name());
 
 		json.writeName("a");
 		json.writeValue(obj.getA());
@@ -2164,30 +3181,6 @@ public class SkeletonSerializer {
 
 		json.writeName("worldScaleY");
 		json.writeValue(obj.getWorldScaleY());
-
-		json.writeName("x");
-		json.writeValue(obj.getX());
-
-		json.writeName("y");
-		json.writeValue(obj.getY());
-
-		json.writeName("rotation");
-		json.writeValue(obj.getRotation());
-
-		json.writeName("scaleX");
-		json.writeValue(obj.getScaleX());
-
-		json.writeName("scaleY");
-		json.writeValue(obj.getScaleY());
-
-		json.writeName("shearX");
-		json.writeValue(obj.getShearX());
-
-		json.writeName("shearY");
-		json.writeValue(obj.getShearY());
-
-		json.writeName("inherit");
-		json.writeValue(obj.getInherit().name());
 
 		json.writeObjectEnd();
 	}
@@ -2234,6 +3227,26 @@ public class SkeletonSerializer {
 		json.writeName("weightedVertexCount");
 		json.writeValue(obj.getWeightedVertexCount());
 
+		json.writeName("unweightedVertexCount");
+		json.writeValue(obj.getUnweightedVertexCount());
+
+		json.writeName("deformLength");
+		json.writeValue(obj.getDeformLength());
+
+		json.writeName("groups");
+		if (obj.getGroups() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (GroupData item : obj.getGroups()) {
+				if (item == null)
+					json.writeNull();
+				else
+					writeGroupData(item);
+			}
+			json.writeArrayEnd();
+		}
+
 		json.writeName("timelineAttachment");
 		if (obj.getTimelineAttachment() == null) {
 			json.writeNull();
@@ -2248,11 +3261,22 @@ public class SkeletonSerializer {
 		}
 		json.writeArrayEnd();
 
-		json.writeName("id");
-		json.writeValue(obj.getId());
+		json.writeName("setupBlock");
+		if (obj.getSetupBlock() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (float item : obj.getSetupBlock()) {
+				json.writeValue(item);
+			}
+			json.writeArrayEnd();
+		}
 
 		json.writeName("name");
 		json.writeValue(obj.getName());
+
+		json.writeName("id");
+		json.writeValue(obj.getId());
 
 		json.writeObjectEnd();
 	}
@@ -2279,11 +3303,11 @@ public class SkeletonSerializer {
 			writeSlotData(obj.getEndSlot());
 		}
 
-		json.writeName("inverse");
-		json.writeValue(obj.getInverse());
-
 		json.writeName("convex");
 		json.writeValue(obj.getConvex());
+
+		json.writeName("inverse");
+		json.writeValue(obj.getInverse());
 
 		json.writeName("color");
 		writeColor(obj.getColor());
@@ -2312,6 +3336,26 @@ public class SkeletonSerializer {
 		json.writeName("weightedVertexCount");
 		json.writeValue(obj.getWeightedVertexCount());
 
+		json.writeName("unweightedVertexCount");
+		json.writeValue(obj.getUnweightedVertexCount());
+
+		json.writeName("deformLength");
+		json.writeValue(obj.getDeformLength());
+
+		json.writeName("groups");
+		if (obj.getGroups() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (GroupData item : obj.getGroups()) {
+				if (item == null)
+					json.writeNull();
+				else
+					writeGroupData(item);
+			}
+			json.writeArrayEnd();
+		}
+
 		json.writeName("timelineAttachment");
 		if (obj.getTimelineAttachment() == null) {
 			json.writeNull();
@@ -2326,11 +3370,22 @@ public class SkeletonSerializer {
 		}
 		json.writeArrayEnd();
 
-		json.writeName("id");
-		json.writeValue(obj.getId());
+		json.writeName("setupBlock");
+		if (obj.getSetupBlock() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (float item : obj.getSetupBlock()) {
+				json.writeValue(item);
+			}
+			json.writeArrayEnd();
+		}
 
 		json.writeName("name");
 		json.writeValue(obj.getName());
+
+		json.writeName("id");
+		json.writeValue(obj.getId());
 
 		json.writeObjectEnd();
 	}
@@ -2342,6 +3397,8 @@ public class SkeletonSerializer {
 			writePathConstraint((PathConstraint)obj);
 		} else if (obj instanceof PhysicsConstraint) {
 			writePhysicsConstraint((PhysicsConstraint)obj);
+		} else if (obj instanceof RangeConstraint) {
+			writeRangeConstraint((RangeConstraint)obj);
 		} else if (obj instanceof Slider) {
 			writeSlider((Slider)obj);
 		} else if (obj instanceof TransformConstraint) {
@@ -2358,6 +3415,8 @@ public class SkeletonSerializer {
 			writePathConstraintData((PathConstraintData)obj);
 		} else if (obj instanceof PhysicsConstraintData) {
 			writePhysicsConstraintData((PhysicsConstraintData)obj);
+		} else if (obj instanceof RangeConstraintData) {
+			writeRangeConstraintData((RangeConstraintData)obj);
 		} else if (obj instanceof SliderData) {
 			writeSliderData((SliderData)obj);
 		} else if (obj instanceof TransformConstraintData) {
@@ -2365,6 +3424,43 @@ public class SkeletonSerializer {
 		} else {
 			throw new RuntimeException("Unknown ConstraintData type: " + obj.getClass().getName());
 		}
+	}
+
+	private void writeDrawOrder (DrawOrder obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<DrawOrder-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("DrawOrder");
+
+		json.writeName("pose");
+		json.writeArrayStart();
+		for (Slot item : obj.getPose()) {
+			if (item == null)
+				json.writeNull();
+			else
+				writeSlot(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("appliedPose");
+		json.writeArrayStart();
+		for (Slot item : obj.getAppliedPose()) {
+			if (item == null)
+				json.writeNull();
+			else
+				writeSlot(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeObjectEnd();
 	}
 
 	private void writeEvent (Event obj) {
@@ -2419,27 +3515,237 @@ public class SkeletonSerializer {
 		json.writeName("type");
 		json.writeValue("EventData");
 
-		Event setup = obj.getSetupPose();
-		json.writeName("int");
-		json.writeValue(setup.getInt());
-
-		json.writeName("float");
-		json.writeValue(setup.getFloat());
-
-		json.writeName("string");
-		json.writeValue(setup.getString());
+		json.writeName("setupPose");
+		writeEvent(obj.getSetupPose());
 
 		json.writeName("audioPath");
 		json.writeValue(obj.getAudioPath());
 
-		json.writeName("volume");
-		json.writeValue(setup.getVolume());
+		json.writeName("name");
+		json.writeValue(obj.getName());
 
-		json.writeName("balance");
-		json.writeValue(setup.getBalance());
+		json.writeObjectEnd();
+	}
+
+	private void writeFeather (Feather obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<Feather-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("Feather");
+
+		json.writeName("strength");
+		json.writeValue(obj.getStrength());
+
+		json.writeName("inner");
+		json.writeValue(obj.getInner());
+
+		json.writeName("anchor");
+		json.writeValue(obj.getAnchor());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeFill (Fill obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = obj.getName() != null ? "<Fill-" + obj.getName() + ">" : "<Fill-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("Fill");
 
 		json.writeName("name");
 		json.writeValue(obj.getName());
+
+		json.writeName("visible");
+		json.writeValue(obj.getVisible());
+
+		json.writeName("color");
+		writeColor(obj.getColor());
+
+		json.writeName("blend");
+		if (obj.getBlend() == null) {
+			json.writeNull();
+		} else {
+			json.writeValue(obj.getBlend().name());
+		}
+
+		json.writeName("gradient");
+		if (obj.getGradient() == null) {
+			json.writeNull();
+		} else {
+			writePaint(obj.getGradient());
+		}
+
+		json.writeName("texture");
+		if (obj.getTexture() == null) {
+			json.writeNull();
+		} else {
+			writePaint(obj.getTexture());
+		}
+
+		json.writeName("feather");
+		if (obj.getFeather() == null) {
+			json.writeNull();
+		} else {
+			writeFeather(obj.getFeather());
+		}
+
+		json.writeName("contours");
+		if (obj.getContours() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (int item : obj.getContours()) {
+				json.writeValue(item);
+			}
+			json.writeArrayEnd();
+		}
+
+		json.writeName("rotated");
+		json.writeValue(obj.getRotated());
+
+		json.writeName("bone");
+		json.writeValue(obj.getBone());
+
+		json.writeName("offset");
+		json.writeValue(obj.getOffset());
+
+		json.writeName("featherOffset");
+		json.writeValue(obj.getFeatherOffset());
+
+		json.writeName("stopsOffset");
+		json.writeValue(obj.getStopsOffset());
+
+		json.writeName("sequenceOffset");
+		json.writeValue(obj.getSequenceOffset());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeGroup (Group obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<Group-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("Group");
+
+		json.writeName("data");
+		writeGroupData(obj.getData());
+
+		json.writeName("pose");
+		writeGroupPose(obj.getPose());
+
+		json.writeName("appliedPose");
+		writeGroupPose(obj.getAppliedPose());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeGroupData (GroupData obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = obj.getName() != null ? "<GroupData-" + obj.getName() + ">" : "<GroupData-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("GroupData");
+
+		json.writeName("index");
+		json.writeValue(obj.getIndex());
+
+		json.writeName("clipSlot");
+		if (obj.getClipSlot() == null) {
+			json.writeNull();
+		} else {
+			writeSlotData(obj.getClipSlot());
+		}
+
+		json.writeName("clipGroup");
+		if (obj.getClipGroup() == null) {
+			json.writeNull();
+		} else {
+			writeGroupData(obj.getClipGroup());
+		}
+
+		json.writeName("combine");
+		json.writeValue(obj.getCombine());
+
+		json.writeName("clipInverse");
+		json.writeValue(obj.getClipInverse());
+
+		json.writeName("clipLuminance");
+		json.writeValue(obj.getClipLuminance());
+
+		json.writeName("visible");
+		json.writeValue(obj.getVisible());
+
+		json.writeName("name");
+		json.writeValue(obj.getName());
+
+		json.writeName("setupPose");
+		writeGroupPose(obj.getSetupPose());
+
+		json.writeName("skinRequired");
+		json.writeValue(obj.getSkinRequired());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeGroupPose (GroupPose obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<GroupPose-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("GroupPose");
+
+		json.writeName("color");
+		writeColor(obj.getColor());
+
+		json.writeName("darkColor");
+		if (obj.getDarkColor() == null) {
+			json.writeNull();
+		} else {
+			writeColor(obj.getDarkColor());
+		}
+
+		json.writeName("clipThreshold");
+		json.writeValue(obj.getClipThreshold());
+
+		json.writeName("clipSoftness");
+		json.writeValue(obj.getClipSoftness());
 
 		json.writeObjectEnd();
 	}
@@ -2461,12 +3767,18 @@ public class SkeletonSerializer {
 		json.writeName("bones");
 		json.writeArrayStart();
 		for (Bone item : obj.getBones()) {
-			writeBone(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeBone(item);
 		}
 		json.writeArrayEnd();
 
 		json.writeName("target");
 		writeBone(obj.getTarget());
+
+		json.writeName("active");
+		json.writeValue(obj.isActive());
 
 		json.writeName("data");
 		writeIkConstraintData(obj.getData());
@@ -2498,14 +3810,17 @@ public class SkeletonSerializer {
 		json.writeName("bones");
 		json.writeArrayStart();
 		for (BoneData item : obj.getBones()) {
-			writeBoneData(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeBoneData(item);
 		}
 		json.writeArrayEnd();
 
 		json.writeName("target");
 		writeBoneData(obj.getTarget());
 
-		json.writeName("scaleY");
+		json.writeName("scaleYMode");
 		json.writeValue(obj.getScaleYMode().name());
 
 		json.writeName("name");
@@ -2566,14 +3881,12 @@ public class SkeletonSerializer {
 		json.writeName("type");
 		json.writeValue("MeshAttachment");
 
-		json.writeName("region");
-		Sequence sequence = obj.getSequence();
-		TextureRegion region = sequence.getRegion(sequence.getSetupIndex());
-		if (region == null) {
-			json.writeNull();
-		} else {
-			writeTextureRegion(region);
+		json.writeName("regionUVs");
+		json.writeArrayStart();
+		for (float item : obj.getRegionUVs()) {
+			json.writeValue(item);
 		}
+		json.writeArrayEnd();
 
 		json.writeName("triangles");
 		json.writeArrayStart();
@@ -2582,30 +3895,17 @@ public class SkeletonSerializer {
 		}
 		json.writeArrayEnd();
 
-		json.writeName("regionUVs");
-		json.writeArrayStart();
-		for (float item : obj.getRegionUVs()) {
-			json.writeValue(item);
-		}
-		json.writeArrayEnd();
+		json.writeName("hullLength");
+		json.writeValue(obj.getHullLength());
 
-		json.writeName("uVs");
-		json.writeArrayStart();
-		float[] uvs = sequence.getUVs(sequence.getSetupIndex());
-		if (uvs != null) {
-			for (float item : uvs)
-				json.writeValue(item);
-		}
-		json.writeArrayEnd();
-
-		json.writeName("color");
-		writeColor(obj.getColor());
+		json.writeName("sequence");
+		writeSequence(obj.getSequence());
 
 		json.writeName("path");
 		json.writeValue(obj.getPath());
 
-		json.writeName("hullLength");
-		json.writeValue(obj.getHullLength());
+		json.writeName("color");
+		writeColor(obj.getColor());
 
 		json.writeName("edges");
 		if (obj.getEdges() == null) {
@@ -2623,9 +3923,6 @@ public class SkeletonSerializer {
 
 		json.writeName("height");
 		json.writeValue(obj.getHeight());
-
-		json.writeName("sequence");
-		writeSequence(obj.getSequence());
 
 		json.writeName("sourceMesh");
 		if (obj.getSourceMesh() == null) {
@@ -2658,6 +3955,26 @@ public class SkeletonSerializer {
 		json.writeName("weightedVertexCount");
 		json.writeValue(obj.getWeightedVertexCount());
 
+		json.writeName("unweightedVertexCount");
+		json.writeValue(obj.getUnweightedVertexCount());
+
+		json.writeName("deformLength");
+		json.writeValue(obj.getDeformLength());
+
+		json.writeName("groups");
+		if (obj.getGroups() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (GroupData item : obj.getGroups()) {
+				if (item == null)
+					json.writeNull();
+				else
+					writeGroupData(item);
+			}
+			json.writeArrayEnd();
+		}
+
 		json.writeName("timelineAttachment");
 		if (obj.getTimelineAttachment() == null) {
 			json.writeNull();
@@ -2672,11 +3989,71 @@ public class SkeletonSerializer {
 		}
 		json.writeArrayEnd();
 
-		json.writeName("id");
-		json.writeValue(obj.getId());
+		json.writeName("setupBlock");
+		if (obj.getSetupBlock() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (float item : obj.getSetupBlock()) {
+				json.writeValue(item);
+			}
+			json.writeArrayEnd();
+		}
 
 		json.writeName("name");
 		json.writeValue(obj.getName());
+
+		json.writeName("id");
+		json.writeValue(obj.getId());
+
+		json.writeObjectEnd();
+	}
+
+	private void writePaint (Paint obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<Paint-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("Paint");
+
+		json.writeName("type");
+		json.writeValue(obj.getType().name());
+
+		json.writeName("tile");
+		json.writeValue(obj.getTile().name());
+
+		json.writeName("tileX");
+		json.writeValue(obj.getTileX().name());
+
+		json.writeName("tileY");
+		json.writeValue(obj.getTileY().name());
+
+		json.writeName("stops");
+		json.writeArrayStart();
+		for (float item : obj.getStops()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("anchor");
+		json.writeValue(obj.getAnchor());
+
+		json.writeName("path");
+		json.writeValue(obj.getPath());
+
+		json.writeName("sequence");
+		if (obj.getSequence() == null) {
+			json.writeNull();
+		} else {
+			writeSequence(obj.getSequence());
+		}
 
 		json.writeObjectEnd();
 	}
@@ -2700,6 +4077,17 @@ public class SkeletonSerializer {
 
 		json.writeName("constantSpeed");
 		json.writeValue(obj.getConstantSpeed());
+
+		json.writeName("influenceBones");
+		if (obj.getInfluenceBones() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (int item : obj.getInfluenceBones()) {
+				json.writeValue(item);
+			}
+			json.writeArrayEnd();
+		}
 
 		json.writeName("lengths");
 		json.writeArrayStart();
@@ -2735,6 +4123,26 @@ public class SkeletonSerializer {
 		json.writeName("weightedVertexCount");
 		json.writeValue(obj.getWeightedVertexCount());
 
+		json.writeName("unweightedVertexCount");
+		json.writeValue(obj.getUnweightedVertexCount());
+
+		json.writeName("deformLength");
+		json.writeValue(obj.getDeformLength());
+
+		json.writeName("groups");
+		if (obj.getGroups() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (GroupData item : obj.getGroups()) {
+				if (item == null)
+					json.writeNull();
+				else
+					writeGroupData(item);
+			}
+			json.writeArrayEnd();
+		}
+
 		json.writeName("timelineAttachment");
 		if (obj.getTimelineAttachment() == null) {
 			json.writeNull();
@@ -2749,11 +4157,22 @@ public class SkeletonSerializer {
 		}
 		json.writeArrayEnd();
 
-		json.writeName("id");
-		json.writeValue(obj.getId());
+		json.writeName("setupBlock");
+		if (obj.getSetupBlock() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (float item : obj.getSetupBlock()) {
+				json.writeValue(item);
+			}
+			json.writeArrayEnd();
+		}
 
 		json.writeName("name");
 		json.writeValue(obj.getName());
+
+		json.writeName("id");
+		json.writeValue(obj.getId());
 
 		json.writeObjectEnd();
 	}
@@ -2775,12 +4194,18 @@ public class SkeletonSerializer {
 		json.writeName("bones");
 		json.writeArrayStart();
 		for (Bone item : obj.getBones()) {
-			writeBone(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeBone(item);
 		}
 		json.writeArrayEnd();
 
 		json.writeName("slot");
 		writeSlot(obj.getSlot());
+
+		json.writeName("active");
+		json.writeValue(obj.isActive());
 
 		json.writeName("data");
 		writePathConstraintData(obj.getData());
@@ -2812,7 +4237,10 @@ public class SkeletonSerializer {
 		json.writeName("bones");
 		json.writeArrayStart();
 		for (BoneData item : obj.getBones()) {
-			writeBoneData(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeBoneData(item);
 		}
 		json.writeArrayEnd();
 
@@ -2892,6 +4320,9 @@ public class SkeletonSerializer {
 		json.writeName("bone");
 		writeBone(obj.getBone());
 
+		json.writeName("active");
+		json.writeValue(obj.isActive());
+
 		json.writeName("data");
 		writePhysicsConstraintData(obj.getData());
 
@@ -2942,6 +4373,9 @@ public class SkeletonSerializer {
 
 		json.writeName("limit");
 		json.writeValue(obj.getLimit());
+
+		json.writeName("scaleYMode");
+		json.writeValue(obj.getScaleYMode().name());
 
 		json.writeName("inertiaGlobal");
 		json.writeValue(obj.getInertiaGlobal());
@@ -3041,8 +4475,180 @@ public class SkeletonSerializer {
 		json.writeName("color");
 		writeColor(obj.getColor());
 
+		json.writeName("groups");
+		if (obj.getGroups() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (GroupData item : obj.getGroups()) {
+				if (item == null)
+					json.writeNull();
+				else
+					writeGroupData(item);
+			}
+			json.writeArrayEnd();
+		}
+
+		json.writeName("timelineAttachment");
+		if (obj.getTimelineAttachment() == null) {
+			json.writeNull();
+		} else {
+			writeAttachment(obj.getTimelineAttachment());
+		}
+
+		json.writeName("timelineSlots");
+		json.writeArrayStart();
+		for (int item : obj.getTimelineSlots()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("setupBlock");
+		if (obj.getSetupBlock() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (float item : obj.getSetupBlock()) {
+				json.writeValue(item);
+			}
+			json.writeArrayEnd();
+		}
+
 		json.writeName("name");
 		json.writeValue(obj.getName());
+
+		json.writeName("id");
+		json.writeValue(obj.getId());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeRangeConstraint (RangeConstraint obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<RangeConstraint-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("RangeConstraint");
+
+		json.writeName("bones");
+		json.writeArrayStart();
+		for (Bone item : obj.getBones()) {
+			if (item == null)
+				json.writeNull();
+			else
+				writeBone(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("relative");
+		if (obj.getRelative() == null) {
+			json.writeNull();
+		} else {
+			writeBone(obj.getRelative());
+		}
+
+		json.writeName("active");
+		json.writeValue(obj.isActive());
+
+		json.writeName("data");
+		writeRangeConstraintData(obj.getData());
+
+		json.writeName("pose");
+		writeRangeConstraintPose(obj.getPose());
+
+		json.writeName("appliedPose");
+		writeRangeConstraintPose(obj.getAppliedPose());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeRangeConstraintData (RangeConstraintData obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = obj.getName() != null ? "<RangeConstraintData-" + obj.getName() + ">"
+			: "<RangeConstraintData-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("RangeConstraintData");
+
+		json.writeName("bones");
+		json.writeArrayStart();
+		for (BoneData item : obj.getBones()) {
+			if (item == null)
+				json.writeNull();
+			else
+				writeBoneData(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("relative");
+		if (obj.getRelative() == null) {
+			json.writeNull();
+		} else {
+			writeBoneData(obj.getRelative());
+		}
+
+		json.writeName("local");
+		json.writeValue(obj.getLocal());
+
+		json.writeName("properties");
+		json.writeArrayStart();
+		for (RangeProperty item : obj.getProperties()) {
+			json.writeValue(item == null ? null : item.name());
+		}
+		json.writeArrayEnd();
+
+		json.writeName("name");
+		json.writeValue(obj.getName());
+
+		json.writeName("setupPose");
+		writeRangeConstraintPose(obj.getSetupPose());
+
+		json.writeName("skinRequired");
+		json.writeValue(obj.getSkinRequired());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeRangeConstraintPose (RangeConstraintPose obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<RangeConstraintPose-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("RangeConstraintPose");
+
+		json.writeName("mix");
+		json.writeValue(obj.getMix());
+
+		json.writeName("softness");
+		json.writeValue(obj.getSoftness());
+
+		json.writeName("limits");
+		json.writeArrayStart();
+		for (float item : obj.getLimits()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
 
 		json.writeObjectEnd();
 	}
@@ -3061,35 +4667,6 @@ public class SkeletonSerializer {
 		json.writeValue(refString);
 		json.writeName("type");
 		json.writeValue("RegionAttachment");
-
-		Sequence sequence = obj.getSequence();
-		int setupIndex = sequence.getSetupIndex();
-		TextureRegion region = sequence.getRegion(setupIndex);
-
-		json.writeName("region");
-		if (region == null) {
-			json.writeNull();
-		} else {
-			writeTextureRegion(region);
-		}
-
-		json.writeName("offset");
-		json.writeArrayStart();
-		float[] offset = sequence.getOffsets(setupIndex);
-		if (offset != null) {
-			for (float item : offset)
-				json.writeValue(item);
-		}
-		json.writeArrayEnd();
-
-		json.writeName("uVs");
-		json.writeArrayStart();
-		float[] uvs = sequence.getUVs(setupIndex);
-		if (uvs != null) {
-			for (float item : uvs)
-				json.writeValue(item);
-		}
-		json.writeArrayEnd();
 
 		json.writeName("x");
 		json.writeValue(obj.getX());
@@ -3112,17 +4689,140 @@ public class SkeletonSerializer {
 		json.writeName("height");
 		json.writeValue(obj.getHeight());
 
-		json.writeName("color");
-		writeColor(obj.getColor());
+		json.writeName("sequence");
+		writeSequence(obj.getSequence());
 
 		json.writeName("path");
 		json.writeValue(obj.getPath());
 
-		json.writeName("sequence");
-		writeSequence(obj.getSequence());
+		json.writeName("color");
+		writeColor(obj.getColor());
+
+		json.writeName("groups");
+		if (obj.getGroups() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (GroupData item : obj.getGroups()) {
+				if (item == null)
+					json.writeNull();
+				else
+					writeGroupData(item);
+			}
+			json.writeArrayEnd();
+		}
+
+		json.writeName("timelineAttachment");
+		if (obj.getTimelineAttachment() == null) {
+			json.writeNull();
+		} else {
+			writeAttachment(obj.getTimelineAttachment());
+		}
+
+		json.writeName("timelineSlots");
+		json.writeArrayStart();
+		for (int item : obj.getTimelineSlots()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("setupBlock");
+		if (obj.getSetupBlock() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (float item : obj.getSetupBlock()) {
+				json.writeValue(item);
+			}
+			json.writeArrayEnd();
+		}
 
 		json.writeName("name");
 		json.writeValue(obj.getName());
+
+		json.writeName("id");
+		json.writeValue(obj.getId());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeScissorAttachment (ScissorAttachment obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = obj.getName() != null ? "<ScissorAttachment-" + obj.getName() + ">"
+			: "<ScissorAttachment-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("ScissorAttachment");
+
+		json.writeName("endSlot");
+		if (obj.getEndSlot() == null) {
+			json.writeNull();
+		} else {
+			writeSlotData(obj.getEndSlot());
+		}
+
+		json.writeName("x");
+		json.writeValue(obj.getX());
+
+		json.writeName("y");
+		json.writeValue(obj.getY());
+
+		json.writeName("width");
+		json.writeValue(obj.getWidth());
+
+		json.writeName("height");
+		json.writeValue(obj.getHeight());
+
+		json.writeName("setupBlock");
+		json.writeArrayStart();
+		for (float item : obj.getSetupBlock()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("color");
+		writeColor(obj.getColor());
+
+		json.writeName("groups");
+		if (obj.getGroups() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (GroupData item : obj.getGroups()) {
+				if (item == null)
+					json.writeNull();
+				else
+					writeGroupData(item);
+			}
+			json.writeArrayEnd();
+		}
+
+		json.writeName("timelineAttachment");
+		if (obj.getTimelineAttachment() == null) {
+			json.writeNull();
+		} else {
+			writeAttachment(obj.getTimelineAttachment());
+		}
+
+		json.writeName("timelineSlots");
+		json.writeArrayStart();
+		for (int item : obj.getTimelineSlots()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("name");
+		json.writeValue(obj.getName());
+
+		json.writeName("id");
+		json.writeValue(obj.getId());
 
 		json.writeObjectEnd();
 	}
@@ -3141,6 +4841,16 @@ public class SkeletonSerializer {
 		json.writeName("type");
 		json.writeValue("Sequence");
 
+		json.writeName("regions");
+		json.writeArrayStart();
+		for (TextureRegion item : obj.getRegions()) {
+			if (item == null)
+				json.writeNull();
+			else
+				writeTextureRegion(item);
+		}
+		json.writeArrayEnd();
+
 		json.writeName("start");
 		json.writeValue(obj.getStart());
 
@@ -3150,12 +4860,216 @@ public class SkeletonSerializer {
 		json.writeName("setupIndex");
 		json.writeValue(obj.getSetupIndex());
 
-		json.writeName("regions");
+		json.writeName("id");
+		json.writeValue(obj.getId());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeShapeAttachment (ShapeAttachment obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = obj.getName() != null ? "<ShapeAttachment-" + obj.getName() + ">"
+			: "<ShapeAttachment-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("ShapeAttachment");
+
+		json.writeName("version");
+		json.writeValue(obj.getVersion());
+
+		json.writeName("color");
+		writeColor(obj.getColor());
+
+		json.writeName("sourceShape");
+		if (obj.getSourceShape() == null) {
+			json.writeNull();
+		} else {
+			writeShapeAttachment(obj.getSourceShape());
+		}
+
+		json.writeName("styles");
 		json.writeArrayStart();
-		for (TextureRegion item : obj.getRegions()) {
-			writeTextureRegion(item);
+		for (Style item : obj.getStyles()) {
+			if (item == null)
+				json.writeNull();
+			else
+				writeStyle(item);
 		}
 		json.writeArrayEnd();
+
+		json.writeName("contours");
+		json.writeArrayStart();
+		for (int item : obj.getContours()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("controlLength");
+		json.writeValue(obj.getControlLength());
+
+		json.writeName("splitContours");
+		if (obj.getSplitContours() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (int item : obj.getSplitContours()) {
+				json.writeValue(item);
+			}
+			json.writeArrayEnd();
+		}
+
+		json.writeName("setupBlock");
+		json.writeArrayStart();
+		for (float item : obj.getSetupBlock()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("rigidContours");
+		if (obj.getRigidContours() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (int item : obj.getRigidContours()) {
+				json.writeValue(item);
+			}
+			json.writeArrayEnd();
+		}
+
+		json.writeName("rigidStyleCount");
+		json.writeValue(obj.getRigidStyleCount());
+
+		json.writeName("styleBlends");
+		json.writeValue(obj.getStyleBlends());
+
+		json.writeName("weightedOffsets");
+		json.writeArrayStart();
+		for (int item : obj.getWeightedOffsets()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("distinctBones");
+		json.writeArrayStart();
+		for (int item : obj.getDistinctBones()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("cubicContours");
+		if (obj.getCubicContours() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (int item : obj.getCubicContours()) {
+				json.writeValue(item);
+			}
+			json.writeArrayEnd();
+		}
+
+		json.writeName("splits");
+		if (obj.getSplits() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (float item : obj.getSplits()) {
+				json.writeValue(item);
+			}
+			json.writeArrayEnd();
+		}
+
+		json.writeName("cubicBones");
+		if (obj.getCubicBones() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (int item : obj.getCubicBones()) {
+				json.writeValue(item);
+			}
+			json.writeArrayEnd();
+		}
+
+		json.writeName("cubicVertices");
+		if (obj.getCubicVertices() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (float item : obj.getCubicVertices()) {
+				json.writeValue(item);
+			}
+			json.writeArrayEnd();
+		}
+
+		json.writeName("cubicWeightedVertexCount");
+		json.writeValue(obj.getCubicWeightedVertexCount());
+
+		json.writeName("bones");
+		if (obj.getBones() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (int item : obj.getBones()) {
+				json.writeValue(item);
+			}
+			json.writeArrayEnd();
+		}
+
+		json.writeName("vertices");
+		json.writeArrayStart();
+		for (float item : obj.getVertices()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("worldVerticesLength");
+		json.writeValue(obj.getWorldVerticesLength());
+
+		json.writeName("weightedVertexCount");
+		json.writeValue(obj.getWeightedVertexCount());
+
+		json.writeName("unweightedVertexCount");
+		json.writeValue(obj.getUnweightedVertexCount());
+
+		json.writeName("deformLength");
+		json.writeValue(obj.getDeformLength());
+
+		json.writeName("groups");
+		if (obj.getGroups() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (GroupData item : obj.getGroups()) {
+				if (item == null)
+					json.writeNull();
+				else
+					writeGroupData(item);
+			}
+			json.writeArrayEnd();
+		}
+
+		json.writeName("timelineAttachment");
+		if (obj.getTimelineAttachment() == null) {
+			json.writeNull();
+		} else {
+			writeAttachment(obj.getTimelineAttachment());
+		}
+
+		json.writeName("timelineSlots");
+		json.writeArrayStart();
+		for (int item : obj.getTimelineSlots()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("name");
+		json.writeValue(obj.getName());
 
 		json.writeName("id");
 		json.writeValue(obj.getId());
@@ -3183,31 +5097,38 @@ public class SkeletonSerializer {
 		json.writeName("bones");
 		json.writeArrayStart();
 		for (Bone item : obj.getBones()) {
-			writeBone(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeBone(item);
 		}
 		json.writeArrayEnd();
 
 		json.writeName("rootBone");
 		writeBone(obj.getRootBone());
 
-		json.writeName("slots");
+		json.writeName("groups");
 		json.writeArrayStart();
-		for (Slot item : obj.getSlots()) {
-			writeSlot(item);
+		for (Group item : obj.getGroups()) {
+			if (item == null)
+				json.writeNull();
+			else
+				writeGroup(item);
 		}
 		json.writeArrayEnd();
 
-		json.writeName("drawOrderPose");
+		json.writeName("slots");
 		json.writeArrayStart();
-		for (Slot item : obj.getDrawOrder().getPose())
-			writeSlot(item);
+		for (Slot item : obj.getSlots()) {
+			if (item == null)
+				json.writeNull();
+			else
+				writeSlot(item);
+		}
 		json.writeArrayEnd();
 
-		json.writeName("drawOrderApplied");
-		json.writeArrayStart();
-		for (Slot item : obj.getDrawOrder().getAppliedPose())
-			writeSlot(item);
-		json.writeArrayEnd();
+		json.writeName("drawOrder");
+		writeDrawOrder(obj.getDrawOrder());
 
 		json.writeName("skin");
 		if (obj.getSkin() == null) {
@@ -3219,14 +5140,20 @@ public class SkeletonSerializer {
 		json.writeName("constraints");
 		json.writeArrayStart();
 		for (Constraint item : obj.getConstraints()) {
-			writeConstraint(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeConstraint(item);
 		}
 		json.writeArrayEnd();
 
 		json.writeName("physicsConstraints");
 		json.writeArrayStart();
 		for (PhysicsConstraint item : obj.getPhysicsConstraints()) {
-			writePhysicsConstraint(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writePhysicsConstraint(item);
 		}
 		json.writeArrayEnd();
 
@@ -3280,14 +5207,30 @@ public class SkeletonSerializer {
 		json.writeName("bones");
 		json.writeArrayStart();
 		for (BoneData item : obj.getBones()) {
-			writeBoneData(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeBoneData(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("groups");
+		json.writeArrayStart();
+		for (GroupData item : obj.getGroups()) {
+			if (item == null)
+				json.writeNull();
+			else
+				writeGroupData(item);
 		}
 		json.writeArrayEnd();
 
 		json.writeName("slots");
 		json.writeArrayStart();
 		for (SlotData item : obj.getSlots()) {
-			writeSlotData(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeSlotData(item);
 		}
 		json.writeArrayEnd();
 
@@ -3301,28 +5244,40 @@ public class SkeletonSerializer {
 		json.writeName("skins");
 		json.writeArrayStart();
 		for (Skin item : obj.getSkins()) {
-			writeSkin(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeSkin(item);
 		}
 		json.writeArrayEnd();
 
 		json.writeName("events");
 		json.writeArrayStart();
 		for (EventData item : obj.getEvents()) {
-			writeEventData(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeEventData(item);
 		}
 		json.writeArrayEnd();
 
 		json.writeName("animations");
 		json.writeArrayStart();
 		for (Animation item : obj.getAnimations()) {
-			writeAnimation(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeAnimation(item);
 		}
 		json.writeArrayEnd();
 
 		json.writeName("constraints");
 		json.writeArrayStart();
 		for (ConstraintData item : obj.getConstraints()) {
-			writeConstraintData(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeConstraintData(item);
 		}
 		json.writeArrayEnd();
 
@@ -3377,25 +5332,37 @@ public class SkeletonSerializer {
 		json.writeValue("Skin");
 
 		json.writeName("attachments");
-		var sortedAttachments = new Array<SkinEntry>(obj.getAttachments());
-		sortedAttachments.sort( (a, b) -> Integer.compare(a.getSlotIndex(), b.getSlotIndex()));
+		Array<SkinEntry> sortedAttachments = new Array<>(obj.getAttachments());
+		sortedAttachments.sort( (a, b) -> {
+			int slotCompare = Integer.compare(a.getSlotIndex(), b.getSlotIndex());
+			return slotCompare != 0 ? slotCompare : a.getPlaceholder().compareTo(b.getPlaceholder());
+		});
 		json.writeArrayStart();
 		for (SkinEntry item : sortedAttachments) {
-			writeSkinEntry(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeSkinEntry(item);
 		}
 		json.writeArrayEnd();
 
 		json.writeName("bones");
 		json.writeArrayStart();
 		for (BoneData item : obj.getBones()) {
-			writeBoneData(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeBoneData(item);
 		}
 		json.writeArrayEnd();
 
 		json.writeName("constraints");
 		json.writeArrayStart();
 		for (ConstraintData item : obj.getConstraints()) {
-			writeConstraintData(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeConstraintData(item);
 		}
 		json.writeArrayEnd();
 
@@ -3413,8 +5380,7 @@ public class SkeletonSerializer {
 			json.writeValue(visitedObjects.get(obj));
 			return;
 		}
-		String refString = obj.getPlaceholder() != null ? "<SkinEntry-" + obj.getPlaceholder() + ">"
-			: "<SkinEntry-" + (nextId++) + ">";
+		String refString = "<SkinEntry-" + (nextId++) + ">";
 		visitedObjects.put(obj, refString);
 
 		json.writeObjectStart();
@@ -3426,7 +5392,7 @@ public class SkeletonSerializer {
 		json.writeName("slotIndex");
 		json.writeValue(obj.getSlotIndex());
 
-		json.writeName("name");
+		json.writeName("placeholder");
 		json.writeValue(obj.getPlaceholder());
 
 		json.writeName("attachment");
@@ -3456,12 +5422,22 @@ public class SkeletonSerializer {
 			writeBone(obj.getBone());
 		}
 
+		json.writeName("slot");
+		if (obj.getSlot() == null) {
+			json.writeNull();
+		} else {
+			writeSlot(obj.getSlot());
+		}
+
 		json.writeName("relative");
 		if (obj.getRelative() == null) {
 			json.writeNull();
 		} else {
 			writeBone(obj.getRelative());
 		}
+
+		json.writeName("active");
+		json.writeValue(obj.isActive());
 
 		json.writeName("data");
 		writeSliderData(obj.getData());
@@ -3505,6 +5481,13 @@ public class SkeletonSerializer {
 			writeBoneData(obj.getBone());
 		}
 
+		json.writeName("vertexSource");
+		if (obj.getVertexSource() == null) {
+			json.writeNull();
+		} else {
+			writeVertexSource(obj.getVertexSource());
+		}
+
 		json.writeName("relative");
 		if (obj.getRelative() == null) {
 			json.writeNull();
@@ -3527,6 +5510,9 @@ public class SkeletonSerializer {
 
 		json.writeName("max");
 		json.writeValue(obj.getMax());
+
+		json.writeName("softness");
+		json.writeValue(obj.getSoftness());
 
 		json.writeName("local");
 		json.writeValue(obj.getLocal());
@@ -3609,11 +5595,24 @@ public class SkeletonSerializer {
 		json.writeName("type");
 		json.writeValue("SlotData");
 
+		json.writeName("name");
+		json.writeValue(obj.getName());
+
 		json.writeName("index");
 		json.writeValue(obj.getIndex());
 
 		json.writeName("boneData");
 		writeBoneData(obj.getBoneData());
+
+		json.writeName("groups");
+		json.writeArrayStart();
+		for (GroupData item : obj.getGroups()) {
+			if (item == null)
+				json.writeNull();
+			else
+				writeGroupData(item);
+		}
+		json.writeArrayEnd();
 
 		json.writeName("attachmentName");
 		json.writeValue(obj.getAttachmentName());
@@ -3623,9 +5622,6 @@ public class SkeletonSerializer {
 
 		json.writeName("visible");
 		json.writeValue(obj.getVisible());
-
-		json.writeName("name");
-		json.writeValue(obj.getName());
 
 		json.writeName("setupPose");
 		writeSlotPose(obj.getSetupPose());
@@ -3673,7 +5669,256 @@ public class SkeletonSerializer {
 		json.writeName("deform");
 		writeFloatArray(obj.getDeform());
 
+		json.writeName("block");
+		if (obj.getBlock() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (float item : obj.getBlock()) {
+				json.writeValue(item);
+			}
+			json.writeArrayEnd();
+		}
+
 		json.writeObjectEnd();
+	}
+
+	private void writeStroke (Stroke obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = obj.getName() != null ? "<Stroke-" + obj.getName() + ">" : "<Stroke-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("Stroke");
+
+		json.writeName("width");
+		json.writeValue(obj.getWidth());
+
+		json.writeName("join");
+		json.writeValue(obj.getJoin().name());
+
+		json.writeName("cap");
+		json.writeValue(obj.getCap().name());
+
+		json.writeName("align");
+		json.writeValue(obj.getAlign().name());
+
+		json.writeName("miterLimit");
+		json.writeValue(obj.getMiterLimit());
+
+		json.writeName("local");
+		json.writeValue(obj.getLocal());
+
+		json.writeName("dash");
+		if (obj.getDash() == null) {
+			json.writeNull();
+		} else {
+			writeDash(obj.getDash());
+		}
+
+		json.writeName("trim");
+		if (obj.getTrim() == null) {
+			json.writeNull();
+		} else {
+			writeTrim(obj.getTrim());
+		}
+
+		json.writeName("taper");
+		if (obj.getTaper() == null) {
+			json.writeNull();
+		} else {
+			writeTaper(obj.getTaper());
+		}
+
+		json.writeName("dashOffset");
+		json.writeValue(obj.getDashOffset());
+
+		json.writeName("trimOffset");
+		json.writeValue(obj.getTrimOffset());
+
+		json.writeName("taperOffset");
+		json.writeValue(obj.getTaperOffset());
+
+		json.writeName("name");
+		json.writeValue(obj.getName());
+
+		json.writeName("visible");
+		json.writeValue(obj.getVisible());
+
+		json.writeName("color");
+		writeColor(obj.getColor());
+
+		json.writeName("blend");
+		if (obj.getBlend() == null) {
+			json.writeNull();
+		} else {
+			json.writeValue(obj.getBlend().name());
+		}
+
+		json.writeName("gradient");
+		if (obj.getGradient() == null) {
+			json.writeNull();
+		} else {
+			writePaint(obj.getGradient());
+		}
+
+		json.writeName("texture");
+		if (obj.getTexture() == null) {
+			json.writeNull();
+		} else {
+			writePaint(obj.getTexture());
+		}
+
+		json.writeName("feather");
+		if (obj.getFeather() == null) {
+			json.writeNull();
+		} else {
+			writeFeather(obj.getFeather());
+		}
+
+		json.writeName("contours");
+		if (obj.getContours() == null) {
+			json.writeNull();
+		} else {
+			json.writeArrayStart();
+			for (int item : obj.getContours()) {
+				json.writeValue(item);
+			}
+			json.writeArrayEnd();
+		}
+
+		json.writeName("rotated");
+		json.writeValue(obj.getRotated());
+
+		json.writeName("bone");
+		json.writeValue(obj.getBone());
+
+		json.writeName("offset");
+		json.writeValue(obj.getOffset());
+
+		json.writeName("featherOffset");
+		json.writeValue(obj.getFeatherOffset());
+
+		json.writeName("stopsOffset");
+		json.writeValue(obj.getStopsOffset());
+
+		json.writeName("sequenceOffset");
+		json.writeValue(obj.getSequenceOffset());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeDash (Stroke.Dash obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<Dash-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("Dash");
+
+		json.writeName("pattern");
+		json.writeArrayStart();
+		for (float item : obj.getPattern()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("phase");
+		json.writeValue(obj.getPhase());
+
+		json.writeName("fit");
+		json.writeValue(obj.getFit());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeTaper (Stroke.Taper obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<Taper-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("Taper");
+
+		json.writeName("startLength");
+		json.writeValue(obj.getStartLength());
+
+		json.writeName("endLength");
+		json.writeValue(obj.getEndLength());
+
+		json.writeName("startWidth");
+		json.writeValue(obj.getStartWidth());
+
+		json.writeName("endWidth");
+		json.writeValue(obj.getEndWidth());
+
+		json.writeName("startEase");
+		json.writeValue(obj.getStartEase());
+
+		json.writeName("endEase");
+		json.writeValue(obj.getEndEase());
+
+		json.writeName("relative");
+		json.writeValue(obj.getRelative());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeTrim (Stroke.Trim obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<Trim-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("Trim");
+
+		json.writeName("start");
+		json.writeValue(obj.getStart());
+
+		json.writeName("end");
+		json.writeValue(obj.getEnd());
+
+		json.writeName("offset");
+		json.writeValue(obj.getOffset());
+
+		json.writeName("sequential");
+		json.writeValue(obj.getSequential());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeStyle (Style obj) {
+		if (obj instanceof Fill) {
+			writeFill((Fill)obj);
+		} else if (obj instanceof Stroke) {
+			writeStroke((Stroke)obj);
+		} else {
+			throw new RuntimeException("Unknown Style type: " + obj.getClass().getName());
+		}
 	}
 
 	private void writeTransformConstraint (TransformConstraint obj) {
@@ -3693,12 +5938,26 @@ public class SkeletonSerializer {
 		json.writeName("bones");
 		json.writeArrayStart();
 		for (Bone item : obj.getBones()) {
-			writeBone(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeBone(item);
 		}
 		json.writeArrayEnd();
 
 		json.writeName("source");
-		writeBone(obj.getSource());
+		if (obj.getSource() == null) {
+			json.writeNull();
+		} else {
+			writeBone(obj.getSource());
+		}
+
+		json.writeName("sourceSlot");
+		if (obj.getSourceSlot() == null) {
+			json.writeNull();
+		} else {
+			writeSlot(obj.getSourceSlot());
+		}
 
 		json.writeName("relativeSource");
 		if (obj.getRelativeSource() == null) {
@@ -3713,6 +5972,9 @@ public class SkeletonSerializer {
 		} else {
 			writeBone(obj.getRelativeTarget());
 		}
+
+		json.writeName("active");
+		json.writeValue(obj.isActive());
 
 		json.writeName("data");
 		writeTransformConstraintData(obj.getData());
@@ -3744,12 +6006,26 @@ public class SkeletonSerializer {
 		json.writeName("bones");
 		json.writeArrayStart();
 		for (BoneData item : obj.getBones()) {
-			writeBoneData(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeBoneData(item);
 		}
 		json.writeArrayEnd();
 
 		json.writeName("source");
-		writeBoneData(obj.getSource());
+		if (obj.getSource() == null) {
+			json.writeNull();
+		} else {
+			writeBoneData(obj.getSource());
+		}
+
+		json.writeName("vertexSource");
+		if (obj.getVertexSource() == null) {
+			json.writeNull();
+		} else {
+			writeVertexSource(obj.getVertexSource());
+		}
 
 		json.writeName("relativeSource");
 		if (obj.getRelativeSource() == null) {
@@ -3795,10 +6071,16 @@ public class SkeletonSerializer {
 		json.writeName("clamp");
 		json.writeValue(obj.getClamp());
 
+		json.writeName("softness");
+		json.writeValue(obj.getSoftness());
+
 		json.writeName("properties");
 		json.writeArrayStart();
 		for (FromProperty item : obj.getProperties()) {
-			writeFromProperty(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeFromProperty(item);
 		}
 		json.writeArrayEnd();
 
@@ -3812,28 +6094,6 @@ public class SkeletonSerializer {
 		json.writeValue(obj.getSkinRequired());
 
 		json.writeObjectEnd();
-	}
-
-	private void writeFromProperty (TransformConstraintData.FromProperty obj) {
-		if (obj instanceof TransformConstraintData.FromDirection) {
-			writeFromDirection((TransformConstraintData.FromDirection)obj);
-		} else if (obj instanceof TransformConstraintData.FromDistance) {
-			writeFromDistance((TransformConstraintData.FromDistance)obj);
-		} else if (obj instanceof TransformConstraintData.FromRotate) {
-			writeFromRotate((TransformConstraintData.FromRotate)obj);
-		} else if (obj instanceof TransformConstraintData.FromScaleX) {
-			writeFromScaleX((TransformConstraintData.FromScaleX)obj);
-		} else if (obj instanceof TransformConstraintData.FromScaleY) {
-			writeFromScaleY((TransformConstraintData.FromScaleY)obj);
-		} else if (obj instanceof TransformConstraintData.FromShearY) {
-			writeFromShearY((TransformConstraintData.FromShearY)obj);
-		} else if (obj instanceof TransformConstraintData.FromX) {
-			writeFromX((TransformConstraintData.FromX)obj);
-		} else if (obj instanceof TransformConstraintData.FromY) {
-			writeFromY((TransformConstraintData.FromY)obj);
-		} else {
-			throw new RuntimeException("Unknown FromProperty type: " + obj.getClass().getName());
-		}
 	}
 
 	private void writeFromDirection (TransformConstraintData.FromDirection obj) {
@@ -3856,7 +6116,10 @@ public class SkeletonSerializer {
 		json.writeName("to");
 		json.writeArrayStart();
 		for (ToProperty item : obj.to) {
-			writeToProperty(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeToProperty(item);
 		}
 		json.writeArrayEnd();
 
@@ -3883,11 +6146,36 @@ public class SkeletonSerializer {
 		json.writeName("to");
 		json.writeArrayStart();
 		for (ToProperty item : obj.to) {
-			writeToProperty(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeToProperty(item);
 		}
 		json.writeArrayEnd();
 
 		json.writeObjectEnd();
+	}
+
+	private void writeFromProperty (TransformConstraintData.FromProperty obj) {
+		if (obj instanceof TransformConstraintData.FromDirection) {
+			writeFromDirection((TransformConstraintData.FromDirection)obj);
+		} else if (obj instanceof TransformConstraintData.FromDistance) {
+			writeFromDistance((TransformConstraintData.FromDistance)obj);
+		} else if (obj instanceof TransformConstraintData.FromRotate) {
+			writeFromRotate((TransformConstraintData.FromRotate)obj);
+		} else if (obj instanceof TransformConstraintData.FromScaleX) {
+			writeFromScaleX((TransformConstraintData.FromScaleX)obj);
+		} else if (obj instanceof TransformConstraintData.FromScaleY) {
+			writeFromScaleY((TransformConstraintData.FromScaleY)obj);
+		} else if (obj instanceof TransformConstraintData.FromShearY) {
+			writeFromShearY((TransformConstraintData.FromShearY)obj);
+		} else if (obj instanceof TransformConstraintData.FromX) {
+			writeFromX((TransformConstraintData.FromX)obj);
+		} else if (obj instanceof TransformConstraintData.FromY) {
+			writeFromY((TransformConstraintData.FromY)obj);
+		} else {
+			throw new RuntimeException("Unknown FromProperty type: " + obj.getClass().getName());
+		}
 	}
 
 	private void writeFromRotate (TransformConstraintData.FromRotate obj) {
@@ -3910,7 +6198,10 @@ public class SkeletonSerializer {
 		json.writeName("to");
 		json.writeArrayStart();
 		for (ToProperty item : obj.to) {
-			writeToProperty(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeToProperty(item);
 		}
 		json.writeArrayEnd();
 
@@ -3937,7 +6228,10 @@ public class SkeletonSerializer {
 		json.writeName("to");
 		json.writeArrayStart();
 		for (ToProperty item : obj.to) {
-			writeToProperty(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeToProperty(item);
 		}
 		json.writeArrayEnd();
 
@@ -3964,7 +6258,10 @@ public class SkeletonSerializer {
 		json.writeName("to");
 		json.writeArrayStart();
 		for (ToProperty item : obj.to) {
-			writeToProperty(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeToProperty(item);
 		}
 		json.writeArrayEnd();
 
@@ -3991,7 +6288,10 @@ public class SkeletonSerializer {
 		json.writeName("to");
 		json.writeArrayStart();
 		for (ToProperty item : obj.to) {
-			writeToProperty(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeToProperty(item);
 		}
 		json.writeArrayEnd();
 
@@ -4018,7 +6318,10 @@ public class SkeletonSerializer {
 		json.writeName("to");
 		json.writeArrayStart();
 		for (ToProperty item : obj.to) {
-			writeToProperty(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeToProperty(item);
 		}
 		json.writeArrayEnd();
 
@@ -4045,33 +6348,14 @@ public class SkeletonSerializer {
 		json.writeName("to");
 		json.writeArrayStart();
 		for (ToProperty item : obj.to) {
-			writeToProperty(item);
+			if (item == null)
+				json.writeNull();
+			else
+				writeToProperty(item);
 		}
 		json.writeArrayEnd();
 
 		json.writeObjectEnd();
-	}
-
-	private void writeToProperty (TransformConstraintData.ToProperty obj) {
-		if (obj instanceof TransformConstraintData.ToDirection) {
-			writeToDirection((TransformConstraintData.ToDirection)obj);
-		} else if (obj instanceof TransformConstraintData.ToDistance) {
-			writeToDistance((TransformConstraintData.ToDistance)obj);
-		} else if (obj instanceof TransformConstraintData.ToRotate) {
-			writeToRotate((TransformConstraintData.ToRotate)obj);
-		} else if (obj instanceof TransformConstraintData.ToScaleX) {
-			writeToScaleX((TransformConstraintData.ToScaleX)obj);
-		} else if (obj instanceof TransformConstraintData.ToScaleY) {
-			writeToScaleY((TransformConstraintData.ToScaleY)obj);
-		} else if (obj instanceof TransformConstraintData.ToShearY) {
-			writeToShearY((TransformConstraintData.ToShearY)obj);
-		} else if (obj instanceof TransformConstraintData.ToX) {
-			writeToX((TransformConstraintData.ToX)obj);
-		} else if (obj instanceof TransformConstraintData.ToY) {
-			writeToY((TransformConstraintData.ToY)obj);
-		} else {
-			throw new RuntimeException("Unknown ToProperty type: " + obj.getClass().getName());
-		}
 	}
 
 	private void writeToDirection (TransformConstraintData.ToDirection obj) {
@@ -4124,6 +6408,28 @@ public class SkeletonSerializer {
 		json.writeValue(obj.scale);
 
 		json.writeObjectEnd();
+	}
+
+	private void writeToProperty (TransformConstraintData.ToProperty obj) {
+		if (obj instanceof TransformConstraintData.ToDirection) {
+			writeToDirection((TransformConstraintData.ToDirection)obj);
+		} else if (obj instanceof TransformConstraintData.ToDistance) {
+			writeToDistance((TransformConstraintData.ToDistance)obj);
+		} else if (obj instanceof TransformConstraintData.ToRotate) {
+			writeToRotate((TransformConstraintData.ToRotate)obj);
+		} else if (obj instanceof TransformConstraintData.ToScaleX) {
+			writeToScaleX((TransformConstraintData.ToScaleX)obj);
+		} else if (obj instanceof TransformConstraintData.ToScaleY) {
+			writeToScaleY((TransformConstraintData.ToScaleY)obj);
+		} else if (obj instanceof TransformConstraintData.ToShearY) {
+			writeToShearY((TransformConstraintData.ToShearY)obj);
+		} else if (obj instanceof TransformConstraintData.ToX) {
+			writeToX((TransformConstraintData.ToX)obj);
+		} else if (obj instanceof TransformConstraintData.ToY) {
+			writeToY((TransformConstraintData.ToY)obj);
+		} else {
+			throw new RuntimeException("Unknown ToProperty type: " + obj.getClass().getName());
+		}
 	}
 
 	private void writeToRotate (TransformConstraintData.ToRotate obj) {
@@ -4332,9 +6638,54 @@ public class SkeletonSerializer {
 			writeMeshAttachment((MeshAttachment)obj);
 		} else if (obj instanceof PathAttachment) {
 			writePathAttachment((PathAttachment)obj);
+		} else if (obj instanceof ShapeAttachment) {
+			writeShapeAttachment((ShapeAttachment)obj);
 		} else {
 			throw new RuntimeException("Unknown VertexAttachment type: " + obj.getClass().getName());
 		}
+	}
+
+	private void writeVertexSource (VertexSource obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<VertexSource-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("VertexSource");
+
+		json.writeName("slot");
+		writeSlotData(obj.getSlot());
+
+		json.writeName("attachment");
+		writeVertexAttachment(obj.getAttachment());
+
+		json.writeName("vertices");
+		json.writeArrayStart();
+		for (int item : obj.getVertices()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("weight1");
+		json.writeValue(obj.getWeight1());
+
+		json.writeName("weight2");
+		json.writeValue(obj.getWeight2());
+
+		json.writeName("reference");
+		json.writeArrayStart();
+		for (float item : obj.getReference()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeObjectEnd();
 	}
 
 	private void writeColor (Color obj) {

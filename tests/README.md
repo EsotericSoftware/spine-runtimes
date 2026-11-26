@@ -40,6 +40,15 @@ The IR contains everything needed to generate identical serializers across langu
 - Abstract type handling with instanceof chains
 - Property categorization (primitive, object, array, enum)
 
+### Serializer scope
+
+The Java analysis starts from `SkeletonData`, `Skeleton`, and `AnimationState` and follows their public getters and public fields. It includes:
+- The core `com.esotericsoftware.spine` data model and loaders.
+- Attachments in `com.esotericsoftware.spine.attachments`.
+- The serialized vector model: `ShapeAttachment`, `Style`, `Paint`, `Stroke`, `Fill`, and `Feather`.
+
+It intentionally excludes renderer/framework packages (`render`, `gdx`, and `scene2d`), utility implementation classes, and vector compiler/binner/cache internals. Those objects are not part of a loaded skeleton's portable data model. `AnimationState.TrackEntry.getListener()` and `getMixInterpolation()` are also excluded because they expose callbacks or a libGDX strategy object rather than cross-runtime serializable state. Package scope is enforced in `src/analyze-java-api.ts`; individual API exceptions are documented in `java-exclusions.txt`.
+
 ### 2. Snapshot Testing
 
 Each runtime has a `HeadlessTest` that:
@@ -61,6 +70,15 @@ diff java-output.json cpp-output.json
 ```
 
 Languages: `java`, `cpp`, `c`, `ts`
+
+### Load every Java export
+
+Run:
+```bash
+./java-load-all.sh
+```
+
+The runner builds the Java headless-test jar, restores the tracked Eclipse metadata removed by Gradle, then loads every `examples/*/export/*.json` and `*.skel`. It prefers a `-pma.atlas`; exports without an atlas use a regionless attachment loader. Every animation is stepped at 30 FPS through its full duration plus one step, both non-looping and looping. Paired JSON/binary `SkeletonData` differences are informational and grouped as hash format, float quantization, ordering/IDs, bone visibility, dark-color alpha, and IK bend direction. Only load or animation-application failures produce a nonzero exit code. Detailed results are written under `tests/output/java-load-all/`. Use `--no-build` to reuse the newest jar.
 
 ## Debugging Port Failures
 

@@ -97,8 +97,9 @@ interface Array {
 	name: string;
 	getter: string;
 	elementType: string;
-	elementKind: "primitive" | "object";
+	elementKind: "primitive" | "object" | "enum";
 	writeMethodCall?: string;
+	enumName?: string;
 	isNullable: boolean;
 }
 
@@ -212,7 +213,10 @@ function analyzePropertyType (propType: string, classMap: Map<string, ClassInfo>
 	// Arrays
 	if (propType.startsWith('Array<')) {
 		const innerType = propType.match(/Array<(.+?)>/)![1].trim();
-		const elementKind = ['String', 'int', 'float', 'boolean', 'short', 'byte', 'double', 'long'].includes(innerType) ? "primitive" : "object";
+		const innerClass = findClassInfo(innerType, classMap);
+		const elementKind = ['String', 'int', 'float', 'boolean', 'short', 'byte', 'double', 'long'].includes(innerType)
+			? "primitive"
+			: innerClass?.isEnum ? "enum" : "object";
 
 		return {
 			kind: "array",
@@ -221,6 +225,7 @@ function analyzePropertyType (propType: string, classMap: Map<string, ClassInfo>
 			elementType: innerType,
 			elementKind,
 			writeMethodCall: elementKind === "object" ? `write${innerType}` : undefined,
+			enumName: elementKind === "enum" ? innerType.split('.').pop() : undefined,
 			isNullable
 		};
 	}
@@ -431,10 +436,7 @@ function generateSerializerIR (analysisData: SerializedAnalysisResult): Serializ
 					continue; // Skip excluded properties
 				}
 
-				const propName = prop.isGetter ?
-					prop.name.replace('get', '').replace('()', '').charAt(0).toLowerCase() +
-					prop.name.replace('get', '').replace('()', '').slice(1) :
-					prop.name;
+				const propName = prop.isGetter ? propertyNameFromAccessor(prop.name) : prop.name;
 
 				// Handle getter vs field access
 				let getter: string;
@@ -460,6 +462,20 @@ function generateSerializerIR (analysisData: SerializedAnalysisResult): Serializ
 		writeMethods,
 		enumMappings
 	};
+}
+
+function propertyNameFromAccessor (accessor: string): string {
+	const methodName = accessor.replace('()', '');
+	const name = methodName.startsWith('get') ? methodName.slice(3) : methodName.startsWith('is') ? methodName.slice(2) : methodName;
+	return name.charAt(0).toLowerCase() + name.slice(1);
+}
+
+function findClassInfo (typeName: string, classMap: Map<string, ClassInfo>): ClassInfo | undefined {
+	const exact = classMap.get(typeName);
+	if (exact) return exact;
+
+	const matches = Array.from(classMap.entries()).filter(([fullName]) => fullName.split('.').pop() === typeName);
+	return matches.length === 1 ? matches[0][1] : undefined;
 }
 
 function analyzePropertyWithDetails (prop: PropertyInfo, propName: string, getter: string, classMap: Map<string, ClassInfo>): Property {
@@ -504,7 +520,10 @@ function analyzePropertyWithDetails (prop: PropertyInfo, propName: string, gette
 	// Arrays
 	if (propType.startsWith('Array<')) {
 		const innerType = propType.match(/Array<(.+?)>/)![1].trim();
-		const elementKind = ['String', 'int', 'float', 'boolean', 'short', 'byte', 'double', 'long'].includes(innerType) ? "primitive" : "object";
+		const innerClass = findClassInfo(innerType, classMap);
+		const elementKind = ['String', 'int', 'float', 'boolean', 'short', 'byte', 'double', 'long'].includes(innerType)
+			? "primitive"
+			: innerClass?.isEnum ? "enum" : "object";
 
 		return {
 			kind: "array",
@@ -513,6 +532,7 @@ function analyzePropertyWithDetails (prop: PropertyInfo, propName: string, gette
 			elementType: innerType,
 			elementKind,
 			writeMethodCall: elementKind === "object" ? `write${innerType.split('.').pop()}` : undefined,
+			enumName: elementKind === "enum" ? innerType.split('.').pop() : undefined,
 			isNullable
 		};
 	}

@@ -6,7 +6,8 @@
 type AnimationState.AnimationStateListener # No need to serialize this one
 
 # Methods that should be excluded from specific classes
-method AnimationState.TrackEntry getListener()  # No need to serialize this one
+method AnimationState.TrackEntry getListener()  # Callback, not serializable runtime state
+method AnimationState.TrackEntry getMixInterpolation()  # libGDX strategy object, not a cross-runtime data-model value
 
 # Fields that should be excluded (if any)
 # field ClassName fieldName  # reason

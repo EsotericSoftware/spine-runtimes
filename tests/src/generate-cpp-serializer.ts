@@ -139,6 +139,18 @@ function generatePropertyCode (property: Property, indent: string, enumMappings:
 			const elementAccess = `${accessor}[i]`;
 			if (property.elementKind === "primitive") {
 				lines.push(`${indent}    _json.writeValue(${elementAccess});`);
+			} else if (property.elementKind === "enum") {
+				const enumMap = property.enumName ? enumMappings[property.enumName] : undefined;
+				if (enumMap && Object.keys(enumMap).length > 0) {
+					lines.push(`${indent}    _json.writeValue([&]() -> String {`);
+					lines.push(`${indent}        switch(${elementAccess}) {`);
+					for (const [javaValue, cppValue] of Object.entries(enumMap))
+						lines.push(`${indent}            case ${cppValue}: return "${javaValue}";`);
+					lines.push(`${indent}            default: return "unknown";`);
+					lines.push(`${indent}        }`);
+					lines.push(`${indent}    }());`);
+				} else
+					lines.push(`${indent}    _json.writeValue(String::valueOf((int)${elementAccess}));`);
 			} else {
 				lines.push(`${indent}    ${property.writeMethodCall}(${elementAccess});`);
 			}
@@ -204,118 +216,12 @@ function generateCppFromIR (ir: SerializerIR): string {
 
 	cppOutput.push('private:');
 
-	// Generate write methods
+	// Generate write methods. Skin is intentionally generated from the generic 5.0 IR: the future C++ API is expected to
+	// expose an array-like getAttachments() of SkinEntry pointers, with getSlotIndex(), getPlaceholder(), and getAttachment().
+	// If the C++ port retains the 4.3 attachment map or nests SkinEntry, add an explicit C++ adapter here instead.
 	for (const method of ir.writeMethods) {
 		const shortName = method.paramType.split('.').pop();
 		const cppType = transformType(method.paramType);
-
-		// Custom writeSkin and writeSkinEntry implementations
-		if (method.name === 'writeSkin') {
-			cppOutput.push('    void writeSkin(Skin* obj) {');
-			cppOutput.push('        if (_visitedObjects.containsKey(obj)) {');
-			cppOutput.push('            _json.writeValue(_visitedObjects[obj]);');
-			cppOutput.push('            return;');
-			cppOutput.push('        }');
-
-			// Generate reference string for this object (only when first encountered)
-			// Only use name if there's a proper getName() method returning String
-			const nameGetter = method.properties.find(p =>
-				(p.kind === 'object' || p.kind === "primitive") &&
-				p.getter === 'getName()' &&
-				p.valueType === 'String'
-			);
-
-			if (nameGetter) {
-				// Use getName() if available and returns String
-				cppOutput.push('        String name = obj->getName();');
-				cppOutput.push('        String refString;');
-				cppOutput.push('        if (!name.isEmpty()) {');
-				cppOutput.push(`            refString.append("<${shortName}-").append(name).append(">");`);
-				cppOutput.push('        } else {');
-				cppOutput.push(`            refString.append("<${shortName}-").append(_nextId++).append(">");`);
-				cppOutput.push('        }');
-			} else {
-				// No suitable name getter - use numbered ID
-				cppOutput.push(`        String refString = String("<${shortName}-").append(_nextId++).append(">");`);
-			}
-			cppOutput.push('        _visitedObjects.put(obj, refString);');
-			cppOutput.push('');
-			cppOutput.push('');
-			cppOutput.push('        _json.writeObjectStart();');
-
-			cppOutput.push('        _json.writeName("refString");');
-			cppOutput.push('        _json.writeValue(refString);');
-
-			cppOutput.push('        _json.writeName("type");');
-			cppOutput.push('        _json.writeValue("Skin");');
-			cppOutput.push('');
-			cppOutput.push('        _json.writeName("attachments");');
-			cppOutput.push('        _json.writeArrayStart();');
-			cppOutput.push('        Skin::AttachmentMap::Entries entries = obj->getAttachments();');
-			cppOutput.push('        while (entries.hasNext()) {');
-			cppOutput.push('            Skin::AttachmentMap::Entry& entry = entries.next();');
-			cppOutput.push('            writeSkinEntry(&entry);');
-			cppOutput.push('        }');
-			cppOutput.push('        _json.writeArrayEnd();');
-			cppOutput.push('');
-			cppOutput.push('        _json.writeName("bones");');
-			cppOutput.push('        _json.writeArrayStart();');
-			cppOutput.push('        for (size_t i = 0; i < obj->getBones().size(); i++) {');
-			cppOutput.push('            BoneData* item = obj->getBones()[i];');
-			cppOutput.push('            writeBoneData(item);');
-			cppOutput.push('        }');
-			cppOutput.push('        _json.writeArrayEnd();');
-			cppOutput.push('');
-			cppOutput.push('        _json.writeName("constraints");');
-			cppOutput.push('        _json.writeArrayStart();');
-			cppOutput.push('        for (size_t i = 0; i < obj->getConstraints().size(); i++) {');
-			cppOutput.push('            ConstraintData* item = obj->getConstraints()[i];');
-			cppOutput.push('            writeConstraintData(item);');
-			cppOutput.push('        }');
-			cppOutput.push('        _json.writeArrayEnd();');
-			cppOutput.push('');
-			cppOutput.push('        _json.writeName("name");');
-			cppOutput.push('        _json.writeValue(obj->getName());');
-			cppOutput.push('');
-			cppOutput.push('        _json.writeName("color");');
-			cppOutput.push('        writeColor(&obj->getColor());');
-			cppOutput.push('');
-			cppOutput.push('        _json.writeObjectEnd();');
-			cppOutput.push('    }');
-			cppOutput.push('');
-			continue;
-		}
-
-		// Custom writeSkinEntry
-		if (method.name === 'writeSkinEntry') {
-			// Custom writeSkinEntry implementation
-			cppOutput.push('    void writeSkinEntry(Skin::AttachmentMap::Entry* obj) {');
-			cppOutput.push('        _json.writeObjectStart();');
-
-			// Generate refString using the name field if available
-			cppOutput.push('        String name = obj->_name;');
-			cppOutput.push('        String refString;');
-			cppOutput.push('        if (!name.isEmpty()) {');
-			cppOutput.push(`            refString.append("<${shortName}-").append(name).append(">");`);
-			cppOutput.push('        } else {');
-			cppOutput.push(`            refString.append("<${shortName}-").append(_nextId++).append(">");`);
-			cppOutput.push('        }');
-			cppOutput.push('        _json.writeName("refString");');
-			cppOutput.push('        _json.writeValue(refString);');
-
-			cppOutput.push('        _json.writeName("type");');
-			cppOutput.push('        _json.writeValue("SkinEntry");');
-			cppOutput.push('        _json.writeName("slotIndex");');
-			cppOutput.push('        _json.writeValue((int)obj->_slotIndex);');
-			cppOutput.push('        _json.writeName("name");');
-			cppOutput.push('        _json.writeValue(obj->_name);');
-			cppOutput.push('        _json.writeName("attachment");');
-			cppOutput.push('        writeAttachment(obj->_attachment);');
-			cppOutput.push('        _json.writeObjectEnd();');
-			cppOutput.push('    }');
-			cppOutput.push('');
-			continue;
-		}
 
 		cppOutput.push(`    void ${method.name}(${cppType}* obj) {`);
 
@@ -490,13 +396,9 @@ function generateCppFromIR (ir: SerializerIR): string {
 	cppOutput.push('    }');
 	cppOutput.push('');
 
-	// Add reference versions for write methods (excluding custom implementations)
+	// Add reference versions for concrete write methods.
 	cppOutput.push('    // Reference versions of write methods');
-	const writeMethods = ir.writeMethods.filter(m =>
-		!m.isAbstractType &&
-		m.name !== 'writeSkin' &&
-		m.name !== 'writeSkinEntry'
-	);
+	const writeMethods = ir.writeMethods.filter(m => !m.isAbstractType);
 	for (const method of writeMethods) {
 		const cppType = transformType(method.paramType);
 		cppOutput.push(`    void ${method.name}(const ${cppType}& obj) {`);

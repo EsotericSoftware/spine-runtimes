@@ -39,6 +39,9 @@ import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 
+import com.esotericsoftware.spine.attachments.AttachmentLoader;
+import com.esotericsoftware.spine.attachments.AttachmentLoader.AttachmentLoaderBase;
+import com.esotericsoftware.spine.attachments.AttachmentLoaderAtlas;
 import com.esotericsoftware.spine.utils.SkeletonSerializer;
 
 public class HeadlessTest implements ApplicationListener {
@@ -120,12 +123,18 @@ public class HeadlessTest implements ApplicationListener {
 	private String atlasPath;
 	private String animationName;
 	private String animationName2;
+	private boolean loadCheck;
 
 	public HeadlessTest (String skeletonPath, String atlasPath, String animationName, String animationName2) {
+		this(skeletonPath, atlasPath, animationName, animationName2, false);
+	}
+
+	public HeadlessTest (String skeletonPath, String atlasPath, String animationName, String animationName2, boolean loadCheck) {
 		this.skeletonPath = skeletonPath;
 		this.atlasPath = atlasPath;
 		this.animationName = animationName;
 		this.animationName2 = animationName2;
+		this.loadCheck = loadCheck;
 	}
 
 	static class MockTexture extends Texture {
@@ -187,22 +196,46 @@ public class HeadlessTest implements ApplicationListener {
 		}
 	}
 
+	private static int applyAnimationForLoadCheck (SkeletonData skeletonData, Animation animation, boolean loop) {
+		final float delta = 1 / 30f;
+		Skeleton skeleton = new Skeleton(skeletonData);
+		AnimationState state = new AnimationState(new AnimationStateData(skeletonData));
+		state.setAnimation(0, animation, loop);
+		state.apply(skeleton);
+		skeleton.updateWorldTransform(Physics.update);
+
+		// One fixed step past the duration exercises completion for non-looping and wraparound for looping.
+		int updates = (int)Math.ceil(animation.getDuration() / delta) + 1;
+		for (int i = 0; i < updates; i++) {
+			state.update(delta);
+			state.apply(skeleton);
+			skeleton.updateWorldTransform(Physics.update);
+		}
+		return updates + 1; // Includes the initial apply at time zero.
+	}
+
 	@Override
 	public void create () {
 		try {
-			// Load atlas without textures
-			FileHandle atlasFile = Gdx.files.absolute(atlasPath);
-			TextureAtlas atlas = new HeadlessTextureAtlas(atlasFile);
+			AttachmentLoader attachmentLoader;
+			if (atlasPath.equals("-")) {
+				// Some examples intentionally export loose images and no atlas. Attachments are still needed for animation testing.
+				attachmentLoader = new AttachmentLoaderBase();
+			} else {
+				// Load atlas without textures.
+				FileHandle atlasFile = Gdx.files.absolute(atlasPath);
+				attachmentLoader = new AttachmentLoaderAtlas(new HeadlessTextureAtlas(atlasFile));
+			}
 
-			// Load skeleton data
+			// Load skeleton data.
 			FileHandle skeletonFile = Gdx.files.absolute(skeletonPath);
 			SkeletonData skeletonData;
 
 			if (skeletonPath.endsWith(".json")) {
-				SkeletonJson json = new SkeletonJson(atlas);
+				SkeletonJson json = new SkeletonJson(attachmentLoader);
 				skeletonData = json.readSkeletonData(skeletonFile);
 			} else {
-				SkeletonBinary binary = new SkeletonBinary(atlas);
+				SkeletonBinary binary = new SkeletonBinary(attachmentLoader);
 				skeletonData = binary.readSkeletonData(skeletonFile);
 			}
 
@@ -212,6 +245,19 @@ public class HeadlessTest implements ApplicationListener {
 			// Print skeleton data as JSON
 			System.out.println("=== SKELETON DATA ===");
 			System.out.println(serializer.serializeSkeletonData(skeletonData));
+
+			if (loadCheck) {
+				int animationsApplied = 0, animationSteps = 0;
+				for (Animation animation : skeletonData.getAnimations()) {
+					animationSteps += applyAnimationForLoadCheck(skeletonData, animation, false);
+					animationSteps += applyAnimationForLoadCheck(skeletonData, animation, true);
+					animationsApplied++;
+				}
+				System.out.println("\n=== LOAD CHECK ===");
+				System.out.println("{\"animationsApplied\":" + animationsApplied + ",\"animationSteps\":" + animationSteps + "}");
+				Gdx.app.exit();
+				return;
+			}
 
 			// Create skeleton instance
 			Skeleton skeleton = new Skeleton(skeletonData);
@@ -341,15 +387,18 @@ public class HeadlessTest implements ApplicationListener {
 	}
 
 	public static void main (String[] args) {
-		if (args.length < 2) {
-			System.err.println("Usage: HeadlessTest <skeleton-path> <atlas-path> [animation-name]");
+		boolean loadCheck = args.length > 0 && args[0].equals("--load-check");
+		int offset = loadCheck ? 1 : 0;
+		if (args.length < offset + 2) {
+			System.err
+				.println("Usage: HeadlessTest [--load-check] <skeleton-path> <atlas-path|-> [animation-name] [animation-name-2]");
 			System.exit(1);
 		}
 
 		HeadlessApplicationConfiguration config = new HeadlessApplicationConfiguration();
 		config.updatesPerSecond = 60;
-		String animationName = args.length >= 3 ? args[2] : null;
-		String animationName2 = args.length >= 4 ? args[3] : null;
-		new HeadlessApplication(new HeadlessTest(args[0], args[1], animationName, animationName2), config);
+		String animationName = !loadCheck && args.length >= offset + 3 ? args[offset + 2] : null;
+		String animationName2 = !loadCheck && args.length >= offset + 4 ? args[offset + 3] : null;
+		new HeadlessApplication(new HeadlessTest(args[offset], args[offset + 1], animationName, animationName2, loadCheck), config);
 	}
 }
