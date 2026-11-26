@@ -128,6 +128,88 @@ public:
 	}
 };
 
+static int applyAnimationForLoadCheck(SkeletonData &skeletonData, Animation &animation, bool loop) {
+	const float delta = 1 / 30.0f;
+	Skeleton skeleton(skeletonData);
+	AnimationStateData stateData(skeletonData);
+	AnimationState state(stateData);
+	state.setAnimation(0, animation, loop);
+	state.apply(skeleton);
+	skeleton.updateWorldTransform(Physics_Update);
+
+	// One fixed step past the duration exercises completion for non-looping and wraparound for looping.
+	int updates = (int) ceil(animation.getDuration() / delta) + 1;
+	for (int i = 0; i < updates; i++) {
+		state.update(delta);
+		state.apply(skeleton);
+		skeleton.updateWorldTransform(Physics_Update);
+	}
+	return updates + 1;// Includes the initial apply at time zero.
+}
+
+static bool printSnapshots = true;
+
+static void printCompareSnapshot(Skeleton &skeleton, AnimationState *state, const String &label) {
+	if (!printSnapshots) return;
+	SkeletonSerializer serializer;
+	printf("\n=== %s SKELETON ===\n", label.buffer());
+	String json = serializer.serializeSkeleton(&skeleton);
+	fwrite(json.buffer(), 1, json.length(), stdout);
+	printf("\n");
+	if (state) {
+		printf("\n=== %s ANIMATION STATE ===\n", label.buffer());
+		json = serializer.serializeAnimationState(state);
+		fwrite(json.buffer(), 1, json.length(), stdout);
+		printf("\n");
+	}
+}
+
+/// Snapshots for the Java vs. C++ comparison (tests/compare-all.sh). Must match HeadlessTest.java's compareSnapshots exactly.
+/// With --apply-only the same steps run without printing snapshots (fast crash/UB check for sanitizer builds).
+static void compareSnapshots(SkeletonData &skeletonData) {
+	const float delta = 1 / 30.0f;
+	{
+		Skeleton skeleton(skeletonData);
+		skeleton.updateWorldTransform(Physics_Update);
+		printCompareSnapshot(skeleton, nullptr, "SETUP");
+	}
+
+	Array<Animation *> &animations = skeletonData.getAnimations();
+	for (size_t i = 0, n = animations.size(); i < n; i++) {
+		Animation *animation = animations[i];
+		Skeleton skeleton(skeletonData);
+		AnimationStateData stateData(skeletonData);
+		stateData.setDefaultMix(0.2f);
+		AnimationState state(stateData);
+		state.setAnimation(0, *animation, false);
+		state.apply(skeleton);
+		skeleton.updateWorldTransform(Physics_Update);
+		String prefix = String("ANIMATION ").append((int) i);
+		printCompareSnapshot(skeleton, &state, String(prefix).append(" START"));
+
+		int steps = (int) ceil(animation->getDuration() / delta) + 1, middle = steps / 2 > 1 ? steps / 2 : 1;
+		for (int step = 1; step <= steps; step++) {
+			state.update(delta);
+			skeleton.update(delta);
+			state.apply(skeleton);
+			skeleton.updateWorldTransform(Physics_Update);
+			if (step == middle) printCompareSnapshot(skeleton, &state, String(prefix).append(" MIDDLE"));
+		}
+		printCompareSnapshot(skeleton, &state, String(prefix).append(" END"));
+
+		state.setAnimation(0, *animations[(i + 1) % n], true);
+		state.setAnimation(1, *animations[(i + 2) % n], true).setAlpha(0.5f);
+		for (int step = 0; step < 3; step++) {
+			state.update(delta);
+			skeleton.update(delta);
+			state.apply(skeleton);
+			skeleton.updateWorldTransform(Physics_Update);
+		}
+		printCompareSnapshot(skeleton, &state, String(prefix).append(" MIX"));
+	}
+	fflush(stdout);
+}
+
 static bool testInheritTimelineBoneIndex() {
 	InheritTimeline timeline(1, 123);
 	if (timeline.getBoneIndex() != 123) {
@@ -143,37 +225,79 @@ int main(int argc, char *argv[]) {
 
 	if (!testInheritTimelineBoneIndex()) return 1;
 
-	if (argc < 3) {
-		fprintf(stderr, "Usage: HeadlessTest <skeleton-path> <atlas-path> [animation-name] [animation-name-2]\n");
+	bool loadCheck = argc > 1 && strcmp(argv[1], "--load-check") == 0;
+	bool applyOnly = argc > 1 && strcmp(argv[1], "--apply-only") == 0;
+	bool compare = applyOnly || (argc > 1 && strcmp(argv[1], "--compare") == 0);
+	printSnapshots = !applyOnly;
+	int offset = loadCheck || compare ? 1 : 0;
+	if (argc < offset + 3) {
+		fprintf(stderr,
+				"Usage: HeadlessTest [--load-check|--compare|--apply-only] <skeleton-path> <atlas-path|-> [animation-name] "
+				"[animation-name-2]\n");
 		return 1;
 	}
 
 	Bone::setYDown(false);
 
-	const char *skeletonPath = argv[1];
-	const char *atlasPath = argv[2];
-	const char *animationName = argc >= 4 ? argv[3] : nullptr;
-	const char *animationName2 = argc >= 5 ? argv[4] : nullptr;
+	const char *skeletonPath = argv[offset + 1];
+	const char *atlasPath = argv[offset + 2];
+	const char *animationName = offset == 0 && argc >= 4 ? argv[3] : nullptr;
+	const char *animationName2 = offset == 0 && argc >= 5 ? argv[4] : nullptr;
 
-	// Load atlas with headless texture loader
+	// Some examples intentionally export loose images and no atlas. Attachments are still needed for animation testing, so
+	// "-" uses an attachment loader that creates attachments without regions.
 	HeadlessTextureLoader textureLoader;
-	Atlas *atlas = new Atlas(atlasPath, &textureLoader);
+	Atlas *atlas = nullptr;
+	AttachmentLoader *attachmentLoader;
+	if (strcmp(atlasPath, "-") == 0)
+		attachmentLoader = new AttachmentLoaderBase();
+	else {
+		// Load atlas with headless texture loader
+		atlas = new Atlas(atlasPath, &textureLoader);
+		attachmentLoader = new AttachmentLoaderAtlas(*atlas);
+	}
 
 	// Load skeleton data
 	SkeletonData *skeletonData = nullptr;
-
+	String error;
 	if (strstr(skeletonPath, ".json") != nullptr) {
-		SkeletonJson json(*atlas);
+		SkeletonJson json(*attachmentLoader, true);
 		skeletonData = json.readSkeletonDataFile(skeletonPath);
+		error = json.getError();
 	} else {
-		SkeletonBinary binary(*atlas);
+		SkeletonBinary binary(*attachmentLoader, true);
 		skeletonData = binary.readSkeletonDataFile(skeletonPath);
+		error = binary.getError();
 	}
 
 	if (!skeletonData) {
-		fprintf(stderr, "Failed to load skeleton data\n");
+		fprintf(stderr, "Failed to load skeleton data: %s\n", error.buffer());
 		delete atlas;
 		return 1;
+	}
+
+	if (loadCheck || compare) {
+		SkeletonSerializer serializer;
+		printf("=== SKELETON DATA ===\n");
+		String json = serializer.serializeSkeletonData(skeletonData);
+		fwrite(json.buffer(), 1, json.length(), stdout);
+		printf("\n");
+		if (compare)
+			compareSnapshots(*skeletonData);
+		else {
+			int animationsApplied = 0, animationSteps = 0;
+			Array<Animation *> &animations = skeletonData->getAnimations();
+			for (size_t i = 0; i < animations.size(); i++) {
+				animationSteps += applyAnimationForLoadCheck(*skeletonData, *animations[i], false);
+				animationSteps += applyAnimationForLoadCheck(*skeletonData, *animations[i], true);
+				animationsApplied++;
+			}
+			printf("\n=== LOAD CHECK ===\n");
+			printf("{\"animationsApplied\":%d,\"animationSteps\":%d}\n", animationsApplied, animationSteps);
+		}
+		delete skeletonData;
+		delete atlas;
+		return 0;
 	}
 
 	// Create skeleton instance

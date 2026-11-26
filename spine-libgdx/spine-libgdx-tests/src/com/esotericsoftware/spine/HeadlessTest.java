@@ -38,6 +38,7 @@ import com.badlogic.gdx.backends.headless.HeadlessApplicationConfiguration;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
+import com.badlogic.gdx.utils.Array;
 
 import com.esotericsoftware.spine.attachments.AttachmentLoader;
 import com.esotericsoftware.spine.attachments.AttachmentLoader.AttachmentLoaderBase;
@@ -124,17 +125,24 @@ public class HeadlessTest implements ApplicationListener {
 	private String animationName;
 	private String animationName2;
 	private boolean loadCheck;
+	private boolean compare;
 
 	public HeadlessTest (String skeletonPath, String atlasPath, String animationName, String animationName2) {
 		this(skeletonPath, atlasPath, animationName, animationName2, false);
 	}
 
 	public HeadlessTest (String skeletonPath, String atlasPath, String animationName, String animationName2, boolean loadCheck) {
+		this(skeletonPath, atlasPath, animationName, animationName2, loadCheck, false);
+	}
+
+	public HeadlessTest (String skeletonPath, String atlasPath, String animationName, String animationName2, boolean loadCheck,
+		boolean compare) {
 		this.skeletonPath = skeletonPath;
 		this.atlasPath = atlasPath;
 		this.animationName = animationName;
 		this.animationName2 = animationName2;
 		this.loadCheck = loadCheck;
+		this.compare = compare;
 	}
 
 	static class MockTexture extends Texture {
@@ -214,6 +222,65 @@ public class HeadlessTest implements ApplicationListener {
 		return updates + 1; // Includes the initial apply at time zero.
 	}
 
+	private static void printCompareSnapshot (StringBuilder out, Skeleton skeleton, AnimationState state, String label) {
+		SkeletonSerializer serializer = new SkeletonSerializer();
+		out.append("\n=== ").append(label).append(" SKELETON ===\n");
+		out.append(serializer.serializeSkeleton(skeleton)).append('\n');
+		if (state != null) {
+			out.append("\n=== ").append(label).append(" ANIMATION STATE ===\n");
+			out.append(serializer.serializeAnimationState(state)).append('\n');
+		}
+		System.out.print(out);
+		out.setLength(0);
+	}
+
+	/** Snapshots for the Java vs. other runtime comparison (tests/compare-all.sh). Must match the other runtimes' HeadlessTest
+	 * exactly: for every animation, a fresh skeleton and state play the animation non-looping at 30 FPS (skeleton time advanced
+	 * for physics). Snapshots are taken at the start, middle and one step past the end. Then the next animation is set on track 0
+	 * (0.2s default mix) and the one after looping on track 1 with alpha 0.5; after 3 more steps a mix snapshot is taken. */
+	private static void compareSnapshots (SkeletonData skeletonData) {
+		final float delta = 1 / 30f;
+		StringBuilder out = new StringBuilder();
+
+		Skeleton skeleton = new Skeleton(skeletonData);
+		skeleton.updateWorldTransform(Physics.update);
+		printCompareSnapshot(out, skeleton, null, "SETUP");
+
+		Array<Animation> animations = skeletonData.getAnimations();
+		for (int i = 0, n = animations.size; i < n; i++) {
+			Animation animation = animations.get(i);
+			skeleton = new Skeleton(skeletonData);
+			AnimationStateData stateData = new AnimationStateData(skeletonData);
+			stateData.setDefaultMix(0.2f);
+			AnimationState state = new AnimationState(stateData);
+			state.setAnimation(0, animation, false);
+			state.apply(skeleton);
+			skeleton.updateWorldTransform(Physics.update);
+			printCompareSnapshot(out, skeleton, state, "ANIMATION " + i + " START");
+
+			int steps = (int)Math.ceil(animation.getDuration() / delta) + 1, middle = Math.max(1, steps / 2);
+			for (int step = 1; step <= steps; step++) {
+				state.update(delta);
+				skeleton.update(delta);
+				state.apply(skeleton);
+				skeleton.updateWorldTransform(Physics.update);
+				if (step == middle) printCompareSnapshot(out, skeleton, state, "ANIMATION " + i + " MIDDLE");
+			}
+			printCompareSnapshot(out, skeleton, state, "ANIMATION " + i + " END");
+
+			state.setAnimation(0, animations.get((i + 1) % n), true);
+			state.setAnimation(1, animations.get((i + 2) % n), true).setAlpha(0.5f);
+			for (int step = 0; step < 3; step++) {
+				state.update(delta);
+				skeleton.update(delta);
+				state.apply(skeleton);
+				skeleton.updateWorldTransform(Physics.update);
+			}
+			printCompareSnapshot(out, skeleton, state, "ANIMATION " + i + " MIX");
+		}
+		System.out.flush();
+	}
+
 	@Override
 	public void create () {
 		try {
@@ -245,6 +312,12 @@ public class HeadlessTest implements ApplicationListener {
 			// Print skeleton data as JSON
 			System.out.println("=== SKELETON DATA ===");
 			System.out.println(serializer.serializeSkeletonData(skeletonData));
+
+			if (compare) {
+				compareSnapshots(skeletonData);
+				Gdx.app.exit();
+				return;
+			}
 
 			if (loadCheck) {
 				int animationsApplied = 0, animationSteps = 0;
@@ -388,17 +461,19 @@ public class HeadlessTest implements ApplicationListener {
 
 	public static void main (String[] args) {
 		boolean loadCheck = args.length > 0 && args[0].equals("--load-check");
-		int offset = loadCheck ? 1 : 0;
+		boolean compare = args.length > 0 && args[0].equals("--compare");
+		int offset = loadCheck || compare ? 1 : 0;
 		if (args.length < offset + 2) {
-			System.err
-				.println("Usage: HeadlessTest [--load-check] <skeleton-path> <atlas-path|-> [animation-name] [animation-name-2]");
+			System.err.println(
+				"Usage: HeadlessTest [--load-check|--compare] <skeleton-path> <atlas-path|-> [animation-name] [animation-name-2]");
 			System.exit(1);
 		}
 
 		HeadlessApplicationConfiguration config = new HeadlessApplicationConfiguration();
 		config.updatesPerSecond = 60;
-		String animationName = !loadCheck && args.length >= offset + 3 ? args[offset + 2] : null;
-		String animationName2 = !loadCheck && args.length >= offset + 4 ? args[offset + 3] : null;
-		new HeadlessApplication(new HeadlessTest(args[offset], args[offset + 1], animationName, animationName2, loadCheck), config);
+		String animationName = offset == 0 && args.length >= offset + 3 ? args[offset + 2] : null;
+		String animationName2 = offset == 0 && args.length >= offset + 4 ? args[offset + 3] : null;
+		new HeadlessApplication(
+			new HeadlessTest(args[offset], args[offset + 1], animationName, animationName2, loadCheck, compare), config);
 	}
 }

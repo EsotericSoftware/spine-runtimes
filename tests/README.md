@@ -80,6 +80,18 @@ Run:
 
 The runner builds the Java headless-test jar, restores the tracked Eclipse metadata removed by Gradle, then loads every `examples/*/export/*.json` and `*.skel`. It prefers a `-pma.atlas`; exports without an atlas use a regionless attachment loader. Every animation is stepped at 30 FPS through its full duration plus one step, both non-looping and looping. Paired JSON/binary `SkeletonData` differences are informational and grouped as hash format, float quantization, ordering/IDs, bone visibility, dark-color alpha, and IK bend direction. Only load or animation-application failures produce a nonzero exit code. Detailed results are written under `tests/output/java-load-all/`. Use `--no-build` to reuse the newest jar.
 
+### Compare Java and C++ for every export
+
+Run:
+```bash
+./compare-all.sh            # builds the Java jar, a C++ release build and a C++ sanitizer build, then compares
+./compare-all.sh --no-build --filter spineboy --jobs 4
+```
+
+For every `examples/*/export/*.json` and `*.skel` (atlas chosen like `java-load-all`, `-` with a regionless attachment loader when there is none), both `HeadlessTest`s run in `--compare` mode. They print the `SkeletonData` serialization, a setup pose `Skeleton`, and for every animation `Skeleton` + `AnimationState` snapshots at the start, middle and one step past the end (fresh skeleton, non-looping, 30 FPS, skeleton time advanced for physics), and after setting the next animation on track 0 (0.2s mix) and the one after on track 1 (alpha 0.5) and stepping 3 frames. Sections are streamed, hashed and compared byte for byte; there is no float tolerance (the `-f` option of the single-file runner is not used). Files with differences are re-run to dump only the first differing sections to `tests/output/compare-all/<file>/` and the differing JSON paths are printed. The C++ comparison uses a release build (`tests/output/cpp-build-release`); a debug ASan/UBSan build (`tests/output/cpp-build-sanitize`) then runs the same steps in `--apply-only` mode (no snapshot printing) as a crash/UB check. Use `--no-sanitize` to skip it.
+
+Both JSON writers format floats like Java's `String.format("%.6f", value)` (the C++ writer emulates Java's half-up rounding of the shortest decimal representation) and write `long` values (property IDs) exactly. spine-cpp is compiled with `-ffp-contract=off` and computes trigonometry in double precision like Java, so results match bit for bit.
+
 ## Debugging Port Failures
 
 When outputs differ, you can pinpoint the exact issue:

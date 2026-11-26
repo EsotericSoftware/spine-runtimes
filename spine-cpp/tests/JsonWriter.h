@@ -34,6 +34,9 @@
 
 #include <spine/SpineString.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
 
 namespace spine {
 
@@ -117,10 +120,8 @@ namespace spine {
 
 		void writeValue(float value) {
 			writeCommaIfNeeded();
-
-			// Format float with 6 decimal places
-			char temp[32];
-			snprintf(temp, sizeof(temp), "%.6f", value);
+			char temp[512];
+			formatJavaFloat(value, temp);
 
 			// Remove trailing zeros
 			char *end = temp + strlen(temp) - 1;
@@ -134,6 +135,81 @@ namespace spine {
 
 			buffer.append(temp);
 			needsComma = true;
+		}
+
+		/// Formats like Java's String.format(Locale.US, "%.6f", value): the float is widened to double, the double's shortest
+		/// round-trip decimal digits are rounded half-up to 6 fraction digits. C's printf rounds the exact binary value
+		/// half-to-even instead, e.g. 0.0078125 is 0.007812 with printf but 0.007813 in Java.
+		static void formatJavaFloat(float value, char *out) {
+			double d = value;
+			if (d != d) {
+				strcpy(out, "NaN");
+				return;
+			}
+			if (d == HUGE_VAL || d == -HUGE_VAL) {
+				strcpy(out, d < 0 ? "-Infinity" : "Infinity");
+				return;
+			}
+			char *o = out;
+			if (signbit(d)) {
+				*o++ = '-';
+				d = -d;
+			}
+			if (d == 0) {
+				strcpy(o, "0.000000");
+				return;
+			}
+			// Shortest digits that round-trip the double.
+			char sci[64];
+			for (int precision = 1; precision <= 17; precision++) {
+				snprintf(sci, sizeof(sci), "%.*e", precision - 1, d);
+				if (strtod(sci, NULL) == d) break;
+			}
+			// sci is d.ddddde[+-]xx: collect the digits and the decimal exponent.
+			char digits[32];
+			int digitCount = 0;
+			const char *c = sci;
+			for (; *c && *c != 'e'; c++)
+				if (*c >= '0' && *c <= '9') digits[digitCount++] = *c;
+			int exponent = atoi(c + 1);
+			// Fixed notation digits: integer part has exponent + 1 digits (may be <= 0), keep 7 fraction digits for rounding.
+			int pointPosition = exponent + 1;// Number of digits before the decimal point.
+			const int fractionDigits = 6;
+			int total = (pointPosition > 0 ? pointPosition : 0) + fractionDigits + 1;
+			char fixed[512];
+			int start = pointPosition > 0 ? 0 : pointPosition;// Index into digits of fixed[0].
+			for (int i = 0; i < total; i++) {
+				int index = start + i;
+				fixed[i] = index >= 0 && index < digitCount ? digits[index] : '0';
+			}
+			// Half-up rounding on the last (7th fraction) digit, carrying into the preceding digits.
+			bool roundUp = fixed[total - 1] >= '5';
+			total--;
+			int carryOut = 0;
+			if (roundUp) {
+				int i = total - 1;
+				for (; i >= 0; i--) {
+					if (fixed[i] == '9')
+						fixed[i] = '0';
+					else {
+						fixed[i]++;
+						break;
+					}
+				}
+				if (i < 0) carryOut = 1;
+			}
+			int integerDigits = pointPosition > 0 ? pointPosition : 0;
+			if (carryOut) *o++ = '1';
+			if (integerDigits == 0) {
+				if (!carryOut) *o++ = '0';
+			} else {
+				memcpy(o, fixed, integerDigits);
+				o += integerDigits;
+			}
+			*o++ = '.';
+			memcpy(o, fixed + integerDigits, fractionDigits);
+			o += fractionDigits;
+			*o = '\0';
 		}
 
 		void writeValue(int value) {

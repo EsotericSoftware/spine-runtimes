@@ -102,6 +102,12 @@ public class JsonWriter {
 		needsComma = true;
 	}
 
+	public void writeValue (long value) {
+		writeCommaIfNeeded();
+		buffer.append(String.valueOf(value));
+		needsComma = true;
+	}
+
 	public void writeValue (boolean value) {
 		writeCommaIfNeeded();
 		buffer.append(String.valueOf(value));

@@ -60,7 +60,27 @@ function transformType (javaType: string): string {
 	return simpleName;
 }
 
-function generatePropertyCode (property: Property, indent: string, enumMappings: { [enumName: string]: { [javaValue: string]: string } }): string[] {
+// C++ has no null arrays, strings or enums. Java nullable values map to explicit has*() presence checks where the C++ API
+// distinguishes an empty value from an absent one, otherwise to an emptiness check.
+function nullCheck (property: Property, accessor: string, typeName: string): string | undefined {
+	if (!property.isNullable) return undefined;
+	const getter = property.getter;
+	if (property.kind === 'array') {
+		if (getter === 'getGroups()') return '!obj->hasGroups()';
+		if (getter === 'getSetupBlock()') return '!obj->hasSetupBlock()';
+		if (getter === 'getBlock()' && typeName === 'SlotPose') return '!obj->hasBlock()';
+		if (getter === 'getContours()' && (typeName === 'Fill' || typeName === 'Stroke')) return '!obj->hasContours()';
+		return `${accessor}.size() == 0`;
+	}
+	if (property.kind === 'enum') {
+		if (getter === 'getBlend()' && (typeName === 'Fill' || typeName === 'Stroke')) return '!obj->hasBlend()';
+		throw new Error(`No C++ null check for nullable enum ${typeName}.${getter}`);
+	}
+	if (property.kind === 'primitive' && property.valueType === 'String') return `${accessor}.isEmpty()`;
+	return undefined;
+}
+
+function generatePropertyCode (property: Property, indent: string, enumMappings: { [enumName: string]: { [javaValue: string]: string } }, typeName: string): string[] {
 	const lines: string[] = [];
 
 	// Transform field access for C++: add _ prefix except for Color fields
@@ -91,6 +111,14 @@ function generatePropertyCode (property: Property, indent: string, enumMappings:
 		lines.push(`${indent}    _json.writeNull();`);
 		lines.push(`${indent}}`);
 		return lines;
+	}
+
+	const isNull = nullCheck(property, accessor, typeName);
+	if (isNull) {
+		lines.push(`${indent}if (${isNull}) {`);
+		lines.push(`${indent}    _json.writeNull();`);
+		lines.push(`${indent}} else {`);
+		indent += '    ';
 	}
 
 	switch (property.kind) {
@@ -134,6 +162,22 @@ function generatePropertyCode (property: Property, indent: string, enumMappings:
 		}
 		case "array": {
 			// In C++, arrays are never null - empty arrays (size() == 0) are equivalent to Java null
+			// Skin attachments are sorted by slot index, then placeholder, like the Java serializer.
+			if (typeName === 'Skin' && property.name === 'attachments' && property.elementType === 'SkinEntry') {
+				lines.push(`${indent}Array<SkinEntry *> sortedAttachments(${accessor});`);
+				lines.push(`${indent}for (size_t i = 1; i < sortedAttachments.size(); i++) {`);
+				lines.push(`${indent}    SkinEntry *entry = sortedAttachments[i];`);
+				lines.push(`${indent}    size_t j = i;`);
+				lines.push(`${indent}    for (; j > 0; j--) {`);
+				lines.push(`${indent}        SkinEntry *other = sortedAttachments[j - 1];`);
+				lines.push(`${indent}        if (other->getSlotIndex() < entry->getSlotIndex() || (other->getSlotIndex() == entry->getSlotIndex() &&`);
+				lines.push(`${indent}            strcmp(other->getPlaceholder().buffer(), entry->getPlaceholder().buffer()) <= 0)) break;`);
+				lines.push(`${indent}        sortedAttachments[j] = other;`);
+				lines.push(`${indent}    }`);
+				lines.push(`${indent}    sortedAttachments[j] = entry;`);
+				lines.push(`${indent}}`);
+				accessor = 'sortedAttachments';
+			}
 			lines.push(`${indent}_json.writeArrayStart();`);
 			lines.push(`${indent}for (size_t i = 0; i < ${accessor}.size(); i++) {`);
 			const elementAccess = `${accessor}[i]`;
@@ -158,11 +202,19 @@ function generatePropertyCode (property: Property, indent: string, enumMappings:
 			lines.push(`${indent}_json.writeArrayEnd();`);
 			break;
 		}
-		case "nestedArray":
-			// Nested arrays are always considered non-null in both Java and C++
+		case "nestedArray": {
+			// The outer array is never null. Draw order timelines use null entries for the setup draw order, which C++
+			// stores as empty arrays.
+			const nullableEntries = property.getter === 'getDrawOrders()';
 			lines.push(`${indent}_json.writeArrayStart();`);
 			lines.push(`${indent}for (size_t i = 0; i < ${accessor}.size(); i++) {`);
 			lines.push(`${indent}    Array<${property.elementType}>& nestedArray = ${accessor}[i];`);
+			if (nullableEntries) {
+				lines.push(`${indent}    if (nestedArray.size() == 0) {`);
+				lines.push(`${indent}        _json.writeNull();`);
+				lines.push(`${indent}        continue;`);
+				lines.push(`${indent}    }`);
+			}
 			lines.push(`${indent}    _json.writeArrayStart();`);
 			lines.push(`${indent}    for (size_t j = 0; j < nestedArray.size(); j++) {`);
 			lines.push(`${indent}        _json.writeValue(nestedArray[j]);`);
@@ -171,7 +223,10 @@ function generatePropertyCode (property: Property, indent: string, enumMappings:
 			lines.push(`${indent}}`);
 			lines.push(`${indent}_json.writeArrayEnd();`);
 			break;
+		}
 	}
+
+	if (isNull) lines.push(`${indent.slice(0, -4)}}`);
 
 	return lines;
 }
@@ -187,6 +242,7 @@ function generateCppFromIR (ir: SerializerIR): string {
 	cppOutput.push('#include "JsonWriter.h"');
 	cppOutput.push('#include <stdio.h>');
 	cppOutput.push('#include <stdlib.h>');
+	cppOutput.push('#include <string.h>');
 	cppOutput.push('');
 	cppOutput.push('namespace spine {');
 	cppOutput.push('');
@@ -209,6 +265,7 @@ function generateCppFromIR (ir: SerializerIR): string {
 		cppOutput.push('        _nextId = 1;');
 		cppOutput.push('        _json = JsonWriter();');
 		cppOutput.push(`        ${method.writeMethodCall}(${method.paramName});`);
+		cppOutput.push('        _json.close();');
 		cppOutput.push('        return _json.getString();');
 		cppOutput.push('    }');
 		cppOutput.push('');
@@ -292,7 +349,7 @@ function generateCppFromIR (ir: SerializerIR): string {
 			for (const property of method.properties) {
 				cppOutput.push('');
 				cppOutput.push(`        _json.writeName("${property.name}");`);
-				const propertyLines = generatePropertyCode(property, '        ', ir.enumMappings);
+				const propertyLines = generatePropertyCode(property, '        ', ir.enumMappings, shortName!);
 				cppOutput.push(...propertyLines);
 			}
 

@@ -65,42 +65,39 @@ float MathUtil::fmod(float a, float b) {
 	return (float) ::fmod(a, b);
 }
 
-/// Returns atan2 in radians, faster but less accurate than Math.Atan2. Average error of 0.00231 radians (0.1323
-/// degrees), largest error of 0.00488 radians (0.2796 degrees).
+// The trigonometric functions compute in double precision and round to float, like the reference runtime. Calling the
+// float overloads (atan2f, sinf, ...) gives slightly different results.
+
 float MathUtil::atan2(float y, float x) {
-	return (float) ::atan2(y, x);
+	return (float) ::atan2((double) y, (double) x);
 }
 
 float MathUtil::atan2Deg(float y, float x) {
 	return MathUtil::atan2(y, x) * MathUtil::Rad_Deg;
 }
 
-/// Returns the cosine in radians from a lookup table.
 float MathUtil::cos(float radians) {
-	return (float) ::cos(radians);
+	return (float) ::cos((double) radians);
 }
 
-/// Returns the sine in radians from a lookup table.
 float MathUtil::sin(float radians) {
-	return (float) ::sin(radians);
+	return (float) ::sin((double) radians);
 }
 
 float MathUtil::sqrt(float v) {
-	return (float) ::sqrt(v);
+	return (float) ::sqrt((double) v);
 }
 
 float MathUtil::acos(float v) {
-	return (float) ::acos(v);
+	return (float) ::acos((double) v);
 }
 
-/// Returns the sine in radians from a lookup table.
 float MathUtil::sinDeg(float degrees) {
-	return (float) ::sin(degrees * MathUtil::Deg_Rad);
+	return (float) ::sin((double) (degrees * MathUtil::Deg_Rad));
 }
 
-/// Returns the cosine in radians from a lookup table.
 float MathUtil::cosDeg(float degrees) {
-	return (float) ::cos(degrees * MathUtil::Deg_Rad);
+	return (float) ::cos((double) (degrees * MathUtil::Deg_Rad));
 }
 
 bool MathUtil::isNan(float v) {
@@ -142,7 +139,7 @@ float MathUtil::randomTriangular(float min, float max, float mode) {
 }
 
 float MathUtil::pow(float a, float b) {
-	return (float) ::pow(a, b);
+	return (float) ::pow((double) a, (double) b);
 }
 
 float MathUtil::ceil(float v) {

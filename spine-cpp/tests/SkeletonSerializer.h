@@ -36,6 +36,7 @@
 #include "JsonWriter.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 namespace spine {
 
@@ -56,6 +57,7 @@ namespace spine {
 			_nextId = 1;
 			_json = JsonWriter();
 			writeSkeletonData(data);
+			_json.close();
 			return _json.getString();
 		}
 
@@ -64,6 +66,7 @@ namespace spine {
 			_nextId = 1;
 			_json = JsonWriter();
 			writeSkeleton(skeleton);
+			_json.close();
 			return _json.getString();
 		}
 
@@ -72,6 +75,7 @@ namespace spine {
 			_nextId = 1;
 			_json = JsonWriter();
 			writeAnimationState(state);
+			_json.close();
 			return _json.getString();
 		}
 
@@ -263,6 +267,10 @@ namespace spine {
 			_json.writeArrayStart();
 			for (size_t i = 0; i < obj->getDrawOrders().size(); i++) {
 				Array<int> &nestedArray = obj->getDrawOrders()[i];
+				if (nestedArray.size() == 0) {
+					_json.writeNull();
+					continue;
+				}
 				_json.writeArrayStart();
 				for (size_t j = 0; j < nestedArray.size(); j++) {
 					_json.writeValue(nestedArray[j]);
@@ -321,6 +329,10 @@ namespace spine {
 			_json.writeArrayStart();
 			for (size_t i = 0; i < obj->getDrawOrders().size(); i++) {
 				Array<int> &nestedArray = obj->getDrawOrders()[i];
+				if (nestedArray.size() == 0) {
+					_json.writeNull();
+					continue;
+				}
 				_json.writeArrayStart();
 				for (size_t j = 0; j < nestedArray.size(); j++) {
 					_json.writeValue(nestedArray[j]);
@@ -3107,7 +3119,11 @@ namespace spine {
 			writeColor(obj->getColor());
 
 			_json.writeName("icon");
-			_json.writeValue(obj->getIcon());
+			if (obj->getIcon().isEmpty()) {
+				_json.writeNull();
+			} else {
+				_json.writeValue(obj->getIcon());
+			}
 
 			_json.writeName("iconSize");
 			_json.writeValue(obj->getIconSize());
@@ -3237,11 +3253,15 @@ namespace spine {
 			writeColor(obj->getColor());
 
 			_json.writeName("bones");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getBones().size(); i++) {
-				_json.writeValue(obj->getBones()[i]);
+			if (obj->getBones().size() == 0) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getBones().size(); i++) {
+					_json.writeValue(obj->getBones()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("vertices");
 			_json.writeArrayStart();
@@ -3263,11 +3283,15 @@ namespace spine {
 			_json.writeValue(obj->getDeformLength());
 
 			_json.writeName("groups");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getGroups().size(); i++) {
-				writeGroupData(obj->getGroups()[i]);
+			if (!obj->hasGroups()) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getGroups().size(); i++) {
+					writeGroupData(obj->getGroups()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("timelineAttachment");
 			if (obj->getTimelineAttachment() == nullptr) {
@@ -3284,11 +3308,15 @@ namespace spine {
 			_json.writeArrayEnd();
 
 			_json.writeName("setupBlock");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getSetupBlock().size(); i++) {
-				_json.writeValue(obj->getSetupBlock()[i]);
+			if (!obj->hasSetupBlock()) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getSetupBlock().size(); i++) {
+					_json.writeValue(obj->getSetupBlock()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("name");
 			_json.writeValue(obj->getName());
@@ -3336,11 +3364,15 @@ namespace spine {
 			writeColor(obj->getColor());
 
 			_json.writeName("bones");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getBones().size(); i++) {
-				_json.writeValue(obj->getBones()[i]);
+			if (obj->getBones().size() == 0) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getBones().size(); i++) {
+					_json.writeValue(obj->getBones()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("vertices");
 			_json.writeArrayStart();
@@ -3362,11 +3394,15 @@ namespace spine {
 			_json.writeValue(obj->getDeformLength());
 
 			_json.writeName("groups");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getGroups().size(); i++) {
-				writeGroupData(obj->getGroups()[i]);
+			if (!obj->hasGroups()) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getGroups().size(); i++) {
+					writeGroupData(obj->getGroups()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("timelineAttachment");
 			if (obj->getTimelineAttachment() == nullptr) {
@@ -3383,11 +3419,15 @@ namespace spine {
 			_json.writeArrayEnd();
 
 			_json.writeName("setupBlock");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getSetupBlock().size(); i++) {
-				_json.writeValue(obj->getSetupBlock()[i]);
+			if (!obj->hasSetupBlock()) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getSetupBlock().size(); i++) {
+					_json.writeValue(obj->getSetupBlock()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("name");
 			_json.writeValue(obj->getName());
@@ -3529,7 +3569,11 @@ namespace spine {
 			writeEvent(obj->getSetupPose());
 
 			_json.writeName("audioPath");
-			_json.writeValue(obj->getAudioPath());
+			if (obj->getAudioPath().isEmpty()) {
+				_json.writeNull();
+			} else {
+				_json.writeValue(obj->getAudioPath());
+			}
 
 			_json.writeName("name");
 			_json.writeValue(obj->getName());
@@ -3593,30 +3637,34 @@ namespace spine {
 			writeColor(obj->getColor());
 
 			_json.writeName("blend");
-			_json.writeValue([&]() -> String {
-				switch (obj->getBlend()) {
-					case BlendMode_Normal:
-						return "normal";
-					case BlendMode_Additive:
-						return "additive";
-					case BlendMode_Multiply:
-						return "multiply";
-					case BlendMode_Screen:
-						return "screen";
-					case BlendMode_Darken:
-						return "darken";
-					case BlendMode_Lighten:
-						return "lighten";
-					case BlendMode_Subtract:
-						return "subtract";
-					case BlendMode_Exclusion:
-						return "exclusion";
-					case BlendMode_Hidden:
-						return "hidden";
-					default:
-						return "unknown";
-				}
-			}());
+			if (!obj->hasBlend()) {
+				_json.writeNull();
+			} else {
+				_json.writeValue([&]() -> String {
+					switch (obj->getBlend()) {
+						case BlendMode_Normal:
+							return "normal";
+						case BlendMode_Additive:
+							return "additive";
+						case BlendMode_Multiply:
+							return "multiply";
+						case BlendMode_Screen:
+							return "screen";
+						case BlendMode_Darken:
+							return "darken";
+						case BlendMode_Lighten:
+							return "lighten";
+						case BlendMode_Subtract:
+							return "subtract";
+						case BlendMode_Exclusion:
+							return "exclusion";
+						case BlendMode_Hidden:
+							return "hidden";
+						default:
+							return "unknown";
+					}
+				}());
+			}
 
 			_json.writeName("gradient");
 			if (obj->getGradient() == nullptr) {
@@ -3640,11 +3688,15 @@ namespace spine {
 			}
 
 			_json.writeName("contours");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getContours().size(); i++) {
-				_json.writeValue(obj->getContours()[i]);
+			if (!obj->hasContours()) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getContours().size(); i++) {
+					_json.writeValue(obj->getContours()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("rotated");
 			_json.writeValue(obj->getRotated());
@@ -3961,11 +4013,15 @@ namespace spine {
 			writeColor(obj->getColor());
 
 			_json.writeName("edges");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getEdges().size(); i++) {
-				_json.writeValue(obj->getEdges()[i]);
+			if (obj->getEdges().size() == 0) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getEdges().size(); i++) {
+					_json.writeValue(obj->getEdges()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("width");
 			_json.writeValue(obj->getWidth());
@@ -3981,11 +4037,15 @@ namespace spine {
 			}
 
 			_json.writeName("bones");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getBones().size(); i++) {
-				_json.writeValue(obj->getBones()[i]);
+			if (obj->getBones().size() == 0) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getBones().size(); i++) {
+					_json.writeValue(obj->getBones()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("vertices");
 			_json.writeArrayStart();
@@ -4007,11 +4067,15 @@ namespace spine {
 			_json.writeValue(obj->getDeformLength());
 
 			_json.writeName("groups");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getGroups().size(); i++) {
-				writeGroupData(obj->getGroups()[i]);
+			if (!obj->hasGroups()) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getGroups().size(); i++) {
+					writeGroupData(obj->getGroups()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("timelineAttachment");
 			if (obj->getTimelineAttachment() == nullptr) {
@@ -4028,11 +4092,15 @@ namespace spine {
 			_json.writeArrayEnd();
 
 			_json.writeName("setupBlock");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getSetupBlock().size(); i++) {
-				_json.writeValue(obj->getSetupBlock()[i]);
+			if (!obj->hasSetupBlock()) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getSetupBlock().size(); i++) {
+					_json.writeValue(obj->getSetupBlock()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("name");
 			_json.writeValue(obj->getName());
@@ -4134,7 +4202,11 @@ namespace spine {
 			_json.writeValue(obj->getAnchor());
 
 			_json.writeName("path");
-			_json.writeValue(obj->getPath());
+			if (obj->getPath().isEmpty()) {
+				_json.writeNull();
+			} else {
+				_json.writeValue(obj->getPath());
+			}
 
 			_json.writeName("sequence");
 			if (obj->getSequence() == nullptr) {
@@ -4173,11 +4245,15 @@ namespace spine {
 			_json.writeValue(obj->getConstantSpeed());
 
 			_json.writeName("influenceBones");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getInfluenceBones().size(); i++) {
-				_json.writeValue(obj->getInfluenceBones()[i]);
+			if (obj->getInfluenceBones().size() == 0) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getInfluenceBones().size(); i++) {
+					_json.writeValue(obj->getInfluenceBones()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("lengths");
 			_json.writeArrayStart();
@@ -4190,11 +4266,15 @@ namespace spine {
 			writeColor(obj->getColor());
 
 			_json.writeName("bones");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getBones().size(); i++) {
-				_json.writeValue(obj->getBones()[i]);
+			if (obj->getBones().size() == 0) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getBones().size(); i++) {
+					_json.writeValue(obj->getBones()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("vertices");
 			_json.writeArrayStart();
@@ -4216,11 +4296,15 @@ namespace spine {
 			_json.writeValue(obj->getDeformLength());
 
 			_json.writeName("groups");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getGroups().size(); i++) {
-				writeGroupData(obj->getGroups()[i]);
+			if (!obj->hasGroups()) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getGroups().size(); i++) {
+					writeGroupData(obj->getGroups()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("timelineAttachment");
 			if (obj->getTimelineAttachment() == nullptr) {
@@ -4237,11 +4321,15 @@ namespace spine {
 			_json.writeArrayEnd();
 
 			_json.writeName("setupBlock");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getSetupBlock().size(); i++) {
-				_json.writeValue(obj->getSetupBlock()[i]);
+			if (!obj->hasSetupBlock()) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getSetupBlock().size(); i++) {
+					_json.writeValue(obj->getSetupBlock()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("name");
 			_json.writeValue(obj->getName());
@@ -4604,11 +4692,15 @@ namespace spine {
 			writeColor(obj->getColor());
 
 			_json.writeName("groups");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getGroups().size(); i++) {
-				writeGroupData(obj->getGroups()[i]);
+			if (!obj->hasGroups()) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getGroups().size(); i++) {
+					writeGroupData(obj->getGroups()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("timelineAttachment");
 			if (obj->getTimelineAttachment() == nullptr) {
@@ -4625,11 +4717,15 @@ namespace spine {
 			_json.writeArrayEnd();
 
 			_json.writeName("setupBlock");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getSetupBlock().size(); i++) {
-				_json.writeValue(obj->getSetupBlock()[i]);
+			if (!obj->hasSetupBlock()) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getSetupBlock().size(); i++) {
+					_json.writeValue(obj->getSetupBlock()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("name");
 			_json.writeValue(obj->getName());
@@ -4841,11 +4937,15 @@ namespace spine {
 			writeColor(obj->getColor());
 
 			_json.writeName("groups");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getGroups().size(); i++) {
-				writeGroupData(obj->getGroups()[i]);
+			if (!obj->hasGroups()) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getGroups().size(); i++) {
+					writeGroupData(obj->getGroups()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("timelineAttachment");
 			if (obj->getTimelineAttachment() == nullptr) {
@@ -4862,11 +4962,15 @@ namespace spine {
 			_json.writeArrayEnd();
 
 			_json.writeName("setupBlock");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getSetupBlock().size(); i++) {
-				_json.writeValue(obj->getSetupBlock()[i]);
+			if (!obj->hasSetupBlock()) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getSetupBlock().size(); i++) {
+					_json.writeValue(obj->getSetupBlock()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("name");
 			_json.writeValue(obj->getName());
@@ -4927,11 +5031,15 @@ namespace spine {
 			writeColor(obj->getColor());
 
 			_json.writeName("groups");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getGroups().size(); i++) {
-				writeGroupData(obj->getGroups()[i]);
+			if (!obj->hasGroups()) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getGroups().size(); i++) {
+					writeGroupData(obj->getGroups()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("timelineAttachment");
 			if (obj->getTimelineAttachment() == nullptr) {
@@ -5043,11 +5151,15 @@ namespace spine {
 			_json.writeValue(obj->getControlLength());
 
 			_json.writeName("splitContours");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getSplitContours().size(); i++) {
-				_json.writeValue(obj->getSplitContours()[i]);
+			if (obj->getSplitContours().size() == 0) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getSplitContours().size(); i++) {
+					_json.writeValue(obj->getSplitContours()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("setupBlock");
 			_json.writeArrayStart();
@@ -5057,11 +5169,15 @@ namespace spine {
 			_json.writeArrayEnd();
 
 			_json.writeName("rigidContours");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getRigidContours().size(); i++) {
-				_json.writeValue(obj->getRigidContours()[i]);
+			if (obj->getRigidContours().size() == 0) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getRigidContours().size(); i++) {
+					_json.writeValue(obj->getRigidContours()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("rigidStyleCount");
 			_json.writeValue(obj->getRigidStyleCount());
@@ -5084,42 +5200,62 @@ namespace spine {
 			_json.writeArrayEnd();
 
 			_json.writeName("cubicContours");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getCubicContours().size(); i++) {
-				_json.writeValue(obj->getCubicContours()[i]);
+			if (obj->getCubicContours().size() == 0) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getCubicContours().size(); i++) {
+					_json.writeValue(obj->getCubicContours()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("splits");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getSplits().size(); i++) {
-				_json.writeValue(obj->getSplits()[i]);
+			if (obj->getSplits().size() == 0) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getSplits().size(); i++) {
+					_json.writeValue(obj->getSplits()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("cubicBones");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getCubicBones().size(); i++) {
-				_json.writeValue(obj->getCubicBones()[i]);
+			if (obj->getCubicBones().size() == 0) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getCubicBones().size(); i++) {
+					_json.writeValue(obj->getCubicBones()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("cubicVertices");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getCubicVertices().size(); i++) {
-				_json.writeValue(obj->getCubicVertices()[i]);
+			if (obj->getCubicVertices().size() == 0) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getCubicVertices().size(); i++) {
+					_json.writeValue(obj->getCubicVertices()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("cubicWeightedVertexCount");
 			_json.writeValue(obj->getCubicWeightedVertexCount());
 
 			_json.writeName("bones");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getBones().size(); i++) {
-				_json.writeValue(obj->getBones()[i]);
+			if (obj->getBones().size() == 0) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getBones().size(); i++) {
+					_json.writeValue(obj->getBones()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("vertices");
 			_json.writeArrayStart();
@@ -5141,11 +5277,15 @@ namespace spine {
 			_json.writeValue(obj->getDeformLength());
 
 			_json.writeName("groups");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getGroups().size(); i++) {
-				writeGroupData(obj->getGroups()[i]);
+			if (!obj->hasGroups()) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getGroups().size(); i++) {
+					writeGroupData(obj->getGroups()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("timelineAttachment");
 			if (obj->getTimelineAttachment() == nullptr) {
@@ -5345,7 +5485,11 @@ namespace spine {
 			_json.writeArrayEnd();
 
 			_json.writeName("name");
-			_json.writeValue(obj->getName());
+			if (obj->getName().isEmpty()) {
+				_json.writeNull();
+			} else {
+				_json.writeValue(obj->getName());
+			}
 
 			_json.writeName("x");
 			_json.writeValue(obj->getX());
@@ -5363,16 +5507,32 @@ namespace spine {
 			_json.writeValue(obj->getReferenceScale());
 
 			_json.writeName("version");
-			_json.writeValue(obj->getVersion());
+			if (obj->getVersion().isEmpty()) {
+				_json.writeNull();
+			} else {
+				_json.writeValue(obj->getVersion());
+			}
 
 			_json.writeName("hash");
-			_json.writeValue(obj->getHash());
+			if (obj->getHash().isEmpty()) {
+				_json.writeNull();
+			} else {
+				_json.writeValue(obj->getHash());
+			}
 
 			_json.writeName("imagesPath");
-			_json.writeValue(obj->getImagesPath());
+			if (obj->getImagesPath().isEmpty()) {
+				_json.writeNull();
+			} else {
+				_json.writeValue(obj->getImagesPath());
+			}
 
 			_json.writeName("audioPath");
-			_json.writeValue(obj->getAudioPath());
+			if (obj->getAudioPath().isEmpty()) {
+				_json.writeNull();
+			} else {
+				_json.writeValue(obj->getAudioPath());
+			}
 
 			_json.writeName("fps");
 			_json.writeValue(obj->getFps());
@@ -5401,9 +5561,23 @@ namespace spine {
 			_json.writeValue("Skin");
 
 			_json.writeName("attachments");
+			Array<SkinEntry *> sortedAttachments(obj->getAttachments());
+			for (size_t i = 1; i < sortedAttachments.size(); i++) {
+				SkinEntry *entry = sortedAttachments[i];
+				size_t j = i;
+				for (; j > 0; j--) {
+					SkinEntry *other = sortedAttachments[j - 1];
+					if (other->getSlotIndex() < entry->getSlotIndex() ||
+						(other->getSlotIndex() == entry->getSlotIndex() &&
+						 strcmp(other->getPlaceholder().buffer(), entry->getPlaceholder().buffer()) <= 0))
+						break;
+					sortedAttachments[j] = other;
+				}
+				sortedAttachments[j] = entry;
+			}
 			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getAttachments().size(); i++) {
-				writeSkinEntry(obj->getAttachments()[i]);
+			for (size_t i = 0; i < sortedAttachments.size(); i++) {
+				writeSkinEntry(sortedAttachments[i]);
 			}
 			_json.writeArrayEnd();
 
@@ -5679,7 +5853,11 @@ namespace spine {
 			_json.writeArrayEnd();
 
 			_json.writeName("attachmentName");
-			_json.writeValue(obj->getAttachmentName());
+			if (obj->getAttachmentName().isEmpty()) {
+				_json.writeNull();
+			} else {
+				_json.writeValue(obj->getAttachmentName());
+			}
 
 			_json.writeName("blendMode");
 			_json.writeValue([&]() -> String {
@@ -5757,11 +5935,15 @@ namespace spine {
 			writeFloatArray(obj->getDeform());
 
 			_json.writeName("block");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getBlock().size(); i++) {
-				_json.writeValue(obj->getBlock()[i]);
+			if (!obj->hasBlock()) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getBlock().size(); i++) {
+					_json.writeValue(obj->getBlock()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeObjectEnd();
 		}
@@ -5889,30 +6071,34 @@ namespace spine {
 			writeColor(obj->getColor());
 
 			_json.writeName("blend");
-			_json.writeValue([&]() -> String {
-				switch (obj->getBlend()) {
-					case BlendMode_Normal:
-						return "normal";
-					case BlendMode_Additive:
-						return "additive";
-					case BlendMode_Multiply:
-						return "multiply";
-					case BlendMode_Screen:
-						return "screen";
-					case BlendMode_Darken:
-						return "darken";
-					case BlendMode_Lighten:
-						return "lighten";
-					case BlendMode_Subtract:
-						return "subtract";
-					case BlendMode_Exclusion:
-						return "exclusion";
-					case BlendMode_Hidden:
-						return "hidden";
-					default:
-						return "unknown";
-				}
-			}());
+			if (!obj->hasBlend()) {
+				_json.writeNull();
+			} else {
+				_json.writeValue([&]() -> String {
+					switch (obj->getBlend()) {
+						case BlendMode_Normal:
+							return "normal";
+						case BlendMode_Additive:
+							return "additive";
+						case BlendMode_Multiply:
+							return "multiply";
+						case BlendMode_Screen:
+							return "screen";
+						case BlendMode_Darken:
+							return "darken";
+						case BlendMode_Lighten:
+							return "lighten";
+						case BlendMode_Subtract:
+							return "subtract";
+						case BlendMode_Exclusion:
+							return "exclusion";
+						case BlendMode_Hidden:
+							return "hidden";
+						default:
+							return "unknown";
+					}
+				}());
+			}
 
 			_json.writeName("gradient");
 			if (obj->getGradient() == nullptr) {
@@ -5936,11 +6122,15 @@ namespace spine {
 			}
 
 			_json.writeName("contours");
-			_json.writeArrayStart();
-			for (size_t i = 0; i < obj->getContours().size(); i++) {
-				_json.writeValue(obj->getContours()[i]);
+			if (!obj->hasContours()) {
+				_json.writeNull();
+			} else {
+				_json.writeArrayStart();
+				for (size_t i = 0; i < obj->getContours().size(); i++) {
+					_json.writeValue(obj->getContours()[i]);
+				}
+				_json.writeArrayEnd();
 			}
-			_json.writeArrayEnd();
 
 			_json.writeName("rotated");
 			_json.writeValue(obj->getRotated());

@@ -12,6 +12,11 @@ file(GLOB SOURCES "src/**/*.cpp")
 add_library(spine-cpp STATIC ${SOURCES} ${INCLUDES})
 target_include_directories(spine-cpp PUBLIC include)
 
+# Don't fuse multiply-adds (the default on e.g. arm64 clang): results then match the reference runtime bit for bit.
+if(NOT MSVC)
+    target_compile_options(spine-cpp PRIVATE -ffp-contract=off)
+endif()
+
 if(SPINE_NO_FILE_IO)
     target_compile_definitions(spine-cpp PRIVATE SPINE_NO_FILE_IO)
 endif()
