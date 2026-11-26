@@ -58,6 +58,10 @@ const String &SlotData::getAttachmentName() {
 	return _attachmentName;
 }
 
+Array<GroupData *> &SlotData::getGroups() {
+	return _groups;
+}
+
 BlendMode SlotData::getBlendMode() {
 	return _blendMode;
 }

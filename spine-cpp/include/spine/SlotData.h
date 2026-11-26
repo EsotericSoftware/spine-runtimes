@@ -34,12 +34,14 @@
 
 #include <spine/BlendMode.h>
 #include <spine/PosedData.h>
+#include <spine/Array.h>
 #include <spine/SpineString.h>
 #include <spine/RTTI.h>
 #include <spine/SlotPose.h>
 
 namespace spine {
 	class BoneData;
+	class GroupData;
 
 	/// Stores the setup pose for a Slot.
 	class SP_API SlotData : public PosedDataGeneric<SlotPose> {
@@ -80,7 +82,10 @@ namespace spine {
 		/// The name of the attachment that is visible for this slot in the setup pose, or empty if no attachment is visible.
 		const String &getAttachmentName();
 
-		/// The blend mode for drawing the slot's attachment.
+		/// Ordered group memberships, outer to inner.
+		Array<GroupData *> &getGroups();
+
+		/// The blend mode for drawing the slot's attachment. BlendMode_Hidden doesn't draw it, eg for a group's clip source.
 		BlendMode getBlendMode();
 		void setBlendMode(BlendMode blendMode);
 
@@ -91,6 +96,7 @@ namespace spine {
 	private:
 		const int _index;
 		BoneData &_boneData;
+		Array<GroupData *> _groups;
 		String _attachmentName;
 		BlendMode _blendMode;
 		bool _visible;

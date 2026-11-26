@@ -30,6 +30,7 @@
  *****************************************************************************/
 
 #include <spine/Sequence.h>
+#include <spine/MathUtil.h>
 #include <spine/MeshAttachment.h>
 #include <spine/RegionAttachment.h>
 #include <spine/SlotPose.h>
@@ -49,6 +50,41 @@ Sequence::Sequence(const Sequence &other)
 }
 
 Sequence::~Sequence() {
+}
+
+int Sequence::indexAt(float time, SequenceMode mode, int index, float beforeTime, float delay) {
+	if (mode == SequenceMode_hold) return index;
+	int count = (int) _regions.size();
+	index = (int) (index + ((time - beforeTime) / delay + 0.0001f));
+	switch (mode) {
+		case SequenceMode_once:
+			index = MathUtil::min(count - 1, index);
+			break;
+		case SequenceMode_loop:
+			index %= count;
+			break;
+		case SequenceMode_pingpong: {
+			int n = (count << 1) - 2;
+			index = n == 0 ? 0 : index % n;
+			if (index >= count) index = n - index;
+			break;
+		}
+		case SequenceMode_onceReverse:
+			index = MathUtil::max(count - 1 - index, 0);
+			break;
+		case SequenceMode_loopReverse:
+			index = count - 1 - (index % count);
+			break;
+		case SequenceMode_pingpongReverse: {
+			int n = (count << 1) - 2;
+			index = n == 0 ? 0 : (index + count - 1) % n;
+			if (index >= count) index = n - index;
+			break;
+		}
+		default:
+			break;
+	}
+	return index;
 }
 
 void Sequence::update(RegionAttachment &attachment) {

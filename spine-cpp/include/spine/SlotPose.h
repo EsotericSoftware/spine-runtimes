@@ -56,6 +56,12 @@ namespace spine {
 		friend class SkeletonJson;
 		friend class SkeletonBinary;
 		friend class AnimationState;
+		friend class SlotRGBATimeline;
+		friend class SlotRGBTimeline;
+		friend class SlotAlphaTimeline;
+		friend class SlotRGBA2Timeline;
+		friend class SlotRGB2Timeline;
+		friend class Skeleton;
 
 	protected:
 		Color _color;
@@ -63,7 +69,12 @@ namespace spine {
 		bool _hasDarkColor;
 		Attachment *_attachment;
 		int _sequenceIndex;
-		Array<float> _deform;
+		Array<float> *_deform;///< &_deformOwned or a constrained pose alias.
+		Array<float> _deformOwned;
+		Array<float> *_block;///< The attachment's setup block (read only), &_blockOwned, a constrained pose alias, or NULL.
+		Array<float> _blockOwned;
+
+		void set(SlotPose &pose, bool copyDeform);
 
 	public:
 		SlotPose();
@@ -102,6 +113,25 @@ namespace spine {
 		///
 		/// See VertexAttachment::computeWorldVertices() and DeformTimeline.
 		Array<float> &getDeform();
+
+		/// @param copy False when all values will be replaced, so an aliased deform is not copied.
+		Array<float> &writableDeform(bool copy);
+
+		/// The values of the attachment's keyable properties for this slot: the attachment's Attachment::getSetupBlock() until a
+		/// value is written, then the slot's own copy. Empty when the attachment has no keyable properties (see hasBlock()).
+		Array<float> &getBlock();
+
+		/// False when the slot has no block, ie the attachment has no keyable properties or there is no attachment.
+		bool hasBlock();
+
+		/// Writes a keyable property for this slot (writableBlock()), overriding the setup value as timelines do.
+		void setBlockValue(int offset, float value);
+
+		/// Ensures the block is the slot's own writable copy, copying setup values on first use (copy on write).
+		Array<float> &writableBlock();
+
+		/// Sets the block to setup pose values.
+		void setupPoseBlock();
 	};
 }
 

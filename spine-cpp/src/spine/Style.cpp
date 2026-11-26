@@ -1,0 +1,252 @@
+/******************************************************************************
+ * Spine Runtimes License Agreement
+ * Last updated April 5, 2025. Replaces all prior versions.
+ *
+ * Copyright (c) 2013-2025, Esoteric Software LLC
+ *
+ * Integration of the Spine Runtimes into software or otherwise creating
+ * derivative works of the Spine Runtimes is permitted under the terms and
+ * conditions of Section 2 of the Spine Editor License Agreement:
+ * http://esotericsoftware.com/spine-editor-license
+ *
+ * Otherwise, it is permitted to integrate the Spine Runtimes into software
+ * or otherwise create derivative works of the Spine Runtimes (collectively,
+ * "Products"), provided that each user of the Products must obtain their own
+ * Spine Editor license and redistribution of the Products in any form must
+ * include this license and copyright notice.
+ *
+ * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL ESOTERIC SOFTWARE LLC BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
+ * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+ * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *****************************************************************************/
+
+#include <spine/Style.h>
+
+#include <spine/Feather.h>
+#include <spine/Paint.h>
+#include <spine/Sequence.h>
+#include <spine/ShapeAttachment.h>
+
+using namespace spine;
+
+RTTI_IMPL_NOPARENT(Style)
+
+Style::Style()
+	: _name(""), _visible(true), _color(1, 1, 1, 1), _blend(BlendMode_Normal), _hasBlend(false), _gradient(NULL), _texture(NULL), _feather(NULL),
+	  _hasContours(false), _rotated(false), _bone(-1), _attachment(NULL), _offset(-1), _featherOffset(-1), _stopsOffset(-1), _sequenceOffset(-1) {
+	_bounds[0] = _bounds[1] = _bounds[2] = _bounds[3] = 0;
+}
+
+Style::Style(const Style &other)
+	: SpineObject(), _name(other._name), _visible(other._visible), _color(other._color), _blend(other._blend), _hasBlend(other._hasBlend),
+	  _gradient(other._gradient == NULL ? NULL : new(__FILE__, __LINE__) Paint(*other._gradient)),
+	  _texture(other._texture == NULL ? NULL : new(__FILE__, __LINE__) Paint(*other._texture)),
+	  _feather(other._feather == NULL ? NULL : new(__FILE__, __LINE__) Feather(*other._feather)), _contours(other._contours),
+	  _hasContours(other._hasContours), _rotated(other._rotated), _bone(other._bone), _attachment(NULL), _offset(-1), _featherOffset(-1),
+	  _stopsOffset(-1), _sequenceOffset(-1) {
+	_bounds[0] = _bounds[1] = _bounds[2] = _bounds[3] = 0;
+}
+
+Style::~Style() {
+	delete _gradient;
+	delete _texture;
+	delete _feather;
+}
+
+int Style::layout(int offset) {
+	_offset = offset;
+	return offset + A + 1;
+}
+
+int Style::layoutTail(int offset) {
+	_featherOffset = _feather == NULL ? -1 : offset++;
+	if (_gradient != NULL && _gradient->_stops.size() > 0) {
+		_stopsOffset = offset;
+		offset += (int) _gradient->_stops.size();
+	} else
+		_stopsOffset = -1;
+	_sequenceOffset = _texture == NULL || _texture->_sequence == NULL || !_texture->_sequence->hasPathSuffix() ? -1 : offset++;
+	return offset;
+}
+
+void Style::write(Array<float> &block) {
+	int i = _offset;
+	block[i + VISIBLE] = _visible ? 1.0f : 0.0f;
+	block[i + R] = _color.r;
+	block[i + G] = _color.g;
+	block[i + B] = _color.b;
+	block[i + A] = _color.a;
+	if (_featherOffset != -1) block[_featherOffset] = _feather->_strength;
+	if (_stopsOffset != -1) {
+		Array<float> &stops = _gradient->_stops;
+		for (size_t ii = 0, n = stops.size(); ii < n; ii++) block[_stopsOffset + ii] = stops[ii];
+	}
+	if (_sequenceOffset != -1) block[_sequenceOffset] = (float) _texture->_sequence->getSetupIndex();
+}
+
+const String &Style::getName() {
+	return _name;
+}
+
+void Style::setName(const String &name) {
+	_name = name;
+}
+
+bool Style::getVisible() {
+	return _visible;
+}
+
+void Style::setVisible(bool visible) {
+	_visible = visible;
+	if (_offset != -1) _attachment->_styleBlock[_offset + VISIBLE] = visible ? 1.0f : 0.0f;
+}
+
+Color &Style::getColor() {
+	return _color;
+}
+
+void Style::setColor(float r, float g, float b, float a) {
+	_color.set(r, g, b, a);
+	if (_offset == -1) return;
+	Array<float> &block = _attachment->_styleBlock;
+	int i = _offset;
+	block[i + R] = r;
+	block[i + G] = g;
+	block[i + B] = b;
+	block[i + A] = a;
+}
+
+BlendMode Style::getBlend() {
+	return _blend;
+}
+
+bool Style::hasBlend() {
+	return _hasBlend;
+}
+
+void Style::setBlend(BlendMode blend) {
+	_blend = blend;
+	_hasBlend = true;
+	if (_attachment != NULL) _attachment->updateStyleFlags();
+}
+
+void Style::clearBlend() {
+	_blend = BlendMode_Normal;
+	_hasBlend = false;
+	if (_attachment != NULL) _attachment->updateStyleFlags();
+}
+
+Paint *Style::getGradient() {
+	return _gradient;
+}
+
+void Style::setGradient(Paint *gradient) {
+	if (_gradient != gradient) delete _gradient;
+	_gradient = gradient;
+}
+
+Paint *Style::getTexture() {
+	return _texture;
+}
+
+void Style::setTexture(Paint *texture) {
+	if (_texture != texture) delete _texture;
+	_texture = texture;
+}
+
+Feather *Style::getFeather() {
+	return _feather;
+}
+
+void Style::setFeather(Feather *feather) {
+	if (_feather != feather) delete _feather;
+	_feather = feather;
+}
+
+Array<int> &Style::getContours() {
+	return _contours;
+}
+
+bool Style::hasContours() {
+	return _hasContours;
+}
+
+void Style::setContours(Array<int> &contours) {
+	_contours.clearAndAddAll(contours);
+	_hasContours = true;
+	if (_attachment != NULL) _attachment->updateStyle(*this);
+}
+
+void Style::clearContours() {
+	_contours.clear();
+	_hasContours = false;
+	if (_attachment != NULL) _attachment->updateStyle(*this);
+}
+
+bool Style::getRotated() {
+	return _rotated;
+}
+
+void Style::setRotated(bool rotated) {
+	_rotated = rotated;
+}
+
+int Style::getBone() {
+	return _bone;
+}
+
+void Style::setBone(int bone) {
+	_bone = bone;
+	if (_attachment != NULL) _attachment->updateStyle(*this);
+}
+
+int Style::getOffset() {
+	return _offset;
+}
+
+int Style::getFeatherOffset() {
+	return _featherOffset;
+}
+
+int Style::getStopsOffset() {
+	return _stopsOffset;
+}
+
+int Style::getSequenceOffset() {
+	return _sequenceOffset;
+}
+
+void Style::setFeatherStrength(float strength) {
+	_feather->_strength = strength;
+	if (_featherOffset != -1) _attachment->_styleBlock[_featherOffset] = strength;
+}
+
+void Style::setSequenceIndex(int index) {
+	_texture->_sequence->setSetupIndex(index);
+	if (_sequenceOffset != -1) _attachment->_styleBlock[_sequenceOffset] = (float) index;
+}
+
+void Style::setStop(int index, float position, float r, float g, float b, float a) {
+	Array<float> &stops = _gradient->_stops;
+	int i = index * 5;
+	stops[i] = position;
+	stops[i + 1] = r;
+	stops[i + 2] = g;
+	stops[i + 3] = b;
+	stops[i + 4] = a;
+	if (_stopsOffset == -1) return;
+	Array<float> &block = _attachment->_styleBlock;
+	i += _stopsOffset;
+	block[i] = position;
+	block[i + 1] = r;
+	block[i + 2] = g;
+	block[i + 3] = b;
+	block[i + 4] = a;
+}

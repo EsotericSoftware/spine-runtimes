@@ -30,6 +30,9 @@
  *****************************************************************************/
 
 #include <spine/AttachmentLoader.h>
+#include <spine/ShapeAttachment.h>
+#include <spine/ScissorAttachment.h>
+#include <spine/Style.h>
 
 #include <spine/BoundingBoxAttachment.h>
 #include <spine/ClippingAttachment.h>
@@ -128,6 +131,33 @@ PointAttachment *AttachmentLoaderNull::newPointAttachment(Skin &skin, const Stri
 }
 
 ClippingAttachment *AttachmentLoaderNull::newClippingAttachment(Skin &skin, const String &placeholder, const String &name) {
+	SP_UNUSED(skin);
+	SP_UNUSED(placeholder);
+	SP_UNUSED(name);
+	return NULL;
+}
+
+ShapeAttachment *AttachmentLoaderBase::newShapeAttachment(Skin &skin, const String &placeholder, const String &name, Array<Style *> &styles) {
+	SP_UNUSED(skin);
+	SP_UNUSED(placeholder);
+	return new (__FILE__, __LINE__) ShapeAttachment(name, styles);
+}
+
+ScissorAttachment *AttachmentLoaderBase::newScissorAttachment(Skin &skin, const String &placeholder, const String &name) {
+	SP_UNUSED(skin);
+	SP_UNUSED(placeholder);
+	return new (__FILE__, __LINE__) ScissorAttachment(name);
+}
+
+ShapeAttachment *AttachmentLoaderNull::newShapeAttachment(Skin &skin, const String &placeholder, const String &name, Array<Style *> &styles) {
+	SP_UNUSED(skin);
+	SP_UNUSED(placeholder);
+	SP_UNUSED(name);
+	SP_UNUSED(styles);
+	return NULL;
+}
+
+ScissorAttachment *AttachmentLoaderNull::newScissorAttachment(Skin &skin, const String &placeholder, const String &name) {
 	SP_UNUSED(skin);
 	SP_UNUSED(placeholder);
 	SP_UNUSED(name);

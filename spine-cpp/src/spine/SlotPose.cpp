@@ -35,20 +35,39 @@
 
 using namespace spine;
 
-SlotPose::SlotPose() : _color(1, 1, 1, 1), _darkColor(0, 0, 0, 0), _hasDarkColor(false), _attachment(nullptr), _sequenceIndex(0) {
+SlotPose::SlotPose()
+	: _color(1, 1, 1, 1), _darkColor(0, 0, 0, 0), _hasDarkColor(false), _attachment(nullptr), _sequenceIndex(0), _deform(&_deformOwned),
+	  _block(NULL) {
 }
 
 SlotPose::~SlotPose() {
 }
 
 void SlotPose::set(SlotPose &pose) {
+	set(pose, true);
+
+	Array<float> *poseBlock = pose._block;
+	if (poseBlock != NULL && poseBlock == &pose._blockOwned) {
+		size_t n = poseBlock->size();
+		if (_blockOwned.size() < n) _blockOwned.setSize(n, 0);
+		for (size_t i = 0; i < n; i++) _blockOwned[i] = (*poseBlock)[i];
+		_block = &_blockOwned;
+	}
+}
+
+void SlotPose::set(SlotPose &pose, bool copyDeform) {
 	_color.set(pose._color);
-	if (pose._hasDarkColor) _darkColor.set(pose._darkColor);
-	_hasDarkColor = pose._hasDarkColor;
+	if (_hasDarkColor) _darkColor.set(pose._darkColor);
 	_attachment = pose._attachment;
 	_sequenceIndex = pose._sequenceIndex;
-	_deform.clear();
-	_deform.addAll(pose._deform);
+
+	if (copyDeform) {
+		_deform = &_deformOwned;
+		_deformOwned.clearAndAddAll(*pose._deform);
+	} else
+		_deform = pose._deform;
+
+	_block = pose._block;
 }
 
 Color &SlotPose::getColor() {
@@ -73,9 +92,12 @@ Attachment *SlotPose::getAttachment() {
 
 void SlotPose::setAttachment(Attachment *attachment) {
 	if (_attachment == attachment) return;
-
-	// Check if we need to clear deform based on timeline attachment.
-	if (!attachment || !_attachment || attachment->getTimelineAttachment() != _attachment->getTimelineAttachment()) _deform.clear();
+	if (!attachment || !attachment->getRTTI().instanceOf(VertexAttachment::rtti) || !_attachment ||
+		!_attachment->getRTTI().instanceOf(VertexAttachment::rtti) || attachment->getTimelineAttachment() != _attachment->getTimelineAttachment()) {
+		_deform = &_deformOwned;
+		_deformOwned.clear();
+	}
+	_block = attachment != NULL && attachment->hasSetupBlock() ? &attachment->getSetupBlock() : NULL;
 	_attachment = attachment;
 	_sequenceIndex = -1;
 }
@@ -89,5 +111,41 @@ void SlotPose::setSequenceIndex(int sequenceIndex) {
 }
 
 Array<float> &SlotPose::getDeform() {
-	return _deform;
+	return *_deform;
+}
+
+Array<float> &SlotPose::writableDeform(bool copy) {
+	if (_deform != &_deformOwned) {
+		if (copy) _deformOwned.clearAndAddAll(*_deform);
+		_deform = &_deformOwned;
+	}
+	return _deformOwned;
+}
+
+Array<float> &SlotPose::getBlock() {
+	static Array<float> empty;
+	return _block != NULL ? *_block : empty;
+}
+
+bool SlotPose::hasBlock() {
+	return _block != NULL;
+}
+
+void SlotPose::setBlockValue(int offset, float value) {
+	writableBlock()[offset] = value;
+}
+
+Array<float> &SlotPose::writableBlock() {
+	Array<float> *block = _block;
+	if (block != &_blockOwned) {
+		size_t n = block->size();
+		if (_blockOwned.size() < n) _blockOwned.setSize(n, 0);
+		for (size_t i = 0; i < n; i++) _blockOwned[i] = (*block)[i];
+		_block = &_blockOwned;
+	}
+	return *_block;
+}
+
+void SlotPose::setupPoseBlock() {
+	if (_attachment != NULL) _block = _attachment->hasSetupBlock() ? &_attachment->getSetupBlock() : NULL;
 }

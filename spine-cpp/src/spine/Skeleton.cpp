@@ -30,6 +30,7 @@
  *****************************************************************************/
 
 #include <spine/Skeleton.h>
+#include <spine/Group.h>
 
 #include <spine/Attachment.h>
 #include <spine/Bone.h>
@@ -81,6 +82,9 @@ Skeleton::Skeleton(SkeletonData &skeletonData)
 		_bones.add(bone);
 	}
 
+	_groups.ensureCapacity(_data.getGroups().size());
+	for (size_t i = 0; i < _data.getGroups().size(); ++i) _groups.add(new (__FILE__, __LINE__) Group(*_data.getGroups()[i]));
+
 	_slots.ensureCapacity(_data.getSlots().size());
 	for (size_t i = 0; i < _data.getSlots().size(); ++i) {
 		SlotData *data = _data.getSlots()[i];
@@ -106,6 +110,7 @@ Skeleton::Skeleton(SkeletonData &skeletonData)
 Skeleton::~Skeleton() {
 	ArrayUtils::deleteElements(_bones);
 	ArrayUtils::deleteElements(_slots);
+	ArrayUtils::deleteElements(_groups);
 	ArrayUtils::deleteElements(_constraints);
 }
 
@@ -234,7 +239,22 @@ void Skeleton::updateWorldTransform(Physics physics) {
 
 void Skeleton::setupPose() {
 	setupPoseBones();
+	setupPoseGroups();
 	setupPoseSlots();
+}
+
+void Skeleton::setupPoseGroups() {
+	for (size_t i = 0, n = _groups.size(); i < n; i++) _groups[i]->setupPose();
+}
+
+Array<Group *> &Skeleton::getGroups() {
+	return _groups;
+}
+
+Group *Skeleton::findGroup(const String &groupName) {
+	for (size_t i = 0, n = _groups.size(); i < n; i++)
+		if (_groups[i]->getData().getName() == groupName) return _groups[i];
+	return NULL;
 }
 
 void Skeleton::setupPoseBones() {

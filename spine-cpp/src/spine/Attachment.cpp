@@ -94,6 +94,10 @@ Array<float> &Attachment::getSetupBlock() {
 	return empty;
 }
 
+bool Attachment::hasSetupBlock() {
+	return false;
+}
+
 bool Attachment::isTimelineActive(Array<Slot *> &slots, int slotIndex, bool appliedPose) {
 	Slot *slot = slots[slotIndex];
 	if (slot->getBone().isActive()) {

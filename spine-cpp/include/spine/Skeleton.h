@@ -54,6 +54,8 @@ namespace spine {
 
 	class Slot;
 
+	class Group;
+
 	class DrawOrder;
 
 	class IkConstraint;
@@ -194,6 +196,17 @@ namespace spine {
 		void setupPoseBones();
 
 		void setupPoseSlots();
+
+		/// Sets the groups to their setup pose values.
+		void setupPoseGroups();
+
+		/// The skeleton's groups.
+		Array<Group *> &getGroups();
+
+		/// Finds a group by comparing each group's name. It is more efficient to cache the results of this method than to call it
+		/// multiple times.
+		/// @return May be NULL.
+		Group *findGroup(const String &groupName);
 
 		SkeletonData &getData();
 
@@ -353,6 +366,7 @@ namespace spine {
 	protected:
 		SkeletonData &_data;
 		Array<Bone *> _bones;
+		Array<Group *> _groups;
 		Array<Slot *> _slots;
 		DrawOrder _drawOrder;
 		Array<Constraint *> _constraints;

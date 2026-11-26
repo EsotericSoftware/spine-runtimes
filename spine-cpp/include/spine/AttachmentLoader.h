@@ -32,6 +32,7 @@
 #ifndef Spine_AttachmentLoader_h
 #define Spine_AttachmentLoader_h
 
+#include <spine/Array.h>
 #include <spine/RTTI.h>
 #include <spine/SpineObject.h>
 #include <spine/SpineString.h>
@@ -54,6 +55,9 @@ namespace spine {
 	class ClippingAttachment;
 
 	class Sequence;
+	class ShapeAttachment;
+	class ScissorAttachment;
+	class Style;
 
 	class SP_API AttachmentLoader : public SpineObject {
 	public:
@@ -78,6 +82,14 @@ namespace spine {
 		virtual PointAttachment *newPointAttachment(Skin &skin, const String &placeholder, const String &name) = 0;
 
 		virtual ClippingAttachment *newClippingAttachment(Skin &skin, const String &placeholder, const String &name) = 0;
+
+		/// @param styles The Sequence regions for each texture Paint may be resolved. Ownership of the styles passes to the returned
+		/// shape, else the caller deletes them.
+		/// @return May be NULL to not load the attachment. In that case NULL should also be returned for linked shapes.
+		virtual ShapeAttachment *newShapeAttachment(Skin &skin, const String &placeholder, const String &name, Array<Style *> &styles) = 0;
+
+		/// @return May be NULL to not load the attachment.
+		virtual ScissorAttachment *newScissorAttachment(Skin &skin, const String &placeholder, const String &name) = 0;
 	};
 
 	/// An attachment loader that creates attachments but does not resolve texture regions.
@@ -91,6 +103,8 @@ namespace spine {
 		virtual PathAttachment *newPathAttachment(Skin &skin, const String &placeholder, const String &name) override;
 		virtual PointAttachment *newPointAttachment(Skin &skin, const String &placeholder, const String &name) override;
 		virtual ClippingAttachment *newClippingAttachment(Skin &skin, const String &placeholder, const String &name) override;
+		virtual ShapeAttachment *newShapeAttachment(Skin &skin, const String &placeholder, const String &name, Array<Style *> &styles) override;
+		virtual ScissorAttachment *newScissorAttachment(Skin &skin, const String &placeholder, const String &name) override;
 	};
 
 	/// An attachment loader that declines all attachments.
@@ -104,6 +118,8 @@ namespace spine {
 		virtual PathAttachment *newPathAttachment(Skin &skin, const String &placeholder, const String &name) override;
 		virtual PointAttachment *newPointAttachment(Skin &skin, const String &placeholder, const String &name) override;
 		virtual ClippingAttachment *newClippingAttachment(Skin &skin, const String &placeholder, const String &name) override;
+		virtual ShapeAttachment *newShapeAttachment(Skin &skin, const String &placeholder, const String &name, Array<Style *> &styles) override;
+		virtual ScissorAttachment *newScissorAttachment(Skin &skin, const String &placeholder, const String &name) override;
 	};
 }
 

@@ -47,6 +47,16 @@ namespace spine {
 
 	/// Holds texture regions, UVs, and vertex offsets for rendering a region or mesh attachment.
 	/// Regions must be populated and update() called before use.
+	enum SequenceMode {
+		SequenceMode_hold = 0,
+		SequenceMode_once = 1,
+		SequenceMode_loop = 2,
+		SequenceMode_pingpong = 3,
+		SequenceMode_onceReverse = 4,
+		SequenceMode_loopReverse = 5,
+		SequenceMode_pingpongReverse = 6
+	};
+
 	class SP_API Sequence : public SpineObject {
 		friend class SkeletonBinary;
 		friend class SkeletonJson;
@@ -74,6 +84,12 @@ namespace spine {
 
 		/// Returns the getRegions() index for SlotPose::getSequenceIndex().
 		int resolveIndex(SlotPose &pose);
+
+		/// Returns the regions index to display for the specified time and mode.
+		/// @param index The index at beforeTime.
+		/// @param beforeTime The time of the frame that set the index.
+		/// @param delay The time between regions.
+		int indexAt(float time, SequenceMode mode, int index, float beforeTime, float delay);
 
 		/// Returns the texture region from getRegions() for the specified index.
 		TextureRegion *getRegion(int index);
@@ -140,16 +156,6 @@ namespace spine {
 	};
 
 	/// Controls how getRegions() are displayed over time.
-	enum SequenceMode {
-		SequenceMode_hold = 0,
-		SequenceMode_once = 1,
-		SequenceMode_loop = 2,
-		SequenceMode_pingpong = 3,
-		SequenceMode_onceReverse = 4,
-		SequenceMode_loopReverse = 5,
-		SequenceMode_pingpongReverse = 6
-	};
-
 	inline SequenceMode SequenceMode_valueOf(const String &value) {
 		if (value == "hold") return SequenceMode_hold;
 		if (value == "once") return SequenceMode_once;

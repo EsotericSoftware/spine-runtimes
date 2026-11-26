@@ -82,6 +82,9 @@ namespace spine {
 		/// The setup values of the attachment's keyable properties, or an empty array if the attachment has none.
 		virtual Array<float> &getSetupBlock();
 
+		/// False if the attachment has no keyable properties, in which case getSetupBlock() is empty.
+		virtual bool hasSetupBlock();
+
 		int getRefCount();
 
 		void reference();

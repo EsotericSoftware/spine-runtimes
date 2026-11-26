@@ -64,11 +64,14 @@ namespace spine {
 
 		virtual ClippingAttachment *newClippingAttachment(Skin &skin, const String &placeholder, const String &name);
 
+		virtual ShapeAttachment *newShapeAttachment(Skin &skin, const String &placeholder, const String &name, Array<Style *> &styles);
+
 		/// Compatibility overload that looks up a region by path.
 		AtlasRegion *findRegion(const String &path);
 
 	protected:
 		bool findSequenceRegions(const String &name, const String &basePath, Sequence *sequence);
+		bool findStyleRegions(const String &name, Array<Style *> &styles);
 		AtlasRegion *findRegion(const String &name, const String &path);
 
 	private:

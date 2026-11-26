@@ -30,6 +30,10 @@
  *****************************************************************************/
 
 #include <spine/AttachmentLoaderAtlas.h>
+#include <spine/Paint.h>
+#include <spine/Sequence.h>
+#include <spine/ShapeAttachment.h>
+#include <spine/Style.h>
 #include <spine/BoundingBoxAttachment.h>
 #include <spine/ClippingAttachment.h>
 #include <spine/MeshAttachment.h>
@@ -107,6 +111,21 @@ ClippingAttachment *AttachmentLoaderAtlas::newClippingAttachment(Skin &skin, con
 	SP_UNUSED(skin);
 	SP_UNUSED(placeholder);
 	return new (__FILE__, __LINE__) ClippingAttachment(name);
+}
+
+bool AttachmentLoaderAtlas::findStyleRegions(const String &name, Array<Style *> &styles) {
+	for (size_t i = 0, n = styles.size(); i < n; i++) {
+		Paint *texture = styles[i]->getTexture();
+		if (texture != NULL && !findSequenceRegions(name, texture->getPath(), texture->getSequence())) return false;
+	}
+	return true;
+}
+
+ShapeAttachment *AttachmentLoaderAtlas::newShapeAttachment(Skin &skin, const String &placeholder, const String &name, Array<Style *> &styles) {
+	SP_UNUSED(skin);
+	SP_UNUSED(placeholder);
+	if (!findStyleRegions(name, styles)) return NULL;
+	return new (__FILE__, __LINE__) ShapeAttachment(name, styles);
 }
 
 AtlasRegion *AttachmentLoaderAtlas::findRegion(const String &path) {

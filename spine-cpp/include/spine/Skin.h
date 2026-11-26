@@ -63,6 +63,8 @@ namespace spine {
 		size_t _slotIndex;
 		String _placeholder;
 		Attachment *_attachment;
+		int _hash;
+		SkinEntry *_next;
 	};
 
 	/// Stores attachments by slot index and placeholder name. Multiple Skeleton instances can use the same skins, and lookups are
@@ -110,10 +112,16 @@ namespace spine {
 
 	private:
 		SkinEntry *find(size_t slotIndex, const String &placeholder);
+		void add(SkinEntry *entry);
+		void ensureCapacity(size_t size);
+		void link(SkinEntry *entry);
 		void addBonesAndConstraints(Skin &other);
+		static int hash(size_t slotIndex, const String &placeholder);
 
 		const String _name;
 		Array<SkinEntry *> _attachments;
+		Array<SkinEntry *> _table;
+		int _shift;
 		Array<BoneData *> _bones;
 		Array<ConstraintData *> _constraints;
 		Color _color;

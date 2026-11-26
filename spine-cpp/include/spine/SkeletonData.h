@@ -40,6 +40,7 @@ namespace spine {
 	class BoneData;
 
 	class SlotData;
+	class GroupData;
 
 	class Skin;
 
@@ -81,6 +82,11 @@ namespace spine {
 		/// @return May be NULL.
 		SlotData *findSlot(const String &slotName);
 
+		/// Finds a group by comparing each group's name. It is more efficient to cache the results of this method than to call it
+		/// multiple times.
+		/// @return May be NULL.
+		GroupData *findGroup(const String &groupName);
+
 		/// @return May be NULL.
 		Skin *findSkin(const String &skinName);
 
@@ -104,6 +110,9 @@ namespace spine {
 
 		/// The skeleton's slots in the setup pose draw order.
 		Array<SlotData *> &getSlots();
+
+		/// The skeleton's groups.
+		Array<GroupData *> &getGroups();
 
 		/// All skins, including the default skin.
 		Array<Skin *> &getSkins();
@@ -193,6 +202,7 @@ namespace spine {
 	private:
 		String _name;
 		Array<BoneData *> _bones;// Ordered parents first
+		Array<GroupData *> _groups;
 		Array<SlotData *> _slots;// Setup pose draw order.
 		Array<Skin *> _skins;
 		Skin *_defaultSkin;

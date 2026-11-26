@@ -30,6 +30,7 @@
  *****************************************************************************/
 
 #include <spine/SkeletonData.h>
+#include <spine/GroupData.h>
 
 #include <spine/Animation.h>
 #include <spine/BoneData.h>
@@ -55,6 +56,7 @@ SkeletonData::SkeletonData()
 SkeletonData::~SkeletonData() {
 	ArrayUtils::deleteElements(_bones);
 	ArrayUtils::deleteElements(_slots);
+	ArrayUtils::deleteElements(_groups);
 	ArrayUtils::deleteElements(_skins);
 
 	_defaultSkin = NULL;
@@ -69,6 +71,10 @@ SkeletonData::~SkeletonData() {
 
 BoneData *SkeletonData::findBone(const String &boneName) {
 	return ArrayUtils::findWithName(_bones, boneName);
+}
+
+GroupData *SkeletonData::findGroup(const String &groupName) {
+	return ArrayUtils::findWithName(_groups, groupName);
 }
 
 SlotData *SkeletonData::findSlot(const String &slotName) {
@@ -108,6 +114,10 @@ void SkeletonData::setName(const String &inValue) {
 
 Array<BoneData *> &SkeletonData::getBones() {
 	return _bones;
+}
+
+Array<GroupData *> &SkeletonData::getGroups() {
+	return _groups;
 }
 
 Array<SlotData *> &SkeletonData::getSlots() {

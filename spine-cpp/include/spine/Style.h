@@ -1,0 +1,159 @@
+/******************************************************************************
+ * Spine Runtimes License Agreement
+ * Last updated April 5, 2025. Replaces all prior versions.
+ *
+ * Copyright (c) 2013-2025, Esoteric Software LLC
+ *
+ * Integration of the Spine Runtimes into software or otherwise creating
+ * derivative works of the Spine Runtimes is permitted under the terms and
+ * conditions of Section 2 of the Spine Editor License Agreement:
+ * http://esotericsoftware.com/spine-editor-license
+ *
+ * Otherwise, it is permitted to integrate the Spine Runtimes into software
+ * or otherwise create derivative works of the Spine Runtimes (collectively,
+ * "Products"), provided that each user of the Products must obtain their own
+ * Spine Editor license and redistribution of the Products in any form must
+ * include this license and copyright notice.
+ *
+ * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL ESOTERIC SOFTWARE LLC BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
+ * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+ * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *****************************************************************************/
+
+#ifndef Spine_Style_h
+#define Spine_Style_h
+
+#include <spine/Array.h>
+#include <spine/BlendMode.h>
+#include <spine/Color.h>
+#include <spine/RTTI.h>
+#include <spine/SpineObject.h>
+#include <spine/SpineString.h>
+
+namespace spine {
+	class Paint;
+	class Feather;
+	class ShapeAttachment;
+
+	/// Base fill or stroke style, drawn in attachment order. Setters update setup data and, for keyable values, the style block.
+	class SP_API Style : public SpineObject {
+		friend class SkeletonJson;
+		friend class SkeletonBinary;
+		friend class ShapeAttachment;
+
+		RTTI_DECL_NOPARENT
+
+	public:
+		/// Block offsets of the keyable properties common to all styles, relative to getOffset().
+		static const int VISIBLE = 0, R = 1, G = 2, B = 3, A = 4;
+
+		Style();
+		Style(const Style &other);
+		virtual ~Style();
+
+		/// The style name, unique within the attachment.
+		const String &getName();
+		void setName(const String &name);
+
+		bool getVisible();
+		void setVisible(bool visible);
+
+		/// The style's setup color, multiplied by the paints. Mutations don't reach the style block, use setColor().
+		Color &getColor();
+		void setColor(float r, float g, float b, float a);
+
+		/// The blend mode used instead of the slot's SlotData::getBlendMode(). Only valid if hasBlend() is true.
+		BlendMode getBlend();
+
+		/// False if the slot's blend mode is used.
+		bool hasBlend();
+		void setBlend(BlendMode blend);
+		void clearBlend();
+
+		/// The linear, radial, focal radial, or conic paint multiplied with the color and texture, or NULL. Owned by the style.
+		Paint *getGradient();
+
+		/// Changes the style block layout: call ShapeAttachment::updateStyleBlock() after.
+		void setGradient(Paint *gradient);
+
+		/// The texture paint multiplied with the color and gradient, or NULL. Owned by the style.
+		Paint *getTexture();
+
+		/// Changes the style block layout: call ShapeAttachment::updateStyleBlock() after.
+		void setTexture(Paint *texture);
+
+		/// The feather blur, or NULL for crisp edges. Owned by the style.
+		Feather *getFeather();
+
+		/// Changes the style block layout: call ShapeAttachment::updateStyleBlock() after.
+		void setFeather(Feather *feather);
+
+		/// Indices into ShapeAttachment::getContours() of the contours the style paints, ascending and unique. Only valid if
+		/// hasContours() is true, else the style paints all contours.
+		Array<int> &getContours();
+		bool hasContours();
+		void setContours(Array<int> &contours);
+		void clearContours();
+
+		/// True if the style bins in vertical slabs.
+		bool getRotated();
+		void setRotated(bool rotated);
+
+		/// The index of the bone the style's contours are rigidly bound to, or -1.
+		int getBone();
+		void setBone(int bone);
+
+		/// The style's offset in the attachment style block, assigned by ShapeAttachment::updateStyleBlock().
+		int getOffset();
+
+		/// The feather strength's offset in the style block, or -1 when the style has no feather.
+		int getFeatherOffset();
+
+		/// The offset in the style block of the gradient's first stop, or -1 when there is no gradient or it has no stops.
+		int getStopsOffset();
+
+		/// The offset in the style block of the texture's sequence frame index, or -1 when the texture has no frame sequence.
+		int getSequenceOffset();
+
+		void setFeatherStrength(float strength);
+
+		void setSequenceIndex(int index);
+
+		/// Sets a gradient stop. The stop count is not keyable.
+		void setStop(int index, float position, float r, float g, float b, float a);
+
+		/// Returns a copy of this style.
+		virtual Style *copy() = 0;
+
+	protected:
+		virtual int layout(int offset);
+		int layoutTail(int offset);
+		virtual void write(Array<float> &block);
+
+		String _name;
+		bool _visible;
+		Color _color;
+		BlendMode _blend;
+		bool _hasBlend;
+		Paint *_gradient, *_texture;
+		Feather *_feather;
+		Array<int> _contours;
+		bool _hasContours;
+		bool _rotated;
+		int _bone;
+
+		ShapeAttachment *_attachment;
+		int _offset;
+		int _featherOffset, _stopsOffset, _sequenceOffset;
+		float _bounds[4];
+	};
+}
+
+#endif /* Spine_Style_h */

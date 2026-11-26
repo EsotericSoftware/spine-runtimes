@@ -1,0 +1,114 @@
+/******************************************************************************
+ * Spine Runtimes License Agreement
+ * Last updated April 5, 2025. Replaces all prior versions.
+ *
+ * Copyright (c) 2013-2025, Esoteric Software LLC
+ *
+ * Integration of the Spine Runtimes into software or otherwise creating
+ * derivative works of the Spine Runtimes is permitted under the terms and
+ * conditions of Section 2 of the Spine Editor License Agreement:
+ * http://esotericsoftware.com/spine-editor-license
+ *
+ * Otherwise, it is permitted to integrate the Spine Runtimes into software
+ * or otherwise create derivative works of the Spine Runtimes (collectively,
+ * "Products"), provided that each user of the Products must obtain their own
+ * Spine Editor license and redistribution of the Products in any form must
+ * include this license and copyright notice.
+ *
+ * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL ESOTERIC SOFTWARE LLC BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
+ * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+ * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *****************************************************************************/
+
+#ifndef Spine_Paint_h
+#define Spine_Paint_h
+
+#include <spine/Array.h>
+#include <spine/SpineObject.h>
+#include <spine/SpineString.h>
+
+namespace spine {
+	class Sequence;
+
+	/// The kind of paint. Anchor points:
+	/// - linear: start, end.
+	/// - radial: center, radius point.
+	/// - focalRadial: center, radius point, focal point.
+	/// - conic: center, start angle point.
+	/// - texture: origin, x axis point, y axis point.
+	enum PaintType {
+		PaintType_Linear = 0,
+		PaintType_Radial,
+		PaintType_FocalRadial,
+		PaintType_Conic,
+		PaintType_Texture
+	};
+
+	/// How a paint continues outside its 0 to 1 range: a gradient past its end points, a texture past its edges.
+	enum Tile {
+		Tile_Clamp = 0,
+		Tile_Repeat,
+		Tile_Reflect,
+		Tile_None
+	};
+
+	/// A gradient or texture paint for a Style with anchors.
+	class SP_API Paint : public SpineObject {
+		friend class SkeletonJson;
+		friend class SkeletonBinary;
+		friend class Style;
+
+	public:
+		Paint();
+		Paint(const Paint &other);
+		virtual ~Paint();
+
+		PaintType getType();
+		void setType(PaintType type);
+
+		/// Tiling for a gradient paint.
+		Tile getTile();
+		void setTile(Tile tile);
+
+		/// Tiling on X for a texture paint.
+		Tile getTileX();
+		void setTileX(Tile tileX);
+
+		/// Tiling on Y for a texture paint.
+		Tile getTileY();
+		void setTileY(Tile tileY);
+
+		/// Setup stops of a gradient, up to 16 position,r,g,b,a groups. Positions are 0 to 1 and don't decrease.
+		Array<float> &getStops();
+		void setStops(Array<float> &stops);
+
+		/// The offset in the ShapeAttachment world vertices of the paint's first anchor point.
+		int getAnchor();
+		void setAnchor(int anchor);
+
+		/// The name used to find the getSequence() regions for PaintType_Texture.
+		const String &getPath();
+		void setPath(const String &path);
+
+		/// The sequence that provides texture regions for a texture paint, or NULL. The paint owns the sequence.
+		Sequence *getSequence();
+		void setSequence(Sequence *sequence);
+
+	private:
+		PaintType _type;
+		Tile _tile, _tileX, _tileY;
+		Array<float> _stops;
+		int _anchor;
+		String _path;
+		Sequence *_sequence;
+	};
+}
+
+#endif /* Spine_Paint_h */

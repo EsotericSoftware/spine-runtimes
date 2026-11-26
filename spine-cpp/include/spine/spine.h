@@ -114,6 +114,16 @@
 #include <spine/SkeletonJson.h>
 #include <spine/SkeletonLoader.h>
 #include <spine/SkeletonRenderer.h>
+#include <spine/Group.h>
+#include <spine/GroupData.h>
+#include <spine/GroupPose.h>
+#include <spine/ScissorAttachment.h>
+#include <spine/Paint.h>
+#include <spine/Feather.h>
+#include <spine/Style.h>
+#include <spine/Fill.h>
+#include <spine/Stroke.h>
+#include <spine/ShapeAttachment.h>
 #include <spine/Skin.h>
 #include <spine/Slider.h>
 #include <spine/SliderData.h>
