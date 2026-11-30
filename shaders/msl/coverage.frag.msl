@@ -1,0 +1,158 @@
+/******************************************************************************
+ * Spine Runtimes License Agreement
+ * Last updated November 14, 2026. Replaces all prior versions.
+ *
+ * Copyright (c) 2013-2026, Esoteric Software LLC
+ *
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
+ *
+ * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL ESOTERIC SOFTWARE LLC BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
+ * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *****************************************************************************/
+
+#pragma clang diagnostic ignored "-Wmissing-prototypes"
+
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+// Implementation of the GLSL mod() function, which is slightly different than Metal fmod()
+template<typename Tx, typename Ty>
+inline Tx mod(Tx x, Ty y) {
+    return x - y * floor(x / y);
+}
+
+struct Uniforms {
+    float4x4 u_projection;
+    float4 u_viewport;
+    float4 u_clipMap;
+    float4 u_textureMap;
+    float4 u_flags;
+};
+
+struct main0_out {
+    float4 fragColor [[color(0)]];
+};
+
+struct main0_in {
+    float4 v_light [[user(locn0)]];
+    float4 v_dark [[user(locn1)]];
+    float2 v_textureCoords [[user(locn2)]];
+};
+
+static inline __attribute__((always_inline))
+float clipRemap(thread const float& c, thread const float& perPixel, constant Uniforms& _86) {
+    return fast::clamp(((c - _86.u_clipMap.x) / fast::max(_86.u_clipMap.y, fast::min(perPixel, 2.0 * fast::min(c, 1.0 - c)))) + 0.5, 0.0, 1.0);
+}
+
+static inline __attribute__((always_inline))
+float4 remapSource(thread const float& value, thread const float& alpha, constant Uniforms& _86) {
+    bool _inverse = mod(_86.u_clipMap.w, 2.0) > 0.5;
+    float none = float(_inverse);
+    float _124;
+    if (_inverse) {
+        _124 = alpha - value;
+    }
+    else {
+        _124 = value;
+    }
+    float2 c = float2(_124) + (float2(none, 1.0 - none) * (1.0 - alpha));
+    float2 dx = dfdx(c);
+    float2 dy = dfdy(c);
+    float2 perPixel = sqrt((dx * dx) + (dy * dy));
+    float param = c.x;
+    float param_1 = perPixel.x;
+    float over = clipRemap(param, param_1, _86);
+    float param_2 = c.y;
+    float param_3 = perPixel.y;
+    float full = clipRemap(param_2, param_3, _86);
+    float background = _86.u_clipMap.z;
+    float param_4 = 1.0 - none;
+    float param_5 = 0.0;
+    float range = clipRemap(param_4, param_5, _86) - background;
+    float _187;
+    if (range != 0.0) {
+        _187 = fast::min(1.0 - ((full - over) / range), 1.0);
+    }
+    else {
+        _187 = 0.0;
+    }
+    float a = _187;
+    return float4(float3(over - ((1.0 - a) * background)), a);
+}
+
+static inline __attribute__((always_inline))
+float4 spineTint(thread float4& textureColor, thread const float4& light, thread const float4& dark, thread const float& pmaMode) {
+    if (pmaMode > 1.5) {
+        float _36 = textureColor.w;
+        float4 _38 = textureColor;
+        float3 _40 = _38.xyz * _36;
+        textureColor.x = _40.x;
+        textureColor.y = _40.y;
+        textureColor.z = _40.z;
+    }
+    return float4(((float3(((textureColor.w - 1.0) * fast::min(pmaMode, 1.0)) + 1.0) - textureColor.xyz) * dark.xyz) + (textureColor.xyz * light.xyz), textureColor.w * light.w);
+}
+
+fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _86 [[buffer(0)]], texture2d<float> u_texture [[texture(0)]], sampler u_textureSmplr [[sampler(0)]]) {
+    main0_out out = {};
+    float4 texel = u_texture.sample(u_textureSmplr, in.v_textureCoords);
+    if (_86.u_clipMap.w < 1.5) {
+        float alpha = texel.w * in.v_light.w;
+        float4 _242;
+        if (_86.u_clipMap.y > 0.0) {
+            float param = alpha;
+            float param_1 = alpha;
+            _242 = remapSource(param, param_1, _86);
+        }
+        else {
+            _242 = float4(alpha);
+        }
+        out.fragColor = _242;
+        return out;
+    }
+    float4 param_2 = texel;
+    float4 param_3 = in.v_light;
+    float4 param_4 = in.v_dark;
+    float param_5 = _86.u_flags.x;
+    float4 _267 = spineTint(param_2, param_3, param_4, param_5);
+    float4 color = _267;
+    float luminance = dot(color.xyz, float3(0.2125000059604644775390625, 0.7153999805450439453125, 0.07209999859333038330078125));
+    if (_86.u_clipMap.y > 0.0) {
+        float param_6 = luminance;
+        float param_7 = color.w;
+        out.fragColor = remapSource(param_6, param_7, _86);
+    }
+    else {
+        float _292;
+        if (_86.u_clipMap.w > 2.5) {
+            _292 = color.w - luminance;
+        }
+        else {
+            _292 = luminance;
+        }
+        out.fragColor = float4(float3(_292), color.w);
+    }
+    return out;
+}
+

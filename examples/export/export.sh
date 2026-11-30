@@ -6,6 +6,17 @@ set -e
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
 cd "$SCRIPT_DIR"
 
+if [ "$#" -eq 0 ]; then
+	echo "Enter the Spine editor version to use for the export (eg 4.3):"
+	read version
+else
+	version=${1%/}
+fi
+if [[ ( $version == 0.* || $version == 9.* ) && " ${*:2} " != *" --export-version "* ]]; then
+    echo "Must export with a release version."
+    exit 1
+fi
+
 SPINE_EXE="C:/Dev/spine/other/installs/Spine/Spine.com"
 if [ ! -f "$SPINE_EXE" ]; then
    SPINE_EXE="/mnt/c/Program Files/Spine/Spine.com"
@@ -18,13 +29,7 @@ if [ ! -f "$SPINE_EXE" ]; then
 fi
 echo "Spine exe: $SPINE_EXE"
 
-if [ "$#" -eq 0 ]; then
-	echo "Enter the Spine editor version to use for the export (eg 4.3):"
-	read version
-else
-	version=${1%/}
-fi
-
+echo ""
 echo "Cleaning export directories..."
 rm -rf ../alien/export/*
 rm -rf ../coin/export/*
@@ -222,6 +227,8 @@ echo "Exporting assets..."
 -i ../8-follow-through/images -o ../8-follow-through/export -n 8-follow-through-pma -j ../8-follow-through/8-follow-through-pro.spine -p atlas-0.5-pma.json
 
 # spineboy-old.spine needs separate export, as its images are in an atlas.
+echo ""
+echo "Exporting spineboy-old..."
 "$SPINE_EXE" \
 -u $version ${@:2} \
 -i ../../spine-libgdx/spine-libgdx-tests/assets/spineboy-old/spineboy-old.spine -o ../../spine-libgdx/spine-libgdx-tests/assets/spineboy-old -e json.json
@@ -229,6 +236,7 @@ echo "Exporting assets..."
 # Export Unity Assets
 UNITY_BASE_DIR=../spine-unity
 if [ -d "$UNITY_BASE_DIR" ]; then
+	echo ""
 	echo "Cleaning Unity export directories..."
 	rm -rf $UNITY_BASE_DIR/eyes/export/*
 	rm -rf $UNITY_BASE_DIR/footsoldier/export/*
@@ -292,7 +300,7 @@ fi
 echo ""
 echo "Optimizing PNGs..."
 cd ..
-find . -iname '*.png' -exec oxipng -q --nx -i 0 -o 4 --strip all {} +
+/usr/bin/find . -iname '*.png' -exec oxipng -q --nx -i 0 -o 4 --strip all {} +
 
 echo ""
 echo "Done!"

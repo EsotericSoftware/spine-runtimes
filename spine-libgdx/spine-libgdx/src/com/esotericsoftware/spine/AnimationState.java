@@ -1,19 +1,21 @@
 /******************************************************************************
  * Spine Runtimes License Agreement
- * Last updated April 5, 2025. Replaces all prior versions.
+ * Last updated November 14, 2026. Replaces all prior versions.
  *
- * Copyright (c) 2013-2025, Esoteric Software LLC
+ * Copyright (c) 2013-2026, Esoteric Software LLC
  *
- * Integration of the Spine Runtimes into software or otherwise creating
- * derivative works of the Spine Runtimes is permitted under the terms and
- * conditions of Section 2 of the Spine Editor License Agreement:
- * http://esotericsoftware.com/spine-editor-license
- *
- * Otherwise, it is permitted to integrate the Spine Runtimes into software
- * or otherwise create derivative works of the Spine Runtimes (collectively,
- * "Products"), provided that each user of the Products must obtain their own
- * Spine Editor license and redistribution of the Products in any form must
- * include this license and copyright notice.
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
  *
  * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
  * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -23,11 +25,13 @@
  * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
  * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
  * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
 package com.esotericsoftware.spine;
+
+import java.util.Arrays;
 
 import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.utils.Array;
@@ -40,6 +44,7 @@ import com.badlogic.gdx.utils.Pool.Poolable;
 import com.badlogic.gdx.utils.SnapshotArray;
 
 import com.esotericsoftware.spine.Animation.AttachmentTimeline;
+import com.esotericsoftware.spine.Animation.CurveTimeline1;
 import com.esotericsoftware.spine.Animation.DrawOrderFolderTimeline;
 import com.esotericsoftware.spine.Animation.DrawOrderTimeline;
 import com.esotericsoftware.spine.Animation.EventTimeline;
@@ -55,20 +60,20 @@ import com.esotericsoftware.spine.Animation.Timeline;
 public class AnimationState {
 	static private final int CURRENT = 0, SETUP = 1, FIRST = 2, MODE = 3, HOLD = 4, ATTACH_SETUP = 1, ATTACH_RETAIN = 2;
 
-	static final Animation emptyAnimation = new Animation("<empty>");
+	static final Animation EMPTY = new Animation("<empty>");
 	static {
-		emptyAnimation.setTimelines(new Array(true, 0, Timeline[]::new), new IntArray(0));
+		EMPTY.setTimelines(new Array(true, 0, Timeline[]::new));
 	}
 
 	private AnimationStateData data;
 	final Array<TrackEntry> tracks = new Array(true, 4, TrackEntry[]::new);
 	private final Array<Event> events = new Array(true, 4, Event[]::new);
-	final SnapshotArray<AnimationStateListener> listeners = new SnapshotArray(true, 16, AnimationStateListener[]::new);
+	final SnapshotArray<AnimationStateListener> listeners = new SnapshotArray(AnimationStateListener[]::new);
 	private final EventQueue queue = new EventQueue();
 	private final LongMap<TrackEntry> propertyIds = new LongMap();
 	boolean animationsChanged;
 	private float timeScale = 1;
-	private int unkeyedState;
+	private int unkeyedVersion;
 
 	final Pool<TrackEntry> trackEntryPool = new Pool() {
 		protected Object newObject () {
@@ -103,6 +108,7 @@ public class AnimationState {
 				if (current.delay > 0) continue;
 				currentDelta = -current.delay;
 				current.delay = 0;
+				animationsChanged = true;
 			}
 
 			TrackEntry next = current.next;
@@ -120,8 +126,8 @@ public class AnimationState {
 					}
 					continue;
 				}
-			} else if (current.trackLast >= current.trackEnd && current.mixingFrom == null) {
-				// Clear the track when there is no next entry, the track end time is reached, and there is no mixingFrom.
+			} else if (current.trackLast >= current.trackEnd && current.mixedOut) {
+				// Clear the track when there is no next entry and the entry was applied mixed out after the track end time.
 				tracks[i] = null;
 				queue.end(current);
 				clearNext(current);
@@ -154,16 +160,12 @@ public class AnimationState {
 		from.animationLast = from.nextAnimationLast;
 		from.trackLast = from.nextTrackLast;
 
-		// The from entry was applied at least once and the mix is complete.
-		if (to.nextTrackLast != -1 && to.mixTime >= to.mixDuration) {
+		// The mix is complete and the from entry was applied with it complete, so it is mixed out.
+		if (from.mixedOut && to.mixTime >= to.mixDuration) {
 			// Mixing is complete for all entries before the from entry or the mix is instantaneous.
 			if (from.totalAlpha == 0 || to.mixDuration == 0) {
 				to.mixingFrom = from.mixingFrom;
 				if (from.mixingFrom != null) from.mixingFrom.mixingTo = to;
-				if (from.totalAlpha == 0) {
-					for (TrackEntry next = to; next.mixingTo != null; next = next.mixingTo)
-						next.keepHold = true;
-				}
 				queue.end(from);
 			}
 			return finished;
@@ -191,31 +193,41 @@ public class AnimationState {
 
 			// Apply mixing from entries first.
 			float alpha = current.alpha;
+			boolean mixOut = false;
 			if (current.mixingFrom != null)
 				alpha *= applyMixingFrom(current, skeleton);
-			else if (current.trackTime >= current.trackEnd && current.next == null) //
+			else if (current.trackTime >= current.trackEnd && current.next == null) {
 				alpha = 0; // Set to setup pose the last time the entry will be applied.
+				mixOut = true;
+			}
+			current.mixedOut = mixOut;
 
 			// Apply current entry.
+			Animation animation = current.animation;
+			boolean reverse = current.reverse;
 			float animationLast = current.animationLast, animationTime = current.getAnimationTime(), applyTime = animationTime;
 			Array<Event> applyEvents = events;
-			if (current.reverse) {
-				applyTime = current.animation.duration - applyTime;
+			if (reverse) {
+				applyTime = animation.duration - applyTime;
 				applyEvents = null;
 			}
-			int timelineCount = current.animation.timelines.size;
-			Timeline[] timelines = current.animation.timelines.items;
+			int timelineCount = animation.timelines.size;
+			Timeline[] timelines = animation.timelines.items;
+			int[] lastFrames = current.lastFrames.items;
 			if (i == 0 && alpha == 1) {
 				for (int ii = 0; ii < timelineCount; ii++) {
 					Timeline timeline = timelines[ii];
-					if (timeline instanceof AttachmentTimeline attachmentTimeline)
-						applyAttachmentTimeline(attachmentTimeline, skeleton, applyTime, MixFrom.setup, true);
-					else
-						timeline.apply(skeleton, animationLast, applyTime, applyEvents, alpha, MixFrom.setup, false, false, false);
+					if (timeline instanceof AttachmentTimeline attachmentTimeline) {
+						lastFrames[ii] = applyAttachmentTimeline(attachmentTimeline, skeleton, applyTime, MixFrom.setup, true,
+							lastFrames[ii]);
+					} else {
+						lastFrames[ii] = timeline.apply(skeleton, animationLast, applyTime, applyEvents, alpha, MixFrom.setup, false,
+							false, false, lastFrames[ii]);
+					}
 				}
 			} else {
 				int[] timelineMode = current.timelineMode.items;
-				boolean retainAttachments = alpha >= current.alphaAttachmentThreshold;
+				boolean retainAttachments = !mixOut && alpha >= current.alphaAttachmentThreshold;
 				boolean add = current.additive, shortestRotation = add || current.shortestRotation;
 				boolean firstFrame = !shortestRotation && current.timelinesRotation.size != timelineCount << 1;
 				float[] timelinesRotation = firstFrame ? current.timelinesRotation.setSize(timelineCount << 1)
@@ -223,15 +235,19 @@ public class AnimationState {
 				for (int ii = 0; ii < timelineCount; ii++) {
 					Timeline timeline = timelines[ii];
 					MixFrom from = MixFrom.values[timelineMode[ii] & MODE];
-					if (!shortestRotation && timeline instanceof RotateTimeline rotateTimeline)
-						applyRotateTimeline(rotateTimeline, skeleton, applyTime, alpha, from, timelinesRotation, ii << 1, firstFrame);
-					else if (timeline instanceof AttachmentTimeline attachmentTimeline)
-						applyAttachmentTimeline(attachmentTimeline, skeleton, applyTime, from, retainAttachments);
-					else
-						timeline.apply(skeleton, animationLast, applyTime, applyEvents, alpha, from, add, false, false);
+					if (!shortestRotation && timeline instanceof RotateTimeline rotateTimeline) {
+						lastFrames[ii] = applyRotateTimeline(rotateTimeline, skeleton, applyTime, alpha, from, timelinesRotation,
+							ii << 1, firstFrame, lastFrames[ii]);
+					} else if (timeline instanceof AttachmentTimeline attachmentTimeline) {
+						lastFrames[ii] = applyAttachmentTimeline(attachmentTimeline, skeleton, applyTime, from, retainAttachments,
+							lastFrames[ii]);
+					} else {
+						lastFrames[ii] = timeline.apply(skeleton, animationLast, applyTime, applyEvents, alpha, from, add, mixOut,
+							false, lastFrames[ii]);
+					}
 				}
 			}
-			if (current.reverse) eventsReverse(current, animationLast, animationTime);
+			if (reverse) eventsReverse(current, animationLast, animationTime);
 			queueEvents(current, animationTime);
 			events.clear();
 			current.nextAnimationLast = animationTime;
@@ -239,16 +255,16 @@ public class AnimationState {
 		}
 
 		// Set slot attachments to the setup pose if they were set temporarily to apply deform timelines.
-		int setupState = unkeyedState + ATTACH_SETUP;
+		int setupVersion = unkeyedVersion + ATTACH_SETUP;
 		Slot[] slots = skeleton.slots.items;
 		for (int i = 0, n = skeleton.slots.size; i < n; i++) {
 			var slot = slots[i];
-			if (slot.attachmentState == setupState) {
+			if (slot.attachmentVersion == setupVersion) {
 				String attachmentName = slot.data.attachmentName;
 				slot.pose.setAttachment(attachmentName == null ? null : skeleton.getAttachment(slot.data.index, attachmentName));
 			}
 		}
-		unkeyedState += 2; // Reset.
+		unkeyedVersion += 2; // Reset.
 
 		queue.drain();
 		return applied;
@@ -262,8 +278,9 @@ public class AnimationState {
 		float a = from.alpha * fromMix, keep = 1 - mix * to.alpha;
 		float alphaMix = a * (1 - mix), alphaHold = keep > 0 ? alphaMix / keep : a;
 
-		int timelineCount = from.animation.timelines.size;
-		Timeline[] timelines = from.animation.timelines.items;
+		Animation animation = from.animation;
+		int timelineCount = animation.timelines.size;
+		Timeline[] timelines = animation.timelines.items;
 		int[] timelineMode = from.timelineMode.items;
 		TrackEntry[] timelineHoldMix = from.timelineHoldMix.items;
 
@@ -272,14 +289,16 @@ public class AnimationState {
 		boolean firstFrame = !shortestRotation && from.timelinesRotation.size != timelineCount << 1;
 		float[] timelinesRotation = firstFrame ? from.timelinesRotation.setSize(timelineCount << 1) : from.timelinesRotation.items;
 
+		boolean reverse = from.reverse, fireEvents = mix < from.eventThreshold;
 		float animationLast = from.animationLast, animationTime = from.getAnimationTime(), applyTime = animationTime;
 		Array<Event> events = null;
-		if (from.reverse)
-			applyTime = from.animation.duration - applyTime;
-		else if (mix < from.eventThreshold) //
+		if (reverse)
+			applyTime = animation.duration - applyTime;
+		else if (fireEvents) //
 			events = this.events;
 
-		from.totalAlpha = 0;
+		float totalAlpha = 0;
+		int[] lastFrames = from.lastFrames.items;
 		for (int i = 0; i < timelineCount; i++) {
 			Timeline timeline = timelines[i];
 			int mode = timelineMode[i];
@@ -289,96 +308,105 @@ public class AnimationState {
 				TrackEntry holdMix = timelineHoldMix[i];
 				alpha = holdMix == null ? alphaHold : alphaHold * (1 - holdMix.mix());
 			} else {
-				if (!drawOrder && timeline instanceof DrawOrderTimeline && mixFrom == MixFrom.current) continue;
+				if (!drawOrder && (timeline instanceof DrawOrderTimeline || timeline instanceof DrawOrderFolderTimeline)
+					&& mixFrom == MixFrom.current) continue;
 				alpha = alphaMix;
 			}
-			from.totalAlpha += alpha;
+			totalAlpha += alpha;
 			if (!shortestRotation && timeline instanceof RotateTimeline rotateTimeline) {
-				applyRotateTimeline(rotateTimeline, skeleton, applyTime, alpha, mixFrom, timelinesRotation, i << 1, firstFrame);
+				lastFrames[i] = applyRotateTimeline(rotateTimeline, skeleton, applyTime, alpha, mixFrom, timelinesRotation, i << 1,
+					firstFrame, lastFrames[i]);
 			} else if (timeline instanceof AttachmentTimeline attachmentTimeline)
-				applyAttachmentTimeline(attachmentTimeline, skeleton, applyTime, mixFrom,
-					retainAttachments && alpha >= from.alphaAttachmentThreshold);
+				lastFrames[i] = applyAttachmentTimeline(attachmentTimeline, skeleton, applyTime, mixFrom,
+					retainAttachments && alpha >= from.alphaAttachmentThreshold, lastFrames[i]);
 			else {
-				boolean out = !drawOrder || !(timeline instanceof DrawOrderTimeline) || mixFrom == MixFrom.current;
-				timeline.apply(skeleton, animationLast, applyTime, events, alpha, mixFrom, add, out, false);
+				boolean mixOut = !drawOrder || !(timeline instanceof DrawOrderTimeline || timeline instanceof DrawOrderFolderTimeline)
+					|| mixFrom == MixFrom.current;
+				lastFrames[i] = timeline.apply(skeleton, animationLast, applyTime, events, alpha, mixFrom, add, mixOut, false,
+					lastFrames[i]);
 			}
 		}
+		from.totalAlpha = totalAlpha;
 
-		if (from.reverse && mix < from.eventThreshold) eventsReverse(from, animationLast, animationTime);
+		if (reverse && fireEvents) eventsReverse(from, animationLast, animationTime);
 		if (to.mixDuration > 0) queueEvents(from, animationTime);
 		this.events.clear();
 
 		from.nextAnimationLast = animationTime;
 		from.nextTrackLast = from.trackTime;
+		from.mixedOut = mix == 1;
 		return mix;
 	}
 
-	/** Applies the attachment timeline and sets {@link Slot#attachmentState}.
+	/** Applies the attachment timeline and sets {@link Slot#attachmentVersion}.
 	 * @param retain True if the attachment remains after apply, false if temporary for deform timelines. */
-	private void applyAttachmentTimeline (AttachmentTimeline timeline, Skeleton skeleton, float time, MixFrom from,
-		boolean retain) {
+	private int applyAttachmentTimeline (AttachmentTimeline timeline, Skeleton skeleton, float time, MixFrom from, boolean retain,
+		int lastFrame) {
 
 		Slot slot = skeleton.slots.items[timeline.slotIndex];
-		if (!slot.bone.active) return;
-		if (!retain && slot.attachmentState == unkeyedState + ATTACH_RETAIN) return;
+		if (!slot.bone.active) return lastFrame;
+		if (!retain && slot.attachmentVersion == unkeyedVersion + ATTACH_RETAIN) return lastFrame;
 
+		int frame = lastFrame;
 		boolean setup = time < timeline.frames[0];
 		String name = null;
 		if (!setup) {
-			name = timeline.attachmentNames[Timeline.search(timeline.frames, time)];
+			frame = Timeline.search(timeline.frames, time, lastFrame);
+			name = timeline.attachmentNames[frame];
 			setup = !retain && name == null;
 		}
 		if (setup) {
-			if (from == MixFrom.current) return;
+			if (from == MixFrom.current) return frame;
 			name = slot.data.attachmentName;
 		}
 		slot.pose.setAttachment(name == null ? null : skeleton.getAttachment(slot.data.index, name));
 		if (retain)
-			slot.attachmentState = unkeyedState + ATTACH_RETAIN;
+			slot.attachmentVersion = unkeyedVersion + ATTACH_RETAIN;
 		else if (!setup) //
-			slot.attachmentState = unkeyedState + ATTACH_SETUP;
+			slot.attachmentVersion = unkeyedVersion + ATTACH_SETUP;
+		return frame;
 	}
 
 	/** Applies the rotate timeline, mixing with the current pose while keeping the same rotation direction chosen as the shortest
 	 * the first time the mixing was applied. */
-	private void applyRotateTimeline (RotateTimeline timeline, Skeleton skeleton, float time, float alpha, MixFrom from,
-		float[] timelinesRotation, int i, boolean firstFrame) {
+	private int applyRotateTimeline (RotateTimeline timeline, Skeleton skeleton, float time, float alpha, MixFrom from,
+		float[] timelinesRotation, int i, boolean firstFrame, int lastFrame) {
 
 		if (firstFrame) timelinesRotation[i] = 0;
 
-		if (alpha == 1) {
-			timeline.apply(skeleton, 0, time, null, 1, from, false, false, false);
-			return;
-		}
+		if (alpha == 1) return timeline.apply(skeleton, 0, time, null, 1, from, false, false, false, lastFrame);
 
 		Bone bone = skeleton.bones.items[timeline.boneIndex];
-		if (!bone.active) return;
+		if (!bone.active) return lastFrame;
 		BonePose pose = bone.pose, setup = bone.data.setupPose;
 		float[] frames = timeline.frames;
 		float r1, r2;
+		int frame = lastFrame;
 		if (time < frames[0]) {
 			switch (from) {
 			case setup -> {
 				pose.rotation = setup.rotation;
-				return;
+				return lastFrame;
 			}
 			case current -> {
-				return;
+				return lastFrame;
 			}
 			}
 			r1 = pose.rotation;
 			r2 = setup.rotation;
 		} else {
 			r1 = from == MixFrom.setup ? setup.rotation : pose.rotation;
-			r2 = setup.rotation + timeline.getCurveValue(time);
+			frame = Timeline.search(frames, time, CurveTimeline1.ENTRIES, lastFrame);
+			r2 = setup.rotation + timeline.getCurveValue(time, frame);
 		}
 
 		// Mix between rotations using the direction of the shortest route on the first frame.
 		float total, diff = r2 - r1;
 		diff -= (float)Math.ceil(diff / 360 - 0.5f) * 360;
-		if (diff == 0)
+		if (diff == 0) {
 			total = timelinesRotation[i];
-		else {
+			total = timelinesRotation[i] = Math.signum(total) * (float)Math.ceil(Math.abs(total) / 360 - 0.5f) * 360;
+		} else {
 			float lastTotal, lastDiff;
 			if (firstFrame) {
 				lastTotal = 0;
@@ -404,6 +432,7 @@ public class AnimationState {
 		}
 		timelinesRotation[i + 1] = diff;
 		pose.rotation = r1 + total * alpha;
+		return frame;
 	}
 
 	private void queueEvents (TrackEntry entry, float animationTime) {
@@ -417,8 +446,9 @@ public class AnimationState {
 		int i = 0, n = this.events.size;
 		for (; i < n; i++) {
 			Event event = events[i];
-			if (event.time < split ^ reverse) break;
-			if (event.time >= animationStart && event.time <= animationEnd) queue.event(entry, event);
+			float time = event.time;
+			if (time < split ^ reverse) break;
+			if (time >= animationStart && time <= animationEnd) queue.event(entry, event);
 		}
 
 		// Queue complete if completed a loop iteration or the animation.
@@ -437,22 +467,25 @@ public class AnimationState {
 		// Queue events after complete.
 		for (; i < n; i++) {
 			Event event = events[i];
-			if (event.time >= animationStart && event.time <= animationEnd) queue.event(entry, event);
+			float time = event.time;
+			if (time >= animationStart && time <= animationEnd) queue.event(entry, event);
 		}
 	}
 
 	private void eventsReverse (TrackEntry entry, float animationLast, float animationTime) {
-		float duration = entry.animation.duration, from = duration - animationLast, to = duration - animationTime;
-		Timeline[] timelines = entry.animation.timelines.items;
-		for (int i = 0, n = entry.animation.timelines.size; i < n; i++) {
+		Animation animation = entry.animation;
+		float duration = animation.duration, from = duration - animationLast, to = duration - animationTime;
+		Timeline[] timelines = animation.timelines.items;
+		for (int i = 0, n = animation.timelines.size; i < n; i++) {
 			if (!(timelines[i] instanceof EventTimeline eventTimeline)) continue;
 			Event[] timelineEvents = eventTimeline.getEvents();
 			float[] frames = eventTimeline.frames;
 			int frameCount = frames.length;
 			if (from >= to) { // from -> to
 				for (int ii = 0; ii < frameCount; ii++) {
-					if (frames[ii] < to) continue;
-					if (frames[ii] >= from) break;
+					float frame = frames[ii];
+					if (frame < to) continue;
+					if (frame >= from) break;
 					events.add(timelineEvents[ii]);
 				}
 			} else {
@@ -524,6 +557,7 @@ public class AnimationState {
 			from.mixingTo = current;
 			current.mixTime = 0;
 			from.timelinesRotation.clear(); // Reset rotation for mixing out, in case entry was mixed in.
+			from.mixedOut = false; // Reset in case it was applied past its track end.
 		}
 
 		queue.start(current);
@@ -630,7 +664,7 @@ public class AnimationState {
 	 * See <a href='https://esotericsoftware.com/spine-applying-animations#Empty-animations'>Empty animations</a> in the Spine
 	 * Runtimes Guide. */
 	public TrackEntry setEmptyAnimation (int trackIndex, float mixDuration) {
-		TrackEntry entry = setAnimation(trackIndex, emptyAnimation, false);
+		TrackEntry entry = setAnimation(trackIndex, EMPTY, false);
 		entry.mixDuration = mixDuration;
 		entry.trackEnd = mixDuration;
 		return entry;
@@ -650,7 +684,7 @@ public class AnimationState {
 	 * @return A track entry to allow further customization of animation playback. References to the track entry must not be kept
 	 *         after the {@link AnimationStateListener#dispose(TrackEntry)} event occurs. */
 	public TrackEntry addEmptyAnimation (int trackIndex, float mixDuration, float delay) {
-		TrackEntry entry = addAnimation(trackIndex, emptyAnimation, false, delay);
+		TrackEntry entry = addAnimation(trackIndex, EMPTY, false, delay);
 		if (delay <= 0) entry.delay = Math.max(entry.delay + entry.mixDuration - mixDuration, 0);
 		entry.mixDuration = mixDuration;
 		entry.trackEnd = mixDuration;
@@ -712,7 +746,7 @@ public class AnimationState {
 		entry.mixDuration = last == null ? 0 : data.getMix(last.animation, animation);
 		entry.mixInterpolation = Interpolation.linear;
 		entry.totalAlpha = 0;
-		entry.keepHold = false;
+		entry.mixedOut = false;
 		return entry;
 	}
 
@@ -734,7 +768,7 @@ public class AnimationState {
 		TrackEntry[] tracks = this.tracks.items;
 		for (int i = 0; i < n; i++) {
 			TrackEntry track = tracks[i];
-			if (track == null) continue;
+			if (track == null || track.delay > 0) continue;
 			TrackEntry entry = track;
 			while (entry.mixingFrom != null) // Move to last entry, then iterate in reverse.
 				entry = entry.mixingFrom;
@@ -752,7 +786,8 @@ public class AnimationState {
 		int[] timelineMode = entry.timelineMode.setSize(timelinesCount);
 		entry.timelineHoldMix.clear();
 		TrackEntry[] timelineHoldMix = entry.timelineHoldMix.setSize(timelinesCount);
-		boolean add = entry.additive, keepHold = entry.keepHold;
+		if (entry.lastFrames.size != timelinesCount) Arrays.fill(entry.lastFrames.setSize(timelinesCount), 0, timelinesCount, 0);
+		boolean add = entry.additive;
 		TrackEntry to = entry.mixingTo;
 
 		for (int i = 0; i < timelinesCount; i++) {
@@ -766,21 +801,18 @@ public class AnimationState {
 			}
 
 			// Hold if the next entry will overwrite this property.
-			int mode;
 			if (to == null || timeline.instant || (to.additive && timeline.additive) || !to.animation.hasTimeline(ids))
-				mode = from;
+				timelineMode[i] = from;
 			else {
-				mode = from | HOLD;
+				timelineMode[i] = from | HOLD;
 				// Find next entry that doesn't overwrite this property. Its mix fades out the hold, instead of it ending abruptly.
 				for (TrackEntry next = to.mixingTo; next != null; next = next.mixingTo) {
 					if ((next.additive && timeline.additive) || !next.animation.hasTimeline(ids)) {
-						if (next.mixDuration > 0) timelineHoldMix[i] = next;
+						timelineHoldMix[i] = next;
 						break;
 					}
 				}
 			}
-			if (keepHold) mode = (mode & ~HOLD) | (timelineMode[i] & HOLD);
-			timelineMode[i] = mode;
 		}
 	}
 
@@ -799,7 +831,7 @@ public class AnimationState {
 			}
 		}
 		if (timeline instanceof DrawOrderFolderTimeline) {
-			TrackEntry first = propertyIds.get(DrawOrderTimeline.propertyID);
+			TrackEntry first = propertyIds.get(DrawOrderTimeline.ID);
 			if (first != null) return first != track ? CURRENT : FIRST;
 		}
 		return from;
@@ -883,7 +915,7 @@ public class AnimationState {
 		@Null TrackEntry previous, next, mixingFrom, mixingTo;
 		@Null AnimationStateListener listener;
 		int trackIndex;
-		boolean loop, additive, reverse, shortestRotation, keepHold;
+		boolean loop, additive, reverse, shortestRotation, mixedOut;
 		float eventThreshold, mixAttachmentThreshold, alphaAttachmentThreshold, mixDrawOrderThreshold;
 		float animationStart, animationEnd, animationLast, nextAnimationLast;
 		float delay, trackTime, trackLast, nextTrackLast, trackEnd, timeScale;
@@ -892,12 +924,13 @@ public class AnimationState {
 
 		/** For each timeline:
 		 * <li>Bits 0-1: MixFrom.
-		 * <li>Bit 2, HOLD: 0 = mix out using alphaMix, 1 = apply full alpha to prevent dipping. Timeline is first on its track to
-		 * set the property and the next entry (mixingTo) also sets it. When held, timelineHoldMix's mix controls how the hold fades
-		 * out (for 3+ entry chains where the chain eventually stops setting the property). */
-		final IntArray timelineMode = new IntArray();
+		 * <li>Bit 2, HOLD: 0 = mix out using alphaMix, 1 = mix out using alphaHold. Set when the next entry (mixingTo) also sets
+		 * the property, so it mixes from the held value instead of the value dipping. The hold is faded out by the mix of
+		 * timelineHoldMix: the first later entry that doesn't set the property, or null if all later entries do. */
+		final IntArray timelineMode = new IntArray(8);
 		final Array<TrackEntry> timelineHoldMix = new Array(true, 8, TrackEntry[]::new);
-		final FloatArray timelinesRotation = new FloatArray();
+		final FloatArray timelinesRotation = new FloatArray(0);
+		final IntArray lastFrames = new IntArray(8);
 
 		public void reset () {
 			previous = null;
@@ -910,6 +943,7 @@ public class AnimationState {
 			timelineMode.clear();
 			timelineHoldMix.clear();
 			timelinesRotation.clear();
+			lastFrames.clear();
 		}
 
 		/** The index of the track where this track entry is either current or queued.
@@ -1309,7 +1343,7 @@ public class AnimationState {
 		/** Returns true if this entry is for the empty animation. See {@link AnimationState#setEmptyAnimation(int, float)},
 		 * {@link AnimationState#addEmptyAnimation(int, float, float)}, and {@link AnimationState#setEmptyAnimations(float)}. */
 		public boolean isEmptyAnimation () {
-			return animation == emptyAnimation;
+			return animation == EMPTY;
 		}
 
 		public String toString () {

@@ -1,19 +1,21 @@
 /******************************************************************************
  * Spine Runtimes License Agreement
- * Last updated April 5, 2025. Replaces all prior versions.
+ * Last updated November 14, 2026. Replaces all prior versions.
  *
- * Copyright (c) 2013-2025, Esoteric Software LLC
+ * Copyright (c) 2013-2026, Esoteric Software LLC
  *
- * Integration of the Spine Runtimes into software or otherwise creating
- * derivative works of the Spine Runtimes is permitted under the terms and
- * conditions of Section 2 of the Spine Editor License Agreement:
- * http://esotericsoftware.com/spine-editor-license
- *
- * Otherwise, it is permitted to integrate the Spine Runtimes into software
- * or otherwise create derivative works of the Spine Runtimes (collectively,
- * "Products"), provided that each user of the Products must obtain their own
- * Spine Editor license and redistribution of the Products in any form must
- * include this license and copyright notice.
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
  *
  * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
  * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -23,8 +25,8 @@
  * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
  * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
  * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
 package com.esotericsoftware.spine;
@@ -115,6 +117,7 @@ class SkeletonViewerUI {
 	CheckBox debugPathsCheckbox = new CheckBox("Paths", skin);
 	CheckBox debugPointsCheckbox = new CheckBox("Points", skin);
 	CheckBox debugClippingCheckbox = new CheckBox("Clipping", skin);
+	CheckBox debugShapesCheckbox = new CheckBox("Shapes", skin);
 
 	CheckBox pmaCheckbox = new CheckBox("Premultiplied", skin);
 
@@ -271,7 +274,7 @@ class SkeletonViewerUI {
 		root.add();
 		root.add(table(debugPathsCheckbox, debugPointsCheckbox, debugClippingCheckbox)).row();
 		root.add();
-		root.add(table(debugMeshHullCheckbox, debugMeshTrianglesCheckbox)).row();
+		root.add(table(debugMeshHullCheckbox, debugMeshTrianglesCheckbox, debugShapesCheckbox)).row();
 		root.add("Atlas alpha:");
 		{
 			Table table = table();
@@ -640,6 +643,7 @@ class SkeletonViewerUI {
 		debugPathsCheckbox.addListener(savePrefsListener);
 		debugPointsCheckbox.addListener(savePrefsListener);
 		debugClippingCheckbox.addListener(savePrefsListener);
+		debugShapesCheckbox.addListener(savePrefsListener);
 		pmaCheckbox.addListener(savePrefsListener);
 		linearCheckbox.addListener(savePrefsListener);
 		bonesSetupPoseButton.addListener(savePrefsListener);
@@ -712,6 +716,7 @@ class SkeletonViewerUI {
 		prefs.putBoolean("debugPaths", debugPathsCheckbox.isChecked());
 		prefs.putBoolean("debugPoints", debugPointsCheckbox.isChecked());
 		prefs.putBoolean("debugClipping", debugClippingCheckbox.isChecked());
+		prefs.putBoolean("debugShapes", debugShapesCheckbox.isChecked());
 		prefs.putBoolean("premultiplied", pmaCheckbox.isChecked());
 		prefs.putBoolean("linear", linearCheckbox.isChecked());
 		if (bonesSetupPoseButton.isChecked())
@@ -754,6 +759,7 @@ class SkeletonViewerUI {
 			debugPathsCheckbox.setChecked(prefs.getBoolean("debugPaths", true));
 			debugPointsCheckbox.setChecked(prefs.getBoolean("debugPoints", true));
 			debugClippingCheckbox.setChecked(prefs.getBoolean("debugClipping", true));
+			debugShapesCheckbox.setChecked(prefs.getBoolean("debugShapes", false));
 			pmaCheckbox.setChecked(prefs.getBoolean("premultiplied", true));
 			linearCheckbox.setChecked(prefs.getBoolean("linear", true));
 			String setupPose = prefs.getString("setupPose", "");

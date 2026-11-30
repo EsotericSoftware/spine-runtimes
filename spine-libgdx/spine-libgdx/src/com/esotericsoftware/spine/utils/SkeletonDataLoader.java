@@ -1,19 +1,21 @@
 /******************************************************************************
  * Spine Runtimes License Agreement
- * Last updated April 5, 2025. Replaces all prior versions.
+ * Last updated November 14, 2026. Replaces all prior versions.
  *
- * Copyright (c) 2013-2025, Esoteric Software LLC
+ * Copyright (c) 2013-2026, Esoteric Software LLC
  *
- * Integration of the Spine Runtimes into software or otherwise creating
- * derivative works of the Spine Runtimes is permitted under the terms and
- * conditions of Section 2 of the Spine Editor License Agreement:
- * http://esotericsoftware.com/spine-editor-license
- *
- * Otherwise, it is permitted to integrate the Spine Runtimes into software
- * or otherwise create derivative works of the Spine Runtimes (collectively,
- * "Products"), provided that each user of the Products must obtain their own
- * Spine Editor license and redistribution of the Products in any form must
- * include this license and copyright notice.
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
  *
  * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
  * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -23,8 +25,8 @@
  * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
  * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
  * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
 package com.esotericsoftware.spine.utils;
@@ -42,8 +44,8 @@ import com.badlogic.gdx.utils.Null;
 import com.esotericsoftware.spine.SkeletonBinary;
 import com.esotericsoftware.spine.SkeletonData;
 import com.esotericsoftware.spine.SkeletonJson;
-import com.esotericsoftware.spine.attachments.AtlasAttachmentLoader;
 import com.esotericsoftware.spine.attachments.AttachmentLoader;
+import com.esotericsoftware.spine.attachments.AttachmentLoaderAtlas;
 
 /** An asset loader to create and load skeleton data. The data file is assumed to be binary if it ends with <code>.skel</code>,
  * otherwise JSON is assumed. The {@link SkeletonDataParameter} can provide a texture atlas name or an {@link AttachmentLoader}.
@@ -76,10 +78,10 @@ public class SkeletonDataLoader extends AsynchronousAssetLoader<SkeletonData, Sk
 			if (parameter.attachmentLoader != null)
 				attachmentLoader = parameter.attachmentLoader;
 			else if (parameter.atlasName != null)
-				attachmentLoader = new AtlasAttachmentLoader(manager.get(parameter.atlasName, TextureAtlas.class));
+				attachmentLoader = new AttachmentLoaderAtlas(manager.get(parameter.atlasName, TextureAtlas.class));
 		}
 		if (attachmentLoader == null)
-			attachmentLoader = new AtlasAttachmentLoader(manager.get(file.pathWithoutExtension() + ".atlas", TextureAtlas.class));
+			attachmentLoader = new AttachmentLoaderAtlas(manager.get(file.pathWithoutExtension() + ".atlas", TextureAtlas.class));
 
 		if (file.extension().equalsIgnoreCase("skel")) {
 			var skeletonBinary = new SkeletonBinary(attachmentLoader);
@@ -101,7 +103,7 @@ public class SkeletonDataLoader extends AsynchronousAssetLoader<SkeletonData, Sk
 	public Array<AssetDescriptor> getDependencies (String fileName, FileHandle file, @Null SkeletonDataParameter parameter) {
 		if (parameter == null) return null;
 		if (parameter.attachmentLoader != null) return null;
-		var dependencies = new Array<AssetDescriptor>();
+		var dependencies = new Array<AssetDescriptor>(true, 1, AssetDescriptor[]::new);
 		dependencies.add(new AssetDescriptor(parameter.atlasName, TextureAtlas.class));
 		return dependencies;
 	}

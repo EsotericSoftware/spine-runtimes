@@ -1,19 +1,21 @@
 /******************************************************************************
  * Spine Runtimes License Agreement
- * Last updated April 5, 2025. Replaces all prior versions.
+ * Last updated November 14, 2026. Replaces all prior versions.
  *
- * Copyright (c) 2013-2025, Esoteric Software LLC
+ * Copyright (c) 2013-2026, Esoteric Software LLC
  *
- * Integration of the Spine Runtimes into software or otherwise creating
- * derivative works of the Spine Runtimes is permitted under the terms and
- * conditions of Section 2 of the Spine Editor License Agreement:
- * http://esotericsoftware.com/spine-editor-license
- *
- * Otherwise, it is permitted to integrate the Spine Runtimes into software
- * or otherwise create derivative works of the Spine Runtimes (collectively,
- * "Products"), provided that each user of the Products must obtain their own
- * Spine Editor license and redistribution of the Products in any form must
- * include this license and copyright notice.
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
  *
  * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
  * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -23,8 +25,8 @@
  * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
  * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
  * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
 package com.esotericsoftware.spine.attachments;
@@ -48,8 +50,10 @@ public class RegionAttachment extends Attachment implements HasSequence {
 	static public final int ULX = 2, ULY = 3;
 	static public final int URX = 4, URY = 5;
 	static public final int BRX = 6, BRY = 7;
+	/** The triangle indices of the world vertices, in {@link #computeWorldVertices(Slot, float[], float[], int)} order. */
+	static public final short[] QUAD_TRIANGLES = {0, 1, 2, 2, 3, 0};
 
-	private final Sequence sequence;
+	final Sequence sequence;
 	float x, y, scaleX = 1, scaleY = 1, rotation, width, height;
 	private String path;
 	private final Color color = new Color(1, 1, 1, 1);
@@ -81,9 +85,8 @@ public class RegionAttachment extends Attachment implements HasSequence {
 	 * Runtimes Guide.
 	 * @param worldVertices The output world vertices. Must have a length >= <code>offset</code> + 8.
 	 * @param vertexOffsets The vertex {@link Sequence#getOffsets(int) offsets}.
-	 * @param offset The <code>worldVertices</code> index to begin writing values.
-	 * @param stride The number of <code>worldVertices</code> entries between the value pairs written. */
-	public void computeWorldVertices (Slot slot, float[] vertexOffsets, float[] worldVertices, int offset, int stride) {
+	 * @param offset The <code>worldVertices</code> index to begin writing values. */
+	public void computeWorldVertices (Slot slot, float[] vertexOffsets, float[] worldVertices, int offset) {
 		BonePose bone = slot.getBone().getAppliedPose();
 		float x = bone.getWorldX(), y = bone.getWorldY();
 		float a = bone.getA(), b = bone.getB(), c = bone.getC(), d = bone.getD();
@@ -92,24 +95,21 @@ public class RegionAttachment extends Attachment implements HasSequence {
 		float offsetY = vertexOffsets[BRY];
 		worldVertices[offset] = offsetX * a + offsetY * b + x; // br
 		worldVertices[offset + 1] = offsetX * c + offsetY * d + y;
-		offset += stride;
 
 		offsetX = vertexOffsets[BLX];
 		offsetY = vertexOffsets[BLY];
-		worldVertices[offset] = offsetX * a + offsetY * b + x; // bl
-		worldVertices[offset + 1] = offsetX * c + offsetY * d + y;
-		offset += stride;
+		worldVertices[offset + 2] = offsetX * a + offsetY * b + x; // bl
+		worldVertices[offset + 3] = offsetX * c + offsetY * d + y;
 
 		offsetX = vertexOffsets[ULX];
 		offsetY = vertexOffsets[ULY];
-		worldVertices[offset] = offsetX * a + offsetY * b + x; // ul
-		worldVertices[offset + 1] = offsetX * c + offsetY * d + y;
-		offset += stride;
+		worldVertices[offset + 4] = offsetX * a + offsetY * b + x; // ul
+		worldVertices[offset + 5] = offsetX * c + offsetY * d + y;
 
 		offsetX = vertexOffsets[URX];
 		offsetY = vertexOffsets[URY];
-		worldVertices[offset] = offsetX * a + offsetY * b + x; // ur
-		worldVertices[offset + 1] = offsetX * c + offsetY * d + y;
+		worldVertices[offset + 6] = offsetX * a + offsetY * b + x; // ur
+		worldVertices[offset + 7] = offsetX * c + offsetY * d + y;
 	}
 
 	/** Returns the vertex {@link Sequence#getOffsets(int) offsets} for the specified slot pose. */
@@ -153,7 +153,7 @@ public class RegionAttachment extends Attachment implements HasSequence {
 		this.scaleY = scaleY;
 	}
 
-	/** The local rotation in degrees, counter clockwise. */
+	/** The local rotation in degrees, counterclockwise. */
 	public float getRotation () {
 		return rotation;
 	}

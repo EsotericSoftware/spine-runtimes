@@ -1,3 +1,42 @@
+# 5.0
+
+## Java
+
+- **Additions**
+  - New renderer for vector, groups, clipping.
+  - `ShapeAttachment` to render vector shapes.
+  - Groups to tint, fade, combine, and clip rendering for a set of slots and attachments.
+  - Blend modes: darken, lighten, subtract, exclusion, hidden
+  - Transform constraint clamp and slider softness.
+  - Transform constraints and sliders optional relative bones.
+  - Transform constraint and slider `VertexSource` to read from 3 vertices of a vertex attachment instead of a bone.
+  - `RangeConstraint` limits bone properties to a minimum and maximum.
+  - Rotation source values wrap to within 180 degrees of the middle of the mapped range, instead of 0-360.
+
+- **Breaking changes**
+  - `SkeletonRenderer` and other libgdx classes moved to `com.esotericsoftware.spine.gdx`, with a new API.
+  - `TwoColorPolygonBatch` replaced by `SpineBatch`. `PolygonSpriteBatch` and `SpriteBatch` can no longer draw skeletons. `drawTwoColor` renamed `drawTintBlack`.
+  - `setPremultipliedAlphaColors` and `setPremultipliedAlphaBlendModes` removed. Skeletons always render premultiplied alpha. `SkeletonRenderer.setPremultipliedAlpha` renamed `setPmaTextures` and only states whether textures are premultiplied. `SpineBatch.setPremultipliedAlpha` renamed `setPmaDrawing` and applies only to the application's own drawing through the batch.
+  - `AttachmentLoader` has `newShapeAttachment`, extend `AttachmentLoader.AttachmentLoaderBase` to implement only what you need.
+  - `AtlasAttachmentLoader` renamed `AttachmentLoaderAtlas` and `findRegions` renamed `findSequenceRegions`.
+  - `Timeline.apply` takes the last frame and returns the frame.
+  - `VertexAttachment.computeWorldVertices` parameter `stride` removed. Vertices may be partly weighted. `getBones` is null only when no vertices are weighted.
+  - `AttachmentType.sequence` removed and `shape` added.
+
+- **Bug fixes**
+  - IK: changed how stretch combines with softness (uniform stretch caps the soft distance).
+  - AnimationState: tracks clear only after their entry was applied mixed out, an expiring delay counts as an animation change, delayed tracks are skipped when computing holds, `mixDrawOrderThreshold` applies to draw order folder timelines, rotation snaps when the difference is 0.
+  - Sliders that key deform no longer write into the slot's unconstrained deform.
+  - The skeleton copy constructor copies wind and gravity.
+
+### Android
+
+- **Additions**
+  - `SkeletonRenderer` renders groups, shapes, and clipping through `canvas()` commands.
+
+- **Breaking changes**
+  - Uses the Java runtime with all breaking changes above.
+
 # 4.3
 
 ## C

@@ -1,19 +1,21 @@
 /******************************************************************************
  * Spine Runtimes License Agreement
- * Last updated April 5, 2025. Replaces all prior versions.
+ * Last updated November 14, 2026. Replaces all prior versions.
  *
- * Copyright (c) 2013-2025, Esoteric Software LLC
+ * Copyright (c) 2013-2026, Esoteric Software LLC
  *
- * Integration of the Spine Runtimes into software or otherwise creating
- * derivative works of the Spine Runtimes is permitted under the terms and
- * conditions of Section 2 of the Spine Editor License Agreement:
- * http://esotericsoftware.com/spine-editor-license
- *
- * Otherwise, it is permitted to integrate the Spine Runtimes into software
- * or otherwise create derivative works of the Spine Runtimes (collectively,
- * "Products"), provided that each user of the Products must obtain their own
- * Spine Editor license and redistribution of the Products in any form must
- * include this license and copyright notice.
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
  *
  * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
  * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -23,35 +25,37 @@
  * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
  * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
  * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
 package com.esotericsoftware.spine;
 
-import com.esotericsoftware.spine.Animation.ConstraintTimeline;
-import com.esotericsoftware.spine.Animation.DeformTimeline;
-import com.esotericsoftware.spine.Animation.DrawOrderFolderTimeline;
-import com.esotericsoftware.spine.Animation.DrawOrderTimeline;
+import static com.esotericsoftware.spine.utils.SpineUtils.*;
+
+import com.badlogic.gdx.utils.Null;
+
 import com.esotericsoftware.spine.Animation.MixFrom;
-import com.esotericsoftware.spine.Animation.PhysicsConstraintTimeline;
-import com.esotericsoftware.spine.Animation.SequenceTimeline;
-import com.esotericsoftware.spine.Animation.SlotTimeline;
-import com.esotericsoftware.spine.Animation.Timeline;
+import com.esotericsoftware.spine.TransformConstraintData.FromProperty;
 
 /** Applies an animation based on either the slider's {@link SliderPose#time} or a bone's transform property.
  * <p>
  * See <a href="https://esotericsoftware.com/spine-sliders">Sliders</a> in the Spine User Guide. */
 public class Slider extends Constraint<Slider, SliderData, SliderPose> {
-	static private final float[] offsets = new float[6];
+	static private final float[] OFFSETS = new float[6];
 
-	Bone bone;
+	@Null Bone bone, relative;
+	@Null Slot slot;
+	private final BonePose relativePose = new BonePose(), vertexPose = new BonePose();
+	private final float[] vertexWorld = new float[6];
 
 	public Slider (SliderData data, Skeleton skeleton) {
 		super(data, new SliderPose(), new SliderPose());
 		if (skeleton == null) throw new IllegalArgumentException("skeleton cannot be null.");
 
 		if (data.bone != null) bone = skeleton.bones.items[data.bone.index];
+		if (data.vertexSource != null) slot = skeleton.slots.items[data.vertexSource.slot.index];
+		if (data.relative != null) relative = skeleton.bones.items[data.relative.index];
 	}
 
 	public Slider copy (Skeleton skeleton) {
@@ -60,82 +64,82 @@ public class Slider extends Constraint<Slider, SliderData, SliderPose> {
 		return copy;
 	}
 
-	public void update (Skeleton skeleton, Physics physics) {
+	public void apply (Skeleton skeleton, Physics physics) {
 		SliderPose p = appliedPose;
 		if (p.mix == 0) return;
 
 		Animation animation = data.animation;
-		if (bone != null) {
-			if (!bone.active) return;
-			if (data.local) bone.appliedPose.validateLocalTransform(skeleton);
-			p.time = data.offset
-				+ (data.property.value(skeleton, bone.appliedPose, data.local, offsets) - data.property.offset) * data.scale;
-			if (data.loop)
+		Slot slot = this.slot;
+		if (bone != null || slot != null) {
+			Bone relativeBone = relative;
+			if (relativeBone != null && !relativeBone.active) return;
+			BonePose source, origin;
+			if (slot != null) {
+				if (!slot.bone.active) return;
+				source = vertexPose;
+				if (!data.vertexSource.worldTransform(skeleton, slot, source, vertexWorld)) return;
+				origin = slot.bone.appliedPose;
+				if (data.local && relativeBone == null) relativeBone = slot.bone; // Vertices have no local transform.
+			} else {
+				if (!bone.active) return;
+				source = bone.appliedPose;
+				origin = bone.parent != null ? bone.parent.appliedPose : null;
+			}
+			if (relativeBone != null) {
+				if (slot == null) source.validateWorldTransform(skeleton);
+				BonePose relative = relativeBone.appliedPose;
+				relative.validateWorldTransform(skeleton);
+				TransformConstraintData.relative(skeleton, source, relative, data.local, 0, 0, relativePose);
+				source = relativePose;
+			} else if (slot == null) {
+				if (data.local)
+					source.validateLocalTransform(skeleton);
+				else
+					source.validateWorldTransform(skeleton);
+			}
+			p = constrain(skeleton);
+			FromProperty property = data.property;
+			boolean local = data.local && relativeBone == null;
+			float value = property.value(skeleton, source, local, relativeBone != null, origin, OFFSETS) - property.offset;
+			if (property.wrap(local) && data.scale != 0)
+				value = TransformConstraintData.wrap(value, (data.max - data.offset) / data.scale * 0.5f);
+			p.time = data.offset + value * data.scale;
+			if (data.loop && animation.duration != 0)
 				p.time = animation.duration + (p.time % animation.duration);
-			else
+			else {
+				if (!data.loop && data.softness > 0)
+					p.time = softClamp(p.time, data.offset, data.max, Math.abs(data.max - data.offset) * data.softness * 0.5f);
 				p.time = Math.max(0, p.time);
+			}
 		}
-
-		Bone[] bones = skeleton.bones.items;
-		int[] indices = animation.bones.items;
-		for (int i = 0, n = animation.bones.size; i < n; i++)
-			bones[indices[i]].appliedPose.modifyLocal(skeleton);
 
 		animation.apply(skeleton, p.time, p.time, data.loop, null, p.mix, MixFrom.current, data.additive, false, true);
 	}
 
-	void sort (Skeleton skeleton) {
-		if (bone != null && !data.local) skeleton.sortBone(bone);
-		skeleton.updateCache.add(this);
-
-		Bone[] bones = skeleton.bones.items;
-		int[] indices = data.animation.bones.items;
-		for (int i = 0, n = data.animation.bones.size; i < n; i++) {
-			Bone bone = bones[indices[i]];
-			bone.sorted = false;
-			skeleton.sortReset(bone.children);
-			skeleton.constrained(bone);
-		}
-
-		Timeline[] timelines = data.animation.timelines.items;
-		Slot[] slots = skeleton.slots.items;
-		Constraint[] constraints = skeleton.constraints.items;
-		PhysicsConstraint[] physics = skeleton.physics.items;
-		int physicsCount = skeleton.physics.size;
-		for (int i = 0, n = data.animation.timelines.size; i < n; i++) {
-			Timeline t = timelines[i];
-			if (t instanceof SlotTimeline timeline) {
-				skeleton.constrained(slots[timeline.getSlotIndex()]);
-				int[] timelineSlots;
-				if (t instanceof DeformTimeline d)
-					timelineSlots = d.attachment.getTimelineSlots();
-				else if (t instanceof SequenceTimeline s)
-					timelineSlots = s.attachment.getTimelineSlots();
-				else
-					continue;
-				for (int slotIndex : timelineSlots)
-					skeleton.constrained(slots[slotIndex]);
-			} else if (t instanceof DrawOrderTimeline || t instanceof DrawOrderFolderTimeline)
-				skeleton.drawOrder.constrained();
-			else if (t instanceof PhysicsConstraintTimeline timeline) {
-				if (timeline.constraintIndex == -1) {
-					for (int ii = 0; ii < physicsCount; ii++)
-						skeleton.constrained(physics[ii]);
-				} else
-					skeleton.constrained(constraints[timeline.constraintIndex]);
-			} else if (t instanceof ConstraintTimeline timeline) {
-				int constraintIndex = timeline.getConstraintIndex();
-				if (constraintIndex != -1) skeleton.constrained(constraints[constraintIndex]);
-			}
-		}
-	}
-
 	/** When set, the bone's transform property is used to set the slider's {@link SliderPose#time}. */
-	public Bone getBone () {
+	public @Null Bone getBone () {
 		return bone;
 	}
 
-	public void setBone (Bone bone) {
+	public void setBone (@Null Bone bone) {
 		this.bone = bone;
+	}
+
+	/** The slot of the {@link SliderData#getVertexSource() vertex source}, else null. */
+	public @Null Slot getSlot () {
+		return slot;
+	}
+
+	public void setSlot (@Null Slot slot) {
+		this.slot = slot;
+	}
+
+	/** When set, the bone is read relative to this bone. */
+	public @Null Bone getRelative () {
+		return relative;
+	}
+
+	public void setRelative (@Null Bone relative) {
+		this.relative = relative;
 	}
 }

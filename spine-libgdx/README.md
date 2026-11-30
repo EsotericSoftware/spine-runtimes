@@ -14,9 +14,11 @@ For the official legal terms governing the Spine Runtimes, please read the [Spin
 
 ## Spine version
 
-spine-libgdx works with data exported from Spine 4.3.xx.
+spine-libgdx works with data exported from Spine 5.0.xx.
 
 spine-libgdx supports all Spine features and is the reference runtime implementation.
+
+libGDX 1.14.3 or later is required. HTML/GWT projects need GWT 2.12 or later.
 
 ## Setup
 
@@ -30,16 +32,16 @@ The spine-libgdx runtime is released to Maven Central through SonaType. We also 
 
 You can find the latest version for release builds [here](https://central.sonatype.com/artifact/com.esotericsoftware.spine/spine-libgdx).
 
-You can find the latest SNAPSHOT version in this listing in the SonaType snapshot repository (https://oss.sonatype.org/content/repositories/snapshots/com/esotericsoftware/spine/spine-libgdx/).
+You can find the latest SNAPSHOT version in the SonaType snapshot repository (https://central.sonatype.com/repository/maven-snapshots/com/esotericsoftware/spine/spine-libgdx/).
 
 You can also build and install `spine-libgdx` into your local Maven repository:
 
 ```
-cd spine-libgdx/spine-libgdx
-mvn install
+cd spine-libgdx
+./gradlew spine-libgdx:publishToMavenLocal
 ```
 
-The version number is composed of the corresponding editor `major.minor` version, and runtime update version for the runtime. E.g. `4.1.10` means editor version 4.1, runtime update version 10. All runtime versions are compatible with the exports from the correspongind `major.minor` editor version.
+The version number is composed of the corresponding editor `major.minor` version, and runtime update version for the runtime. E.g. `5.0.10` means editor version 5.0, runtime update version 10. All runtime versions are compatible with the exports from the corresponding `major.minor` editor version.
 
 ### Maven
 
@@ -49,7 +51,7 @@ To add the spine-libgdx runtime to your Maven project, add this dependency:
 <dependency>
 	<groupId>com.esotericsoftware.spine</groupId>
 	<artifactId>spine-libgdx</artifactId>
-	<version>4.3.0</version>
+	<version>5.0.0</version>
 </dependency>
 ```
 
@@ -59,7 +61,7 @@ For SNAPSHOT versions, add the SonaType Snapshot repository to your `pom.xml`:
 <repositories>
 	<repository>
 		<id>nightlies</id>
-		<url>https://oss.sonatype.org/content/repositories/snapshots/</url>
+		<url>https://central.sonatype.com/repository/maven-snapshots/</url>
 	</repository>
 </repositories>
 ```
@@ -73,19 +75,17 @@ project(":core") {
     apply plugin: "java"
 
     dependencies {
-        compile "com.badlogicgames.gdx:gdx:$gdxVersion"
-        compile "com.badlogicgames.gdx:gdx-box2d:$gdxVersion"
-
-        compile "com.esotericsoftware.spine:spine-libgdx:4.3.+"
+        implementation "com.badlogicgames.gdx:gdx:$gdxVersion"
+        implementation "com.esotericsoftware.spine:spine-libgdx:5.0.+"
     }
 }
 ```
 
-Note that `4.3.+` will pull in the latest `-SNAPSHOT` release. Our snapshot releases are considered stable and based on the latest commit to the Spine Runtimes branch corresponding to the latest Spine Editor release version.
+Note that `5.0.+` will pull in the latest `-SNAPSHOT` release. Our snapshot releases are considered stable and based on the latest commit to the Spine Runtimes branch corresponding to the latest Spine Editor release version.
 
 ## Running the examples
 
-Clone this repository and load the `spine-libgdx/build.gradle` file with IntelliJ IDEA or Eclipse. Alterantively, you can run `./gradlew eclipse` on the command line to generate Eclipse projects without having to use the Gradle build.
+Clone this repository and load the `spine-libgdx/build.gradle` file with IntelliJ IDEA or Eclipse. Alternatively, you can run `./gradlew eclipse` on the command line to generate Eclipse projects without having to use the Gradle build.
 
 The `spine-libgdx-tests` project has various examples you can inspect and run.
 
@@ -94,7 +94,7 @@ The `spine-libgdx-tests` project has various examples you can inspect and run.
 To build SkeletonViewer, run:
 
 ```
-./gradlew spine-libgdx:jar spine-skeletonviewer.jar
+./gradlew spine-libgdx:jar spine-skeletonviewer:jar
 ```
 
 You can then find an uber-jar of SkeletonViewer in `spine-skeletonviewer/build/libs/spine-skeletonviewer.jar`. You can run it via `java -jar spine-skeletonviewer.jar` or double clicking it in the file explorer.
@@ -106,7 +106,7 @@ You can then find an uber-jar of SkeletonViewer in `spine-skeletonviewer/build/l
 1. Set the release version in `spine-libgdx/gradle.properties`:
 
 ```
-version=4.3.2
+version=5.0.0
 ```
 
 Do not use `-SNAPSHOT` for a release.
@@ -115,15 +115,15 @@ Do not use `-SNAPSHOT` for a release.
 
 ```
 git add spine-libgdx/gradle.properties
-git commit -m "[libgdx][android] Release 4.3.2"
-git push origin 4.3
+git commit -m "[libgdx][android] Release 5.0.0"
+git push origin 5.0
 ```
 
 3. Tag that commit and push the tag:
 
 ```
-git tag spine-libgdx-4.3.2
-git push origin spine-libgdx-4.3.2
+git tag spine-libgdx-5.0.0
+git push origin spine-libgdx-5.0.0
 ```
 
 The tag triggers the GitHub Actions release workflow. It verifies the tag version, publishes `spine-libgdx`, then publishes `spine-android`.
@@ -136,9 +136,9 @@ If JReleaser fails before upload/validation, the artifacts were not published. I
 
 ```
 # spine-libgdx/gradle.properties
-version=4.3.3-SNAPSHOT
+version=5.0.1-SNAPSHOT
 
 git add spine-libgdx/gradle.properties
-git commit -m "[libgdx][android] Begin 4.3.3-SNAPSHOT"
-git push origin 4.3
+git commit -m "[libgdx][android] Begin 5.0.1-SNAPSHOT"
+git push origin 5.0
 ```

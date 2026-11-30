@@ -1,19 +1,21 @@
 /******************************************************************************
  * Spine Runtimes License Agreement
- * Last updated April 5, 2025. Replaces all prior versions.
+ * Last updated November 14, 2026. Replaces all prior versions.
  *
- * Copyright (c) 2013-2025, Esoteric Software LLC
+ * Copyright (c) 2013-2026, Esoteric Software LLC
  *
- * Integration of the Spine Runtimes into software or otherwise creating
- * derivative works of the Spine Runtimes is permitted under the terms and
- * conditions of Section 2 of the Spine Editor License Agreement:
- * http://esotericsoftware.com/spine-editor-license
- *
- * Otherwise, it is permitted to integrate the Spine Runtimes into software
- * or otherwise create derivative works of the Spine Runtimes (collectively,
- * "Products"), provided that each user of the Products must obtain their own
- * Spine Editor license and redistribution of the Products in any form must
- * include this license and copyright notice.
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
  *
  * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
  * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -23,8 +25,8 @@
  * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
  * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
  * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
 package com.esotericsoftware.spine;
@@ -35,7 +37,7 @@ import static com.esotericsoftware.spine.utils.SpineUtils.*;
  * <p>
  * See <a href="https://esotericsoftware.com/spine-physics-constraints">Physics constraints</a> in the Spine User Guide. */
 public class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsConstraintData, PhysicsConstraintPose> {
-	BonePose bone;
+	Bone bone;
 
 	boolean reset = true;
 	float ux, uy, cx, cy, tx, ty;
@@ -49,7 +51,7 @@ public class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsCons
 		super(data, new PhysicsConstraintPose(), new PhysicsConstraintPose());
 		if (skeleton == null) throw new IllegalArgumentException("skeleton cannot be null.");
 
-		bone = skeleton.bones.items[data.bone.index].constrainedPose;
+		bone = skeleton.bones.items[data.bone.index];
 	}
 
 	public PhysicsConstraint copy (Skeleton skeleton) {
@@ -78,7 +80,7 @@ public class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsCons
 		scaleVelocity = 0;
 	}
 
-	/** Translates the physics constraint so the next {@link #update(Skeleton, Physics)} forces are applied as if the bone moved an
+	/** Translates the physics constraint so the next {@link #apply(Skeleton, Physics)} forces are applied as if the bone moved an
 	 * additional amount in world space. */
 	public void translate (float x, float y) {
 		ux -= x;
@@ -87,7 +89,7 @@ public class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsCons
 		cy -= y;
 	}
 
-	/** Rotates the physics constraint so the next {@link #update(Skeleton, Physics)} forces are applied as if the bone rotated
+	/** Rotates the physics constraint so the next {@link #apply(Skeleton, Physics)} forces are applied as if the bone rotated
 	 * around the specified point in world space. */
 	public void rotate (float x, float y, float degrees) {
 		float r = degrees * degRad, cos = cos(r), sin = sin(r);
@@ -96,15 +98,16 @@ public class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsCons
 	}
 
 	/** Applies the constraint to the constrained bones. */
-	public void update (Skeleton skeleton, Physics physics) {
+	public void apply (Skeleton skeleton, Physics physics) {
 		PhysicsConstraintPose p = appliedPose;
 		float mix = p.mix;
 		if (mix == 0) return;
 
 		boolean x = data.x > 0, y = data.y > 0, rotateOrShearX = data.rotate > 0 || data.shearX > 0, scaleX = data.scaleX > 0;
-		BonePose bone = this.bone;
-		float l = bone.bone.data.length, t = data.step, z = 0;
+		float l = this.bone.data.length, t = data.step, z = 0;
 		if (physics == Physics.none) return;
+		BonePose bone = this.bone.constrain(skeleton);
+		bone.validateWorldTransform(skeleton);
 		bone.modifyWorld(skeleton);
 
 		switch (physics) {
@@ -112,9 +115,9 @@ public class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsCons
 			reset(skeleton);
 			// Fall through.
 		case update:
-			float delta = Math.max(skeleton.time - lastTime, 0), aa = remaining;
+			float time = skeleton.time, delta = Math.max(time - lastTime, 0), aa = remaining;
 			remaining += delta;
-			lastTime = skeleton.time;
+			lastTime = time;
 
 			float bx = bone.worldX, by = bone.worldY;
 			if (reset) {
@@ -137,28 +140,32 @@ public class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsCons
 						uy = by;
 					}
 					if (a >= t) {
-						float xs = xOffset, ys = yOffset;
 						d = (float)Math.pow(p.damping, 60 * t);
 						m = t * p.massInverse;
 						e = p.strength;
 						float w = f * p.wind, g = f * p.gravity;
 						float ax = (w * skeleton.windX + g * skeleton.gravityX) * skeleton.scaleX;
 						float ay = (w * skeleton.windY + g * skeleton.gravityY) * skeleton.scaleY;
+						float xs = xOffset, ys = yOffset, xo = xs, xv = xVelocity, yo = ys, yv = yVelocity;
 						do {
 							if (x) {
-								xVelocity += (ax - xOffset * e) * m;
-								xOffset += xVelocity * t;
-								xVelocity *= d;
+								xv += (ax - xo * e) * m;
+								xo += xv * t;
+								xv *= d;
 							}
 							if (y) {
-								yVelocity -= (ay + yOffset * e) * m;
-								yOffset += yVelocity * t;
-								yVelocity *= d;
+								yv -= (ay + yo * e) * m;
+								yo += yv * t;
+								yv *= d;
 							}
 							a -= t;
 						} while (a >= t);
-						xLag = xOffset - xs;
-						yLag = yOffset - ys;
+						xOffset = xo;
+						xVelocity = xv;
+						yOffset = yo;
+						yVelocity = yv;
+						xLag = xo - xs;
+						yLag = yo - ys;
 					}
 					z = Math.max(0, 1 - a / t);
 					if (x) bone.worldX += (xOffset - xLag * z) * mix * data.x;
@@ -202,26 +209,31 @@ public class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsCons
 						float ax = p.wind * skeleton.windX + p.gravity * skeleton.gravityX;
 						float ay = p.wind * skeleton.windY + p.gravity * skeleton.gravityY;
 						float rs = rotateOffset, ss = scaleOffset, h = l / f;
+						float ro = rs, rv = rotateVelocity, so = ss, sv = scaleVelocity;
 						while (true) {
 							a -= t;
 							if (scaleX) {
-								scaleVelocity += (ax * c - ay * s - scaleOffset * e) * m;
-								scaleOffset += scaleVelocity * t;
-								scaleVelocity *= d;
+								sv += (ax * c - ay * s - so * e) * m;
+								so += sv * t;
+								sv *= d;
 							}
 							if (rotateOrShearX) {
-								rotateVelocity -= ((ax * s + ay * c) * h + rotateOffset * e) * m;
-								rotateOffset += rotateVelocity * t;
-								rotateVelocity *= d;
+								rv -= ((ax * s + ay * c) * h + ro * e) * m;
+								ro += rv * t;
+								rv *= d;
 								if (a < t) break;
-								float r = rotateOffset * mr + ca;
+								float r = ro * mr + ca;
 								c = cos(r);
 								s = sin(r);
 							} else if (a < t) //
 								break;
 						}
-						rotateLag = rotateOffset - rs;
-						scaleLag = scaleOffset - ss;
+						rotateOffset = ro;
+						rotateVelocity = rv;
+						scaleOffset = so;
+						scaleVelocity = sv;
+						rotateLag = ro - rs;
+						scaleLag = so - ss;
 					}
 					z = Math.max(0, 1 - a / t);
 				}
@@ -237,7 +249,7 @@ public class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsCons
 		}
 
 		if (rotateOrShearX) {
-			float o = (rotateOffset - rotateLag * z) * mix, s, c, a;
+			float o = (rotateOffset - rotateLag * z) * mix, s, c, a, d;
 			if (data.shearX > 0) {
 				float r = 0;
 				if (data.rotate > 0) {
@@ -245,25 +257,29 @@ public class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsCons
 					s = sin(r);
 					c = cos(r);
 					a = bone.b;
-					bone.b = c * a - s * bone.d;
-					bone.d = s * a + c * bone.d;
+					d = bone.d;
+					bone.b = c * a - s * d;
+					bone.d = s * a + c * d;
 				}
 				r += o * data.shearX;
 				s = sin(r);
 				c = cos(r);
 				a = bone.a;
-				bone.a = c * a - s * bone.c;
-				bone.c = s * a + c * bone.c;
+				d = bone.c;
+				bone.a = c * a - s * d;
+				bone.c = s * a + c * d;
 			} else {
 				o *= data.rotate;
 				s = sin(o);
 				c = cos(o);
 				a = bone.a;
-				bone.a = c * a - s * bone.c;
-				bone.c = s * a + c * bone.c;
+				d = bone.c;
+				bone.a = c * a - s * d;
+				bone.c = s * a + c * d;
 				a = bone.b;
-				bone.b = c * a - s * bone.d;
-				bone.d = s * a + c * bone.d;
+				d = bone.d;
+				bone.b = c * a - s * d;
+				bone.d = s * a + c * d;
 			}
 		}
 		if (scaleX) {
@@ -289,24 +305,16 @@ public class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsCons
 		}
 	}
 
-	void sort (Skeleton skeleton) {
-		Bone bone = this.bone.bone;
-		skeleton.sortBone(bone);
-		skeleton.updateCache.add(this);
-		skeleton.sortReset(bone.children);
-		skeleton.constrained(bone);
-	}
-
 	boolean isSourceActive () {
-		return bone.bone.active;
+		return bone.active;
 	}
 
 	/** The bone constrained by this physics constraint. */
-	public BonePose getBone () {
+	public Bone getBone () {
 		return bone;
 	}
 
-	public void setBone (BonePose bone) {
+	public void setBone (Bone bone) {
 		this.bone = bone;
 	}
 }

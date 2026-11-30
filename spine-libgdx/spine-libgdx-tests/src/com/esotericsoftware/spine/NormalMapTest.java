@@ -1,19 +1,21 @@
 /******************************************************************************
  * Spine Runtimes License Agreement
- * Last updated April 5, 2025. Replaces all prior versions.
+ * Last updated November 14, 2026. Replaces all prior versions.
  *
- * Copyright (c) 2013-2025, Esoteric Software LLC
+ * Copyright (c) 2013-2026, Esoteric Software LLC
  *
- * Integration of the Spine Runtimes into software or otherwise creating
- * derivative works of the Spine Runtimes is permitted under the terms and
- * conditions of Section 2 of the Spine Editor License Agreement:
- * http://esotericsoftware.com/spine-editor-license
- *
- * Otherwise, it is permitted to integrate the Spine Runtimes into software
- * or otherwise create derivative works of the Spine Runtimes (collectively,
- * "Products"), provided that each user of the Products must obtain their own
- * Spine Editor license and redistribution of the Products in any form must
- * include this license and copyright notice.
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
  *
  * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
  * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -23,8 +25,8 @@
  * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
  * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
  * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
 package com.esotericsoftware.spine;
@@ -37,7 +39,6 @@ import com.badlogic.gdx.Preferences;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.math.Vector2;
@@ -57,13 +58,16 @@ import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.ScreenUtils;
 
 import com.esotericsoftware.spine.Animation.MixFrom;
+import com.esotericsoftware.spine.gdx.GdxShaders;
+import com.esotericsoftware.spine.gdx.SkeletonRenderer;
+import com.esotericsoftware.spine.gdx.SpineBatch;
 
 /** Demonstrates simplistic usage of lighting with normal maps.
  * <p>
  * Note the normals are not rotated when bones are rotated, making lighting incorrect. */
 public class NormalMapTest extends ApplicationAdapter {
 	String skeletonPath, animationName;
-	SpriteBatch batch;
+	SpineBatch batch;
 	float time;
 	SkeletonRenderer renderer;
 	Texture atlasTexture, normalMapTexture;
@@ -89,9 +93,10 @@ public class NormalMapTest extends ApplicationAdapter {
 		ui = new UI();
 
 		program = createShader();
-		batch = new SpriteBatch();
+		batch = new SpineBatch();
 		batch.setShader(program);
 		renderer = new SkeletonRenderer();
+		renderer.setPmaTextures(false); // The diffuse atlas is straight.
 
 		FileHandle file = Gdx.files.internal(skeletonPath + "-diffuse.atlas");
 		TextureAtlas atlas = new TextureAtlas(file);
@@ -168,7 +173,8 @@ public class NormalMapTest extends ApplicationAdapter {
 		program.setUniformf("strength", ui.strength.getValue());
 		normalMapTexture.bind(1);
 		atlasTexture.bind(0);
-		renderer.draw(batch, skeleton);
+		renderer.record(skeleton);
+		renderer.draw(batch);
 		batch.end();
 
 		ui.stage.act();
@@ -181,34 +187,31 @@ public class NormalMapTest extends ApplicationAdapter {
 		resolution.set(width, height);
 	}
 
-	private ShaderProgram createShader () {
-		String vert = "attribute vec4 a_position;\n" //
-			+ "attribute vec4 a_color;\n" //
-			+ "attribute vec2 a_texCoord0;\n" //
-			+ "uniform mat4 u_proj;\n" //
-			+ "uniform mat4 u_trans;\n" //
-			+ "uniform mat4 u_projTrans;\n" //
-			+ "varying vec4 v_color;\n" //
-			+ "varying vec2 v_texCoords;\n" //
-			+ "\n" //
-			+ "void main()\n" //
-			+ "{\n" //
-			+ "   v_color = a_color;\n" //
-			+ "   v_texCoords = a_texCoord0;\n" //
-			+ "   gl_Position =  u_projTrans * a_position;\n" //
-			+ "}\n" //
-			+ "";
+	public void dispose () {
+		renderer.dispose();
+		batch.dispose();
+		program.dispose();
+		atlasTexture.dispose();
+		normalMapTexture.dispose();
+		ui.stage.dispose();
+	}
 
+	private ShaderProgram createShader () {
+		// Tint black, straight or premultiplied textures (u_flags.x), and darken/lighten (u_flags.y) from raster.inc.
+		String vert = SpineBatch.vertexShader();
 		String frag = "#ifdef GL_ES\n" //
 			+ "precision mediump float;\n" //
 			+ "#endif\n" //
-			+ "varying vec4 v_color;\n" //
-			+ "varying vec2 v_texCoords;\n" //
+			+ "#include \"raster.inc\"\n" //
+			+ "varying vec4 v_light;\n" //
+			+ "varying vec4 v_dark;\n" //
+			+ "uniform vec4 u_flags;\n" //
+			+ "varying vec2 v_textureCoords;\n" //
 			+ "uniform sampler2D u_texture;\n" //
 			+ "uniform sampler2D u_normals;\n" //
 			+ "uniform vec3 light;\n" //
 			+ "uniform vec3 ambientColor;\n" //
-			+ "uniform float ambientIntensity; \n" //
+			+ "uniform float ambientIntensity;\n" //
 			+ "uniform vec2 resolution;\n" //
 			+ "uniform vec3 lightColor;\n" //
 			+ "uniform bool useNormals;\n" //
@@ -218,35 +221,20 @@ public class NormalMapTest extends ApplicationAdapter {
 			+ "uniform bool yInvert;\n" //
 			+ "\n" //
 			+ "void main() {\n" //
-			+ "  // sample color & normals from our textures\n" //
-			+ "  vec4 color = texture2D(u_texture, v_texCoords.st);\n" //
-			+ "  vec3 nColor = texture2D(u_normals, v_texCoords.st).rgb;\n" //
-			+ "\n" //
-			+ "  // some bump map programs will need the Y value flipped..\n" //
-			+ "  nColor.g = yInvert ? 1.0 - nColor.g : nColor.g;\n" //
-			+ "\n" //
-			+ "  // this is for debugging purposes, allowing us to lower the intensity of our bump map\n" //
-			+ "  vec3 nBase = vec3(0.5, 0.5, 1.0);\n" //
-			+ "  nColor = mix(nBase, nColor, strength);\n" //
-			+ "\n" //
-			+ "  // normals need to be converted to [-1.0, 1.0] range and normalized\n" //
+			+ "  gl_FragColor = spineTint(texture2D(u_texture, v_textureCoords), v_light, v_dark, u_flags.x);\n" //
+			+ "  vec3 nColor = texture2D(u_normals, v_textureCoords).rgb;\n" //
+			+ "  nColor.g = yInvert ? 1.0 - nColor.g : nColor.g; // Some bump map programs flip Y.\n" //
+			+ "  nColor = mix(vec3(0.5, 0.5, 1.0), nColor, strength);\n" //
 			+ "  vec3 normal = normalize(nColor * 2.0 - 1.0);\n" //
-			+ "\n" //
-			+ "  // here we do a simple distance calculation\n" //
-			+ "  vec3 deltaPos = vec3( (light.xy - gl_FragCoord.xy) / resolution.xy, light.z );\n" //
-			+ "\n" //
+			+ "  vec3 deltaPos = vec3((light.xy - gl_FragCoord.xy) / resolution.xy, light.z);\n" //
 			+ "  vec3 lightDir = normalize(deltaPos);\n" //
 			+ "  float lambert = useNormals ? clamp(dot(normal, lightDir), 0.0, 1.0) : 1.0;\n" //
-			+ "  \n" //
-			+ "  // now let's get a nice little falloff\n" //
-			+ "  float d = sqrt(dot(deltaPos, deltaPos));  \n" //
-			+ "  float att = useShadow ? 1.0 / ( attenuation.x + (attenuation.y*d) + (attenuation.z*d*d) ) : 1.0;\n" //
-			+ "  \n" //
-			+ "  vec3 result = (ambientColor * ambientIntensity) + (lightColor.rgb * lambert) * att;\n" //
-			+ "  result *= color.rgb;\n" //
-			+ "  \n" //
-			+ "  gl_FragColor = v_color * vec4(result, color.a);\n" //
+			+ "  float d = sqrt(dot(deltaPos, deltaPos));\n" //
+			+ "  float att = useShadow ? 1.0 / (attenuation.x + (attenuation.y * d) + (attenuation.z * d * d)) : 1.0;\n" //
+			+ "  gl_FragColor.rgb *= ambientColor * ambientIntensity + lightColor * lambert * att;\n" //
+			+ "  gl_FragColor = spineMinMax(gl_FragColor, u_flags.y);\n" //
 			+ "}";
+		frag = GdxShaders.includes(frag);
 
 		// System.out.println("VERTEX PROGRAM:\n------------\n\n" + vert);
 		// System.out.println("FRAGMENT PROGRAM:\n------------\n\n" + frag);

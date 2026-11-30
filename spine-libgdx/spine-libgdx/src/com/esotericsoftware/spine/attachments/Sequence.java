@@ -1,19 +1,21 @@
 /******************************************************************************
  * Spine Runtimes License Agreement
- * Last updated April 5, 2025. Replaces all prior versions.
+ * Last updated November 14, 2026. Replaces all prior versions.
  *
- * Copyright (c) 2013-2025, Esoteric Software LLC
+ * Copyright (c) 2013-2026, Esoteric Software LLC
  *
- * Integration of the Spine Runtimes into software or otherwise creating
- * derivative works of the Spine Runtimes is permitted under the terms and
- * conditions of Section 2 of the Spine Editor License Agreement:
- * http://esotericsoftware.com/spine-editor-license
- *
- * Otherwise, it is permitted to integrate the Spine Runtimes into software
- * or otherwise create derivative works of the Spine Runtimes (collectively,
- * "Products"), provided that each user of the Products must obtain their own
- * Spine Editor license and redistribution of the Products in any form must
- * include this license and copyright notice.
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
  *
  * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
  * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -23,13 +25,13 @@
  * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
  * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
  * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
 package com.esotericsoftware.spine.attachments;
 
-import static com.esotericsoftware.spine.utils.SpineUtils.*;
+import java.util.Arrays;
 
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 
@@ -55,10 +57,9 @@ public class Sequence {
 	}
 
 	/** Copy constructor. */
-	protected Sequence (Sequence other) {
+	public Sequence (Sequence other) {
 		int regionCount = other.regions.length;
-		regions = new TextureRegion[regionCount];
-		arraycopy(other.regions, 0, regions, 0, regionCount);
+		regions = Arrays.copyOf(other.regions, other.regions.length);
 
 		start = other.start;
 		digits = other.digits;
@@ -66,15 +67,14 @@ public class Sequence {
 		pathSuffix = other.pathSuffix;
 
 		if (other.uvs != null) {
-			int length = other.uvs[0].length;
-			uvs = new float[regionCount][length];
+			uvs = new float[regionCount][];
 			for (int i = 0; i < regionCount; i++)
-				arraycopy(other.uvs[i], 0, uvs[i], 0, length);
+				uvs[i] = Arrays.copyOf(other.uvs[i], other.uvs[i].length);
 		}
 		if (other.offsets != null) {
-			offsets = new float[regionCount][8];
+			offsets = new float[regionCount][];
 			for (int i = 0; i < regionCount; i++)
-				arraycopy(other.offsets[i], 0, offsets[i], 0, 8);
+				offsets[i] = Arrays.copyOf(other.offsets[i], other.offsets[i].length);
 		}
 	}
 
@@ -108,6 +108,33 @@ public class Sequence {
 		int index = pose.getSequenceIndex();
 		if (index == -1) index = setupIndex;
 		if (index >= regions.length) index = regions.length - 1;
+		return index;
+	}
+
+	/** Returns the {@link #regions} index to display for the specified time and mode.
+	 * @param index The sequence index of the frame before <code>time</code>.
+	 * @param beforeTime The time of the frame before <code>time</code>.
+	 * @param delay Seconds between sequence frames. */
+	public int indexAt (float time, SequenceMode mode, int index, float beforeTime, float delay) {
+		if (mode == SequenceMode.hold) return index;
+		int count = regions.length;
+		index += (time - beforeTime) / delay + 0.0001f;
+		switch (mode) {
+		case once -> index = Math.min(count - 1, index);
+		case loop -> index %= count;
+		case pingpong -> {
+			int n = (count << 1) - 2;
+			index = n == 0 ? 0 : index % n;
+			if (index >= count) index = n - index;
+		}
+		case onceReverse -> index = Math.max(count - 1 - index, 0);
+		case loopReverse -> index = count - 1 - (index % count);
+		case pingpongReverse -> {
+			int n = (count << 1) - 2;
+			index = n == 0 ? 0 : (index + count - 1) % n;
+			if (index >= count) index = n - index;
+		}
+		}
 		return index;
 	}
 
@@ -146,7 +173,7 @@ public class Sequence {
 		this.digits = digits;
 	}
 
-	/** The index of the region to show for the setup pose. */
+	/** The {@link Sequence#regions} index of the region to show for the setup pose. */
 	public int getSetupIndex () {
 		return setupIndex;
 	}

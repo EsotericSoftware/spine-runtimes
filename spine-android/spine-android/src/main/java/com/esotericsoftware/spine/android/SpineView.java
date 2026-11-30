@@ -1,19 +1,21 @@
 /******************************************************************************
  * Spine Runtimes License Agreement
- * Last updated April 5, 2025. Replaces all prior versions.
+ * Last updated November 14, 2026. Replaces all prior versions.
  *
- * Copyright (c) 2013-2025, Esoteric Software LLC
+ * Copyright (c) 2013-2026, Esoteric Software LLC
  *
- * Integration of the Spine Runtimes into software or otherwise creating
- * derivative works of the Spine Runtimes is permitted under the terms and
- * conditions of Section 2 of the Spine Editor License Agreement:
- * http://esotericsoftware.com/spine-editor-license
- *
- * Otherwise, it is permitted to integrate the Spine Runtimes into software
- * or otherwise create derivative works of the Spine Runtimes (collectively,
- * "Products"), provided that each user of the Products must obtain their own
- * Spine Editor license and redistribution of the Products in any form must
- * include this license and copyright notice.
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
  *
  * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
  * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -23,13 +25,12 @@
  * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
  * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
  * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
 package com.esotericsoftware.spine.android;
 
-import com.badlogic.gdx.utils.Array;
 import com.esotericsoftware.spine.android.bounds.Alignment;
 import com.esotericsoftware.spine.android.bounds.Bounds;
 import com.esotericsoftware.spine.android.bounds.BoundsProvider;
@@ -37,9 +38,11 @@ import com.esotericsoftware.spine.android.bounds.ContentMode;
 import com.esotericsoftware.spine.android.bounds.SetupPoseBounds;
 import com.esotericsoftware.spine.android.callbacks.AndroidSkeletonDrawableLoader;
 import com.esotericsoftware.spine.Skeleton;
+import com.esotericsoftware.spine.render.RenderCommands;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -82,6 +85,7 @@ public class SpineView extends View implements Choreographer.FrameCallback {
 		private BoundsProvider boundsProvider = new SetupPoseBounds();
 		private Alignment alignment = Alignment.CENTER;
 		private ContentMode contentMode = ContentMode.FIT;
+		private boolean highFrameRate;
 
 		/** Instantiate a {@link Builder} used to build a {@link SpineView}, which is a {@link View} to display a Spine skeleton.
 		 *
@@ -144,6 +148,13 @@ public class SpineView extends View implements Choreographer.FrameCallback {
 			return this;
 		}
 
+		/** Sets whether to request the display's highest refresh rate while the animation plays, see
+		 * {@link SpineView#setHighFrameRate(boolean)}. The default is false. */
+		public Builder setHighFrameRate (boolean highFrameRate) {
+			this.highFrameRate = highFrameRate;
+			return this;
+		}
+
 		/** Builds a new {@link SpineView}.
 		 *
 		 * After initialization is complete, the provided {@code SpineController} is invoked as per the {@link SpineController}
@@ -153,6 +164,7 @@ public class SpineView extends View implements Choreographer.FrameCallback {
 			spineView.boundsProvider = boundsProvider;
 			spineView.alignment = alignment;
 			spineView.contentMode = contentMode;
+			spineView.highFrameRate = highFrameRate;
 			if (atlasFileName != null && skeletonFileName != null) {
 				spineView.loadFromAsset(atlasFileName, skeletonFileName);
 			} else if (atlasFile != null && skeletonFile != null) {
@@ -175,7 +187,9 @@ public class SpineView extends View implements Choreographer.FrameCallback {
 	private float x = 0;
 	private float y = 0;
 	private final SkeletonRenderer renderer = new SkeletonRenderer();
+	private final Matrix transform = new Matrix();
 	private Boolean rendering = true;
+	private boolean highFrameRate, requestedHigh;
 	private Bounds computedBounds = new Bounds();
 
 	private SpineController controller;
@@ -352,6 +366,17 @@ public class SpineView extends View implements Choreographer.FrameCallback {
 		this.rendering = rendering;
 	}
 
+	/** True if the view requests the display's highest refresh rate while the animation plays. */
+	public boolean getHighFrameRate () {
+		return highFrameRate;
+	}
+
+	/** Set to request the display's highest refresh rate while the animation plays (API 35+). By default the system chooses the
+	 * rate, which adaptive refresh rate displays may lower to save power. */
+	public void setHighFrameRate (boolean highFrameRate) {
+		this.highFrameRate = highFrameRate;
+	}
+
 	/** Load the skeleton from a {@link AndroidSkeletonDrawableLoader}. This method is asynchronous. If you want to control the
 	 * loading thread yourself, obtain an {@link AndroidSkeletonDrawable} using
 	 * {@link AndroidSkeletonDrawable#fromHttp(URL, URL, File)} or another load method, then call
@@ -401,6 +426,11 @@ public class SpineView extends View implements Choreographer.FrameCallback {
 			return;
 		}
 
+		boolean high = highFrameRate && controller.isPlaying();
+		if (high != requestedHigh && Build.VERSION.SDK_INT >= 35) {
+			requestedHigh = high;
+			setRequestedFrameRate(high ? REQUESTED_FRAME_RATE_CATEGORY_HIGH : REQUESTED_FRAME_RATE_CATEGORY_DEFAULT);
+		}
 		if (controller.isPlaying()) {
 			controller.callOnBeforeUpdateWorldTransforms();
 			controller.getDrawable().update(delta);
@@ -409,12 +439,14 @@ public class SpineView extends View implements Choreographer.FrameCallback {
 
 		canvas.save();
 
-		canvas.translate(offsetX, offsetY);
-		canvas.scale(scaleX, scaleY * -1);
-		canvas.translate(x, y);
+		Matrix transform = this.transform;
+		transform.setTranslate(offsetX, offsetY);
+		transform.preScale(scaleX, -scaleY);
+		transform.preTranslate(x, y);
+		canvas.concat(transform);
 
 		controller.callOnBeforePaint(canvas);
-		Array<SkeletonRenderer.RenderCommand> commands = renderer.render(controller.getSkeleton());
+		RenderCommands commands = renderer.render(controller.getSkeleton(), transform, getWidth(), getHeight());
 		renderer.renderToCanvas(canvas, commands);
 		controller.callOnAfterPaint(canvas, commands);
 

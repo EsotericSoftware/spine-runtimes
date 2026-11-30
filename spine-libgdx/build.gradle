@@ -93,11 +93,29 @@ project("spine-libgdx") {
 	apply plugin: "maven-publish"
 	apply plugin: "signing"
 
+	// Published builds compile a copy of the source with RenderSettings.RENDER_METRICS false. The source keeps it true for the
+	// editor and tests, which build from it. The source set stays src for IDE imports, only the tasks read the copy.
+	def filterSource = tasks.register("filterSource", Sync) {
+		from "src"
+		include "**/*.java"
+		into layout.buildDirectory.dir("filtered-src")
+		filteringCharset = "UTF-8"
+		filter { String line -> line.replace("RENDER_METRICS = true;", "RENDER_METRICS = false;") }
+		doLast {
+			def settings = new File(destinationDir, "com/esotericsoftware/spine/render/RenderSettings.java")
+			if (!settings.getText("UTF-8").contains("RENDER_METRICS = false;"))
+				throw new GradleException("RENDER_METRICS was not set to false in: " + settings)
+		}
+	}
+	tasks.named("compileJava") { source = files(filterSource) }
+	tasks.named("javadoc") { source = files(filterSource) }
+
 	sourceSets {
 		main {
 			resources {
-				srcDirs = ["src"]  // Add this line to include non-Java files from src directory
-				include "**/*.gwt.xml"  // Add this to specifically include GWT module files
+				// src for the GWT module file, assets (shaders loaded from the classpath) at the JAR root.
+				srcDirs = ["src", "assets"]
+				exclude "**/*.java"
 			}
 		}
 	}

@@ -1,3 +1,33 @@
+/******************************************************************************
+ * Spine Runtimes License Agreement
+ * Last updated November 14, 2026. Replaces all prior versions.
+ *
+ * Copyright (c) 2013-2026, Esoteric Software LLC
+ *
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
+ *
+ * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL ESOTERIC SOFTWARE LLC BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
+ * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *****************************************************************************/
 
 package com.esotericsoftware.spine.utils;
 
@@ -11,6 +41,8 @@ import com.badlogic.gdx.utils.FloatArray;
 import com.badlogic.gdx.utils.IntArray;
 
 import com.esotericsoftware.spine.Animation;
+import com.esotericsoftware.spine.Animation.GroupTimeline;
+import com.esotericsoftware.spine.Animation.SlotTimeline;
 import com.esotericsoftware.spine.Animation.Timeline;
 import com.esotericsoftware.spine.AnimationState;
 import com.esotericsoftware.spine.AnimationState.TrackEntry;
@@ -46,7 +78,6 @@ import com.esotericsoftware.spine.TransformConstraintData;
 import com.esotericsoftware.spine.TransformConstraintData.FromProperty;
 import com.esotericsoftware.spine.TransformConstraintData.ToProperty;
 import com.esotericsoftware.spine.TransformConstraintPose;
-import com.esotericsoftware.spine.Update;
 import com.esotericsoftware.spine.attachments.Attachment;
 import com.esotericsoftware.spine.attachments.BoundingBoxAttachment;
 import com.esotericsoftware.spine.attachments.ClippingAttachment;
@@ -116,9 +147,6 @@ public class SkeletonSerializer {
 		json.writeName("color");
 		writeColor(obj.getColor());
 
-		json.writeName("bones");
-		writeIntArray(obj.getBones());
-
 		json.writeName("name");
 		json.writeValue(obj.getName());
 
@@ -139,8 +167,14 @@ public class SkeletonSerializer {
 		json.writeName("type");
 		json.writeValue("AlphaTimeline");
 
-		json.writeName("slotIndex");
-		json.writeValue(obj.getSlotIndex());
+		if (obj instanceof SlotTimeline slotTimeline) {
+			json.writeName("slotIndex");
+			json.writeValue(slotTimeline.getSlotIndex());
+		} else if (obj instanceof GroupTimeline groupTimeline) {
+			json.writeName("groupIndex");
+			json.writeValue(groupTimeline.getGroupIndex());
+		} else
+			throw new RuntimeException("Unknown Timeline type: " + obj.getClass().getName());
 
 		json.writeName("frameEntries");
 		json.writeValue(obj.getFrameEntries());
@@ -949,8 +983,14 @@ public class SkeletonSerializer {
 		json.writeName("frameEntries");
 		json.writeValue(obj.getFrameEntries());
 
-		json.writeName("slotIndex");
-		json.writeValue(obj.getSlotIndex());
+		if (obj instanceof SlotTimeline slotTimeline) {
+			json.writeName("slotIndex");
+			json.writeValue(slotTimeline.getSlotIndex());
+		} else if (obj instanceof GroupTimeline groupTimeline) {
+			json.writeName("groupIndex");
+			json.writeValue(groupTimeline.getGroupIndex());
+		} else
+			throw new RuntimeException("Unknown Timeline type: " + obj.getClass().getName());
 
 		json.writeName("propertyIds");
 		json.writeArrayStart();
@@ -992,8 +1032,14 @@ public class SkeletonSerializer {
 		json.writeName("frameEntries");
 		json.writeValue(obj.getFrameEntries());
 
-		json.writeName("slotIndex");
-		json.writeValue(obj.getSlotIndex());
+		if (obj instanceof SlotTimeline slotTimeline) {
+			json.writeName("slotIndex");
+			json.writeValue(slotTimeline.getSlotIndex());
+		} else if (obj instanceof GroupTimeline groupTimeline) {
+			json.writeName("groupIndex");
+			json.writeValue(groupTimeline.getGroupIndex());
+		} else
+			throw new RuntimeException("Unknown Timeline type: " + obj.getClass().getName());
 
 		json.writeName("propertyIds");
 		json.writeArrayStart();
@@ -1035,8 +1081,14 @@ public class SkeletonSerializer {
 		json.writeName("frameEntries");
 		json.writeValue(obj.getFrameEntries());
 
-		json.writeName("slotIndex");
-		json.writeValue(obj.getSlotIndex());
+		if (obj instanceof SlotTimeline slotTimeline) {
+			json.writeName("slotIndex");
+			json.writeValue(slotTimeline.getSlotIndex());
+		} else if (obj instanceof GroupTimeline groupTimeline) {
+			json.writeName("groupIndex");
+			json.writeValue(groupTimeline.getGroupIndex());
+		} else
+			throw new RuntimeException("Unknown Timeline type: " + obj.getClass().getName());
 
 		json.writeName("propertyIds");
 		json.writeArrayStart();
@@ -1078,8 +1130,14 @@ public class SkeletonSerializer {
 		json.writeName("frameEntries");
 		json.writeValue(obj.getFrameEntries());
 
-		json.writeName("slotIndex");
-		json.writeValue(obj.getSlotIndex());
+		if (obj instanceof SlotTimeline slotTimeline) {
+			json.writeName("slotIndex");
+			json.writeValue(slotTimeline.getSlotIndex());
+		} else if (obj instanceof GroupTimeline groupTimeline) {
+			json.writeName("groupIndex");
+			json.writeValue(groupTimeline.getGroupIndex());
+		} else
+			throw new RuntimeException("Unknown Timeline type: " + obj.getClass().getName());
 
 		json.writeName("propertyIds");
 		json.writeArrayStart();
@@ -2173,6 +2231,9 @@ public class SkeletonSerializer {
 		json.writeName("worldVerticesLength");
 		json.writeValue(obj.getWorldVerticesLength());
 
+		json.writeName("weightedVertexCount");
+		json.writeValue(obj.getWeightedVertexCount());
+
 		json.writeName("timelineAttachment");
 		if (obj.getTimelineAttachment() == null) {
 			json.writeNull();
@@ -2247,6 +2308,9 @@ public class SkeletonSerializer {
 
 		json.writeName("worldVerticesLength");
 		json.writeValue(obj.getWorldVerticesLength());
+
+		json.writeName("weightedVertexCount");
+		json.writeValue(obj.getWeightedVertexCount());
 
 		json.writeName("timelineAttachment");
 		if (obj.getTimelineAttachment() == null) {
@@ -2396,8 +2460,8 @@ public class SkeletonSerializer {
 
 		json.writeName("bones");
 		json.writeArrayStart();
-		for (BonePose item : obj.getBones()) {
-			writeBonePose(item);
+		for (Bone item : obj.getBones()) {
+			writeBone(item);
 		}
 		json.writeArrayEnd();
 
@@ -2591,6 +2655,9 @@ public class SkeletonSerializer {
 		json.writeName("worldVerticesLength");
 		json.writeValue(obj.getWorldVerticesLength());
 
+		json.writeName("weightedVertexCount");
+		json.writeValue(obj.getWeightedVertexCount());
+
 		json.writeName("timelineAttachment");
 		if (obj.getTimelineAttachment() == null) {
 			json.writeNull();
@@ -2665,6 +2732,9 @@ public class SkeletonSerializer {
 		json.writeName("worldVerticesLength");
 		json.writeValue(obj.getWorldVerticesLength());
 
+		json.writeName("weightedVertexCount");
+		json.writeValue(obj.getWeightedVertexCount());
+
 		json.writeName("timelineAttachment");
 		if (obj.getTimelineAttachment() == null) {
 			json.writeNull();
@@ -2704,8 +2774,8 @@ public class SkeletonSerializer {
 
 		json.writeName("bones");
 		json.writeArrayStart();
-		for (BonePose item : obj.getBones()) {
-			writeBonePose(item);
+		for (Bone item : obj.getBones()) {
+			writeBone(item);
 		}
 		json.writeArrayEnd();
 
@@ -2820,7 +2890,7 @@ public class SkeletonSerializer {
 		json.writeValue("PhysicsConstraint");
 
 		json.writeName("bone");
-		writeBonePose(obj.getBone());
+		writeBone(obj.getBone());
 
 		json.writeName("data");
 		writePhysicsConstraintData(obj.getData());
@@ -3117,13 +3187,6 @@ public class SkeletonSerializer {
 		}
 		json.writeArrayEnd();
 
-		json.writeName("updateCache");
-		json.writeArrayStart();
-		for (Update item : obj.getUpdateCache()) {
-			writeUpdate(item);
-		}
-		json.writeArrayEnd();
-
 		json.writeName("rootBone");
 		writeBone(obj.getRootBone());
 
@@ -3387,7 +3450,18 @@ public class SkeletonSerializer {
 		json.writeValue("Slider");
 
 		json.writeName("bone");
-		writeBone(obj.getBone());
+		if (obj.getBone() == null) {
+			json.writeNull();
+		} else {
+			writeBone(obj.getBone());
+		}
+
+		json.writeName("relative");
+		if (obj.getRelative() == null) {
+			json.writeNull();
+		} else {
+			writeBone(obj.getRelative());
+		}
 
 		json.writeName("data");
 		writeSliderData(obj.getData());
@@ -3429,6 +3503,13 @@ public class SkeletonSerializer {
 			json.writeNull();
 		} else {
 			writeBoneData(obj.getBone());
+		}
+
+		json.writeName("relative");
+		if (obj.getRelative() == null) {
+			json.writeNull();
+		} else {
+			writeBoneData(obj.getRelative());
 		}
 
 		json.writeName("property");
@@ -3611,13 +3692,27 @@ public class SkeletonSerializer {
 
 		json.writeName("bones");
 		json.writeArrayStart();
-		for (BonePose item : obj.getBones()) {
-			writeBonePose(item);
+		for (Bone item : obj.getBones()) {
+			writeBone(item);
 		}
 		json.writeArrayEnd();
 
 		json.writeName("source");
 		writeBone(obj.getSource());
+
+		json.writeName("relativeSource");
+		if (obj.getRelativeSource() == null) {
+			json.writeNull();
+		} else {
+			writeBone(obj.getRelativeSource());
+		}
+
+		json.writeName("relativeTarget");
+		if (obj.getRelativeTarget() == null) {
+			json.writeNull();
+		} else {
+			writeBone(obj.getRelativeTarget());
+		}
 
 		json.writeName("data");
 		writeTransformConstraintData(obj.getData());
@@ -3655,6 +3750,20 @@ public class SkeletonSerializer {
 
 		json.writeName("source");
 		writeBoneData(obj.getSource());
+
+		json.writeName("relativeSource");
+		if (obj.getRelativeSource() == null) {
+			json.writeNull();
+		} else {
+			writeBoneData(obj.getRelativeSource());
+		}
+
+		json.writeName("relativeTarget");
+		if (obj.getRelativeTarget() == null) {
+			json.writeNull();
+		} else {
+			writeBoneData(obj.getRelativeTarget());
+		}
 
 		json.writeName("offsetRotation");
 		json.writeValue(obj.getOffsetRotation());
@@ -3706,7 +3815,11 @@ public class SkeletonSerializer {
 	}
 
 	private void writeFromProperty (TransformConstraintData.FromProperty obj) {
-		if (obj instanceof TransformConstraintData.FromRotate) {
+		if (obj instanceof TransformConstraintData.FromDirection) {
+			writeFromDirection((TransformConstraintData.FromDirection)obj);
+		} else if (obj instanceof TransformConstraintData.FromDistance) {
+			writeFromDistance((TransformConstraintData.FromDistance)obj);
+		} else if (obj instanceof TransformConstraintData.FromRotate) {
 			writeFromRotate((TransformConstraintData.FromRotate)obj);
 		} else if (obj instanceof TransformConstraintData.FromScaleX) {
 			writeFromScaleX((TransformConstraintData.FromScaleX)obj);
@@ -3721,6 +3834,60 @@ public class SkeletonSerializer {
 		} else {
 			throw new RuntimeException("Unknown FromProperty type: " + obj.getClass().getName());
 		}
+	}
+
+	private void writeFromDirection (TransformConstraintData.FromDirection obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<FromDirection-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("FromDirection");
+
+		json.writeName("offset");
+		json.writeValue(obj.offset);
+
+		json.writeName("to");
+		json.writeArrayStart();
+		for (ToProperty item : obj.to) {
+			writeToProperty(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeObjectEnd();
+	}
+
+	private void writeFromDistance (TransformConstraintData.FromDistance obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<FromDistance-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("FromDistance");
+
+		json.writeName("offset");
+		json.writeValue(obj.offset);
+
+		json.writeName("to");
+		json.writeArrayStart();
+		for (ToProperty item : obj.to) {
+			writeToProperty(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeObjectEnd();
 	}
 
 	private void writeFromRotate (TransformConstraintData.FromRotate obj) {
@@ -3886,7 +4053,11 @@ public class SkeletonSerializer {
 	}
 
 	private void writeToProperty (TransformConstraintData.ToProperty obj) {
-		if (obj instanceof TransformConstraintData.ToRotate) {
+		if (obj instanceof TransformConstraintData.ToDirection) {
+			writeToDirection((TransformConstraintData.ToDirection)obj);
+		} else if (obj instanceof TransformConstraintData.ToDistance) {
+			writeToDistance((TransformConstraintData.ToDistance)obj);
+		} else if (obj instanceof TransformConstraintData.ToRotate) {
 			writeToRotate((TransformConstraintData.ToRotate)obj);
 		} else if (obj instanceof TransformConstraintData.ToScaleX) {
 			writeToScaleX((TransformConstraintData.ToScaleX)obj);
@@ -3901,6 +4072,58 @@ public class SkeletonSerializer {
 		} else {
 			throw new RuntimeException("Unknown ToProperty type: " + obj.getClass().getName());
 		}
+	}
+
+	private void writeToDirection (TransformConstraintData.ToDirection obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<ToDirection-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("ToDirection");
+
+		json.writeName("offset");
+		json.writeValue(obj.offset);
+
+		json.writeName("max");
+		json.writeValue(obj.max);
+
+		json.writeName("scale");
+		json.writeValue(obj.scale);
+
+		json.writeObjectEnd();
+	}
+
+	private void writeToDistance (TransformConstraintData.ToDistance obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<ToDistance-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("ToDistance");
+
+		json.writeName("offset");
+		json.writeValue(obj.offset);
+
+		json.writeName("max");
+		json.writeValue(obj.max);
+
+		json.writeName("scale");
+		json.writeValue(obj.scale);
+
+		json.writeObjectEnd();
 	}
 
 	private void writeToRotate (TransformConstraintData.ToRotate obj) {
@@ -4091,25 +4314,13 @@ public class SkeletonSerializer {
 		json.writeName("mixShearY");
 		json.writeValue(obj.getMixShearY());
 
-		json.writeObjectEnd();
-	}
+		json.writeName("mixDistance");
+		json.writeValue(obj.getMixDistance());
 
-	private void writeUpdate (Update obj) {
-		if (obj instanceof BonePose) {
-			writeBonePose((BonePose)obj);
-		} else if (obj instanceof IkConstraint) {
-			writeIkConstraint((IkConstraint)obj);
-		} else if (obj instanceof PathConstraint) {
-			writePathConstraint((PathConstraint)obj);
-		} else if (obj instanceof PhysicsConstraint) {
-			writePhysicsConstraint((PhysicsConstraint)obj);
-		} else if (obj instanceof Slider) {
-			writeSlider((Slider)obj);
-		} else if (obj instanceof TransformConstraint) {
-			writeTransformConstraint((TransformConstraint)obj);
-		} else {
-			throw new RuntimeException("Unknown Update type: " + obj.getClass().getName());
-		}
+		json.writeName("mixDirection");
+		json.writeValue(obj.getMixDirection());
+
+		json.writeObjectEnd();
 	}
 
 	private void writeVertexAttachment (VertexAttachment obj) {

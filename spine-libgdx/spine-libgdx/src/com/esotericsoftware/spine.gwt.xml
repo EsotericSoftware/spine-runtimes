@@ -3,4 +3,15 @@
 	<source path="spine">
 		<include name="**/*"/>
 	</source>
+	<extend-configuration-property name="gdx.files.classpath" value="com/esotericsoftware/spine/render/composite.frag" />
+	<extend-configuration-property name="gdx.files.classpath" value="com/esotericsoftware/spine/render/composite-screen.frag" />
+	<extend-configuration-property name="gdx.files.classpath" value="com/esotericsoftware/spine/render/coverage.frag" />
+	<extend-configuration-property name="gdx.files.classpath" value="com/esotericsoftware/spine/render/linear.inc" />
+	<extend-configuration-property name="gdx.files.classpath" value="com/esotericsoftware/spine/render/polygon.frag" />
+	<extend-configuration-property name="gdx.files.classpath" value="com/esotericsoftware/spine/render/polygon.vert" />
+	<extend-configuration-property name="gdx.files.classpath" value="com/esotericsoftware/spine/render/raster.frag" />
+	<extend-configuration-property name="gdx.files.classpath" value="com/esotericsoftware/spine/render/raster.inc" />
+	<extend-configuration-property name="gdx.files.classpath" value="com/esotericsoftware/spine/render/raster.vert" />
+	<extend-configuration-property name="gdx.files.classpath" value="com/esotericsoftware/spine/render/vector.frag" />
+	<extend-configuration-property name="gdx.files.classpath" value="com/esotericsoftware/spine/render/vector.vert" />
 </module>

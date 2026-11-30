@@ -1,19 +1,21 @@
 /******************************************************************************
  * Spine Runtimes License Agreement
- * Last updated April 5, 2025. Replaces all prior versions.
+ * Last updated November 14, 2026. Replaces all prior versions.
  *
- * Copyright (c) 2013-2025, Esoteric Software LLC
+ * Copyright (c) 2013-2026, Esoteric Software LLC
  *
- * Integration of the Spine Runtimes into software or otherwise creating
- * derivative works of the Spine Runtimes is permitted under the terms and
- * conditions of Section 2 of the Spine Editor License Agreement:
- * http://esotericsoftware.com/spine-editor-license
- *
- * Otherwise, it is permitted to integrate the Spine Runtimes into software
- * or otherwise create derivative works of the Spine Runtimes (collectively,
- * "Products"), provided that each user of the Products must obtain their own
- * Spine Editor license and redistribution of the Products in any form must
- * include this license and copyright notice.
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
  *
  * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
  * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -23,8 +25,8 @@
  * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
  * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
  * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
 package com.esotericsoftware.spine;
@@ -37,12 +39,14 @@ import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 
-import com.esotericsoftware.spine.utils.SkeletonActor;
-import com.esotericsoftware.spine.utils.TwoColorPolygonBatch;
+import com.esotericsoftware.spine.gdx.SkeletonRenderer;
+import com.esotericsoftware.spine.gdx.SpineBatch;
+import com.esotericsoftware.spine.scene2d.SkeletonActor;
+import com.esotericsoftware.spine.scene2d.SkeletonGroup;
 
 public class ActorTest extends ApplicationAdapter {
 	Stage stage;
-	TwoColorPolygonBatch batch;
+	SpineBatch batch;
 	SkeletonRenderer renderer;
 
 	TextureAtlas atlas;
@@ -51,13 +55,12 @@ public class ActorTest extends ApplicationAdapter {
 	SkeletonActor skeletonActor;
 
 	public void create () {
-		batch = new TwoColorPolygonBatch();
+		batch = new SpineBatch();
 
 		stage = new Stage(new ScreenViewport(), batch);
 		Gdx.input.setInputProcessor(stage);
 
 		renderer = new SkeletonRenderer();
-		renderer.setPremultipliedAlpha(true);
 
 		atlas = new TextureAtlas(Gdx.files.internal("spineboy/spineboy-pma.atlas"));
 		SkeletonJson json = new SkeletonJson(atlas);
@@ -77,18 +80,16 @@ public class ActorTest extends ApplicationAdapter {
 		state.addAnimation(0, "run", true, 0);
 
 		skeletonActor = new SkeletonActor(renderer, skeleton, state);
-
-		stage.addActor(skeletonActor);
 		skeletonActor.setPosition(200, 50);
+
+		// A SkeletonGroup renders its skeletons as one plan. Share one renderer between all actors.
+		SkeletonGroup group = new SkeletonGroup(renderer);
+		group.addActor(skeletonActor);
+		stage.addActor(group);
 	}
 
 	public void render () {
-		float delta = Gdx.graphics.getDeltaTime();
-		state.update(delta);
-
-		state.apply(skeleton);
-		skeleton.update(delta);
-		skeleton.updateWorldTransform(Physics.update);
+		stage.act(Gdx.graphics.getDeltaTime());
 
 		Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
 
@@ -100,7 +101,10 @@ public class ActorTest extends ApplicationAdapter {
 	}
 
 	public void dispose () {
+		stage.dispose();
 		atlas.dispose();
+		renderer.dispose();
+		batch.dispose();
 	}
 
 	static public void main (String[] args) throws Exception {

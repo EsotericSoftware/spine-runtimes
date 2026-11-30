@@ -1,19 +1,21 @@
 /******************************************************************************
  * Spine Runtimes License Agreement
- * Last updated April 5, 2025. Replaces all prior versions.
+ * Last updated November 14, 2026. Replaces all prior versions.
  *
- * Copyright (c) 2013-2025, Esoteric Software LLC
+ * Copyright (c) 2013-2026, Esoteric Software LLC
  *
- * Integration of the Spine Runtimes into software or otherwise creating
- * derivative works of the Spine Runtimes is permitted under the terms and
- * conditions of Section 2 of the Spine Editor License Agreement:
- * http://esotericsoftware.com/spine-editor-license
- *
- * Otherwise, it is permitted to integrate the Spine Runtimes into software
- * or otherwise create derivative works of the Spine Runtimes (collectively,
- * "Products"), provided that each user of the Products must obtain their own
- * Spine Editor license and redistribution of the Products in any form must
- * include this license and copyright notice.
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
  *
  * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
  * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -23,8 +25,8 @@
  * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
  * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
  * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
 package com.esotericsoftware.spine;
@@ -36,51 +38,20 @@ import com.badlogic.gdx.Files.FileType;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3FileHandle;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Array;
-import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.Pool;
 
 import com.esotericsoftware.spine.Animation.EventTimeline;
 import com.esotericsoftware.spine.Animation.PhysicsConstraintResetTimeline;
 import com.esotericsoftware.spine.Animation.RotateTimeline;
 import com.esotericsoftware.spine.Animation.Timeline;
+import com.esotericsoftware.spine.Animation.TranslateXTimeline;
 import com.esotericsoftware.spine.AnimationState.AnimationStateListener;
 import com.esotericsoftware.spine.AnimationState.TrackEntry;
-import com.esotericsoftware.spine.attachments.AttachmentLoader;
-import com.esotericsoftware.spine.attachments.BoundingBoxAttachment;
-import com.esotericsoftware.spine.attachments.ClippingAttachment;
-import com.esotericsoftware.spine.attachments.MeshAttachment;
-import com.esotericsoftware.spine.attachments.PathAttachment;
-import com.esotericsoftware.spine.attachments.PointAttachment;
-import com.esotericsoftware.spine.attachments.RegionAttachment;
-import com.esotericsoftware.spine.attachments.Sequence;
+import com.esotericsoftware.spine.attachments.AttachmentLoader.AttachmentLoaderNull;
 
 /** Unit tests to ensure {@link AnimationState} is working as expected. */
 public class AnimationStateTests {
-	final SkeletonJson json = new SkeletonJson(new AttachmentLoader() {
-		public RegionAttachment newRegionAttachment (Skin skin, String placeholder, String name, String path, Sequence sequence) {
-			return null;
-		}
-
-		public MeshAttachment newMeshAttachment (Skin skin, String placeholder, String name, String path, Sequence sequence) {
-			return null;
-		}
-
-		public BoundingBoxAttachment newBoundingBoxAttachment (Skin skin, String placeholder, String name) {
-			return null;
-		}
-
-		public ClippingAttachment newClippingAttachment (Skin skin, String placeholder, String name) {
-			return null;
-		}
-
-		public PathAttachment newPathAttachment (Skin skin, String placeholder, String name) {
-			return null;
-		}
-
-		public PointAttachment newPointAttachment (Skin skin, String placeholder, String name) {
-			return null;
-		}
-	});
+	final SkeletonJson json = new SkeletonJson(new AttachmentLoaderNull());
 
 	final AnimationStateListener stateListener = new AnimationStateListener() {
 		public void start (TrackEntry entry) {
@@ -860,13 +831,19 @@ public class AnimationStateTests {
 		resetTimeline.setFrame(0, 0);
 		testUnkeyedRotation(resetTimeline);
 
+		testHoldSameFrame();
+		testHoldQueued();
+		testHoldMixingToChanged();
+		testHoldNeverApplied();
+		testMixDurationReduced(0);
+		testMixDurationReduced(0.1f);
+
 		System.out.println("AnimationState tests passed.");
 	}
 
 	private void testUnkeyedRotation (Timeline timeline) {
 		SkeletonData data = new SkeletonData();
 		Array<Timeline> timelines = new Array(true, 64, Timeline[]::new);
-		IntArray bones = new IntArray(64);
 		for (int i = 0; i < 64; i++) {
 			BoneData bone = new BoneData(i, "bone" + i, i == 0 ? null : data.bones.first());
 			bone.setupPose.rotation = 20;
@@ -874,16 +851,15 @@ public class AnimationStateTests {
 			RotateTimeline rotate = new RotateTimeline(1, 0, i);
 			rotate.setFrame(0, 0, 60);
 			timelines.add(rotate);
-			bones.add(i);
 		}
 		Animation keyed = new Animation("keyed");
-		keyed.setTimelines(timelines, bones);
+		keyed.setTimelines(timelines);
 		keyed.setDuration(1);
 
 		timelines = new Array(true, 1, Timeline[]::new);
 		timelines.add(timeline);
 		Animation unkeyed = new Animation("unkeyed");
-		unkeyed.setTimelines(timelines, new IntArray(0));
+		unkeyed.setTimelines(timelines);
 		unkeyed.setDuration(1);
 
 		Skeleton skeleton = new Skeleton(data);
@@ -903,6 +879,65 @@ public class AnimationStateTests {
 			}
 		}
 		if (state.getTrack(0).mixingFrom != null) throw new AssertionError("Mixing did not finish.");
+	}
+
+	/** A timeline is held when the next entry keys the same property. Setting another animation in the same frame mixes out that
+	 * entry too, which must not leave the held value. */
+	private void testHoldSameFrame () {
+		var test = new PoseTest();
+		test.state.setAnimation(0, animation("start", x(1, 100), rotate(1, 90)), false);
+		test.frames(70);
+		test.state.setAnimation(0, animation("next", x(1, 55), rotate(1, 45)), false);
+		test.state.setAnimation(0, animation("other", x(2, 7)), false);
+		test.expect("Hold, same frame", 3, 0, 0);
+	}
+
+	/** As above, with the next entry applied once before it is replaced. */
+	private void testHoldQueued () {
+		var test = new PoseTest();
+		test.state.setAnimation(0, animation("start", x(1, 100), rotate(1, 90)), false);
+		test.frames(70);
+		test.state.addAnimation(0, animation("next", x(1, 55), rotate(1, 45)), false, 0);
+		test.state.addAnimation(0, animation("other", x(2, 7)), false, 0.0001f);
+		test.expect("Hold, queued", 1, 55, 45);
+		test.expect("Hold, queued", 3, 0, 0);
+	}
+
+	/** When the next entry of a held timeline is removed, the hold must mix out using the entry that replaced it. */
+	private void testHoldMixingToChanged () {
+		var test = new PoseTest();
+		test.state.setEmptyAnimation(0, 0);
+		test.frames(1);
+		test.state.setAnimation(0, animation("first", x(1, 55)), false).setMixDuration(0.1f);
+		test.frames(1);
+		test.state.setAnimation(0, animation("second", x(1, 66)), false).setMixDuration(0.25f);
+		test.frames(7); // The empty animation is removed while second is mixing in.
+		test.state.setAnimation(0, animation("other", x(2, 7)), false);
+		test.expect("Hold, mixingTo changed", 4, 0, 0);
+	}
+
+	/** An entry that was never applied must hold when the next entry keys the same property, else the mix dips. */
+	private void testHoldNeverApplied () {
+		var test = new PoseTest();
+		test.state.setEmptyAnimation(0, 0);
+		test.frames(1);
+		test.state.setAnimation(0, animation("other", x(2, 7)), false);
+		test.frames(1);
+		test.state.setAnimation(0, animation("first", x(1, 66)), false);
+		test.state.setAnimation(0, animation("second", x(1, 66)), false).setMixDuration(0.25f);
+		test.expect("Hold, never applied", 16, 66, 0);
+	}
+
+	/** Reducing the mix duration below the mix time during a mix ends the mix, which must still mix out the from entry. */
+	private void testMixDurationReduced (float mixDuration) {
+		var test = new PoseTest();
+		test.state.setAnimation(0, animation("from", x(1, 100), rotate(1, 90)), false);
+		test.frames(1);
+		TrackEntry entry = test.state.setAnimation(0, animation("to", x(2, 7)), false);
+		entry.setMixDuration(0.5f);
+		test.frames(12);
+		entry.setMixDuration(mixDuration);
+		test.expect("Mix duration reduced to " + mixDuration, 3, 0, 0);
 	}
 
 	void setup (String description, Result... expectedArray) {
@@ -1053,6 +1088,41 @@ public class AnimationStateTests {
 		}
 	}
 
+	/** A skeleton with bone1 and bone2 under the root, for testing poses. */
+	static class PoseTest {
+		final SkeletonData data = new SkeletonData();
+		final Skeleton skeleton;
+		final AnimationState state;
+
+		PoseTest () {
+			var root = new BoneData(0, "root", null);
+			data.bones.add(root);
+			data.bones.add(new BoneData(1, "bone1", root));
+			data.bones.add(new BoneData(2, "bone2", root));
+			skeleton = new Skeleton(data);
+			state = new AnimationState(new AnimationStateData(data));
+		}
+
+		void frames (int count) {
+			for (int i = 0; i < count; i++) {
+				state.update(1 / 60f);
+				state.apply(skeleton);
+			}
+		}
+
+		/** Applies frames, checking bone1 after each. */
+		void expect (String test, int count, float x, float rotation) {
+			BonePose pose = skeleton.bones.items[1].pose;
+			for (int i = 1; i <= count; i++) {
+				frames(1);
+				if (!MathUtils.isEqual(pose.x, x) || !MathUtils.isEqual(pose.rotation, rotation)) {
+					throw new AssertionError(
+						test + ", frame " + i + ": x " + pose.x + " != " + x + " or rotation " + pose.rotation + " != " + rotation);
+				}
+			}
+		}
+	}
+
 	static float round (float value, int decimals) {
 		float shift = (float)Math.pow(10, decimals);
 		return Math.round(value * shift) / shift;
@@ -1061,6 +1131,28 @@ public class AnimationStateTests {
 	static String roundTime (float value) {
 		String text = Float.toString(round(value, 3));
 		return text.endsWith(".0") ? text.substring(0, text.length() - 2) : text;
+	}
+
+	/** Returns an animation with a duration of 1 for the bone timelines. */
+	static Animation animation (String name, Timeline... timelines) {
+		var animation = new Animation(name);
+		animation.setTimelines(new Array(timelines));
+		animation.setDuration(1);
+		return animation;
+	}
+
+	/** Returns a timeline that keys a constant x. */
+	static Timeline x (int bone, float value) {
+		var timeline = new TranslateXTimeline(1, 0, bone);
+		timeline.setFrame(0, 0, value);
+		return timeline;
+	}
+
+	/** Returns a timeline that keys a constant rotation. */
+	static Timeline rotate (int bone, float value) {
+		var timeline = new RotateTimeline(1, 0, bone);
+		timeline.setFrame(0, 0, value);
+		return timeline;
 	}
 
 	static interface TestListener {

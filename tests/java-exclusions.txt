@@ -3,7 +3,6 @@
 # Format: <type> <class> <property> [reason]
 
 # Types that should be completely excluded
-type SkeletonAttachment  # Not available in runtimes other than spine-libgdx
 type AnimationState.AnimationStateListener # No need to serialize this one
 
 # Methods that should be excluded from specific classes

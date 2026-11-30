@@ -1,3 +1,34 @@
+#
+# Spine Runtimes License Agreement
+# Last updated November 14, 2026. Replaces all prior versions.
+#
+# Copyright (c) 2013-2026, Esoteric Software LLC
+#
+# You may integrate the Spine Runtimes into software or otherwise create
+# derivative works of the Spine Runtimes (collectively, "Products"), provided
+# that:
+#   (a) each user of the Products obtains their own Spine Editor license, unless
+#   you have licensed the Spine Editor and comply with Section 2 of the Spine
+#   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+#   (b) Products made available to others do not substitute for the Spine Editor
+#   in creating or editing skeletons or animations for the Spine Runtimes; and
+#   (c) redistribution of the Products in any form includes this license and
+#   copyright notice.
+# A user is any person or entity that uses a Product other than to integrate
+# or evaluate the Spine Runtimes.
+#
+# THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
+# EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+# WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+# DISCLAIMED. IN NO EVENT SHALL ESOTERIC SOFTWARE LLC BE LIABLE FOR ANY
+# DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+# (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
+# BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
+# ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+# (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+# SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+#
+
 extends SceneTree
 
 var failed := false
@@ -22,7 +53,10 @@ func _run():
 	root.add_child(orbit)
 	_check(orbit.spineboy.camera_relative_depth and orbit.spineboy.depth_write_enabled and orbit.spineboy.normal_material == null,
 		"orbit scene uses native depth defaults, not a prototype material")
-	_check(FileAccess.get_file_as_string("res://examples/18-depth-offset-orbit/spine-depth.gdshaderinc").strip_edges() == SpineSprite3D.get_depth_shader_code().strip_edges(),
+	var include_code := FileAccess.get_file_as_string("res://examples/18-depth-offset-orbit/spine-depth.gdshaderinc").strip_edges()
+	if include_code.begins_with("/*"):
+		include_code = include_code.substr(include_code.find("*/") + 2).strip_edges()
+	_check(include_code == SpineSprite3D.get_depth_shader_code().strip_edges(),
 		"distributed custom-shader include matches the runtime helper")
 	orbit.flip_depth.button_pressed = false
 	orbit.auto_orbit.button_pressed = false

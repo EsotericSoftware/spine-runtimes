@@ -1,7 +1,7 @@
 {
 "skeleton": {
-	"hash": "51xGh51u00E",
-	"spine": "4.3.75-beta",
+	"hash": "hlEqCZqRT80",
+	"spine": "5.0.00-beta",
 	"x": -345,
 	"y": 23.999916,
 	"width": 687,
@@ -12,7 +12,7 @@
 "bones": [
 	{ "name": "root" },
 	{ "name": "ball", "parent": "root", "x": -2, "y": 1309, "color": "005cffff", "icon": "arrows" },
-	{ "name": "bone", "parent": "ball", "inherit": "noRotationOrReflection", "color": "005cffff", "icon": "warning" },
+	{ "name": "bone", "parent": "ball", "inherit": "noRotationOrReflection", "color": "005cffff", "icon": "warning", "visible": false },
 	{ "name": "platform", "parent": "root", "x": 0.2897798, "y": 1049.3706, "color": "ff7800ff", "icon": "arrows" },
 	{
 		"name": "chain-1",

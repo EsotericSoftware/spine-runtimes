@@ -24,7 +24,7 @@ fun readSpineLibgdxProperty(propertyName: String): String {
 
 android {
     namespace = "com.esotericsoftware.spine"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         minSdk = 23

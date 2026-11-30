@@ -1,19 +1,21 @@
 /******************************************************************************
  * Spine Runtimes License Agreement
- * Last updated April 5, 2025. Replaces all prior versions.
+ * Last updated November 14, 2026. Replaces all prior versions.
  *
- * Copyright (c) 2013-2025, Esoteric Software LLC
+ * Copyright (c) 2013-2026, Esoteric Software LLC
  *
- * Integration of the Spine Runtimes into software or otherwise creating
- * derivative works of the Spine Runtimes is permitted under the terms and
- * conditions of Section 2 of the Spine Editor License Agreement:
- * http://esotericsoftware.com/spine-editor-license
- *
- * Otherwise, it is permitted to integrate the Spine Runtimes into software
- * or otherwise create derivative works of the Spine Runtimes (collectively,
- * "Products"), provided that each user of the Products must obtain their own
- * Spine Editor license and redistribution of the Products in any form must
- * include this license and copyright notice.
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
  *
  * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
  * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -23,8 +25,8 @@
  * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
  * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
  * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
 package com.esotericsoftware.spine;
@@ -39,19 +41,21 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.DataInput;
-import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.Null;
 import com.badlogic.gdx.utils.SerializationException;
 
-import com.esotericsoftware.spine.Animation.AlphaTimeline;
 import com.esotericsoftware.spine.Animation.AttachmentTimeline;
-import com.esotericsoftware.spine.Animation.BoneTimeline2;
 import com.esotericsoftware.spine.Animation.CurveTimeline;
-import com.esotericsoftware.spine.Animation.CurveTimeline1;
 import com.esotericsoftware.spine.Animation.DeformTimeline;
 import com.esotericsoftware.spine.Animation.DrawOrderFolderTimeline;
 import com.esotericsoftware.spine.Animation.DrawOrderTimeline;
 import com.esotericsoftware.spine.Animation.EventTimeline;
+import com.esotericsoftware.spine.Animation.GroupAlphaTimeline;
+import com.esotericsoftware.spine.Animation.GroupClipTimeline;
+import com.esotericsoftware.spine.Animation.GroupRGB2Timeline;
+import com.esotericsoftware.spine.Animation.GroupRGBA2Timeline;
+import com.esotericsoftware.spine.Animation.GroupRGBATimeline;
+import com.esotericsoftware.spine.Animation.GroupRGBTimeline;
 import com.esotericsoftware.spine.Animation.IkConstraintTimeline;
 import com.esotericsoftware.spine.Animation.InheritTimeline;
 import com.esotericsoftware.spine.Animation.PathConstraintMixTimeline;
@@ -65,20 +69,29 @@ import com.esotericsoftware.spine.Animation.PhysicsConstraintMixTimeline;
 import com.esotericsoftware.spine.Animation.PhysicsConstraintResetTimeline;
 import com.esotericsoftware.spine.Animation.PhysicsConstraintStrengthTimeline;
 import com.esotericsoftware.spine.Animation.PhysicsConstraintWindTimeline;
-import com.esotericsoftware.spine.Animation.RGB2Timeline;
-import com.esotericsoftware.spine.Animation.RGBA2Timeline;
-import com.esotericsoftware.spine.Animation.RGBATimeline;
-import com.esotericsoftware.spine.Animation.RGBTimeline;
+import com.esotericsoftware.spine.Animation.RangeConstraintMixTimeline;
+import com.esotericsoftware.spine.Animation.RangeConstraintTimeline;
 import com.esotericsoftware.spine.Animation.RotateTimeline;
 import com.esotericsoftware.spine.Animation.ScaleTimeline;
 import com.esotericsoftware.spine.Animation.ScaleXTimeline;
 import com.esotericsoftware.spine.Animation.ScaleYTimeline;
+import com.esotericsoftware.spine.Animation.ScissorTimeline;
 import com.esotericsoftware.spine.Animation.SequenceTimeline;
 import com.esotericsoftware.spine.Animation.ShearTimeline;
 import com.esotericsoftware.spine.Animation.ShearXTimeline;
 import com.esotericsoftware.spine.Animation.ShearYTimeline;
 import com.esotericsoftware.spine.Animation.SliderMixTimeline;
 import com.esotericsoftware.spine.Animation.SliderTimeline;
+import com.esotericsoftware.spine.Animation.SlotAlphaTimeline;
+import com.esotericsoftware.spine.Animation.SlotRGB2Timeline;
+import com.esotericsoftware.spine.Animation.SlotRGBA2Timeline;
+import com.esotericsoftware.spine.Animation.SlotRGBATimeline;
+import com.esotericsoftware.spine.Animation.SlotRGBTimeline;
+import com.esotericsoftware.spine.Animation.StyleArrayTimeline;
+import com.esotericsoftware.spine.Animation.StyleBoolTimeline;
+import com.esotericsoftware.spine.Animation.StyleColorTimeline;
+import com.esotericsoftware.spine.Animation.StyleSequenceTimeline;
+import com.esotericsoftware.spine.Animation.StyleTimeline1;
 import com.esotericsoftware.spine.Animation.Timeline;
 import com.esotericsoftware.spine.Animation.TransformConstraintTimeline;
 import com.esotericsoftware.spine.Animation.TranslateTimeline;
@@ -89,6 +102,9 @@ import com.esotericsoftware.spine.ConstraintData.ScaleYMode;
 import com.esotericsoftware.spine.PathConstraintData.PositionMode;
 import com.esotericsoftware.spine.PathConstraintData.RotateMode;
 import com.esotericsoftware.spine.PathConstraintData.SpacingMode;
+import com.esotericsoftware.spine.RangeConstraintData.RangeProperty;
+import com.esotericsoftware.spine.TransformConstraintData.FromDirection;
+import com.esotericsoftware.spine.TransformConstraintData.FromDistance;
 import com.esotericsoftware.spine.TransformConstraintData.FromProperty;
 import com.esotericsoftware.spine.TransformConstraintData.FromRotate;
 import com.esotericsoftware.spine.TransformConstraintData.FromScaleX;
@@ -96,6 +112,8 @@ import com.esotericsoftware.spine.TransformConstraintData.FromScaleY;
 import com.esotericsoftware.spine.TransformConstraintData.FromShearY;
 import com.esotericsoftware.spine.TransformConstraintData.FromX;
 import com.esotericsoftware.spine.TransformConstraintData.FromY;
+import com.esotericsoftware.spine.TransformConstraintData.ToDirection;
+import com.esotericsoftware.spine.TransformConstraintData.ToDistance;
 import com.esotericsoftware.spine.TransformConstraintData.ToProperty;
 import com.esotericsoftware.spine.TransformConstraintData.ToRotate;
 import com.esotericsoftware.spine.TransformConstraintData.ToScaleX;
@@ -112,9 +130,21 @@ import com.esotericsoftware.spine.attachments.MeshAttachment;
 import com.esotericsoftware.spine.attachments.PathAttachment;
 import com.esotericsoftware.spine.attachments.PointAttachment;
 import com.esotericsoftware.spine.attachments.RegionAttachment;
+import com.esotericsoftware.spine.attachments.ScissorAttachment;
 import com.esotericsoftware.spine.attachments.Sequence;
 import com.esotericsoftware.spine.attachments.Sequence.SequenceMode;
 import com.esotericsoftware.spine.attachments.VertexAttachment;
+import com.esotericsoftware.spine.vector.Feather;
+import com.esotericsoftware.spine.vector.Fill;
+import com.esotericsoftware.spine.vector.Paint;
+import com.esotericsoftware.spine.vector.Paint.PaintType;
+import com.esotericsoftware.spine.vector.Paint.Tile;
+import com.esotericsoftware.spine.vector.ShapeAttachment;
+import com.esotericsoftware.spine.vector.Stroke;
+import com.esotericsoftware.spine.vector.Stroke.Align;
+import com.esotericsoftware.spine.vector.Stroke.Cap;
+import com.esotericsoftware.spine.vector.Stroke.Join;
+import com.esotericsoftware.spine.vector.Style;
 
 /** Loads skeleton data in the Spine binary format.
  * <p>
@@ -141,14 +171,31 @@ public class SkeletonBinary extends SkeletonLoader {
 	static public final int SLOT_RGB2 = 4;
 	static public final int SLOT_ALPHA = 5;
 
+	static public final int GROUP_RGBA = 0;
+	static public final int GROUP_RGB = 1;
+	static public final int GROUP_RGBA2 = 2;
+	static public final int GROUP_RGB2 = 3;
+	static public final int GROUP_ALPHA = 4;
+	static public final int GROUP_CLIP = 5;
+
 	static public final int CONSTRAINT_IK = 0;
 	static public final int CONSTRAINT_PATH = 1;
 	static public final int CONSTRAINT_TRANSFORM = 2;
 	static public final int CONSTRAINT_PHYSICS = 3;
 	static public final int CONSTRAINT_SLIDER = 4;
+	static public final int CONSTRAINT_RANGE = 5;
 
 	static public final int ATTACHMENT_DEFORM = 0;
 	static public final int ATTACHMENT_SEQUENCE = 1;
+	static public final int ATTACHMENT_STYLE = 2;
+	static public final int ATTACHMENT_SCISSOR = 3;
+
+	static public final int STYLE_VALUE = 0;
+	static public final int STYLE_COLOR = 1;
+	static public final int STYLE_BOOL = 2;
+	static public final int STYLE_ARRAY = 3;
+	static public final int STYLE_SEQUENCE = 4;
+	static public final int STYLE_SCALED = 8;
 
 	static public final int PATH_POSITION = 0;
 	static public final int PATH_SPACING = 1;
@@ -166,11 +213,15 @@ public class SkeletonBinary extends SkeletonLoader {
 	static public final int SLIDER_TIME = 0;
 	static public final int SLIDER_MIX = 1;
 
+	static public final int RANGE_MIX = 0;
+	static public final int RANGE_LIMITS = 1;
+
 	static public final int CURVE_LINEAR = 0;
 	static public final int CURVE_STEPPED = 1;
 	static public final int CURVE_BEZIER = 2;
 
 	private final Array<LinkedMesh> linkedMeshes = new Array(true, 8, LinkedMesh[]::new);
+	private final Array<LinkedShape> linkedShapes = new Array(true, 8, LinkedShape[]::new);
 
 	public SkeletonBinary (AttachmentLoader attachmentLoader) {
 		super(attachmentLoader);
@@ -205,6 +256,7 @@ public class SkeletonBinary extends SkeletonLoader {
 			skeletonData.version = input.readString();
 			if (skeletonData.version.isEmpty()) skeletonData.version = null;
 			version = skeletonData.version;
+			checkVersion(version);
 			skeletonData.x = input.readFloat();
 			skeletonData.y = input.readFloat();
 			skeletonData.width = input.readFloat();
@@ -216,6 +268,8 @@ public class SkeletonBinary extends SkeletonLoader {
 				skeletonData.fps = input.readFloat();
 				skeletonData.imagesPath = input.readString();
 				skeletonData.audioPath = input.readString();
+				skeletonData.images = input.readBoolean(); // Do not port (skip 2 bytes).
+				skeletonData.audio = input.readBoolean();
 			}
 
 			int n;
@@ -256,12 +310,18 @@ public class SkeletonBinary extends SkeletonLoader {
 			// Groups.
 			GroupData[] groups = skeletonData.groups.setSize(n = input.readInt(true));
 			for (int i = 0; i < n; i++) {
-				var data = new GroupData(input.readString());
+				var data = new GroupData(i, input.readString());
 				int flags = input.readByte();
-				if ((flags & 1) != 0) Color.rgba8888ToColor(data.setupPose.color = new Color(), input.readInt());
-				if ((flags & 2) != 0) Color.rgb888ToColor(data.setupPose.darkColor = new Color(), input.readInt());
-				data.clipInverse = (flags & 4) != 0;
-				data.visible = (flags & 8) == 0;
+				data.combine = (flags & 1) != 0;
+				if ((flags & 2) != 0) Color.rgba8888ToColor(data.setupPose.color, input.readInt());
+				if ((flags & 4) != 0) Color.rgb888ToColor(data.setupPose.darkColor = new Color(), input.readInt());
+				data.clipInverse = (flags & 8) != 0;
+				data.visible = (flags & 16) == 0;
+				data.clipLuminance = (flags & 32) != 0;
+				if ((flags & 64) != 0) {
+					data.setupPose.clipThreshold = input.readFloat();
+					data.setupPose.clipSoftness = input.readFloat();
+				}
 				groups[i] = data;
 			}
 
@@ -277,20 +337,26 @@ public class SkeletonBinary extends SkeletonLoader {
 				if (darkColor != -1) Color.rgb888ToColor(data.setupPose.darkColor = new Color(), darkColor);
 
 				data.attachmentName = input.readStringRef();
-				data.blendMode = BlendMode.values[input.readInt(true)];
-				if (nonessential) data.visible = input.readBoolean();
+				int flags = input.readByte();
+				data.blendMode = BlendMode.values[flags & 15];
+				data.visible = (flags & 16) == 0;
 
-				GroupData[] slotGroups = data.groups.setSize(input.readInt(true));
-				for (int ii = 0, nn = slotGroups.length; ii < nn; ii++)
+				int nn = input.readInt(true);
+				GroupData[] slotGroups = data.groups.setSize(nn);
+				for (int ii = 0; ii < nn; ii++)
 					slotGroups[ii] = groups[input.readInt(true)];
 
 				slots[i] = data;
 			}
 
-			// Group clip slots.
-			for (int i = 0, nn = groups.length; i < nn; i++) {
-				int slotIndex = input.readInt(true);
-				if (slotIndex != 0) groups[i].clipSlot = slots[slotIndex - 1];
+			// Group clip sources.
+			for (int i = 0, nn = skeletonData.groups.size; i < nn; i++) {
+				int source = input.readInt(true);
+				if (source == 0) continue;
+				if ((source & 1) != 0)
+					groups[i].clipSlot = slots[source >> 1];
+				else
+					groups[i].clipGroup = groups[(source >> 1) - 1];
 			}
 
 			// Constraints.
@@ -322,14 +388,17 @@ public class SkeletonBinary extends SkeletonLoader {
 					BoneData[] constraintBones = data.bones.setSize(nn = input.readInt(true));
 					for (int ii = 0; ii < nn; ii++)
 						constraintBones[ii] = bones[input.readInt(true)];
-					data.source = bones[input.readInt(true)];
+					data.source = readOptionalBone(input, bones); // Null for a vertex source, which is read after skins.
+					data.relativeSource = readOptionalBone(input, bones);
+					data.relativeTarget = readOptionalBone(input, bones);
 					int flags = input.read();
 					data.skinRequired = (flags & 1) != 0;
 					data.localSource = (flags & 2) != 0;
 					data.localTarget = (flags & 4) != 0;
 					data.additive = (flags & 8) != 0;
 					data.clamp = (flags & 16) != 0;
-					FromProperty[] froms = data.properties.setSize(nn = flags >> 5);
+					if ((flags & 32) != 0) data.softness = input.readFloat();
+					FromProperty[] froms = data.properties.setSize(nn = input.readInt(true));
 					for (int ii = 0, tn; ii < nn; ii++) {
 						float fromScale = 1;
 						FromProperty from = switch (input.readByte()) {
@@ -345,6 +414,11 @@ public class SkeletonBinary extends SkeletonLoader {
 						case 3 -> new FromScaleX();
 						case 4 -> new FromScaleY();
 						case 5 -> new FromShearY();
+						case 6 -> {
+							fromScale = scale;
+							yield new FromDistance();
+						}
+						case 7 -> new FromDirection();
 						default -> null;
 						};
 						from.offset = input.readFloat() * fromScale;
@@ -364,6 +438,11 @@ public class SkeletonBinary extends SkeletonLoader {
 							case 3 -> new ToScaleX();
 							case 4 -> new ToScaleY();
 							case 5 -> new ToShearY();
+							case 6 -> {
+								toScale = scale;
+								yield new ToDistance();
+							}
+							case 7 -> new ToDirection();
 							default -> null;
 							};
 							to.offset = input.readFloat() * toScale;
@@ -388,6 +467,8 @@ public class SkeletonBinary extends SkeletonLoader {
 					if ((flags & 8) != 0) setup.mixScaleX = input.readFloat();
 					if ((flags & 16) != 0) setup.mixScaleY = input.readFloat();
 					if ((flags & 32) != 0) setup.mixShearY = input.readFloat();
+					if ((flags & 64) != 0) setup.mixDistance = input.readFloat();
+					if ((flags & 128) != 0) setup.mixDirection = input.readFloat();
 					constraints[i] = data;
 				}
 				case CONSTRAINT_PATH -> {
@@ -458,17 +539,12 @@ public class SkeletonBinary extends SkeletonLoader {
 					data.skinRequired = (flags & 1) != 0;
 					data.loop = (flags & 2) != 0;
 					data.additive = (flags & 4) != 0;
-					if ((flags & 8) != 0) {
-						float value = input.readFloat();
-						if (nonessential && (flags & 64) != 0)
-							data.max = value;
-						else
-							data.setupPose.time = value;
-					}
+					if ((flags & 8) != 0) data.setupPose.time = input.readFloat();
 					if ((flags & 16) != 0) data.setupPose.mix = (flags & 32) != 0 ? input.readFloat() : 1;
 					if ((flags & 64) != 0) {
 						data.local = (flags & 128) != 0;
-						data.bone = bones[input.readInt(true)];
+						data.bone = readOptionalBone(input, bones); // Null for a vertex source, which is read after skins.
+						data.relative = readOptionalBone(input, bones);
 						float offset = input.readFloat();
 						float propertyScale = 1;
 						data.property = switch (input.readByte()) {
@@ -484,11 +560,40 @@ public class SkeletonBinary extends SkeletonLoader {
 						case 3 -> new FromScaleX();
 						case 4 -> new FromScaleY();
 						case 5 -> new FromShearY();
+						case 6 -> {
+							propertyScale = scale;
+							yield new FromDistance();
+						}
+						case 7 -> new FromDirection();
 						default -> null;
 						};
 						data.property.offset = offset * propertyScale;
 						data.offset = input.readFloat();
 						data.scale = input.readFloat() / propertyScale;
+						data.max = input.readFloat();
+						data.softness = input.readFloat();
+					}
+					constraints[i] = data;
+				}
+				case CONSTRAINT_RANGE -> {
+					var data = new RangeConstraintData(name);
+					BoneData[] constraintBones = data.bones.setSize(nn = input.readInt(true));
+					for (int ii = 0; ii < nn; ii++)
+						constraintBones[ii] = bones[input.readInt(true)];
+					data.relative = readOptionalBone(input, bones);
+					int flags = input.read();
+					data.skinRequired = (flags & 1) != 0;
+					data.local = (flags & 2) != 0;
+					RangeConstraintPose setup = data.setupPose;
+					setup.mix = (flags & 4) != 0 ? input.readFloat() : 1;
+					if ((flags & 8) != 0) setup.softness = input.readFloat();
+					RangeProperty[] properties = data.properties.setSize(nn = input.readInt(true));
+					float[] limits = setup.limits = new float[nn << 1];
+					for (int ii = 0, l = 0; ii < nn; ii++, l += 2) {
+						RangeProperty property = properties[ii] = RangeProperty.values[input.readByte()];
+						float propertyScale = rangeScale(property);
+						limits[l] = input.readFloat() * propertyScale;
+						limits[l + 1] = input.readFloat() * propertyScale;
 					}
 					constraints[i] = data;
 				}
@@ -514,15 +619,39 @@ public class SkeletonBinary extends SkeletonLoader {
 			n = linkedMeshes.size;
 			LinkedMesh[] items = linkedMeshes.items;
 			for (int i = 0; i < n; i++) {
-				LinkedMesh linkedMesh = items[i];
-				Skin skin = skeletonData.skins.items[linkedMesh.skinIndex];
-				Attachment source = skin.getAttachment(linkedMesh.sourceIndex, linkedMesh.source);
-				if (source == null) throw new SerializationException("Source mesh not found: " + linkedMesh.source);
-				linkedMesh.mesh.setTimelineAttachment(linkedMesh.inheritTimelines ? source : linkedMesh.mesh);
-				linkedMesh.mesh.setSourceMesh((MeshAttachment)source);
-				linkedMesh.mesh.updateSequence();
+				LinkedMesh linked = items[i];
+				Skin skin = skeletonData.skins.items[linked.skinIndex];
+				Attachment source = skin.getAttachment(linked.sourceIndex, linked.source);
+				if (source == null) throw new SerializationException("Source mesh not found: " + linked.source);
+				linked.mesh.setTimelineAttachment(linked.inheritTimelines ? source : linked.mesh);
+				linked.mesh.setSourceMesh((MeshAttachment)source);
+				linked.mesh.updateSequence();
 			}
 			linkedMeshes.clear();
+
+			// Linked shapes.
+			n = linkedShapes.size;
+			LinkedShape[] shapeItems = linkedShapes.items;
+			for (int i = 0; i < n; i++) {
+				LinkedShape linked = shapeItems[i];
+				Skin skin = skeletonData.skins.items[linked.skinIndex];
+				Attachment sourceAttachment = skin.getAttachment(linked.sourceIndex, linked.source);
+				if (sourceAttachment == null) throw new SerializationException("Source shape not found: " + linked.source);
+				var source = (ShapeAttachment)sourceAttachment;
+				ShapeAttachment shape = linked.shape;
+				shape.setSourceShape(source);
+				shape.modified();
+				shape.setTimelineAttachment(linked.inheritTimelines ? source : shape);
+			}
+			linkedShapes.clear();
+
+			// Vertex sources.
+			for (int i = 0; i < constraintCount; i++) {
+				if (constraints[i] instanceof TransformConstraintData data) {
+					if (data.source == null) data.vertexSource = readVertexSource(input, skeletonData);
+				} else if (constraints[i] instanceof SliderData data && data.property != null && data.bone == null)
+					data.vertexSource = readVertexSource(input, skeletonData);
+			}
 
 			// Events.
 			o = skeletonData.events.setSize(n = input.readInt(true));
@@ -549,7 +678,7 @@ public class SkeletonBinary extends SkeletonLoader {
 				if (constraints[i] instanceof SliderData data) data.animation = animations[input.readInt(true)];
 		} catch (Throwable ex) {
 			if (version != null) throw new SerializationException("Error reading binary skeleton data, version: " + version, ex);
-			throw new SerializationException("Error binary skeleton data.", ex);
+			throw new SerializationException("Error reading binary skeleton data.", ex);
 		} finally {
 			try {
 				input.close();
@@ -640,6 +769,7 @@ public class SkeletonBinary extends SkeletonLoader {
 			box.setWorldVerticesLength(vertices.length);
 			box.setVertices(vertices.vertices);
 			box.setBones(vertices.bones);
+			box.setWeightedVertexCount(vertices.weighted);
 			if (nonessential) Color.rgba8888ToColor(box.getColor(), color);
 			yield box;
 		}
@@ -676,6 +806,7 @@ public class SkeletonBinary extends SkeletonLoader {
 			mesh.setBones(vertices.bones);
 			mesh.setVertices(vertices.vertices);
 			mesh.setWorldVerticesLength(vertices.length);
+			mesh.setWeightedVertexCount(vertices.weighted);
 			mesh.setRegionUVs(uvs);
 			mesh.setTriangles(triangles);
 			if (timelineSlots != null) mesh.setTimelineSlots(timelineSlots);
@@ -710,7 +841,7 @@ public class SkeletonBinary extends SkeletonLoader {
 				mesh.setWidth(width * scale);
 				mesh.setHeight(height * scale);
 			}
-			linkedMeshes.add(new LinkedMesh(mesh, skinIndex, slotIndex, sourceIndex, source, inheritTimelines));
+			linkedMeshes.add(new LinkedMesh(mesh, skinIndex, sourceIndex, source, inheritTimelines));
 			yield mesh;
 		}
 		case path -> {
@@ -727,11 +858,30 @@ public class SkeletonBinary extends SkeletonLoader {
 			path.setWorldVerticesLength(vertices.length);
 			path.setVertices(vertices.vertices);
 			path.setBones(vertices.bones);
+			path.setWeightedVertexCount(vertices.weighted);
 			path.setLengths(lengths);
 			if (nonessential) Color.rgba8888ToColor(path.getColor(), color);
 			yield path;
 		}
 		case point -> {
+			if ((flags & 16) != 0) { // Scissor, out of type bits.
+				int endSlotIndex = input.readInt(true);
+				float x = input.readFloat();
+				float y = input.readFloat();
+				float width = input.readFloat();
+				float height = input.readFloat();
+				int color = nonessential ? input.readInt() : 0;
+
+				ScissorAttachment scissor = attachmentLoader.newScissorAttachment(skin, placeholder, name);
+				if (scissor == null) yield null;
+				scissor.setEndSlot(skeletonData.slots.items[endSlotIndex]);
+				scissor.setX(x * scale);
+				scissor.setY(y * scale);
+				scissor.setWidth(width * scale);
+				scissor.setHeight(height * scale);
+				if (nonessential) Color.rgba8888ToColor(scissor.getColor(), color);
+				yield scissor;
+			}
 			float rotation = input.readFloat();
 			float x = input.readFloat();
 			float y = input.readFloat();
@@ -744,6 +894,82 @@ public class SkeletonBinary extends SkeletonLoader {
 			point.setRotation(rotation);
 			if (nonessential) Color.rgba8888ToColor(point.getColor(), color);
 			yield point;
+		}
+		case shape -> {
+			int color = (flags & 16) != 0 ? input.readInt() : 0xffffffff;
+			if ((flags & 128) != 0) { // Linked.
+				boolean inheritTimelines = (flags & 64) != 0;
+				int sourceIndex = input.readInt(true);
+				int skinIndex = input.readInt(true);
+				String source = input.readStringRef();
+				int styleCount = input.readInt(true);
+				var styles = new Array<Style>(true, styleCount, Style[]::new);
+				for (int i = 0; i < styleCount; i++)
+					styles.add(readStyle(input));
+				int[] rigidContours = readContours(input);
+
+				ShapeAttachment shape = attachmentLoader.newShapeAttachment(skin, placeholder, name, styles);
+				if (shape == null) yield null;
+				Color.rgba8888ToColor(shape.getColor(), color);
+				shape.setRigidContours(rigidContours);
+				linkedShapes.add(new LinkedShape(shape, skinIndex, sourceIndex, source, inheritTimelines));
+				shape.updateStyleBlock();
+				yield shape;
+			}
+
+			var contours = new int[input.readInt(true)];
+			for (int i = 0, n = contours.length; i < n; i++)
+				contours[i] = input.readInt(true);
+			int controlLength = input.readInt(true);
+			Vertices vertices = readVertices(input, (flags & 64) != 0);
+
+			int slotCount = input.readInt(true);
+			int[] timelineSlots = null;
+			if (slotCount > 0) {
+				timelineSlots = new int[slotCount];
+				for (int i = 0; i < slotCount; i++)
+					timelineSlots[i] = input.readInt(true);
+			}
+
+			int styleCount = input.readInt(true);
+			var styles = new Array<Style>(true, styleCount, Style[]::new);
+			for (int i = 0; i < styleCount; i++)
+				styles.add(readStyle(input));
+			int[] rigidContours = readContours(input), splitContours = readContours(input);
+
+			int[] cubicContours = null;
+			float[] splits = null;
+			Vertices cubics = null;
+			if (nonessential) {
+				cubicContours = new int[input.readInt(true)];
+				for (int i = 0, n = cubicContours.length; i < n; i++)
+					cubicContours[i] = input.readInt(true);
+				splits = readFloatArray(input, input.readInt(true), 1);
+				cubics = readVertices(input, (flags & 64) != 0);
+			}
+
+			ShapeAttachment shape = attachmentLoader.newShapeAttachment(skin, placeholder, name, styles);
+			if (shape == null) yield null;
+			Color.rgba8888ToColor(shape.getColor(), color);
+			shape.setContours(contours);
+			shape.setRigidContours(rigidContours);
+			shape.setSplitContours(splitContours);
+			shape.setControlLength(controlLength);
+			shape.setBones(vertices.bones);
+			shape.setVertices(vertices.vertices);
+			shape.setWorldVerticesLength(vertices.length);
+			shape.setWeightedVertexCount(vertices.weighted);
+			if (timelineSlots != null) shape.setTimelineSlots(timelineSlots);
+			if (nonessential) {
+				shape.setCubicContours(cubicContours);
+				shape.setSplits(splits);
+				shape.setCubicBones(cubics.bones);
+				shape.setCubicVertices(cubics.vertices);
+				shape.setCubicWeightedVertexCount(cubics.weighted);
+			}
+			shape.updateStyleBlock();
+			shape.modified();
+			yield shape;
 		}
 		case clipping -> {
 			int endSlotIndex = input.readInt(true);
@@ -758,6 +984,7 @@ public class SkeletonBinary extends SkeletonLoader {
 			clip.setWorldVerticesLength(vertices.length);
 			clip.setVertices(vertices.vertices);
 			clip.setBones(vertices.bones);
+			clip.setWeightedVertexCount(vertices.weighted);
 			if (nonessential) Color.rgba8888ToColor(clip.getColor(), color);
 			yield clip;
 		}
@@ -780,6 +1007,103 @@ public class SkeletonBinary extends SkeletonLoader {
 		return attachment;
 	}
 
+	private Style readStyle (SkeletonInput input) throws IOException {
+		float scale = this.scale;
+		int flags = input.readByte();
+		Style style = (flags & 1) != 0 ? new Stroke() : new Fill();
+		style.setName(input.readStringRef());
+		style.setVisible((flags & 2) != 0);
+		if ((flags & 4) != 0) Color.rgba8888ToColor(style.getColor(), input.readInt());
+		if ((flags & 8) != 0) {
+			int paints = input.readByte();
+			if ((paints & 1) != 0) {
+				var paint = new Paint();
+				int paintFlags = input.readByte();
+				paint.setType(PaintType.values[paintFlags & 0b111]);
+				paint.setTile(Tile.values[(paintFlags >> 3) & 0b11]);
+				paint.setStops(readFloatArray(input, input.readInt(true) * 5, 1));
+				paint.setAnchor(input.readInt(true));
+				style.setGradient(paint);
+			}
+			if ((paints & 2) != 0) {
+				var paint = new Paint();
+				paint.setType(PaintType.texture);
+				int paintFlags = input.readByte();
+				paint.setTileX(Tile.values[paintFlags & 0b11]);
+				paint.setTileY(Tile.values[(paintFlags >> 2) & 0b11]);
+				paint.setAnchor(input.readInt(true));
+				paint.setPath(input.readStringRef());
+				paint.setSequence(readSequence(input, (paintFlags & 16) != 0));
+				style.setTexture(paint);
+			}
+		}
+		if ((flags & 16) != 0) {
+			var feather = new Feather();
+			feather.setStrength(input.readFloat() * scale);
+			feather.setInner(input.readBoolean());
+			feather.setAnchor(input.readInt(true));
+			style.setFeather(feather);
+		}
+		if (style instanceof Stroke stroke) {
+			stroke.setWidth(input.readFloat() * scale);
+			stroke.setMiterLimit(input.readFloat());
+			int strokeFlags = input.readByte();
+			stroke.setJoin(Join.values[strokeFlags & 0b111]);
+			stroke.setCap(Cap.values[(strokeFlags >> 3) & 0b111]);
+			stroke.setAlign(Align.values[(strokeFlags >> 6) & 0b11]);
+			stroke.setLocal((flags & 128) != 0);
+			if ((flags & 32) != 0) {
+				var dash = new Stroke.Dash();
+				dash.setPattern(readFloatArray(input, input.readInt(true), scale));
+				dash.setPhase(input.readFloat() * scale);
+				dash.setFit(input.readBoolean());
+				stroke.setDash(dash);
+			}
+			if ((flags & 64) != 0) {
+				var trim = new Stroke.Trim();
+				trim.setStart(input.readFloat());
+				trim.setEnd(input.readFloat());
+				trim.setOffset(input.readFloat());
+				trim.setSequential(input.readBoolean());
+				stroke.setTrim(trim);
+			}
+		}
+		int useFlags = input.readByte();
+		style.setRotated((useFlags & 1) != 0);
+		if ((useFlags & 2) != 0) {
+			var contours = new int[input.readInt(true)];
+			for (int i = 0, n = contours.length; i < n; i++)
+				contours[i] = input.readInt(true);
+			style.setContours(contours);
+		}
+		if ((useFlags & 4) != 0) style.setBone(input.readInt(true));
+		if ((useFlags & 8) != 0) {
+			var taper = new Stroke.Taper();
+			boolean relative = (useFlags & 16) != 0;
+			float lengthScale = relative ? 1 : scale;
+			taper.setRelative(relative);
+			taper.setStartLength(input.readFloat() * lengthScale);
+			taper.setEndLength(input.readFloat() * lengthScale);
+			taper.setStartWidth(input.readFloat());
+			taper.setEndWidth(input.readFloat());
+			taper.setStartEase(input.readFloat());
+			taper.setEndEase(input.readFloat());
+			((Stroke)style).setTaper(taper);
+		}
+		if ((useFlags & 32) != 0) style.setBlend(BlendMode.values[input.readInt(true)]);
+		return style;
+	}
+
+	/** Reads a list of contour indices, null when empty. */
+	private @Null int[] readContours (SkeletonInput input) throws IOException {
+		int n = input.readInt(true);
+		if (n == 0) return null;
+		var contours = new int[n];
+		for (int i = 0; i < n; i++)
+			contours[i] = input.readInt(true);
+		return contours;
+	}
+
 	private Sequence readSequence (SkeletonInput input, boolean hasPathSuffix) throws IOException {
 		if (!hasPathSuffix) return new Sequence(1, false);
 		var sequence = new Sequence(input.readInt(true), true);
@@ -789,19 +1113,23 @@ public class SkeletonBinary extends SkeletonLoader {
 		return sequence;
 	}
 
-	private Vertices readVertices (SkeletonInput input, boolean weighted) throws IOException {
+	private Vertices readVertices (SkeletonInput input, boolean hasWeights) throws IOException {
 		float scale = this.scale;
 		int vertexCount = input.readInt(true);
 		var vertices = new Vertices();
 		vertices.length = vertexCount << 1;
-		if (!weighted) {
+		if (!hasWeights) {
 			vertices.vertices = readFloatArray(input, vertices.length, scale);
 			return vertices;
 		}
-		int n = input.readInt(true);
+		int weighted = vertexCount - input.readInt(true);
+		vertices.weighted = weighted << 1;
+		int unweighted = (vertexCount - weighted) << 1, n = input.readInt(true);
 		var bones = new int[n];
-		var weights = new float[(n - vertexCount) * 3];
-		for (int b = 0, w = 0; b < n;) {
+		var weights = new float[unweighted + (n - weighted) * 3];
+		for (int i = 0; i < unweighted; i++)
+			weights[i] = input.readFloat() * scale;
+		for (int b = 0, w = unweighted; b < n;) {
 			int boneCount = input.readInt(true);
 			bones[b++] = boneCount;
 			for (int ii = 0; ii < boneCount; ii++, w += 3) {
@@ -844,7 +1172,7 @@ public class SkeletonBinary extends SkeletonLoader {
 		for (int i = 0, n = input.readInt(true); i < n; i++) {
 			int slotIndex = input.readInt(true);
 			for (int ii = 0, nn = input.readInt(true); ii < nn; ii++) {
-				int timelineType = input.readByte(), frameCount = input.readInt(true), frameLast = frameCount - 1;
+				int timelineType = input.readByte(), frameCount = input.readInt(true);
 				switch (timelineType) {
 				case SLOT_ATTACHMENT -> {
 					var timeline = new AttachmentTimeline(frameCount, slotIndex);
@@ -852,153 +1180,45 @@ public class SkeletonBinary extends SkeletonLoader {
 						timeline.setFrame(frame, input.readFloat(), input.readStringRef());
 					timelines.add(timeline);
 				}
-				case SLOT_RGBA -> {
-					var timeline = new RGBATimeline(frameCount, input.readInt(true), slotIndex);
-					float time = input.readFloat();
-					float r = input.read() / 255f, g = input.read() / 255f;
-					float b = input.read() / 255f, a = input.read() / 255f;
-					for (int frame = 0, bezier = 0;; frame++) {
-						timeline.setFrame(frame, time, r, g, b, a);
-						if (frame == frameLast) break;
-						float time2 = input.readFloat();
-						float r2 = input.read() / 255f, g2 = input.read() / 255f;
-						float b2 = input.read() / 255f, a2 = input.read() / 255f;
-						switch (input.readByte()) {
-						case CURVE_STEPPED -> timeline.setStepped(frame);
-						case CURVE_BEZIER -> {
-							setBezier(input, timeline, bezier++, frame, 0, time, time2, r, r2, 1);
-							setBezier(input, timeline, bezier++, frame, 1, time, time2, g, g2, 1);
-							setBezier(input, timeline, bezier++, frame, 2, time, time2, b, b2, 1);
-							setBezier(input, timeline, bezier++, frame, 3, time, time2, a, a2, 1);
-						}
-						}
-						time = time2;
-						r = r2;
-						g = g2;
-						b = b2;
-						a = a2;
-					}
-					timelines.add(timeline);
+				case SLOT_RGBA -> //
+					readColorTimeline(input, timelines, new SlotRGBATimeline(frameCount, input.readInt(true), slotIndex), 4);
+				case SLOT_RGB -> //
+					readColorTimeline(input, timelines, new SlotRGBTimeline(frameCount, input.readInt(true), slotIndex), 3);
+				case SLOT_RGBA2 -> //
+					readColorTimeline(input, timelines, new SlotRGBA2Timeline(frameCount, input.readInt(true), slotIndex), 7);
+				case SLOT_RGB2 -> //
+					readColorTimeline(input, timelines, new SlotRGB2Timeline(frameCount, input.readInt(true), slotIndex), 6);
+				case SLOT_ALPHA -> //
+					readColorTimeline(input, timelines, new SlotAlphaTimeline(frameCount, input.readInt(true), slotIndex), 1);
 				}
-				case SLOT_RGB -> {
-					var timeline = new RGBTimeline(frameCount, input.readInt(true), slotIndex);
-					float time = input.readFloat();
-					float r = input.read() / 255f, g = input.read() / 255f, b = input.read() / 255f;
-					for (int frame = 0, bezier = 0;; frame++) {
-						timeline.setFrame(frame, time, r, g, b);
-						if (frame == frameLast) break;
-						float time2 = input.readFloat();
-						float r2 = input.read() / 255f, g2 = input.read() / 255f, b2 = input.read() / 255f;
-						switch (input.readByte()) {
-						case CURVE_STEPPED -> timeline.setStepped(frame);
-						case CURVE_BEZIER -> {
-							setBezier(input, timeline, bezier++, frame, 0, time, time2, r, r2, 1);
-							setBezier(input, timeline, bezier++, frame, 1, time, time2, g, g2, 1);
-							setBezier(input, timeline, bezier++, frame, 2, time, time2, b, b2, 1);
-						}
-						}
-						time = time2;
-						r = r2;
-						g = g2;
-						b = b2;
-					}
-					timelines.add(timeline);
-				}
-				case SLOT_RGBA2 -> {
-					var timeline = new RGBA2Timeline(frameCount, input.readInt(true), slotIndex);
-					float time = input.readFloat();
-					float r = input.read() / 255f, g = input.read() / 255f;
-					float b = input.read() / 255f, a = input.read() / 255f;
-					float r2 = input.read() / 255f, g2 = input.read() / 255f, b2 = input.read() / 255f;
-					for (int frame = 0, bezier = 0;; frame++) {
-						timeline.setFrame(frame, time, r, g, b, a, r2, g2, b2);
-						if (frame == frameLast) break;
-						float time2 = input.readFloat();
-						float nr = input.read() / 255f, ng = input.read() / 255f;
-						float nb = input.read() / 255f, na = input.read() / 255f;
-						float nr2 = input.read() / 255f, ng2 = input.read() / 255f, nb2 = input.read() / 255f;
-						switch (input.readByte()) {
-						case CURVE_STEPPED -> timeline.setStepped(frame);
-						case CURVE_BEZIER -> {
-							setBezier(input, timeline, bezier++, frame, 0, time, time2, r, nr, 1);
-							setBezier(input, timeline, bezier++, frame, 1, time, time2, g, ng, 1);
-							setBezier(input, timeline, bezier++, frame, 2, time, time2, b, nb, 1);
-							setBezier(input, timeline, bezier++, frame, 3, time, time2, a, na, 1);
-							setBezier(input, timeline, bezier++, frame, 4, time, time2, r2, nr2, 1);
-							setBezier(input, timeline, bezier++, frame, 5, time, time2, g2, ng2, 1);
-							setBezier(input, timeline, bezier++, frame, 6, time, time2, b2, nb2, 1);
-						}
-						}
-						time = time2;
-						r = nr;
-						g = ng;
-						b = nb;
-						a = na;
-						r2 = nr2;
-						g2 = ng2;
-						b2 = nb2;
-					}
-					timelines.add(timeline);
-				}
-				case SLOT_RGB2 -> {
-					var timeline = new RGB2Timeline(frameCount, input.readInt(true), slotIndex);
-					float time = input.readFloat();
-					float r = input.read() / 255f, g = input.read() / 255f, b = input.read() / 255f;
-					float r2 = input.read() / 255f, g2 = input.read() / 255f, b2 = input.read() / 255f;
-					for (int frame = 0, bezier = 0;; frame++) {
-						timeline.setFrame(frame, time, r, g, b, r2, g2, b2);
-						if (frame == frameLast) break;
-						float time2 = input.readFloat();
-						float nr = input.read() / 255f, ng = input.read() / 255f, nb = input.read() / 255f;
-						float nr2 = input.read() / 255f, ng2 = input.read() / 255f, nb2 = input.read() / 255f;
-						switch (input.readByte()) {
-						case CURVE_STEPPED -> timeline.setStepped(frame);
-						case CURVE_BEZIER -> {
-							setBezier(input, timeline, bezier++, frame, 0, time, time2, r, nr, 1);
-							setBezier(input, timeline, bezier++, frame, 1, time, time2, g, ng, 1);
-							setBezier(input, timeline, bezier++, frame, 2, time, time2, b, nb, 1);
-							setBezier(input, timeline, bezier++, frame, 3, time, time2, r2, nr2, 1);
-							setBezier(input, timeline, bezier++, frame, 4, time, time2, g2, ng2, 1);
-							setBezier(input, timeline, bezier++, frame, 5, time, time2, b2, nb2, 1);
-						}
-						}
-						time = time2;
-						r = nr;
-						g = ng;
-						b = nb;
-						r2 = nr2;
-						g2 = ng2;
-						b2 = nb2;
-					}
-					timelines.add(timeline);
-				}
-				case SLOT_ALPHA -> {
-					var timeline = new AlphaTimeline(frameCount, input.readInt(true), slotIndex);
-					float time = input.readFloat(), a = input.read() / 255f;
-					for (int frame = 0, bezier = 0;; frame++) {
-						timeline.setFrame(frame, time, a);
-						if (frame == frameLast) break;
-						float time2 = input.readFloat();
-						float a2 = input.read() / 255f;
-						switch (input.readByte()) {
-						case CURVE_STEPPED -> timeline.setStepped(frame);
-						case CURVE_BEZIER -> setBezier(input, timeline, bezier++, frame, 0, time, time2, a, a2, 1);
-						}
-						time = time2;
-						a = a2;
-					}
-					timelines.add(timeline);
-				}
+			}
+		}
+
+		// Group timelines.
+		for (int i = 0, n = input.readInt(true); i < n; i++) {
+			int groupIndex = input.readInt(true);
+			for (int ii = 0, nn = input.readInt(true); ii < nn; ii++) {
+				int timelineType = input.readByte(), frameCount = input.readInt(true);
+				switch (timelineType) {
+				case GROUP_RGBA -> //
+					readColorTimeline(input, timelines, new GroupRGBATimeline(frameCount, input.readInt(true), groupIndex), 4);
+				case GROUP_RGB -> //
+					readColorTimeline(input, timelines, new GroupRGBTimeline(frameCount, input.readInt(true), groupIndex), 3);
+				case GROUP_RGBA2 -> //
+					readColorTimeline(input, timelines, new GroupRGBA2Timeline(frameCount, input.readInt(true), groupIndex), 7);
+				case GROUP_RGB2 -> //
+					readColorTimeline(input, timelines, new GroupRGB2Timeline(frameCount, input.readInt(true), groupIndex), 6);
+				case GROUP_ALPHA -> //
+					readColorTimeline(input, timelines, new GroupAlphaTimeline(frameCount, input.readInt(true), groupIndex), 1);
+				case GROUP_CLIP -> //
+					readTimeline(input, timelines, new GroupClipTimeline(frameCount, input.readInt(true), groupIndex), 2, 1);
 				}
 			}
 		}
 
 		// Bone timelines.
-		int boneCount = input.readInt(true);
-		var bones = new IntArray(boneCount);
-		for (int i = 0; i < boneCount; i++) {
+		for (int i = 0, boneCount = input.readInt(true); i < boneCount; i++) {
 			int boneIndex = input.readInt(true);
-			bones.add(boneIndex);
 			for (int ii = 0, nn = input.readInt(true); ii < nn; ii++) {
 				int type = input.readByte(), frameCount = input.readInt(true);
 				if (type == BONE_INHERIT) {
@@ -1010,19 +1230,19 @@ public class SkeletonBinary extends SkeletonLoader {
 				}
 				int bezierCount = input.readInt(true);
 				switch (type) {
-				case BONE_ROTATE -> readTimeline(input, timelines, new RotateTimeline(frameCount, bezierCount, boneIndex), 1);
+				case BONE_ROTATE -> readTimeline(input, timelines, new RotateTimeline(frameCount, bezierCount, boneIndex), 1, 1);
 				case BONE_TRANSLATE -> //
-					readTimeline(input, timelines, new TranslateTimeline(frameCount, bezierCount, boneIndex), scale);
+					readTimeline(input, timelines, new TranslateTimeline(frameCount, bezierCount, boneIndex), 2, scale);
 				case BONE_TRANSLATEX -> //
-					readTimeline(input, timelines, new TranslateXTimeline(frameCount, bezierCount, boneIndex), scale);
+					readTimeline(input, timelines, new TranslateXTimeline(frameCount, bezierCount, boneIndex), 1, scale);
 				case BONE_TRANSLATEY -> //
-					readTimeline(input, timelines, new TranslateYTimeline(frameCount, bezierCount, boneIndex), scale);
-				case BONE_SCALE -> readTimeline(input, timelines, new ScaleTimeline(frameCount, bezierCount, boneIndex), 1);
-				case BONE_SCALEX -> readTimeline(input, timelines, new ScaleXTimeline(frameCount, bezierCount, boneIndex), 1);
-				case BONE_SCALEY -> readTimeline(input, timelines, new ScaleYTimeline(frameCount, bezierCount, boneIndex), 1);
-				case BONE_SHEAR -> readTimeline(input, timelines, new ShearTimeline(frameCount, bezierCount, boneIndex), 1);
-				case BONE_SHEARX -> readTimeline(input, timelines, new ShearXTimeline(frameCount, bezierCount, boneIndex), 1);
-				case BONE_SHEARY -> readTimeline(input, timelines, new ShearYTimeline(frameCount, bezierCount, boneIndex), 1);
+					readTimeline(input, timelines, new TranslateYTimeline(frameCount, bezierCount, boneIndex), 1, scale);
+				case BONE_SCALE -> readTimeline(input, timelines, new ScaleTimeline(frameCount, bezierCount, boneIndex), 2, 1);
+				case BONE_SCALEX -> readTimeline(input, timelines, new ScaleXTimeline(frameCount, bezierCount, boneIndex), 1, 1);
+				case BONE_SCALEY -> readTimeline(input, timelines, new ScaleYTimeline(frameCount, bezierCount, boneIndex), 1, 1);
+				case BONE_SHEAR -> readTimeline(input, timelines, new ShearTimeline(frameCount, bezierCount, boneIndex), 2, 1);
+				case BONE_SHEARX -> readTimeline(input, timelines, new ShearXTimeline(frameCount, bezierCount, boneIndex), 1, 1);
+				case BONE_SHEARY -> readTimeline(input, timelines, new ShearYTimeline(frameCount, bezierCount, boneIndex), 1, 1);
 				}
 			}
 		}
@@ -1055,35 +1275,9 @@ public class SkeletonBinary extends SkeletonLoader {
 
 		// Transform constraint timelines.
 		for (int i = 0, n = input.readInt(true); i < n; i++) {
-			int index = input.readInt(true), frameCount = input.readInt(true), frameLast = frameCount - 1;
-			var timeline = new TransformConstraintTimeline(frameCount, input.readInt(true), index);
-			float time = input.readFloat(), mixRotate = input.readFloat(), mixX = input.readFloat(), mixY = input.readFloat(),
-				mixScaleX = input.readFloat(), mixScaleY = input.readFloat(), mixShearY = input.readFloat();
-			for (int frame = 0, bezier = 0;; frame++) {
-				timeline.setFrame(frame, time, mixRotate, mixX, mixY, mixScaleX, mixScaleY, mixShearY);
-				if (frame == frameLast) break;
-				float time2 = input.readFloat(), mixRotate2 = input.readFloat(), mixX2 = input.readFloat(), mixY2 = input.readFloat(),
-					mixScaleX2 = input.readFloat(), mixScaleY2 = input.readFloat(), mixShearY2 = input.readFloat();
-				switch (input.readByte()) {
-				case CURVE_STEPPED -> timeline.setStepped(frame);
-				case CURVE_BEZIER -> {
-					setBezier(input, timeline, bezier++, frame, 0, time, time2, mixRotate, mixRotate2, 1);
-					setBezier(input, timeline, bezier++, frame, 1, time, time2, mixX, mixX2, 1);
-					setBezier(input, timeline, bezier++, frame, 2, time, time2, mixY, mixY2, 1);
-					setBezier(input, timeline, bezier++, frame, 3, time, time2, mixScaleX, mixScaleX2, 1);
-					setBezier(input, timeline, bezier++, frame, 4, time, time2, mixScaleY, mixScaleY2, 1);
-					setBezier(input, timeline, bezier++, frame, 5, time, time2, mixShearY, mixShearY2, 1);
-				}
-				}
-				time = time2;
-				mixRotate = mixRotate2;
-				mixX = mixX2;
-				mixY = mixY2;
-				mixScaleX = mixScaleX2;
-				mixScaleY = mixScaleY2;
-				mixShearY = mixShearY2;
-			}
-			timelines.add(timeline);
+			int index = input.readInt(true), frameCount = input.readInt(true);
+			readTimeline(input, timelines, new TransformConstraintTimeline(frameCount, input.readInt(true), index), 8, 1,
+				((TransformConstraintData)skeletonData.constraints.items[index]).mapped());
 		}
 
 		// Path constraint timelines.
@@ -1094,36 +1288,14 @@ public class SkeletonBinary extends SkeletonLoader {
 				int type = input.readByte(), frameCount = input.readInt(true), bezierCount = input.readInt(true);
 				switch (type) {
 				case PATH_POSITION -> {
-					readTimeline(input, timelines, new PathConstraintPositionTimeline(frameCount, bezierCount, index),
+					readTimeline(input, timelines, new PathConstraintPositionTimeline(frameCount, bezierCount, index), 1,
 						data.positionMode == PositionMode.fixed ? scale : 1);
 				}
 				case PATH_SPACING -> {
-					readTimeline(input, timelines, new PathConstraintSpacingTimeline(frameCount, bezierCount, index),
+					readTimeline(input, timelines, new PathConstraintSpacingTimeline(frameCount, bezierCount, index), 1,
 						data.spacingMode == SpacingMode.length || data.spacingMode == SpacingMode.fixed ? scale : 1);
 				}
-				case PATH_MIX -> {
-					var timeline = new PathConstraintMixTimeline(frameCount, bezierCount, index);
-					float time = input.readFloat(), mixRotate = input.readFloat(), mixX = input.readFloat(), mixY = input.readFloat();
-					for (int frame = 0, bezier = 0, frameLast = timeline.getFrameCount() - 1;; frame++) {
-						timeline.setFrame(frame, time, mixRotate, mixX, mixY);
-						if (frame == frameLast) break;
-						float time2 = input.readFloat(), mixRotate2 = input.readFloat(), mixX2 = input.readFloat(),
-							mixY2 = input.readFloat();
-						switch (input.readByte()) {
-						case CURVE_STEPPED -> timeline.setStepped(frame);
-						case CURVE_BEZIER -> {
-							setBezier(input, timeline, bezier++, frame, 0, time, time2, mixRotate, mixRotate2, 1);
-							setBezier(input, timeline, bezier++, frame, 1, time, time2, mixX, mixX2, 1);
-							setBezier(input, timeline, bezier++, frame, 2, time, time2, mixY, mixY2, 1);
-						}
-						}
-						time = time2;
-						mixRotate = mixRotate2;
-						mixX = mixX2;
-						mixY = mixY2;
-					}
-					timelines.add(timeline);
-				}
+				case PATH_MIX -> readTimeline(input, timelines, new PathConstraintMixTimeline(frameCount, bezierCount, index), 3, 1);
 				}
 			}
 		}
@@ -1150,7 +1322,7 @@ public class SkeletonBinary extends SkeletonLoader {
 				case PHYSICS_GRAVITY -> new PhysicsConstraintGravityTimeline(frameCount, bezierCount, index);
 				case PHYSICS_MIX -> new PhysicsConstraintMixTimeline(frameCount, bezierCount, index);
 				default -> throw new SerializationException();
-				}, 1);
+				}, 1, 1);
 			}
 		}
 
@@ -1163,7 +1335,30 @@ public class SkeletonBinary extends SkeletonLoader {
 				case SLIDER_TIME -> new SliderTimeline(frameCount, bezierCount, index);
 				case SLIDER_MIX -> new SliderMixTimeline(frameCount, bezierCount, index);
 				default -> throw new SerializationException();
-				}, 1);
+				}, 1, 1);
+			}
+		}
+
+		// Range constraint timelines.
+		for (int i = 0, n = input.readInt(true); i < n; i++) {
+			int index = input.readInt(true);
+			var data = (RangeConstraintData)skeletonData.constraints.items[index];
+			for (int ii = 0, nn = input.readInt(true); ii < nn; ii++) {
+				int type = input.readByte(), frameCount = input.readInt(true), bezierCount = input.readInt(true);
+				switch (type) {
+				case RANGE_MIX -> readTimeline(input, timelines, new RangeConstraintMixTimeline(frameCount, bezierCount, index), 1,
+					1);
+				case RANGE_LIMITS -> {
+					int propertyCount = data.properties.size;
+					var scales = new float[1 + (propertyCount << 1)];
+					scales[0] = 1;
+					RangeProperty[] properties = data.properties.items;
+					for (int iii = 0, v = 1; iii < propertyCount; iii++, v += 2)
+						scales[v] = scales[v + 1] = rangeScale(properties[iii]);
+					readTimeline(input, timelines, new RangeConstraintTimeline(frameCount, bezierCount, index, propertyCount), scales);
+				}
+				default -> throw new SerializationException();
+				}
 			}
 		}
 
@@ -1175,15 +1370,18 @@ public class SkeletonBinary extends SkeletonLoader {
 				for (int iii = 0, nnn = input.readInt(true); iii < nnn; iii++) {
 					String attachmentName = input.readStringRef();
 					Attachment attachment = skin.getAttachment(slotIndex, attachmentName);
-					if (attachment == null) throw new SerializationException("Timeline attachment not found: " + attachmentName);
-
 					int timelineType = input.readByte(), frameCount = input.readInt(true), frameLast = frameCount - 1;
+					if (attachment == null) { // Declined by the attachment loader.
+						skipAttachmentTimeline(input, timelineType, frameCount);
+						continue;
+					}
 					switch (timelineType) {
 					case ATTACHMENT_DEFORM -> {
 						var vertexAttachment = (VertexAttachment)attachment;
-						boolean weighted = vertexAttachment.getBones() != null;
 						float[] vertices = vertexAttachment.getVertices();
-						int deformLength = weighted ? (vertices.length / 3) << 1 : vertices.length;
+						int deformLength = vertexAttachment.getDeformLength();
+						int split = vertexAttachment.getUnweightedVertexCount();
+						boolean unweighted = split == deformLength;
 
 						var timeline = new DeformTimeline(frameCount, input.readInt(true), slotIndex, vertexAttachment);
 
@@ -1191,9 +1389,14 @@ public class SkeletonBinary extends SkeletonLoader {
 						for (int frame = 0, bezier = 0;; frame++) {
 							float[] deform;
 							int end = input.readInt(true);
-							if (end == 0)
-								deform = weighted ? new float[deformLength] : vertices;
-							else {
+							if (end == 0) {
+								if (unweighted)
+									deform = vertices;
+								else {
+									deform = new float[deformLength];
+									System.arraycopy(vertices, 0, deform, 0, split);
+								}
+							} else {
 								deform = new float[deformLength];
 								int start = input.readInt(true);
 								end += start;
@@ -1204,10 +1407,8 @@ public class SkeletonBinary extends SkeletonLoader {
 									for (int v = start; v < end; v++)
 										deform[v] = input.readFloat() * scale;
 								}
-								if (!weighted) {
-									for (int v = 0, vn = deform.length; v < vn; v++)
-										deform[v] += vertices[v];
-								}
+								for (int v = 0; v < split; v++)
+									deform[v] += vertices[v];
 							}
 							timeline.setFrame(frame, time, deform);
 							if (frame == frameLast) break;
@@ -1220,6 +1421,8 @@ public class SkeletonBinary extends SkeletonLoader {
 						}
 						timelines.add(timeline);
 					}
+					case ATTACHMENT_SCISSOR -> readTimeline(input, timelines,
+						new ScissorTimeline(frameCount, input.readInt(true), slotIndex, (ScissorAttachment)attachment), 2, scale);
 					case ATTACHMENT_SEQUENCE -> {
 						var timeline = new SequenceTimeline(frameCount, slotIndex, attachment);
 						for (int frame = 0; frame < frameCount; frame++) {
@@ -1229,6 +1432,53 @@ public class SkeletonBinary extends SkeletonLoader {
 								input.readFloat());
 						}
 						timelines.add(timeline);
+					}
+					case ATTACHMENT_STYLE -> {
+						var shape = (ShapeAttachment)attachment;
+						int styleFlags = input.readByte();
+						int offset = input.readInt(true);
+						float valueScale = (styleFlags & STYLE_SCALED) != 0 ? scale : 1;
+						switch (styleFlags & 7) {
+						case STYLE_VALUE -> readTimeline(input, timelines,
+							new StyleTimeline1(frameCount, input.readInt(true), slotIndex, shape, offset), 1, valueScale);
+						case STYLE_COLOR -> readColorTimeline(input, timelines,
+							new StyleColorTimeline(frameCount, input.readInt(true), slotIndex, shape, offset), 4);
+						case STYLE_BOOL -> {
+							var timeline = new StyleBoolTimeline(frameCount, slotIndex, shape, offset);
+							for (int frame = 0; frame < frameCount; frame++)
+								timeline.setFrame(frame, input.readFloat(), input.readBoolean());
+							timelines.add(timeline);
+						}
+						case STYLE_ARRAY -> {
+							int count = input.readInt(true), scaled = (styleFlags & STYLE_SCALED) != 0 ? input.readInt(true) : 0;
+							var timeline = new StyleArrayTimeline(frameCount, input.readInt(true), slotIndex, shape, offset, count);
+							float time = input.readFloat();
+							for (int frame = 0, bezier = 0;; frame++) {
+								float[] values = readFloatArray(input, count, 1);
+								for (int v = 0; v < scaled; v++)
+									values[v] *= scale;
+								timeline.setFrame(frame, time, values);
+								if (frame == frameLast) break;
+								float time2 = input.readFloat();
+								switch (input.readByte()) {
+								case CURVE_STEPPED -> timeline.setStepped(frame);
+								case CURVE_BEZIER -> setBezier(input, timeline, bezier++, frame, 0, time, time2, 0, 1, 1);
+								}
+								time = time2;
+							}
+							timelines.add(timeline);
+						}
+						case STYLE_SEQUENCE -> {
+							var timeline = new StyleSequenceTimeline(frameCount, slotIndex, shape, offset);
+							for (int frame = 0; frame < frameCount; frame++) {
+								float time = input.readFloat();
+								int modeAndIndex = input.readInt();
+								timeline.setFrame(frame, time, SequenceMode.values[modeAndIndex & 0xf], modeAndIndex >> 4,
+									input.readFloat());
+							}
+							timelines.add(timeline);
+						}
+						}
 					}
 					}
 				}
@@ -1286,48 +1536,182 @@ public class SkeletonBinary extends SkeletonLoader {
 			duration = Math.max(duration, items[i].getDuration());
 
 		Animation animation = new Animation(name);
-		animation.setTimelines(timelines, bones);
+		animation.setTimelines(timelines);
 		animation.setDuration(duration);
 		if (nonessential) Color.rgba8888ToColor(animation.color, input.readInt());
 		return animation;
 	}
 
-	private void readTimeline (SkeletonInput input, Array<Timeline> timelines, CurveTimeline1 timeline, float scale)
+	private void skipAttachmentTimeline (SkeletonInput input, int timelineType, int frameCount) throws IOException {
+		switch (timelineType) {
+		case ATTACHMENT_DEFORM -> {
+			input.readInt(true);
+			input.readFloat();
+			for (int frame = 0;; frame++) {
+				int end = input.readInt(true);
+				if (end != 0) {
+					input.readInt(true);
+					skip(input, end << 2);
+				}
+				if (frame == frameCount - 1) break;
+				input.readFloat();
+				if (input.readByte() == CURVE_BEZIER) skip(input, 16);
+			}
+		}
+		case ATTACHMENT_SEQUENCE -> skip(input, frameCount * 12);
+		case ATTACHMENT_SCISSOR -> skipCurves(input, frameCount, 8, 32);
+		case ATTACHMENT_STYLE -> {
+			int styleFlags = input.readByte();
+			input.readInt(true);
+			switch (styleFlags & 7) {
+			case STYLE_VALUE -> skipCurves(input, frameCount, 4, 16);
+			case STYLE_COLOR -> skipCurves(input, frameCount, 4, 64);
+			case STYLE_BOOL -> skip(input, frameCount * 5);
+			case STYLE_ARRAY -> {
+				int count = input.readInt(true);
+				if ((styleFlags & STYLE_SCALED) != 0) input.readInt(true);
+				input.readInt(true);
+				input.readFloat();
+				for (int frame = 0;; frame++) {
+					skip(input, count << 2);
+					if (frame == frameCount - 1) break;
+					input.readFloat();
+					if (input.readByte() == CURVE_BEZIER) skip(input, 16);
+				}
+			}
+			case STYLE_SEQUENCE -> skip(input, frameCount * 12);
+			}
+		}
+		}
+	}
+
+	/** Skips what {@link #readTimeline} and {@link #readColorTimeline} read, after a bezier count. */
+	private void skipCurves (SkeletonInput input, int frameCount, int valueBytes, int bezierBytes) throws IOException {
+		input.readInt(true);
+		skip(input, 4 + valueBytes);
+		for (int frame = 1; frame < frameCount; frame++) {
+			skip(input, 4 + valueBytes);
+			if (input.readByte() == CURVE_BEZIER) skip(input, bezierBytes);
+		}
+	}
+
+	static private void skip (SkeletonInput input, int bytes) throws IOException {
+		for (; bytes > 0; bytes--)
+			input.read();
+	}
+
+	private void readColorTimeline (SkeletonInput input, Array<Timeline> timelines, CurveTimeline timeline, int n)
 		throws IOException {
-		float time = input.readFloat(), value = input.readFloat() * scale;
-		for (int frame = 0, bezier = 0, frameLast = timeline.getFrameCount() - 1;; frame++) {
-			timeline.setFrame(frame, time, value);
-			if (frame == frameLast) break;
-			float time2 = input.readFloat(), value2 = input.readFloat() * scale;
+		float[] frames = timeline.frames;
+		int entries = n + 1;
+		frames[0] = input.readFloat();
+		for (int i = 1; i <= n; i++)
+			frames[i] = input.read() / 255f;
+		for (int frame = 0, f = 0, bezier = 0, frameLast = timeline.getFrameCount() - 1; frame < frameLast; frame++, f += entries) {
+			int nf = f + entries;
+			frames[nf] = input.readFloat();
+			for (int i = 1; i <= n; i++)
+				frames[nf + i] = input.read() / 255f;
 			switch (input.readByte()) {
 			case CURVE_STEPPED -> timeline.setStepped(frame);
-			case CURVE_BEZIER -> setBezier(input, timeline, bezier++, frame, 0, time, time2, value, value2, scale);
+			case CURVE_BEZIER -> {
+				float time = frames[f], time2 = frames[nf];
+				for (int i = 1; i <= n; i++)
+					setBezier(input, timeline, bezier++, frame, i - 1, time, time2, frames[f + i], frames[nf + i], 1);
 			}
-			time = time2;
-			value = value2;
+			}
 		}
 		timelines.add(timeline);
 	}
 
-	private void readTimeline (SkeletonInput input, Array<Timeline> timelines, BoneTimeline2 timeline, float scale)
+	private void readTimeline (SkeletonInput input, Array<Timeline> timelines, CurveTimeline timeline, int n, float scale)
 		throws IOException {
-		float time = input.readFloat(), value1 = input.readFloat() * scale, value2 = input.readFloat() * scale;
-		for (int frame = 0, bezier = 0, frameLast = timeline.getFrameCount() - 1;; frame++) {
-			timeline.setFrame(frame, time, value1, value2);
-			if (frame == frameLast) break;
-			float time2 = input.readFloat(), nvalue1 = input.readFloat() * scale, nvalue2 = input.readFloat() * scale;
+		readTimeline(input, timelines, timeline, n, scale, -1);
+	}
+
+	/** @param mapped A bit for each value that is read. Other values are 0 and have no curve. */
+	private void readTimeline (SkeletonInput input, Array<Timeline> timelines, CurveTimeline timeline, int n, float scale,
+		int mapped) throws IOException {
+		float[] frames = timeline.frames;
+		int entries = n + 1;
+		frames[0] = input.readFloat();
+		for (int i = 1; i <= n; i++)
+			if ((mapped & 1 << i - 1) != 0) frames[i] = input.readFloat() * scale;
+		for (int frame = 0, f = 0, bezier = 0, frameLast = timeline.getFrameCount() - 1; frame < frameLast; frame++, f += entries) {
+			int nf = f + entries;
+			frames[nf] = input.readFloat();
+			for (int i = 1; i <= n; i++)
+				if ((mapped & 1 << i - 1) != 0) frames[nf + i] = input.readFloat() * scale;
 			switch (input.readByte()) {
 			case CURVE_STEPPED -> timeline.setStepped(frame);
 			case CURVE_BEZIER -> {
-				setBezier(input, timeline, bezier++, frame, 0, time, time2, value1, nvalue1, scale);
-				setBezier(input, timeline, bezier++, frame, 1, time, time2, value2, nvalue2, scale);
+				float time = frames[f], time2 = frames[nf];
+				for (int i = 1; i <= n; i++) {
+					if ((mapped & 1 << i - 1) != 0)
+						setBezier(input, timeline, bezier++, frame, i - 1, time, time2, frames[f + i], frames[nf + i], scale);
+					else
+						timeline.setBezier(bezier++, frame, i - 1, time, 0, time, 0, time2, 0, time2, 0);
+				}
 			}
 			}
-			time = time2;
-			value1 = nvalue1;
-			value2 = nvalue2;
 		}
 		timelines.add(timeline);
+	}
+
+	/** Reads a timeline with a scale for each value. */
+	private void readTimeline (SkeletonInput input, Array<Timeline> timelines, CurveTimeline timeline, float[] scales)
+		throws IOException {
+		float[] frames = timeline.frames;
+		int n = scales.length, entries = n + 1;
+		frames[0] = input.readFloat();
+		for (int i = 1; i <= n; i++)
+			frames[i] = input.readFloat() * scales[i - 1];
+		for (int frame = 0, f = 0, bezier = 0, frameLast = timeline.getFrameCount() - 1; frame < frameLast; frame++, f += entries) {
+			int nf = f + entries;
+			frames[nf] = input.readFloat();
+			for (int i = 1; i <= n; i++)
+				frames[nf + i] = input.readFloat() * scales[i - 1];
+			switch (input.readByte()) {
+			case CURVE_STEPPED -> timeline.setStepped(frame);
+			case CURVE_BEZIER -> {
+				float time = frames[f], time2 = frames[nf];
+				for (int i = 1; i <= n; i++)
+					setBezier(input, timeline, bezier++, frame, i - 1, time, time2, frames[f + i], frames[nf + i], scales[i - 1]);
+			}
+			}
+		}
+		timelines.add(timeline);
+	}
+
+	private float rangeScale (RangeProperty property) {
+		return switch (property) {
+		case x, y, distance -> scale;
+		default -> 1;
+		};
+	}
+
+	private VertexSource readVertexSource (SkeletonInput input, SkeletonData skeletonData) throws IOException {
+		SlotData slot = skeletonData.slots.items[input.readInt(true)];
+		Skin skin = skeletonData.skins.items[input.readInt(true)];
+		String name = input.readStringRef();
+		if (!(skin.getAttachment(slot.index, name) instanceof VertexAttachment attachment))
+			throw new SerializationException("Vertex source attachment not found: " + name);
+		var source = new VertexSource(slot, attachment);
+		int[] vertices = source.vertices;
+		vertices[0] = input.readInt(true);
+		vertices[1] = input.readInt(true);
+		vertices[2] = input.readInt(true);
+		source.setWeights(input.readFloat(), input.readFloat());
+		float scale = this.scale;
+		source.setReference(input.readFloat() * scale, input.readFloat() * scale, input.readFloat() * scale,
+			input.readFloat() * scale);
+		source.update();
+		return source;
+	}
+
+	private @Null BoneData readOptionalBone (SkeletonInput input, BoneData[] bones) throws IOException {
+		int index = input.readInt(true);
+		return index == 0 ? null : bones[index - 1];
 	}
 
 	private @Null int[] readDrawOrder (SkeletonInput input, int slotCount) throws IOException {
@@ -1361,7 +1745,7 @@ public class SkeletonBinary extends SkeletonLoader {
 	}
 
 	static class Vertices {
-		int length;
+		int length, weighted;
 		int[] bones;
 		float[] vertices;
 	}
@@ -1417,17 +1801,30 @@ public class SkeletonBinary extends SkeletonLoader {
 		}
 	}
 
+	static class LinkedShape {
+		String source;
+		int skinIndex, sourceIndex;
+		ShapeAttachment shape;
+		boolean inheritTimelines;
+
+		public LinkedShape (ShapeAttachment shape, int skinIndex, int sourceIndex, String source, boolean inheritTimelines) {
+			this.shape = shape;
+			this.skinIndex = skinIndex;
+			this.sourceIndex = sourceIndex;
+			this.source = source;
+			this.inheritTimelines = inheritTimelines;
+		}
+	}
+
 	static class LinkedMesh {
 		String source;
-		int skinIndex, slotIndex, sourceIndex;
+		int skinIndex, sourceIndex;
 		MeshAttachment mesh;
 		boolean inheritTimelines;
 
-		public LinkedMesh (MeshAttachment mesh, int skinIndex, int slotIndex, int sourceIndex, String source,
-			boolean inheritTimelines) {
+		public LinkedMesh (MeshAttachment mesh, int skinIndex, int sourceIndex, String source, boolean inheritTimelines) {
 			this.mesh = mesh;
 			this.skinIndex = skinIndex;
-			this.slotIndex = slotIndex;
 			this.sourceIndex = sourceIndex;
 			this.source = source;
 			this.inheritTimelines = inheritTimelines;

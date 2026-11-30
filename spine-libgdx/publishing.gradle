@@ -33,7 +33,8 @@ project("spine-libgdx") {
 
     tasks.register("sourceJar", Jar) {
         archiveClassifier.set("sources")
-        from(sourceSets.main.allJava)
+        from(tasks.named("filterSource")) // RENDER_METRICS false, see build.gradle.
+        from(sourceSets.main.resources) // GWT compiles from sources and reads the shaders from them.
     }
 
     tasks.javadoc {

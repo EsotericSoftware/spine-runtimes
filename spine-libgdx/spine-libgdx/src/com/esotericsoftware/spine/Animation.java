@@ -1,19 +1,21 @@
 /******************************************************************************
  * Spine Runtimes License Agreement
- * Last updated April 5, 2025. Replaces all prior versions.
+ * Last updated November 14, 2026. Replaces all prior versions.
  *
- * Copyright (c) 2013-2025, Esoteric Software LLC
+ * Copyright (c) 2013-2026, Esoteric Software LLC
  *
- * Integration of the Spine Runtimes into software or otherwise creating
- * derivative works of the Spine Runtimes is permitted under the terms and
- * conditions of Section 2 of the Spine Editor License Agreement:
- * http://esotericsoftware.com/spine-editor-license
- *
- * Otherwise, it is permitted to integrate the Spine Runtimes into software
- * or otherwise create derivative works of the Spine Runtimes (collectively,
- * "Products"), provided that each user of the Products must obtain their own
- * Spine Editor license and redistribution of the Products in any form must
- * include this license and copyright notice.
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
  *
  * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
  * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -23,27 +25,27 @@
  * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
  * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
  * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
 package com.esotericsoftware.spine;
 
-import static com.esotericsoftware.spine.utils.SpineUtils.*;
-
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.utils.Array;
-import com.badlogic.gdx.utils.FloatArray;
-import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.LongSet;
 import com.badlogic.gdx.utils.Null;
 
 import com.esotericsoftware.spine.BoneData.Inherit;
 import com.esotericsoftware.spine.attachments.Attachment;
 import com.esotericsoftware.spine.attachments.HasSequence;
+import com.esotericsoftware.spine.attachments.ScissorAttachment;
 import com.esotericsoftware.spine.attachments.Sequence;
 import com.esotericsoftware.spine.attachments.Sequence.SequenceMode;
 import com.esotericsoftware.spine.attachments.VertexAttachment;
+import com.esotericsoftware.spine.vector.Paint;
+import com.esotericsoftware.spine.vector.ShapeAttachment;
+import com.esotericsoftware.spine.vector.Style;
 
 /** Stores a list of timelines to animate a skeleton's pose over time.
  * <p>
@@ -54,7 +56,6 @@ public class Animation {
 	float duration;
 	Array<Timeline> timelines;
 	LongSet timelineIds;
-	IntArray bones;
 
 	// Nonessential.
 	final Color color = new Color(1, 1, 1, 1);
@@ -65,20 +66,20 @@ public class Animation {
 		this.name = name;
 	}
 
-	/** If this list or the timelines it contains are modified, the timelines must be set again to recompute the animation's bone
-	 * indices and timeline property IDs.
+	/** If this list or the timelines it contains are modified, the timelines must be set again to recompute the animation's
+	 * timeline property IDs.
 	 * <p>
-	 * See {@link #setTimelines(Array, IntArray)}. */
+	 * See {@link #setTimelines(Array)}. */
 	public Array<Timeline> getTimelines () {
 		return timelines;
 	}
 
-	/** Sets the {@link #timelines} and {@link #bones}. */
-	public void setTimelines (Array<Timeline> timelines, IntArray bones) {
+	/** Sets the {@link #timelines}.
+	 * <p>
+	 * {@code lastFrame} passed to {@link Timeline#apply} must be reset if timelines are changed. */
+	public void setTimelines (Array<Timeline> timelines) {
 		if (timelines == null) throw new IllegalArgumentException("timelines cannot be null.");
-		if (bones == null) throw new IllegalArgumentException("bones cannot be null.");
 		this.timelines = timelines;
-		this.bones = bones;
 
 		int n = timelines.size;
 		if (timelineIds == null)
@@ -109,26 +110,19 @@ public class Animation {
 		this.duration = duration;
 	}
 
-	/** {@link Skeleton#bones} indices that this animation's timelines modify.
-	 * <p>
-	 * See {@link #setTimelines(Array, IntArray)} and {@link BoneTimeline#getBoneIndex()}. */
-	public IntArray getBones () {
-		return bones;
-	}
-
 	/** Applies the animation's timelines to the specified skeleton.
 	 * <p>
-	 * See {@link Timeline#apply(Skeleton, float, float, Array, float, MixFrom, boolean, boolean, boolean)} and
+	 * See {@link Timeline#apply(Skeleton, float, float, Array, float, MixFrom, boolean, boolean, boolean, int)} and
 	 * <a href='https://esotericsoftware.com/spine-applying-animations#Timeline-API'>Applying Animations</a> in the Spine Runtimes
 	 * Guide.
 	 * @param skeleton The skeleton the animation is applied to. This provides access to the bones, slots, and other skeleton
 	 *           components the timelines may change.
 	 * @param lastTime The last time in seconds this animation was applied. Some timelines trigger only at discrete times, in which
-	 *           case all keys are triggered between <code>lastTime</code> (exclusive) and <code>time</code> (inclusive). Pass -1
-	 *           the first time an animation is applied to ensure frame 0 is triggered.
+	 *           case all keys are triggered between {@code lastTime} (exclusive) and {@code time} (inclusive). Pass -1 the first
+	 *           time an animation is applied to ensure frame 0 is triggered.
 	 * @param time The time in seconds the skeleton is being posed for. Timelines find the frame before and after this time and
 	 *           interpolate between the frame values.
-	 * @param loop True if <code>time</code> beyond the {@link #duration} repeats the animation, else the last frame is used.
+	 * @param loop True if {@code time} beyond the {@link #duration} repeats the animation, else the last frame is used.
 	 * @param events If any events are fired, they are added to this list. Pass null to ignore fired events or if no timelines fire
 	 *           events.
 	 * @param alpha 0 applies setup or current values (depending on <code>from</code>), 1 uses timeline values, and intermediate
@@ -136,10 +130,22 @@ public class Animation {
 	 * @param from Controls how <code>alpha</code> and <code>add</code> mix from current or setup pose values to timeline values.
 	 * @param add If true, for timelines that support it, their values are added to the setup or current values (depending on
 	 *           <code>from</code>).
-	 * @param out True when the animation is mixing out, else it is mixing in. Used by timelines that perform instant transitions.
-	 * @param appliedPose True to modify {@link Posed#appliedPose}, else {@link Posed#pose} is modified. */
+	 * @param mixOut True when the animation is mixing out, else it is mixing in. Used by timelines that perform instant
+	 *           transitions.
+	 * @param constrained False to modify the {@link Posed#pose}, true to modify the {@link Posed#appliedPose}, which first becomes
+	 *           a copy of the pose if it isn't one already. */
 	public void apply (Skeleton skeleton, float lastTime, float time, boolean loop, @Null Array<Event> events, float alpha,
-		MixFrom from, boolean add, boolean out, boolean appliedPose) {
+		MixFrom from, boolean add, boolean mixOut, boolean constrained) {
+		apply(skeleton, lastTime, time, loop, events, alpha, from, add, mixOut, constrained, null);
+	}
+
+	/** {@link #apply(Skeleton, float, float, boolean, Array, float, MixFrom, boolean, boolean, boolean) Applies} the animation
+	 * with tracking of each timeline's frame index.
+	 * @param lastFrames See {@code lastFrame} for
+	 *           {@link Timeline#apply(Skeleton, float, float, Array, float, MixFrom, boolean, boolean, boolean, int)}. Must hold
+	 *           {@link #getTimelines()} size values, all 0 initially and whenever the timelines change. */
+	public void apply (Skeleton skeleton, float lastTime, float time, boolean loop, @Null Array<Event> events, float alpha,
+		MixFrom from, boolean add, boolean mixOut, boolean constrained, @Null int[] lastFrames) {
 		if (skeleton == null) throw new IllegalArgumentException("skeleton cannot be null.");
 
 		if (loop && duration != 0) {
@@ -148,8 +154,16 @@ public class Animation {
 		}
 
 		Timeline[] timelines = this.timelines.items;
-		for (int i = 0, n = this.timelines.size; i < n; i++)
-			timelines[i].apply(skeleton, lastTime, time, events, alpha, from, add, out, appliedPose);
+		int n = this.timelines.size;
+		if (lastFrames == null) {
+			for (int i = 0; i < n; i++)
+				timelines[i].apply(skeleton, lastTime, time, events, alpha, from, add, mixOut, constrained, 0);
+		} else {
+			for (int i = 0; i < n; i++) {
+				lastFrames[i] = timelines[i].apply(skeleton, lastTime, time, events, alpha, from, add, mixOut, constrained,
+					lastFrames[i]);
+			}
+		}
 	}
 
 	/** The animation's name, unique across all animations in the skeleton.
@@ -171,7 +185,7 @@ public class Animation {
 	/** Controls whether <code>alpha</code> and <code>add</code> mix from current or setup pose values and what happens before the
 	 * first key.
 	 * <p>
-	 * See {@link Timeline#apply(Skeleton, float, float, Array, float, MixFrom, boolean, boolean, boolean)}. */
+	 * See {@link Timeline#apply(Skeleton, float, float, Array, float, MixFrom, boolean, boolean, boolean, int)}. */
 	static public enum MixFrom {
 		/** Alpha mixes from the current pose. Before the first key, no change is made. */
 		current,
@@ -186,6 +200,7 @@ public class Animation {
 	static private enum Property {
 		rotate, x, y, scaleX, scaleY, shearX, shearY, inherit, //
 		rgb, alpha, rgb2, //
+		groupRgb, groupAlpha, groupRgb2, groupClip, //
 		attachment, deform, //
 		event, drawOrder, drawOrderFolder, //
 		ikConstraint, transformConstraint, //
@@ -193,7 +208,9 @@ public class Animation {
 		physicsConstraintInertia, physicsConstraintStrength, physicsConstraintDamping, physicsConstraintMass, //
 		physicsConstraintWind, physicsConstraintGravity, physicsConstraintMix, physicsConstraintReset, //
 		sequence, //
-		sliderTime, sliderMix
+		sliderTime, sliderMix, //
+		style, scissor, //
+		rangeConstraint, rangeConstraintMix
 	}
 
 	/** The base class for all timelines.
@@ -210,6 +227,15 @@ public class Animation {
 			if (propertyIds == null) throw new IllegalArgumentException("propertyIds cannot be null.");
 			this.propertyIds = propertyIds;
 			frames = new float[frameCount * getFrameEntries()];
+		}
+
+		/** For timelines whose {@link #getFrameEntries()} depends on fields set after this constructor.
+		 * @param frameEntries Must match {@link #getFrameEntries()}.
+		 * @param propertyIds Unique identifiers for the properties the timeline modifies. */
+		protected Timeline (int frameCount, int frameEntries, long[] propertyIds) {
+			if (propertyIds == null) throw new IllegalArgumentException("propertyIds cannot be null.");
+			this.propertyIds = propertyIds;
+			frames = new float[frameCount * frameEntries];
 		}
 
 		/** Uniquely encodes both the type of this timeline and the skeleton properties that it affects. */
@@ -240,7 +266,7 @@ public class Animation {
 		/** True if this timeline supports being applied additively.
 		 * <p>
 		 * See the <code>add</code> parameter in
-		 * {@link #apply(Skeleton, float, float, Array, float, MixFrom, boolean, boolean, boolean)}. */
+		 * {@link #apply(Skeleton, float, float, Array, float, MixFrom, boolean, boolean, boolean, int)}. */
 		public boolean getAdditive () {
 			return additive;
 		}
@@ -257,8 +283,8 @@ public class Animation {
 		 * @param skeleton The skeleton the timeline is applied to. This provides access to the bones, slots, and other skeleton
 		 *           components the timelines may change.
 		 * @param lastTime The last time in seconds this timeline was applied. Some timelines trigger only at discrete times, in
-		 *           which case all keys are triggered between <code>lastTime</code> (exclusive) and <code>time</code> (inclusive).
-		 *           Pass -1 the first time a timeline is applied to ensure frame 0 is triggered.
+		 *           which case all keys are triggered between {@code lastTime} (exclusive) and {@code time} (inclusive). Pass -1
+		 *           the first time a timeline is applied to ensure frame 0 is triggered.
 		 * @param time The time in seconds the skeleton is being posed for. Timelines find the frame before and after this time and
 		 *           interpolate between the frame values.
 		 * @param events If any events are fired, they are added to this list. Pass null to ignore fired events or if no timelines
@@ -269,28 +295,36 @@ public class Animation {
 		 *           values.
 		 * @param add If true, for timelines that support it, their values are added to the setup or current values (depending on
 		 *           <code>from</code>).
-		 * @param out True when the animation is mixing out, else it is mixing in. Used by timelines that perform instant
+		 * @param mixOut True when the animation is mixing out, else it is mixing in. Used by timelines that perform instant
 		 *           transitions.
-		 * @param appliedPose True to modify {@link Posed#appliedPose}, else {@link Posed#pose} is modified. */
-		abstract public void apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha,
-			MixFrom from, boolean add, boolean out, boolean appliedPose);
+		 * @param constrained False to modify the {@link Posed#pose}, true to modify the {@link Posed#appliedPose}, which first
+		 *           becomes a copy of the pose if it isn't one already.
+		 * @param lastFrame The frame index this timeline returned when it was last applied, or 0. Makes finding the frame before
+		 *           {@code time} more efficient.
+		 * @return The frame index used, to pass as <code>lastFrame</code> the next time this timeline is applied. */
+		abstract public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha,
+			MixFrom from, boolean add, boolean mixOut, boolean constrained, int lastFrame);
 
 		/** Linear search using a stride of 1.
 		 * @param time Must be >= the first value in <code>frames</code>.
-		 * @return The index of the first value <= <code>time</code>. */
-		static int search (float[] frames, float time) {
+		 * @param last A value previously returned by this method for these frames to resume the search, or 0.
+		 * @return The index of the last value <= {@code time}. */
+		static int search (float[] frames, float time, int last) {
+			if (frames[last] > time) last = 0;
 			int n = frames.length;
-			for (int i = 1; i < n; i++)
+			for (int i = last + 1; i < n; i++)
 				if (frames[i] > time) return i - 1;
 			return n - 1;
 		}
 
 		/** Linear search using the specified stride.
 		 * @param time Must be >= the first value in <code>frames</code>.
-		 * @return The index of the first value <= <code>time</code>. */
-		static int search (float[] frames, float time, int step) {
+		 * @param last A value previously returned by this method for these frames to resume the search, or 0.
+		 * @return The index of the last value <= {@code time}. */
+		static int search (float[] frames, float time, int step, int last) {
+			if (frames[last] > time) last = 0;
 			int n = frames.length;
-			for (int i = step; i < n; i += step)
+			for (int i = last + step; i < n; i += step)
 				if (frames[i] > time) return i - step;
 			return n - step;
 		}
@@ -298,8 +332,14 @@ public class Animation {
 
 	/** An interface for timelines that change a slot's properties. */
 	static public interface SlotTimeline {
-		/** The index of the slot in {@link Skeleton#slots} that will be changed when this timeline is applied. */
+		/** The {@link Skeleton#slots} index of the slot that will be changed when this timeline is applied. */
 		public int getSlotIndex ();
+	}
+
+	/** An interface for timelines that change a group's properties. */
+	static public interface GroupTimeline {
+		/** The {@link Skeleton#groups} index of the group that will be changed when this timeline is applied. */
+		public int getGroupIndex ();
 	}
 
 	/** The base class for timelines that interpolate between frame values using stepped, linear, or a Bezier curve. */
@@ -314,6 +354,16 @@ public class Animation {
 		 * @param propertyIds Unique identifiers for the properties the timeline modifies. */
 		public CurveTimeline (int frameCount, int bezierCount, long... propertyIds) {
 			super(frameCount, propertyIds);
+			curves = new float[frameCount + bezierCount * BEZIER_SIZE];
+			curves[frameCount - 1] = STEPPED;
+		}
+
+		/** For timelines whose {@link #getFrameEntries()} depends on fields set after this constructor.
+		 * @param frameEntries Must match {@link #getFrameEntries()}.
+		 * @param bezierCount The maximum number of Bezier curves. See {@link #shrink(int)}.
+		 * @param propertyIds Unique identifiers for the properties the timeline modifies. */
+		protected CurveTimeline (int frameCount, int frameEntries, int bezierCount, long[] propertyIds) {
+			super(frameCount, frameEntries, propertyIds);
 			curves = new float[frameCount + bezierCount * BEZIER_SIZE];
 			curves[frameCount - 1] = STEPPED;
 		}
@@ -343,7 +393,7 @@ public class Animation {
 			int size = getFrameCount() + bezierCount * BEZIER_SIZE;
 			if (curves.length > size) {
 				var newCurves = new float[size];
-				arraycopy(curves, 0, newCurves, 0, size);
+				System.arraycopy(curves, 0, newCurves, 0, size);
 				curves = newCurves;
 			}
 		}
@@ -385,25 +435,92 @@ public class Animation {
 		}
 
 		/** Returns the Bezier interpolated value for the specified time.
-		 * @param frameIndex The index into {@link #frames} for the values of the frame before <code>time</code>.
+		 * @param frameIndex The index into {@link #frames} for the values of the frame before {@code time}.
 		 * @param valueOffset The offset from <code>frameIndex</code> to the value this curve is used for.
 		 * @param i The index of the Bezier segments. See {@link #getCurveType(int)}. */
 		public float getBezierValue (float time, int frameIndex, int valueOffset, int i) {
 			float[] curves = this.curves;
-			if (curves[i] > time) {
+			float cx = curves[i];
+			if (cx > time) {
 				float x = frames[frameIndex], y = frames[frameIndex + valueOffset];
-				return y + (time - x) / (curves[i] - x) * (curves[i + 1] - y);
+				return y + (time - x) / (cx - x) * (curves[i + 1] - y);
 			}
 			int n = i + BEZIER_SIZE;
 			for (i += 2; i < n; i += 2) {
-				if (curves[i] >= time) {
+				cx = curves[i];
+				if (cx >= time) {
 					float x = curves[i - 2], y = curves[i - 1];
-					return y + (time - x) / (curves[i] - x) * (curves[i + 1] - y);
+					return y + (time - x) / (cx - x) * (curves[i + 1] - y);
 				}
 			}
 			frameIndex += getFrameEntries();
 			float x = curves[n - 2], y = curves[n - 1];
 			return y + (time - x) / (frames[frameIndex] - x) * (frames[frameIndex + valueOffset] - y);
+		}
+
+	}
+
+	/** The base class for timelines that use stepped, linear, or a Bezier curve to interpolate a percentage from 0 to 1 between
+	 * frames. */
+	static abstract public class PercentTimeline extends CurveTimeline {
+		/** @param bezierCount The maximum number of Bezier curves. See {@link #shrink(int)}.
+		 * @param propertyIds Unique identifiers for the properties the timeline modifies. */
+		public PercentTimeline (int frameCount, int bezierCount, long... propertyIds) {
+			super(frameCount, bezierCount, propertyIds);
+		}
+
+		/** @param value1 Ignored, 0 is used.
+		 * @param value2 Ignored, 1 is used. */
+		public void setBezier (int bezier, int frame, int value, float time1, float value1, float cx1, float cy1, float cx2,
+			float cy2, float time2, float value2) {
+			float[] curves = this.curves;
+			int i = getFrameCount() + bezier * BEZIER_SIZE;
+			if (value == 0) curves[frame] = BEZIER + i;
+			float tmpx = (time1 - cx1 * 2 + cx2) * 0.03f, tmpy = cy2 * 0.03f - cy1 * 0.06f;
+			float dddx = ((cx1 - cx2) * 3 - time1 + time2) * 0.006f, dddy = (cy1 - cy2 + 0.33333333f) * 0.018f;
+			float ddx = tmpx * 2 + dddx, ddy = tmpy * 2 + dddy;
+			float dx = (cx1 - time1) * 0.3f + tmpx + dddx * 0.16666667f, dy = cy1 * 0.3f + tmpy + dddy * 0.16666667f;
+			float x = time1 + dx, y = dy;
+			for (int n = i + BEZIER_SIZE; i < n; i += 2) {
+				curves[i] = x;
+				curves[i + 1] = y;
+				dx += ddx;
+				dy += ddy;
+				ddx += dddx;
+				ddy += dddy;
+				x += dx;
+				y += dy;
+			}
+		}
+
+		/** Returns the interpolated percentage for the specified time.
+		 * @param frame The frame before {@code time}. */
+		public float getCurvePercent (float time, int frame) {
+			float[] curves = this.curves;
+			int i = (int)curves[frame];
+			switch (i) {
+			case LINEAR:
+				float x = frames[frame];
+				return (time - x) / (frames[frame + 1] - x);
+			case STEPPED:
+				return 0;
+			}
+			i -= BEZIER;
+			float cx = curves[i];
+			if (cx > time) {
+				float x = frames[frame];
+				return curves[i + 1] * (time - x) / (cx - x);
+			}
+			int n = i + BEZIER_SIZE;
+			for (i += 2; i < n; i += 2) {
+				cx = curves[i];
+				if (cx >= time) {
+					float x = curves[i - 2], y = curves[i - 1];
+					return y + (time - x) / (cx - x) * (curves[i + 1] - y);
+				}
+			}
+			float x = curves[n - 2], y = curves[n - 1];
+			return y + (1 - y) * (time - x) / (frames[frame + 1] - x);
 		}
 	}
 
@@ -431,49 +548,55 @@ public class Animation {
 			frames[frame + VALUE] = value;
 		}
 
+		/** The {@link #getFrames()} index for the specified time, or -1 before the first frame.
+		 * @param lastFrame The frame index used when this timeline was last applied, or 0. */
+		public int frame (float time, int lastFrame) {
+			return time < frames[0] ? -1 : search(frames, time, ENTRIES, lastFrame);
+		}
+
 		/** Returns the interpolated value for the specified time. */
 		public float getCurveValue (float time) {
-			float[] frames = this.frames;
-			int i = frames.length - 2;
-			for (int ii = 2; ii <= i; ii += 2) {
-				if (frames[ii] > time) {
-					i = ii - 2;
-					break;
-				}
-			}
+			return getCurveValue(time, search(frames, time, ENTRIES, 0));
+		}
 
-			int curveType = (int)curves[i >> 1];
+		/** Returns the interpolated value for the specified time.
+		 * @param frame The frame before {@code time}. */
+		public float getCurveValue (float time, int frame) {
+			float[] frames = this.frames;
+			int curveType = (int)curves[frame >> 1];
 			return switch (curveType) {
 			case LINEAR -> {
-				float before = frames[i], value = frames[i + VALUE];
-				yield value + (time - before) / (frames[i + ENTRIES] - before) * (frames[i + ENTRIES + VALUE] - value);
+				float before = frames[frame], value = frames[frame + VALUE];
+				yield value + (time - before) / (frames[frame + ENTRIES] - before) * (frames[frame + ENTRIES + VALUE] - value);
 			}
-			case STEPPED -> frames[i + VALUE];
-			default -> getBezierValue(time, i, VALUE, curveType - BEZIER);
+			case STEPPED -> frames[frame + VALUE];
+			default -> getBezierValue(time, frame, VALUE, curveType - BEZIER);
 			};
 		}
 
 		/** Returns the interpolated value for properties relative to the setup value. The timeline value is added to the setup
 		 * value, rather than replacing it.
 		 * <p>
-		 * See {@link #apply(Skeleton, float, float, Array, float, MixFrom, boolean, boolean, boolean)}.
+		 * See {@link #apply(Skeleton, float, float, Array, float, MixFrom, boolean, boolean, boolean, int)}.
+		 * @param frame The frame before {@code time} or -1 before the first frame. See {@link #frame(float, int)}.
 		 * @param current The current value for the property.
 		 * @param setup The setup value for the property. */
-		public float getRelativeValue (float time, float alpha, MixFrom from, boolean add, float current, float setup) {
-			if (time < frames[0]) return beforeFirstKey(from, alpha, current, setup);
-			float value = getCurveValue(time);
+		public float getRelativeValue (float time, int frame, float alpha, MixFrom from, boolean add, float current, float setup) {
+			if (frame < 0) return beforeFirstKey(from, alpha, current, setup);
+			float value = getCurveValue(time, frame);
 			return from == MixFrom.setup ? setup + value * alpha : current + (add ? value : value + setup - current) * alpha;
 		}
 
 		/** Returns the interpolated value for properties set as absolute values. The timeline value replaces the setup value,
 		 * rather than being relative to it.
 		 * <p>
-		 * See {@link #apply(Skeleton, float, float, Array, float, MixFrom, boolean, boolean, boolean)}.
+		 * See {@link #apply(Skeleton, float, float, Array, float, MixFrom, boolean, boolean, boolean, int)}.
+		 * @param frame The frame before {@code time} or -1 before the first frame. See {@link #frame(float, int)}.
 		 * @param current The current value for the property.
 		 * @param setup The setup value for the property. */
-		public float getAbsoluteValue (float time, float alpha, MixFrom from, boolean add, float current, float setup) {
-			if (time < frames[0]) return beforeFirstKey(from, alpha, current, setup);
-			float value = getCurveValue(time);
+		public float getAbsoluteValue (float time, int frame, float alpha, MixFrom from, boolean add, float current, float setup) {
+			if (frame < 0) return beforeFirstKey(from, alpha, current, setup);
+			float value = getCurveValue(time, frame);
 			return from == MixFrom.setup ? setup + (add ? value : value - setup) * alpha
 				: current + (add ? value : value - current) * alpha;
 		}
@@ -481,31 +604,34 @@ public class Animation {
 		/** Returns the interpolated value for properties set as absolute values, using the specified timeline value rather than
 		 * calling {@link #getCurveValue(float)}.
 		 * <p>
-		 * See {@link #apply(Skeleton, float, float, Array, float, MixFrom, boolean, boolean, boolean)}.
+		 * See {@link #apply(Skeleton, float, float, Array, float, MixFrom, boolean, boolean, boolean, int)}.
+		 * @param frame The frame before {@code time} or -1 before the first frame. See {@link #frame(float, int)}.
 		 * @param current The current value for the property.
 		 * @param setup The setup value for the property.
 		 * @param value The timeline value to apply. */
-		public float getAbsoluteValue (float time, float alpha, MixFrom from, boolean add, float current, float setup,
+		public float getAbsoluteValue (float time, int frame, float alpha, MixFrom from, boolean add, float current, float setup,
 			float value) {
-			if (time < frames[0]) return beforeFirstKey(from, alpha, current, setup);
+			if (frame < 0) return beforeFirstKey(from, alpha, current, setup);
 			return from == MixFrom.setup ? setup + (add ? value : value - setup) * alpha
 				: current + (add ? value : value - current) * alpha;
 		}
 
 		/** Returns the interpolated value for scale properties. The timeline and setup values are multiplied and sign adjusted.
 		 * <p>
-		 * See {@link #apply(Skeleton, float, float, Array, float, MixFrom, boolean, boolean, boolean)}.
+		 * See {@link #apply(Skeleton, float, float, Array, float, MixFrom, boolean, boolean, boolean, int)}.
+		 * @param frame The frame before {@code time} or -1 before the first frame. See {@link #frame(float, int)}.
 		 * @param current The current value for the property.
 		 * @param setup The setup value for the property. */
-		public float getScaleValue (float time, float alpha, MixFrom from, boolean add, boolean out, float current, float setup) {
-			if (time < frames[0]) return beforeFirstKey(from, alpha, current, setup);
-			float value = getCurveValue(time) * setup;
+		public float getScaleValue (float time, int frame, float alpha, MixFrom from, boolean add, boolean mixOut, float current,
+			float setup) {
+			if (frame < 0) return beforeFirstKey(from, alpha, current, setup);
+			float value = getCurveValue(time, frame) * setup;
 			if (alpha == 1 && !add) return value;
-			float base = from == MixFrom.setup ? setup : current;
-			if (add) return base + (value - setup) * alpha;
-			if (out) return base + (Math.abs(value) * Math.signum(base) - base) * alpha;
-			base = Math.abs(base) * Math.signum(value);
-			return base + (value - base) * alpha;
+			float baseValue = from == MixFrom.setup ? setup : current;
+			if (add) return baseValue + (value - setup) * alpha;
+			if (mixOut) return baseValue + (Math.abs(value) * Math.signum(baseValue) - baseValue) * alpha;
+			baseValue = Math.abs(baseValue) * Math.signum(value);
+			return baseValue + (value - baseValue) * alpha;
 		}
 
 		static private float beforeFirstKey (MixFrom from, float alpha, float current, float setup) {
@@ -519,7 +645,7 @@ public class Animation {
 
 	/** An interface for timelines that change a bone's properties. */
 	static public interface BoneTimeline {
-		/** The index of the bone in {@link Skeleton#bones} that is changed by this timeline. */
+		/** The {@link Skeleton#bones} index of the bone that is changed by this timeline. */
 		public int getBoneIndex ();
 	}
 
@@ -528,7 +654,7 @@ public class Animation {
 		final int boneIndex;
 
 		public BoneTimeline1 (int frameCount, int bezierCount, int boneIndex, long property) {
-			super(frameCount, bezierCount, property << 53 | boneIndex);
+			super(frameCount, bezierCount, property << 58 | boneIndex);
 			this.boneIndex = boneIndex;
 			additive = true;
 		}
@@ -537,14 +663,18 @@ public class Animation {
 			return boneIndex;
 		}
 
-		public void apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
-			boolean add, boolean out, boolean appliedPose) {
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
 			Bone bone = skeleton.bones.items[boneIndex];
-			if (bone.active) apply(appliedPose ? bone.appliedPose : bone.pose, bone.data.setupPose, time, alpha, from, add, out);
+			if (!bone.active) return lastFrame;
+			int frame = frame(time, lastFrame);
+			apply(constrained ? bone.modifyLocal(skeleton) : bone.pose, bone.data.setupPose, time, frame, alpha, from, add, mixOut);
+			return frame < 0 ? lastFrame : frame;
 		}
 
-		abstract protected void apply (BonePose pose, BonePose setup, float time, float alpha, MixFrom from, boolean add,
-			boolean out);
+		abstract protected void apply (BonePose pose, BonePose setup, float time, int frame, float alpha, MixFrom from, boolean add,
+			boolean mixOut);
 	}
 
 	/** The base class for timelines that change two bone properties with a curve. */
@@ -556,7 +686,7 @@ public class Animation {
 
 		/** @param bezierCount The maximum number of Bezier curves. See {@link #shrink(int)}. */
 		public BoneTimeline2 (int frameCount, int bezierCount, int boneIndex, long property1, long property2) {
-			super(frameCount, bezierCount, property1 << 53 | boneIndex, property2 << 53 | boneIndex);
+			super(frameCount, bezierCount, property1 << 58 | boneIndex, property2 << 58 | boneIndex);
 			this.boneIndex = boneIndex;
 			additive = true;
 		}
@@ -579,14 +709,17 @@ public class Animation {
 			return boneIndex;
 		}
 
-		public void apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
-			boolean add, boolean out, boolean appliedPose) {
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
 			Bone bone = skeleton.bones.items[boneIndex];
-			if (bone.active) apply(appliedPose ? bone.appliedPose : bone.pose, bone.data.setupPose, time, alpha, from, add, out);
+			if (!bone.active) return lastFrame;
+			return apply(constrained ? bone.modifyLocal(skeleton) : bone.pose, bone.data.setupPose, time, alpha, from, add, mixOut,
+				lastFrame);
 		}
 
-		abstract protected void apply (BonePose pose, BonePose setup, float time, float alpha, MixFrom from, boolean add,
-			boolean out);
+		abstract protected int apply (BonePose pose, BonePose setup, float time, float alpha, MixFrom from, boolean add,
+			boolean mixOut, int lastFrame);
 	}
 
 	/** Changes {@link BonePose#rotation}. */
@@ -595,8 +728,9 @@ public class Animation {
 			super(frameCount, bezierCount, boneIndex, Property.rotate.ordinal());
 		}
 
-		protected void apply (BonePose pose, BonePose setup, float time, float alpha, MixFrom from, boolean add, boolean out) {
-			pose.rotation = getRelativeValue(time, alpha, from, add, pose.rotation, setup.rotation);
+		protected void apply (BonePose pose, BonePose setup, float time, int frame, float alpha, MixFrom from, boolean add,
+			boolean mixOut) {
+			pose.rotation = getRelativeValue(time, frame, alpha, from, add, pose.rotation, setup.rotation);
 		}
 	}
 
@@ -606,7 +740,8 @@ public class Animation {
 			super(frameCount, bezierCount, boneIndex, Property.x.ordinal(), Property.y.ordinal());
 		}
 
-		protected void apply (BonePose pose, BonePose setup, float time, float alpha, MixFrom from, boolean add, boolean out) {
+		protected int apply (BonePose pose, BonePose setup, float time, float alpha, MixFrom from, boolean add, boolean mixOut,
+			int lastFrame) {
 			float[] frames = this.frames;
 			if (time < frames[0]) {
 				switch (from) {
@@ -619,11 +754,11 @@ public class Animation {
 					pose.y += (setup.y - pose.y) * alpha;
 				}
 				}
-				return;
+				return lastFrame;
 			}
 
 			float x, y;
-			int i = search(frames, time, ENTRIES), curveType = (int)curves[i / ENTRIES];
+			int i = search(frames, time, ENTRIES, lastFrame), curveType = (int)curves[i / ENTRIES];
 			switch (curveType) {
 			case LINEAR -> {
 				float before = frames[i];
@@ -653,6 +788,7 @@ public class Animation {
 				pose.x += (setup.x + x - pose.x) * alpha;
 				pose.y += (setup.y + y - pose.y) * alpha;
 			}
+			return i;
 		}
 	}
 
@@ -662,8 +798,9 @@ public class Animation {
 			super(frameCount, bezierCount, boneIndex, Property.x.ordinal());
 		}
 
-		protected void apply (BonePose pose, BonePose setup, float time, float alpha, MixFrom from, boolean add, boolean out) {
-			pose.x = getRelativeValue(time, alpha, from, add, pose.x, setup.x);
+		protected void apply (BonePose pose, BonePose setup, float time, int frame, float alpha, MixFrom from, boolean add,
+			boolean mixOut) {
+			pose.x = getRelativeValue(time, frame, alpha, from, add, pose.x, setup.x);
 		}
 	}
 
@@ -673,8 +810,9 @@ public class Animation {
 			super(frameCount, bezierCount, boneIndex, Property.y.ordinal());
 		}
 
-		protected void apply (BonePose pose, BonePose setup, float time, float alpha, MixFrom from, boolean add, boolean out) {
-			pose.y = getRelativeValue(time, alpha, from, add, pose.y, setup.y);
+		protected void apply (BonePose pose, BonePose setup, float time, int frame, float alpha, MixFrom from, boolean add,
+			boolean mixOut) {
+			pose.y = getRelativeValue(time, frame, alpha, from, add, pose.y, setup.y);
 		}
 	}
 
@@ -684,7 +822,8 @@ public class Animation {
 			super(frameCount, bezierCount, boneIndex, Property.scaleX.ordinal(), Property.scaleY.ordinal());
 		}
 
-		protected void apply (BonePose pose, BonePose setup, float time, float alpha, MixFrom from, boolean add, boolean out) {
+		protected int apply (BonePose pose, BonePose setup, float time, float alpha, MixFrom from, boolean add, boolean mixOut,
+			int lastFrame) {
 			float[] frames = this.frames;
 			if (time < frames[0]) {
 				switch (from) {
@@ -697,11 +836,11 @@ public class Animation {
 					pose.scaleY += (setup.scaleY - pose.scaleY) * alpha;
 				}
 				}
-				return;
+				return lastFrame;
 			}
 
 			float x, y;
-			int i = search(frames, time, ENTRIES), curveType = (int)curves[i / ENTRIES];
+			int i = search(frames, time, ENTRIES, lastFrame), curveType = (int)curves[i / ENTRIES];
 			switch (curveType) {
 			case LINEAR -> {
 				float before = frames[i];
@@ -738,7 +877,7 @@ public class Animation {
 				if (add) {
 					pose.scaleX = bx + (x - setup.scaleX) * alpha;
 					pose.scaleY = by + (y - setup.scaleY) * alpha;
-				} else if (out) {
+				} else if (mixOut) {
 					pose.scaleX = bx + (Math.abs(x) * Math.signum(bx) - bx) * alpha;
 					pose.scaleY = by + (Math.abs(y) * Math.signum(by) - by) * alpha;
 				} else {
@@ -748,6 +887,7 @@ public class Animation {
 					pose.scaleY = by + (y - by) * alpha;
 				}
 			}
+			return i;
 		}
 	}
 
@@ -757,8 +897,9 @@ public class Animation {
 			super(frameCount, bezierCount, boneIndex, Property.scaleX.ordinal());
 		}
 
-		protected void apply (BonePose pose, BonePose setup, float time, float alpha, MixFrom from, boolean add, boolean out) {
-			pose.scaleX = getScaleValue(time, alpha, from, add, out, pose.scaleX, setup.scaleX);
+		protected void apply (BonePose pose, BonePose setup, float time, int frame, float alpha, MixFrom from, boolean add,
+			boolean mixOut) {
+			pose.scaleX = getScaleValue(time, frame, alpha, from, add, mixOut, pose.scaleX, setup.scaleX);
 		}
 	}
 
@@ -768,8 +909,9 @@ public class Animation {
 			super(frameCount, bezierCount, boneIndex, Property.scaleY.ordinal());
 		}
 
-		protected void apply (BonePose pose, BonePose setup, float time, float alpha, MixFrom from, boolean add, boolean out) {
-			pose.scaleY = getScaleValue(time, alpha, from, add, out, pose.scaleY, setup.scaleY);
+		protected void apply (BonePose pose, BonePose setup, float time, int frame, float alpha, MixFrom from, boolean add,
+			boolean mixOut) {
+			pose.scaleY = getScaleValue(time, frame, alpha, from, add, mixOut, pose.scaleY, setup.scaleY);
 		}
 	}
 
@@ -779,7 +921,8 @@ public class Animation {
 			super(frameCount, bezierCount, boneIndex, Property.shearX.ordinal(), Property.shearY.ordinal());
 		}
 
-		protected void apply (BonePose pose, BonePose setup, float time, float alpha, MixFrom from, boolean add, boolean out) {
+		protected int apply (BonePose pose, BonePose setup, float time, float alpha, MixFrom from, boolean add, boolean mixOut,
+			int lastFrame) {
 			float[] frames = this.frames;
 			if (time < frames[0]) {
 				switch (from) {
@@ -792,11 +935,11 @@ public class Animation {
 					pose.shearY += (setup.shearY - pose.shearY) * alpha;
 				}
 				}
-				return;
+				return lastFrame;
 			}
 
 			float x, y;
-			int i = search(frames, time, ENTRIES), curveType = (int)curves[i / ENTRIES];
+			int i = search(frames, time, ENTRIES, lastFrame), curveType = (int)curves[i / ENTRIES];
 			switch (curveType) {
 			case LINEAR -> {
 				float before = frames[i];
@@ -826,6 +969,7 @@ public class Animation {
 				pose.shearX += (setup.shearX + x - pose.shearX) * alpha;
 				pose.shearY += (setup.shearY + y - pose.shearY) * alpha;
 			}
+			return i;
 		}
 	}
 
@@ -835,8 +979,9 @@ public class Animation {
 			super(frameCount, bezierCount, boneIndex, Property.shearX.ordinal());
 		}
 
-		protected void apply (BonePose pose, BonePose setup, float time, float alpha, MixFrom from, boolean add, boolean out) {
-			pose.shearX = getRelativeValue(time, alpha, from, add, pose.shearX, setup.shearX);
+		protected void apply (BonePose pose, BonePose setup, float time, int frame, float alpha, MixFrom from, boolean add,
+			boolean mixOut) {
+			pose.shearX = getRelativeValue(time, frame, alpha, from, add, pose.shearX, setup.shearX);
 		}
 	}
 
@@ -846,8 +991,9 @@ public class Animation {
 			super(frameCount, bezierCount, boneIndex, Property.shearY.ordinal());
 		}
 
-		protected void apply (BonePose pose, BonePose setup, float time, float alpha, MixFrom from, boolean add, boolean out) {
-			pose.shearY = getRelativeValue(time, alpha, from, add, pose.shearY, setup.shearY);
+		protected void apply (BonePose pose, BonePose setup, float time, int frame, float alpha, MixFrom from, boolean add,
+			boolean mixOut) {
+			pose.shearY = getRelativeValue(time, frame, alpha, from, add, pose.shearY, setup.shearY);
 		}
 	}
 
@@ -859,7 +1005,7 @@ public class Animation {
 		final int boneIndex;
 
 		public InheritTimeline (int frameCount, int boneIndex) {
-			super(frameCount, (long)Property.inherit.ordinal() << 53 | boneIndex);
+			super(frameCount, (long)Property.inherit.ordinal() << 58 | boneIndex);
 			this.boneIndex = boneIndex;
 			instant = true;
 		}
@@ -881,55 +1027,36 @@ public class Animation {
 			frames[frame + INHERIT] = inherit.ordinal();
 		}
 
-		public void apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
-			boolean add, boolean out, boolean appliedPose) {
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			boolean before = mixOut || time < frames[0];
+			if (before && from == MixFrom.current) return lastFrame;
 			Bone bone = skeleton.bones.items[boneIndex];
-			if (!bone.active) return;
-			BonePose pose = appliedPose ? bone.appliedPose : bone.pose;
+			if (!bone.active) return lastFrame;
 
-			if (out) {
-				if (from != MixFrom.current) pose.inherit = bone.data.setupPose.inherit;
-			} else {
-				float[] frames = this.frames;
-				if (time < frames[0]) {
-					if (from != MixFrom.current) pose.inherit = bone.data.setupPose.inherit;
-				} else
-					pose.inherit = Inherit.values[(int)frames[search(frames, time, ENTRIES) + INHERIT]];
+			Inherit inherit;
+			int frame = lastFrame;
+			if (before)
+				inherit = bone.data.setupPose.inherit;
+			else {
+				frame = search(frames, time, ENTRIES, lastFrame);
+				inherit = Inherit.values[(int)frames[frame + INHERIT]];
 			}
+			if (!constrained)
+				bone.pose.inherit = inherit;
+			else if (bone.appliedPose.inherit != inherit) //
+				bone.modifyLocal(skeleton).inherit = inherit;
+			return frame;
 		}
 	}
 
-	/** The base class for timelines that change any number of slot properties with a curve. */
-	static abstract public class SlotCurveTimeline extends CurveTimeline implements SlotTimeline {
-		final int slotIndex;
-
-		public SlotCurveTimeline (int frameCount, int bezierCount, int slotIndex, long... propertyIds) {
-			super(frameCount, bezierCount, propertyIds);
-			this.slotIndex = slotIndex;
-		}
-
-		public int getSlotIndex () {
-			return slotIndex;
-		}
-
-		public void apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
-			boolean add, boolean out, boolean appliedPose) {
-			Slot slot = skeleton.slots.items[slotIndex];
-			if (slot.bone.active) apply(slot, appliedPose ? slot.appliedPose : slot.pose, time, alpha, from, add);
-		}
-
-		abstract protected void apply (Slot slot, SlotPose pose, float time, float alpha, MixFrom from, boolean add);
-	}
-
-	/** Changes {@link SlotPose#color}. */
-	static public class RGBATimeline extends SlotCurveTimeline {
+	/** The base class for timelines that change a {@link Color}. */
+	static abstract public class RGBATimeline extends CurveTimeline {
 		static public final int ENTRIES = 5;
 		static private final int R = 1, G = 2, B = 3, A = 4;
 
-		public RGBATimeline (int frameCount, int bezierCount, int slotIndex) {
-			super(frameCount, bezierCount, slotIndex, //
-				(long)Property.rgb.ordinal() << 53 | slotIndex, //
-				(long)Property.alpha.ordinal() << 53 | slotIndex);
+		public RGBATimeline (int frameCount, int bezierCount, long... propertyIds) {
+			super(frameCount, bezierCount, propertyIds);
 		}
 
 		public int getFrameEntries () {
@@ -948,21 +1075,19 @@ public class Animation {
 			frames[frame + A] = a;
 		}
 
-		protected void apply (Slot slot, SlotPose pose, float time, float alpha, MixFrom from, boolean add) {
-			Color color = pose.color;
+		int apply (Color color, Color setup, float time, float alpha, MixFrom from, int lastFrame) {
 			float[] frames = this.frames;
 			if (time < frames[0]) {
-				Color setup = slot.data.setupPose.color;
 				switch (from) {
 				case setup -> color.set(setup);
 				case first -> color.add((setup.r - color.r) * alpha, (setup.g - color.g) * alpha, (setup.b - color.b) * alpha,
 					(setup.a - color.a) * alpha);
 				}
-				return;
+				return lastFrame;
 			}
 
 			float r, g, b, a;
-			int i = search(frames, time, ENTRIES), curveType = (int)curves[i / ENTRIES];
+			int i = search(frames, time, ENTRIES, lastFrame), curveType = (int)curves[i / ENTRIES];
 			switch (curveType) {
 			case LINEAR -> {
 				float before = frames[i];
@@ -994,22 +1119,71 @@ public class Animation {
 				color.set(r, g, b, a);
 			else {
 				if (from == MixFrom.setup) {
-					Color setup = slot.data.setupPose.color;
 					color.set(setup.r + (r - setup.r) * alpha, setup.g + (g - setup.g) * alpha, setup.b + (b - setup.b) * alpha,
 						setup.a + (a - setup.a) * alpha);
 				} else
 					color.add((r - color.r) * alpha, (g - color.g) * alpha, (b - color.b) * alpha, (a - color.a) * alpha);
 			}
+			return i;
 		}
 	}
 
-	/** Changes RGB for a slot's {@link SlotPose#color}. */
-	static public class RGBTimeline extends SlotCurveTimeline {
+	/** Changes {@link SlotPose#color}. */
+	static public class SlotRGBATimeline extends RGBATimeline implements SlotTimeline {
+		final int slotIndex;
+
+		public SlotRGBATimeline (int frameCount, int bezierCount, int slotIndex) {
+			super(frameCount, bezierCount, //
+				(long)Property.rgb.ordinal() << 58 | slotIndex, //
+				(long)Property.alpha.ordinal() << 58 | slotIndex);
+			this.slotIndex = slotIndex;
+		}
+
+		public int getSlotIndex () {
+			return slotIndex;
+		}
+
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
+			Slot slot = skeleton.slots.items[slotIndex];
+			if (!slot.bone.active) return lastFrame;
+			return apply((constrained ? slot.constrain(skeleton) : slot.pose).color, slot.data.setupPose.color, time, alpha, from,
+				lastFrame);
+		}
+	}
+
+	/** Changes {@link GroupPose#color}. */
+	static public class GroupRGBATimeline extends RGBATimeline implements GroupTimeline {
+		final int groupIndex;
+
+		public GroupRGBATimeline (int frameCount, int bezierCount, int groupIndex) {
+			super(frameCount, bezierCount, //
+				(long)Property.groupRgb.ordinal() << 58 | groupIndex, //
+				(long)Property.groupAlpha.ordinal() << 58 | groupIndex);
+			this.groupIndex = groupIndex;
+		}
+
+		public int getGroupIndex () {
+			return groupIndex;
+		}
+
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
+			Group group = skeleton.groups.items[groupIndex];
+			return apply((constrained ? group.constrain(skeleton) : group.pose).color, group.data.setupPose.color, time, alpha, from,
+				lastFrame);
+		}
+	}
+
+	/** The base class for timelines that change the RGB of a {@link Color}. */
+	static abstract public class RGBTimeline extends CurveTimeline {
 		static public final int ENTRIES = 4;
 		static private final int R = 1, G = 2, B = 3;
 
-		public RGBTimeline (int frameCount, int bezierCount, int slotIndex) {
-			super(frameCount, bezierCount, slotIndex, (long)Property.rgb.ordinal() << 53 | slotIndex);
+		public RGBTimeline (int frameCount, int bezierCount, long... propertyIds) {
+			super(frameCount, bezierCount, propertyIds);
 		}
 
 		public int getFrameEntries () {
@@ -1027,12 +1201,10 @@ public class Animation {
 			frames[frame + B] = b;
 		}
 
-		protected void apply (Slot slot, SlotPose pose, float time, float alpha, MixFrom from, boolean add) {
-			Color color = pose.color;
+		int apply (Color color, Color setup, float time, float alpha, MixFrom from, int lastFrame) {
 			float r, g, b;
 			float[] frames = this.frames;
 			if (time < frames[0]) {
-				Color setup = slot.data.setupPose.color;
 				switch (from) {
 				case setup -> {
 					color.r = setup.r;
@@ -1045,10 +1217,10 @@ public class Animation {
 					color.b += (setup.b - color.b) * alpha;
 				}
 				}
-				return;
+				return lastFrame;
 			}
 
-			int i = search(frames, time, ENTRIES), curveType = (int)curves[i >> 2];
+			int i = search(frames, time, ENTRIES, lastFrame), curveType = (int)curves[i >> 2];
 			switch (curveType) {
 			case LINEAR -> {
 				float before = frames[i];
@@ -1074,7 +1246,6 @@ public class Animation {
 
 			if (alpha != 1) {
 				if (from == MixFrom.setup) {
-					Color setup = slot.data.setupPose.color;
 					r = setup.r + (r - setup.r) * alpha;
 					g = setup.g + (g - setup.g) * alpha;
 					b = setup.b + (b - setup.b) * alpha;
@@ -1087,15 +1258,16 @@ public class Animation {
 			color.r = r < 0 ? 0 : (r > 1 ? 1 : r);
 			color.g = g < 0 ? 0 : (g > 1 ? 1 : g);
 			color.b = b < 0 ? 0 : (b > 1 ? 1 : b);
+			return i;
 		}
 	}
 
-	/** Changes alpha for a slot's {@link SlotPose#color}. */
-	static public class AlphaTimeline extends CurveTimeline1 implements SlotTimeline {
+	/** Changes RGB for a slot's {@link SlotPose#color}. */
+	static public class SlotRGBTimeline extends RGBTimeline implements SlotTimeline {
 		final int slotIndex;
 
-		public AlphaTimeline (int frameCount, int bezierCount, int slotIndex) {
-			super(frameCount, bezierCount, (long)Property.alpha.ordinal() << 53 | slotIndex);
+		public SlotRGBTimeline (int frameCount, int bezierCount, int slotIndex) {
+			super(frameCount, bezierCount, (long)Property.rgb.ordinal() << 58 | slotIndex);
 			this.slotIndex = slotIndex;
 		}
 
@@ -1103,45 +1275,120 @@ public class Animation {
 			return slotIndex;
 		}
 
-		public void apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
-			boolean add, boolean out, boolean appliedPose) {
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
 			Slot slot = skeleton.slots.items[slotIndex];
-			if (!slot.bone.active) return;
-
-			Color color = (appliedPose ? slot.appliedPose : slot.pose).color;
-			float a;
-			float[] frames = this.frames;
-			if (time < frames[0]) {
-				float setup = slot.data.setupPose.color.a;
-				switch (from) {
-				case setup -> color.a = setup;
-				case first -> color.a += (setup - color.a) * alpha;
-				}
-				return;
-			}
-
-			a = getCurveValue(time);
-			if (alpha != 1) {
-				if (from == MixFrom.setup) {
-					Color setup = slot.data.setupPose.color;
-					a = setup.a + (a - setup.a) * alpha;
-				} else
-					a = color.a + (a - color.a) * alpha;
-			}
-			color.a = a < 0 ? 0 : (a > 1 ? 1 : a);
+			if (!slot.bone.active) return lastFrame;
+			return apply((constrained ? slot.constrain(skeleton) : slot.pose).color, slot.data.setupPose.color, time, alpha, from,
+				lastFrame);
 		}
 	}
 
-	/** Changes {@link SlotPose#color} and {@link SlotPose#darkColor} for two color tinting. */
-	static public class RGBA2Timeline extends SlotCurveTimeline {
+	/** Changes RGB for a group's {@link GroupPose#color}. */
+	static public class GroupRGBTimeline extends RGBTimeline implements GroupTimeline {
+		final int groupIndex;
+
+		public GroupRGBTimeline (int frameCount, int bezierCount, int groupIndex) {
+			super(frameCount, bezierCount, (long)Property.groupRgb.ordinal() << 58 | groupIndex);
+			this.groupIndex = groupIndex;
+		}
+
+		public int getGroupIndex () {
+			return groupIndex;
+		}
+
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
+			Group group = skeleton.groups.items[groupIndex];
+			return apply((constrained ? group.constrain(skeleton) : group.pose).color, group.data.setupPose.color, time, alpha, from,
+				lastFrame);
+		}
+	}
+
+	/** The base class for timelines that change the alpha of a {@link Color}. */
+	static abstract public class AlphaTimeline extends CurveTimeline1 {
+		public AlphaTimeline (int frameCount, int bezierCount, long propertyId) {
+			super(frameCount, bezierCount, propertyId);
+		}
+
+		int apply (Color color, Color setup, float time, float alpha, MixFrom from, int lastFrame) {
+			float[] frames = this.frames;
+			if (time < frames[0]) {
+				switch (from) {
+				case setup -> color.a = setup.a;
+				case first -> color.a += (setup.a - color.a) * alpha;
+				}
+				return lastFrame;
+			}
+
+			int frame = search(frames, time, ENTRIES, lastFrame);
+			float a = getCurveValue(time, frame);
+			if (alpha != 1) {
+				if (from == MixFrom.setup)
+					a = setup.a + (a - setup.a) * alpha;
+				else
+					a = color.a + (a - color.a) * alpha;
+			}
+			color.a = a < 0 ? 0 : (a > 1 ? 1 : a);
+			return frame;
+		}
+	}
+
+	/** Changes alpha for a slot's {@link SlotPose#color}. */
+	static public class SlotAlphaTimeline extends AlphaTimeline implements SlotTimeline {
+		final int slotIndex;
+
+		public SlotAlphaTimeline (int frameCount, int bezierCount, int slotIndex) {
+			super(frameCount, bezierCount, (long)Property.alpha.ordinal() << 58 | slotIndex);
+			this.slotIndex = slotIndex;
+		}
+
+		public int getSlotIndex () {
+			return slotIndex;
+		}
+
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
+			Slot slot = skeleton.slots.items[slotIndex];
+			if (!slot.bone.active) return lastFrame;
+			return apply((constrained ? slot.constrain(skeleton) : slot.pose).color, slot.data.setupPose.color, time, alpha, from,
+				lastFrame);
+		}
+	}
+
+	/** Changes alpha for a group's {@link GroupPose#color}. */
+	static public class GroupAlphaTimeline extends AlphaTimeline implements GroupTimeline {
+		final int groupIndex;
+
+		public GroupAlphaTimeline (int frameCount, int bezierCount, int groupIndex) {
+			super(frameCount, bezierCount, (long)Property.groupAlpha.ordinal() << 58 | groupIndex);
+			this.groupIndex = groupIndex;
+		}
+
+		public int getGroupIndex () {
+			return groupIndex;
+		}
+
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
+			Group group = skeleton.groups.items[groupIndex];
+			return apply((constrained ? group.constrain(skeleton) : group.pose).color, group.data.setupPose.color, time, alpha, from,
+				lastFrame);
+		}
+	}
+
+	/** The base class for timelines that change a light {@link Color}, alpha, and the RGB of a dark {@link Color} for tint
+	 * black. */
+	static abstract public class RGBA2Timeline extends CurveTimeline {
 		static public final int ENTRIES = 8;
 		static private final int R = 1, G = 2, B = 3, A = 4, R2 = 5, G2 = 6, B2 = 7;
 
-		public RGBA2Timeline (int frameCount, int bezierCount, int slotIndex) {
-			super(frameCount, bezierCount, slotIndex, //
-				(long)Property.rgb.ordinal() << 53 | slotIndex, //
-				(long)Property.alpha.ordinal() << 53 | slotIndex, //
-				(long)Property.rgb2.ordinal() << 53 | slotIndex);
+		public RGBA2Timeline (int frameCount, int bezierCount, long... propertyIds) {
+			super(frameCount, bezierCount, propertyIds);
 		}
 
 		public int getFrameEntries () {
@@ -1163,13 +1410,11 @@ public class Animation {
 			frames[frame + B2] = b2;
 		}
 
-		protected void apply (Slot slot, SlotPose pose, float time, float alpha, MixFrom from, boolean add) {
-			Color light = pose.color, dark = pose.darkColor;
+		int apply (Color light, Color dark, Color setupLight, Color setupDark, float time, float alpha, MixFrom from,
+			int lastFrame) {
 			float r2, g2, b2;
 			float[] frames = this.frames;
 			if (time < frames[0]) {
-				SlotPose setup = slot.data.setupPose;
-				Color setupLight = setup.color, setupDark = setup.darkColor;
 				switch (from) {
 				case setup -> {
 					light.set(setupLight);
@@ -1185,11 +1430,11 @@ public class Animation {
 					dark.b += (setupDark.b - dark.b) * alpha;
 				}
 				}
-				return;
+				return lastFrame;
 			}
 
 			float r, g, b, a;
-			int i = search(frames, time, ENTRIES), curveType = (int)curves[i >> 3];
+			int i = search(frames, time, ENTRIES, lastFrame), curveType = (int)curves[i >> 3];
 			switch (curveType) {
 			case LINEAR -> {
 				float before = frames[i];
@@ -1232,14 +1477,11 @@ public class Animation {
 			if (alpha == 1)
 				light.set(r, g, b, a);
 			else if (from == MixFrom.setup) {
-				SlotPose setupPose = slot.data.setupPose;
-				Color setup = setupPose.color;
-				light.set(setup.r + (r - setup.r) * alpha, setup.g + (g - setup.g) * alpha, setup.b + (b - setup.b) * alpha,
-					setup.a + (a - setup.a) * alpha);
-				setup = setupPose.darkColor;
-				r2 = setup.r + (r2 - setup.r) * alpha;
-				g2 = setup.g + (g2 - setup.g) * alpha;
-				b2 = setup.b + (b2 - setup.b) * alpha;
+				light.set(setupLight.r + (r - setupLight.r) * alpha, setupLight.g + (g - setupLight.g) * alpha,
+					setupLight.b + (b - setupLight.b) * alpha, setupLight.a + (a - setupLight.a) * alpha);
+				r2 = setupDark.r + (r2 - setupDark.r) * alpha;
+				g2 = setupDark.g + (g2 - setupDark.g) * alpha;
+				b2 = setupDark.b + (b2 - setupDark.b) * alpha;
 			} else {
 				light.add((r - light.r) * alpha, (g - light.g) * alpha, (b - light.b) * alpha, (a - light.a) * alpha);
 				r2 = dark.r + (r2 - dark.r) * alpha;
@@ -1249,18 +1491,68 @@ public class Animation {
 			dark.r = r2 < 0 ? 0 : (r2 > 1 ? 1 : r2);
 			dark.g = g2 < 0 ? 0 : (g2 > 1 ? 1 : g2);
 			dark.b = b2 < 0 ? 0 : (b2 > 1 ? 1 : b2);
+			return i;
 		}
 	}
 
-	/** Changes RGB for a slot's {@link SlotPose#color} and {@link SlotPose#darkColor} for two color tinting. */
-	static public class RGB2Timeline extends SlotCurveTimeline {
+	/** Changes {@link SlotPose#color} and {@link SlotPose#darkColor} for tint black. */
+	static public class SlotRGBA2Timeline extends RGBA2Timeline implements SlotTimeline {
+		final int slotIndex;
+
+		public SlotRGBA2Timeline (int frameCount, int bezierCount, int slotIndex) {
+			super(frameCount, bezierCount, //
+				(long)Property.rgb.ordinal() << 58 | slotIndex, //
+				(long)Property.alpha.ordinal() << 58 | slotIndex, //
+				(long)Property.rgb2.ordinal() << 58 | slotIndex);
+			this.slotIndex = slotIndex;
+		}
+
+		public int getSlotIndex () {
+			return slotIndex;
+		}
+
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
+			Slot slot = skeleton.slots.items[slotIndex];
+			if (!slot.bone.active) return lastFrame;
+			SlotPose pose = constrained ? slot.constrain(skeleton) : slot.pose, setup = slot.data.setupPose;
+			return apply(pose.color, pose.darkColor, setup.color, setup.darkColor, time, alpha, from, lastFrame);
+		}
+	}
+
+	/** Changes {@link GroupPose#color} and {@link GroupPose#darkColor} for tint black. */
+	static public class GroupRGBA2Timeline extends RGBA2Timeline implements GroupTimeline {
+		final int groupIndex;
+
+		public GroupRGBA2Timeline (int frameCount, int bezierCount, int groupIndex) {
+			super(frameCount, bezierCount, //
+				(long)Property.groupRgb.ordinal() << 58 | groupIndex, //
+				(long)Property.groupAlpha.ordinal() << 58 | groupIndex, //
+				(long)Property.groupRgb2.ordinal() << 58 | groupIndex);
+			this.groupIndex = groupIndex;
+		}
+
+		public int getGroupIndex () {
+			return groupIndex;
+		}
+
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
+			Group group = skeleton.groups.items[groupIndex];
+			GroupPose pose = constrained ? group.constrain(skeleton) : group.pose, setup = group.data.setupPose;
+			return apply(pose.color, pose.darkColor, setup.color, setup.darkColor, time, alpha, from, lastFrame);
+		}
+	}
+
+	/** The base class for timelines that change the RGB of a light {@link Color} and a dark {@link Color} for tint black. */
+	static abstract public class RGB2Timeline extends CurveTimeline {
 		static public final int ENTRIES = 7;
 		static private final int R = 1, G = 2, B = 3, R2 = 4, G2 = 5, B2 = 6;
 
-		public RGB2Timeline (int frameCount, int bezierCount, int slotIndex) {
-			super(frameCount, bezierCount, slotIndex, //
-				(long)Property.rgb.ordinal() << 53 | slotIndex, //
-				(long)Property.rgb2.ordinal() << 53 | slotIndex);
+		public RGB2Timeline (int frameCount, int bezierCount, long... propertyIds) {
+			super(frameCount, bezierCount, propertyIds);
 		}
 
 		public int getFrameEntries () {
@@ -1281,13 +1573,11 @@ public class Animation {
 			frames[frame + B2] = b2;
 		}
 
-		protected void apply (Slot slot, SlotPose pose, float time, float alpha, MixFrom from, boolean add) {
-			Color light = pose.color, dark = pose.darkColor;
+		int apply (Color light, Color dark, Color setupLight, Color setupDark, float time, float alpha, MixFrom from,
+			int lastFrame) {
 			float r, g, b, r2, g2, b2;
 			float[] frames = this.frames;
 			if (time < frames[0]) {
-				SlotPose setup = slot.data.setupPose;
-				Color setupLight = setup.color, setupDark = setup.darkColor;
 				switch (from) {
 				case setup -> {
 					light.r = setupLight.r;
@@ -1306,10 +1596,10 @@ public class Animation {
 					dark.b += (setupDark.b - dark.b) * alpha;
 				}
 				}
-				return;
+				return lastFrame;
 			}
 
-			int i = search(frames, time, ENTRIES), curveType = (int)curves[i / ENTRIES];
+			int i = search(frames, time, ENTRIES, lastFrame), curveType = (int)curves[i / ENTRIES];
 			switch (curveType) {
 			case LINEAR -> {
 				float before = frames[i];
@@ -1347,15 +1637,12 @@ public class Animation {
 
 			if (alpha != 1) {
 				if (from == MixFrom.setup) {
-					SlotPose setupPose = slot.data.setupPose;
-					Color setup = setupPose.color;
-					r = setup.r + (r - setup.r) * alpha;
-					g = setup.g + (g - setup.g) * alpha;
-					b = setup.b + (b - setup.b) * alpha;
-					setup = setupPose.darkColor;
-					r2 = setup.r + (r2 - setup.r) * alpha;
-					g2 = setup.g + (g2 - setup.g) * alpha;
-					b2 = setup.b + (b2 - setup.b) * alpha;
+					r = setupLight.r + (r - setupLight.r) * alpha;
+					g = setupLight.g + (g - setupLight.g) * alpha;
+					b = setupLight.b + (b - setupLight.b) * alpha;
+					r2 = setupDark.r + (r2 - setupDark.r) * alpha;
+					g2 = setupDark.g + (g2 - setupDark.g) * alpha;
+					b2 = setupDark.b + (b2 - setupDark.b) * alpha;
 				} else {
 					r = light.r + (r - light.r) * alpha;
 					g = light.g + (g - light.g) * alpha;
@@ -1371,6 +1658,135 @@ public class Animation {
 			dark.r = r2 < 0 ? 0 : (r2 > 1 ? 1 : r2);
 			dark.g = g2 < 0 ? 0 : (g2 > 1 ? 1 : g2);
 			dark.b = b2 < 0 ? 0 : (b2 > 1 ? 1 : b2);
+			return i;
+		}
+	}
+
+	/** Changes RGB for a slot's {@link SlotPose#color} and {@link SlotPose#darkColor} for tint black. */
+	static public class SlotRGB2Timeline extends RGB2Timeline implements SlotTimeline {
+		final int slotIndex;
+
+		public SlotRGB2Timeline (int frameCount, int bezierCount, int slotIndex) {
+			super(frameCount, bezierCount, //
+				(long)Property.rgb.ordinal() << 58 | slotIndex, //
+				(long)Property.rgb2.ordinal() << 58 | slotIndex);
+			this.slotIndex = slotIndex;
+		}
+
+		public int getSlotIndex () {
+			return slotIndex;
+		}
+
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
+			Slot slot = skeleton.slots.items[slotIndex];
+			if (!slot.bone.active) return lastFrame;
+			SlotPose pose = constrained ? slot.constrain(skeleton) : slot.pose, setup = slot.data.setupPose;
+			return apply(pose.color, pose.darkColor, setup.color, setup.darkColor, time, alpha, from, lastFrame);
+		}
+	}
+
+	/** Changes RGB for a group's {@link GroupPose#color} and {@link GroupPose#darkColor} for tint black. */
+	static public class GroupRGB2Timeline extends RGB2Timeline implements GroupTimeline {
+		final int groupIndex;
+
+		public GroupRGB2Timeline (int frameCount, int bezierCount, int groupIndex) {
+			super(frameCount, bezierCount, //
+				(long)Property.groupRgb.ordinal() << 58 | groupIndex, //
+				(long)Property.groupRgb2.ordinal() << 58 | groupIndex);
+			this.groupIndex = groupIndex;
+		}
+
+		public int getGroupIndex () {
+			return groupIndex;
+		}
+
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
+			Group group = skeleton.groups.items[groupIndex];
+			GroupPose pose = constrained ? group.constrain(skeleton) : group.pose, setup = group.data.setupPose;
+			return apply(pose.color, pose.darkColor, setup.color, setup.darkColor, time, alpha, from, lastFrame);
+		}
+	}
+
+	/** Changes {@link GroupPose#getClipThreshold()} and {@link GroupPose#getClipSoftness()}. Not additive. */
+	static public class GroupClipTimeline extends CurveTimeline implements GroupTimeline {
+		static public final int ENTRIES = 3;
+		static private final int THRESHOLD = 1, SOFTNESS = 2;
+
+		final int groupIndex;
+
+		public GroupClipTimeline (int frameCount, int bezierCount, int groupIndex) {
+			super(frameCount, bezierCount, (long)Property.groupClip.ordinal() << 58 | groupIndex);
+			this.groupIndex = groupIndex;
+		}
+
+		public int getFrameEntries () {
+			return ENTRIES;
+		}
+
+		public int getGroupIndex () {
+			return groupIndex;
+		}
+
+		/** Sets the time, threshold, and softness for the specified frame.
+		 * @param frame Between 0 and <code>frameCount</code>, inclusive.
+		 * @param time The frame time in seconds. */
+		public void setFrame (int frame, float time, float threshold, float softness) {
+			frame *= ENTRIES;
+			frames[frame] = time;
+			frames[frame + THRESHOLD] = threshold;
+			frames[frame + SOFTNESS] = softness;
+		}
+
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
+			Group group = skeleton.groups.items[groupIndex];
+			GroupPose pose = constrained ? group.constrain(skeleton) : group.pose, setup = group.data.setupPose;
+
+			float[] frames = this.frames;
+			if (time < frames[0]) {
+				switch (from) {
+				case setup -> {
+					pose.clipThreshold = setup.clipThreshold;
+					pose.clipSoftness = setup.clipSoftness;
+				}
+				case first -> {
+					pose.clipThreshold += (setup.clipThreshold - pose.clipThreshold) * alpha;
+					pose.clipSoftness += (setup.clipSoftness - pose.clipSoftness) * alpha;
+				}
+				}
+				return lastFrame;
+			}
+
+			float threshold, softness;
+			int i = search(frames, time, ENTRIES, lastFrame), curveType = (int)curves[i / ENTRIES];
+			switch (curveType) {
+			case LINEAR -> {
+				float before = frames[i];
+				threshold = frames[i + THRESHOLD];
+				softness = frames[i + SOFTNESS];
+				float t = (time - before) / (frames[i + ENTRIES] - before);
+				threshold += (frames[i + ENTRIES + THRESHOLD] - threshold) * t;
+				softness += (frames[i + ENTRIES + SOFTNESS] - softness) * t;
+			}
+			case STEPPED -> {
+				threshold = frames[i + THRESHOLD];
+				softness = frames[i + SOFTNESS];
+			}
+			default -> {
+				threshold = getBezierValue(time, i, THRESHOLD, curveType - BEZIER);
+				softness = getBezierValue(time, i, SOFTNESS, curveType + BEZIER_SIZE - BEZIER);
+			}
+			}
+
+			GroupPose base = from == MixFrom.setup ? setup : pose;
+			pose.clipThreshold = base.clipThreshold + (threshold - base.clipThreshold) * alpha;
+			pose.clipSoftness = base.clipSoftness + (softness - base.clipSoftness) * alpha;
+			return i;
 		}
 	}
 
@@ -1380,7 +1796,7 @@ public class Animation {
 		final String[] attachmentNames;
 
 		public AttachmentTimeline (int frameCount, int slotIndex) {
-			super(frameCount, (long)Property.attachment.ordinal() << 53 | slotIndex);
+			super(frameCount, (long)Property.attachment.ordinal() << 58 | slotIndex);
 			this.slotIndex = slotIndex;
 			attachmentNames = new String[frameCount];
 			instant = true;
@@ -1407,31 +1823,38 @@ public class Animation {
 			attachmentNames[frame] = attachmentName;
 		}
 
-		public void apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
-			boolean add, boolean out, boolean appliedPose) {
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			boolean before = mixOut || time < frames[0];
+			if (before && from == MixFrom.current) return lastFrame;
 			Slot slot = skeleton.slots.items[slotIndex];
-			if (!slot.bone.active) return;
-			SlotPose pose = appliedPose ? slot.appliedPose : slot.pose;
+			if (!slot.bone.active) return lastFrame;
 
-			if (out || time < this.frames[0]) {
-				if (from != MixFrom.current) setAttachment(skeleton, pose, slot.data.attachmentName);
-			} else
-				setAttachment(skeleton, pose, attachmentNames[search(this.frames, time)]);
-		}
-
-		private void setAttachment (Skeleton skeleton, SlotPose pose, @Null String attachmentName) {
-			pose.setAttachment(attachmentName == null ? null : skeleton.getAttachment(slotIndex, attachmentName));
+			String name;
+			int frame = lastFrame;
+			if (before)
+				name = slot.data.attachmentName;
+			else {
+				frame = search(frames, time, lastFrame);
+				name = attachmentNames[frame];
+			}
+			Attachment attachment = name == null ? null : skeleton.getAttachment(slotIndex, name);
+			if (!constrained)
+				slot.pose.setAttachment(attachment);
+			else if (slot.appliedPose.attachment != attachment) //
+				slot.constrain(skeleton).setAttachment(attachment);
+			return frame;
 		}
 	}
 
 	/** Changes {@link SlotPose#deform} to deform a {@link VertexAttachment}. */
-	static public class DeformTimeline extends CurveTimeline implements SlotTimeline {
+	static public class DeformTimeline extends PercentTimeline implements SlotTimeline {
 		final int slotIndex;
 		final VertexAttachment attachment;
 		private final float[][] vertices;
 
 		public DeformTimeline (int frameCount, int bezierCount, int slotIndex, VertexAttachment attachment) {
-			super(frameCount, bezierCount, (long)Property.deform.ordinal() << 53 | (long)slotIndex << 32 | attachment.getId());
+			super(frameCount, bezierCount, propertyId(Property.deform, attachment.getId(), slotIndex, 0));
 			this.slotIndex = slotIndex;
 			this.attachment = attachment;
 			vertices = new float[frameCount][];
@@ -1461,231 +1884,632 @@ public class Animation {
 		/** Sets the time and vertices for the specified frame.
 		 * @param frame Between 0 and <code>frameCount</code>, inclusive.
 		 * @param time The frame time in seconds.
-		 * @param vertices Vertex positions for an unweighted VertexAttachment, or deform offsets if it has weights. */
+		 * @param vertices Absolute vertex positions and deform offsets, {@link VertexAttachment#getDeformLength()} values. */
 		public void setFrame (int frame, float time, float[] vertices) {
 			frames[frame] = time;
 			this.vertices[frame] = vertices;
 		}
 
-		/** @param value1 Ignored (0 is used for a deform timeline).
-		 * @param value2 Ignored (1 is used for a deform timeline). */
-		public void setBezier (int bezier, int frame, int value, float time1, float value1, float cx1, float cy1, float cx2,
-			float cy2, float time2, float value2) {
-			float[] curves = this.curves;
-			int i = getFrameCount() + bezier * BEZIER_SIZE;
-			if (value == 0) curves[frame] = BEZIER + i;
-			float tmpx = (time1 - cx1 * 2 + cx2) * 0.03f, tmpy = cy2 * 0.03f - cy1 * 0.06f;
-			float dddx = ((cx1 - cx2) * 3 - time1 + time2) * 0.006f, dddy = (cy1 - cy2 + 0.33333333f) * 0.018f;
-			float ddx = tmpx * 2 + dddx, ddy = tmpy * 2 + dddy;
-			float dx = (cx1 - time1) * 0.3f + tmpx + dddx * 0.16666667f, dy = cy1 * 0.3f + tmpy + dddy * 0.16666667f;
-			float x = time1 + dx, y = dy;
-			for (int n = i + BEZIER_SIZE; i < n; i += 2) {
-				curves[i] = x;
-				curves[i + 1] = y;
-				dx += ddx;
-				dy += ddy;
-				ddx += dddx;
-				ddy += dddy;
-				x += dx;
-				y += dy;
-			}
-		}
-
-		/** Returns the interpolated percentage for the specified time.
-		 * @param frame The frame before <code>time</code>. */
-		private float getCurvePercent (float time, int frame) {
-			float[] curves = this.curves;
-			int i = (int)curves[frame];
-			switch (i) {
-			case LINEAR:
-				float x = frames[frame];
-				return (time - x) / (frames[frame + getFrameEntries()] - x);
-			case STEPPED:
-				return 0;
-			}
-			i -= BEZIER;
-			if (curves[i] > time) {
-				float x = frames[frame];
-				return curves[i + 1] * (time - x) / (curves[i] - x);
-			}
-			int n = i + BEZIER_SIZE;
-			for (i += 2; i < n; i += 2) {
-				if (curves[i] >= time) {
-					float x = curves[i - 2], y = curves[i - 1];
-					return y + (time - x) / (curves[i] - x) * (curves[i + 1] - y);
-				}
-			}
-			float x = curves[n - 2], y = curves[n - 1];
-			return y + (1 - y) * (time - x) / (frames[frame + getFrameEntries()] - x);
-		}
-
-		public void apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
-			boolean add, boolean out, boolean appliedPose) {
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
 			Slot[] slots = skeleton.slots.items;
-			if (!attachment.isTimelineActive(slots, slotIndex, appliedPose)) return;
+			if (!attachment.isTimelineActive(slots, slotIndex, constrained)) return lastFrame;
 			int[] timelineSlots = attachment.getTimelineSlots();
 
 			float[] frames = this.frames;
 			if (time < frames[0]) {
-				applyBeforeFirst(slots[slotIndex], appliedPose, alpha, from);
-				for (int slotIndex : timelineSlots)
-					applyBeforeFirst(slots[slotIndex], appliedPose, alpha, from);
-				return;
+				applyBeforeFirst(slots[slotIndex], constrained, alpha, from);
+				for (int s : timelineSlots)
+					applyBeforeFirst(slots[s], constrained, alpha, from);
+				return lastFrame;
 			}
 
 			float[] v1, v2;
 			float percent;
-			if (time >= frames[frames.length - 1]) {
+			int frame = frames.length - 1;
+			if (time >= frames[frame]) {
 				percent = 0;
-				v1 = vertices[frames.length - 1];
+				v1 = vertices[frame];
 				v2 = null;
 			} else {
-				int frame = search(frames, time);
+				frame = search(frames, time, lastFrame);
 				percent = getCurvePercent(time, frame);
 				v1 = vertices[frame];
 				v2 = vertices[frame + 1];
 			}
 
 			int vertexCount = vertices[0].length;
-			applyToSlot(slots[slotIndex], appliedPose, v1, v2, percent, vertexCount, alpha, from, add);
-			for (int slotIndex : timelineSlots)
-				applyToSlot(slots[slotIndex], appliedPose, v1, v2, percent, vertexCount, alpha, from, add);
+			applyToSlot(slots[slotIndex], constrained, v1, v2, percent, vertexCount, alpha, from, add);
+			for (int s : timelineSlots)
+				applyToSlot(slots[s], constrained, v1, v2, percent, vertexCount, alpha, from, add);
+			return frame;
 		}
 
-		private void applyBeforeFirst (Slot slot, boolean appliedPose, float alpha, MixFrom from) {
-			if (!slot.bone.active) return;
-			SlotPose pose = appliedPose ? slot.appliedPose : slot.pose;
-			if (pose.attachment == null || pose.attachment.getTimelineAttachment() != attachment) return;
-			FloatArray deformArray = pose.deform;
-			if (deformArray.size == 0) from = MixFrom.setup;
+		private void applyBeforeFirst (Slot slot, boolean constrained, float alpha, MixFrom from) {
+			SlotPose pose = timelinePose(slot, attachment, constrained);
+			if (pose == null) return;
+			if (pose.deform.size == 0) from = MixFrom.setup;
 			switch (from) {
-			case setup -> deformArray.clear();
+			case setup -> pose.writableDeform(false).clear();
 			case first -> {
 				if (alpha == 1) {
-					deformArray.clear();
+					pose.writableDeform(false).clear();
 					return;
 				}
 				int vertexCount = vertices[0].length;
-				float[] deform = deformArray.setSize(vertexCount);
+				float[] deform = pose.writableDeform(true).setSize(vertexCount);
 				var vertexAttachment = (VertexAttachment)pose.attachment;
-				if (vertexAttachment.getBones() == null) {
-					float[] setupVertices = vertexAttachment.getVertices();
-					for (int i = 0; i < vertexCount; i++)
-						deform[i] += (setupVertices[i] - deform[i]) * alpha;
-				} else {
-					alpha = 1 - alpha;
-					for (int i = 0; i < vertexCount; i++)
-						deform[i] *= alpha;
-				}
+				int split = vertexAttachment.getUnweightedVertexCount();
+				float[] setupVertices = vertexAttachment.getVertices();
+				for (int i = 0; i < split; i++)
+					deform[i] += (setupVertices[i] - deform[i]) * alpha;
+				alpha = 1 - alpha;
+				for (int i = split; i < vertexCount; i++)
+					deform[i] *= alpha;
 			}
 			}
 		}
 
-		private void applyToSlot (Slot slot, boolean appliedPose, float[] v1, @Null float[] v2, float percent, int vertexCount,
+		private void applyToSlot (Slot slot, boolean constrained, float[] v1, @Null float[] v2, float percent, int vertexCount,
 			float alpha, MixFrom from, boolean add) {
-			if (!slot.bone.active) return;
-			SlotPose pose = appliedPose ? slot.appliedPose : slot.pose;
-			if (pose.attachment == null || pose.attachment.getTimelineAttachment() != attachment) return;
-
+			SlotPose pose = timelinePose(slot, attachment, constrained);
+			if (pose == null) return;
 			var vertexAttachment = (VertexAttachment)pose.attachment;
-			FloatArray deformArray = pose.deform;
-			if (deformArray.size == 0) from = MixFrom.setup;
+			if (pose.deform.size == 0) from = MixFrom.setup;
 			boolean fromSetup = from == MixFrom.setup;
-			float[] deform = deformArray.setSize(vertexCount);
+			float[] deform = pose.writableDeform(!fromSetup && (add || alpha != 1)).setSize(vertexCount);
+			int split = vertexAttachment.getUnweightedVertexCount();
 
 			if (v2 == null) { // Time is after last frame.
 				if (alpha == 1) {
-					if (add && !fromSetup) {
-						if (vertexAttachment.getBones() == null) { // Unweighted vertex positions, no alpha.
-							float[] setupVertices = vertexAttachment.getVertices();
-							for (int i = 0; i < vertexCount; i++)
-								deform[i] += v1[i] - setupVertices[i];
-						} else { // Weighted deform offsets, no alpha.
-							for (int i = 0; i < vertexCount; i++)
-								deform[i] += v1[i];
-						}
-					} else // Vertex positions or deform offsets, no alpha.
-						arraycopy(v1, 0, deform, 0, vertexCount);
-				} else if (fromSetup) {
-					if (vertexAttachment.getBones() == null) { // Unweighted vertex positions, with alpha.
+					if (add && !fromSetup) { // No alpha.
 						float[] setupVertices = vertexAttachment.getVertices();
-						for (int i = 0; i < vertexCount; i++) {
-							float setup = setupVertices[i];
-							deform[i] = setup + (v1[i] - setup) * alpha;
-						}
-					} else { // Weighted deform offsets, with alpha.
-						for (int i = 0; i < vertexCount; i++)
-							deform[i] = v1[i] * alpha;
+						for (int i = 0; i < split; i++)
+							deform[i] += v1[i] - setupVertices[i];
+						for (int i = split; i < vertexCount; i++)
+							deform[i] += v1[i];
+					} else // Positions or offsets, no alpha.
+						System.arraycopy(v1, 0, deform, 0, vertexCount);
+				} else if (fromSetup) { // With alpha.
+					float[] setupVertices = vertexAttachment.getVertices();
+					for (int i = 0; i < split; i++) {
+						float setup = setupVertices[i];
+						deform[i] = setup + (v1[i] - setup) * alpha;
 					}
-				} else if (add) {
-					if (vertexAttachment.getBones() == null) { // Unweighted vertex positions, with alpha.
-						float[] setupVertices = vertexAttachment.getVertices();
-						for (int i = 0; i < vertexCount; i++)
-							deform[i] += (v1[i] - setupVertices[i]) * alpha;
-					} else { // Weighted deform offsets, with alpha.
-						for (int i = 0; i < vertexCount; i++)
-							deform[i] += v1[i] * alpha;
-					}
-				} else { // Vertex positions or deform offsets, with alpha.
+					for (int i = split; i < vertexCount; i++)
+						deform[i] = v1[i] * alpha;
+				} else if (add) { // With alpha.
+					float[] setupVertices = vertexAttachment.getVertices();
+					for (int i = 0; i < split; i++)
+						deform[i] += (v1[i] - setupVertices[i]) * alpha;
+					for (int i = split; i < vertexCount; i++)
+						deform[i] += v1[i] * alpha;
+				} else { // Positions or offsets, with alpha.
 					for (int i = 0; i < vertexCount; i++)
 						deform[i] += (v1[i] - deform[i]) * alpha;
 				}
 			} else { // Between frames.
 				if (alpha == 1) {
-					if (add && !fromSetup) {
-						if (vertexAttachment.getBones() == null) { // Unweighted vertex positions, no alpha.
-							float[] setupVertices = vertexAttachment.getVertices();
-							for (int i = 0; i < vertexCount; i++) {
-								float prev = v1[i];
-								deform[i] += prev + (v2[i] - prev) * percent - setupVertices[i];
-							}
-						} else { // Weighted deform offsets, no alpha.
-							for (int i = 0; i < vertexCount; i++) {
-								float prev = v1[i];
-								deform[i] += prev + (v2[i] - prev) * percent;
-							}
+					if (add && !fromSetup) { // No alpha.
+						float[] setupVertices = vertexAttachment.getVertices();
+						for (int i = 0; i < split; i++) {
+							float prev = v1[i];
+							deform[i] += prev + (v2[i] - prev) * percent - setupVertices[i];
+						}
+						for (int i = split; i < vertexCount; i++) {
+							float prev = v1[i];
+							deform[i] += prev + (v2[i] - prev) * percent;
 						}
 					} else if (percent == 0)
-						arraycopy(v1, 0, deform, 0, vertexCount);
-					else { // Vertex positions or deform offsets, no alpha.
+						System.arraycopy(v1, 0, deform, 0, vertexCount);
+					else { // Positions or offsets, no alpha.
 						for (int i = 0; i < vertexCount; i++) {
 							float prev = v1[i];
 							deform[i] = prev + (v2[i] - prev) * percent;
 						}
 					}
-				} else if (fromSetup) {
-					if (vertexAttachment.getBones() == null) { // Unweighted vertex positions, with alpha.
-						float[] setupVertices = vertexAttachment.getVertices();
-						for (int i = 0; i < vertexCount; i++) {
-							float prev = v1[i], setup = setupVertices[i];
-							deform[i] = setup + (prev + (v2[i] - prev) * percent - setup) * alpha;
-						}
-					} else { // Weighted deform offsets, with alpha.
-						for (int i = 0; i < vertexCount; i++) {
-							float prev = v1[i];
-							deform[i] = (prev + (v2[i] - prev) * percent) * alpha;
-						}
+				} else if (fromSetup) { // With alpha.
+					float[] setupVertices = vertexAttachment.getVertices();
+					for (int i = 0; i < split; i++) {
+						float prev = v1[i], setup = setupVertices[i];
+						deform[i] = setup + (prev + (v2[i] - prev) * percent - setup) * alpha;
 					}
-				} else if (add) {
-					if (vertexAttachment.getBones() == null) { // Unweighted vertex positions, with alpha.
-						float[] setupVertices = vertexAttachment.getVertices();
-						for (int i = 0; i < vertexCount; i++) {
-							float prev = v1[i];
-							deform[i] += (prev + (v2[i] - prev) * percent - setupVertices[i]) * alpha;
-						}
-					} else { // Weighted deform offsets, with alpha.
-						for (int i = 0; i < vertexCount; i++) {
-							float prev = v1[i];
-							deform[i] += (prev + (v2[i] - prev) * percent) * alpha;
-						}
+					for (int i = split; i < vertexCount; i++) {
+						float prev = v1[i];
+						deform[i] = (prev + (v2[i] - prev) * percent) * alpha;
 					}
-				} else { // Vertex positions or deform offsets, with alpha.
+				} else if (add) { // With alpha.
+					float[] setupVertices = vertexAttachment.getVertices();
+					for (int i = 0; i < split; i++) {
+						float prev = v1[i];
+						deform[i] += (prev + (v2[i] - prev) * percent - setupVertices[i]) * alpha;
+					}
+					for (int i = split; i < vertexCount; i++) {
+						float prev = v1[i];
+						deform[i] += (prev + (v2[i] - prev) * percent) * alpha;
+					}
+				} else { // Positions or offsets, with alpha.
 					for (int i = 0; i < vertexCount; i++) {
 						float prev = v1[i];
 						deform[i] += (prev + (v2[i] - prev) * percent - deform[i]) * alpha;
 					}
 				}
 			}
+		}
+	}
+
+	static private long propertyId (Property property, int attachmentId, int slotIndex, int offset) {
+		return (long)property.ordinal() << 58 | (attachmentId & 0x7FFFFFL) << 35 | (long)slotIndex << 15 | offset;
+	}
+
+	/** The setup block of the pose's attachment, which may be a linked shape of the timeline's. */
+	static private float[] setup (SlotPose pose) {
+		return pose.attachment.getSetupBlock();
+	}
+
+	static private @Null SlotPose timelinePose (Slot slot, Attachment attachment, boolean constrained) {
+		if (!slot.bone.active) return null;
+		SlotPose pose = constrained ? slot.appliedPose : slot.pose;
+		Attachment current = pose.attachment;
+		if (current == null || current.getTimelineAttachment() != attachment) return null;
+		return constrained ? slot.constrain(slot.skeleton) : pose;
+	}
+
+	/** An interface for timelines that change a property in the {@link SlotPose#getBlock() block} of a slot's
+	 * {@link ShapeAttachment}, and of the attachment's {@link VertexAttachment#getTimelineSlots() timeline slots}. Not
+	 * additive. */
+	static public interface StyleTimeline extends SlotTimeline {
+		public ShapeAttachment getAttachment ();
+
+		/** The property's offset in the block. */
+		public int getOffset ();
+	}
+
+	/** Changes a float property in the {@link SlotPose#getBlock() block} of a slot's {@link ShapeAttachment}. */
+	static public class StyleTimeline1 extends CurveTimeline1 implements StyleTimeline {
+		final int slotIndex, offset;
+		final ShapeAttachment attachment;
+
+		/** @param offset The property's offset in the block. */
+		public StyleTimeline1 (int frameCount, int bezierCount, int slotIndex, ShapeAttachment attachment, int offset) {
+			super(frameCount, bezierCount, propertyId(Property.style, attachment.getId(), slotIndex, offset));
+			this.slotIndex = slotIndex;
+			this.attachment = attachment;
+			this.offset = offset;
+		}
+
+		public int getSlotIndex () {
+			return slotIndex;
+		}
+
+		public ShapeAttachment getAttachment () {
+			return attachment;
+		}
+
+		public int getOffset () {
+			return offset;
+		}
+
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			Slot[] slots = skeleton.slots.items;
+			int frame = apply(slots[slotIndex], time, alpha, from, constrained, lastFrame);
+			for (int s : attachment.getTimelineSlots()) {
+				int f = apply(slots[s], time, alpha, from, constrained, lastFrame);
+				if (f != lastFrame) frame = f;
+			}
+			return frame;
+		}
+
+		private int apply (Slot slot, float time, float alpha, MixFrom from, boolean constrained, int lastFrame) {
+			if (time < frames[0] && from == MixFrom.current) return lastFrame;
+			SlotPose pose = timelinePose(slot, attachment, constrained);
+			if (pose == null) return lastFrame;
+			float[] block = pose.writableBlock();
+			int frame = frame(time, lastFrame);
+			block[offset] = getAbsoluteValue(time, frame, alpha, from, false, block[offset], setup(pose)[offset]);
+			return frame < 0 ? lastFrame : frame;
+		}
+	}
+
+	/** Changes an RGBA color property in the {@link SlotPose#getBlock() block} of a slot's {@link ShapeAttachment}. */
+	static public class StyleColorTimeline extends CurveTimeline implements StyleTimeline {
+		static public final int ENTRIES = 5;
+		static private final int R = 1, G = 2, B = 3, A = 4;
+
+		final int slotIndex, offset;
+		final ShapeAttachment attachment;
+
+		/** @param offset The color's offset in the block. */
+		public StyleColorTimeline (int frameCount, int bezierCount, int slotIndex, ShapeAttachment attachment, int offset) {
+			super(frameCount, bezierCount, propertyId(Property.style, attachment.getId(), slotIndex, offset));
+			this.slotIndex = slotIndex;
+			this.attachment = attachment;
+			this.offset = offset;
+		}
+
+		public int getFrameEntries () {
+			return ENTRIES;
+		}
+
+		public int getSlotIndex () {
+			return slotIndex;
+		}
+
+		public ShapeAttachment getAttachment () {
+			return attachment;
+		}
+
+		public int getOffset () {
+			return offset;
+		}
+
+		/** Sets the time and color for the specified frame.
+		 * @param frame Between 0 and <code>frameCount</code>, inclusive.
+		 * @param time The frame time in seconds. */
+		public void setFrame (int frame, float time, float r, float g, float b, float a) {
+			frame *= ENTRIES;
+			frames[frame] = time;
+			frames[frame + R] = r;
+			frames[frame + G] = g;
+			frames[frame + B] = b;
+			frames[frame + A] = a;
+		}
+
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			Slot[] slots = skeleton.slots.items;
+			int frame = apply(slots[slotIndex], time, alpha, from, constrained, lastFrame);
+			for (int s : attachment.getTimelineSlots()) {
+				int f = apply(slots[s], time, alpha, from, constrained, lastFrame);
+				if (f != lastFrame) frame = f;
+			}
+			return frame;
+		}
+
+		private int apply (Slot slot, float time, float alpha, MixFrom from, boolean constrained, int lastFrame) {
+			if (time < frames[0] && from == MixFrom.current) return lastFrame;
+			SlotPose pose = timelinePose(slot, attachment, constrained);
+			if (pose == null) return lastFrame;
+			float[] setup = setup(pose);
+			float[] block = pose.writableBlock();
+			int o = offset;
+
+			float[] frames = this.frames;
+			if (time < frames[0]) {
+				switch (from) {
+				case setup -> {
+					block[o] = setup[o];
+					block[o + 1] = setup[o + 1];
+					block[o + 2] = setup[o + 2];
+					block[o + 3] = setup[o + 3];
+				}
+				case first -> {
+					block[o] += (setup[o] - block[o]) * alpha;
+					block[o + 1] += (setup[o + 1] - block[o + 1]) * alpha;
+					block[o + 2] += (setup[o + 2] - block[o + 2]) * alpha;
+					block[o + 3] += (setup[o + 3] - block[o + 3]) * alpha;
+				}
+				}
+				return lastFrame;
+			}
+
+			float r, g, b, a;
+			int i = search(frames, time, ENTRIES, lastFrame), curveType = (int)curves[i / ENTRIES];
+			switch (curveType) {
+			case LINEAR -> {
+				float before = frames[i];
+				r = frames[i + R];
+				g = frames[i + G];
+				b = frames[i + B];
+				a = frames[i + A];
+				float t = (time - before) / (frames[i + ENTRIES] - before);
+				r += (frames[i + ENTRIES + R] - r) * t;
+				g += (frames[i + ENTRIES + G] - g) * t;
+				b += (frames[i + ENTRIES + B] - b) * t;
+				a += (frames[i + ENTRIES + A] - a) * t;
+			}
+			case STEPPED -> {
+				r = frames[i + R];
+				g = frames[i + G];
+				b = frames[i + B];
+				a = frames[i + A];
+			}
+			default -> {
+				r = getBezierValue(time, i, R, curveType - BEZIER);
+				g = getBezierValue(time, i, G, curveType + BEZIER_SIZE - BEZIER);
+				b = getBezierValue(time, i, B, curveType + BEZIER_SIZE * 2 - BEZIER);
+				a = getBezierValue(time, i, A, curveType + BEZIER_SIZE * 3 - BEZIER);
+			}
+			}
+
+			if (alpha != 1) {
+				if (from == MixFrom.setup) {
+					r = setup[o] + (r - setup[o]) * alpha;
+					g = setup[o + 1] + (g - setup[o + 1]) * alpha;
+					b = setup[o + 2] + (b - setup[o + 2]) * alpha;
+					a = setup[o + 3] + (a - setup[o + 3]) * alpha;
+				} else {
+					r = block[o] + (r - block[o]) * alpha;
+					g = block[o + 1] + (g - block[o + 1]) * alpha;
+					b = block[o + 2] + (b - block[o + 2]) * alpha;
+					a = block[o + 3] + (a - block[o + 3]) * alpha;
+				}
+			}
+			block[o] = r < 0 ? 0 : (r > 1 ? 1 : r);
+			block[o + 1] = g < 0 ? 0 : (g > 1 ? 1 : g);
+			block[o + 2] = b < 0 ? 0 : (b > 1 ? 1 : b);
+			block[o + 3] = a < 0 ? 0 : (a > 1 ? 1 : a);
+			return i;
+		}
+	}
+
+	/** Changes consecutive float properties in the {@link SlotPose#getBlock() block} of a slot's {@link ShapeAttachment}, such as
+	 * a gradient's stops or a dash pattern. */
+	static public class StyleArrayTimeline extends PercentTimeline implements StyleTimeline {
+		final int slotIndex, offset, count;
+		final ShapeAttachment attachment;
+		private final float[][] values;
+
+		/** @param offset The offset in the block of the first property.
+		 * @param count The number of consecutive properties. */
+		public StyleArrayTimeline (int frameCount, int bezierCount, int slotIndex, ShapeAttachment attachment, int offset,
+			int count) {
+			super(frameCount, bezierCount, propertyId(Property.style, attachment.getId(), slotIndex, offset));
+			this.slotIndex = slotIndex;
+			this.attachment = attachment;
+			this.offset = offset;
+			this.count = count;
+			values = new float[frameCount][];
+		}
+
+		public int getSlotIndex () {
+			return slotIndex;
+		}
+
+		public ShapeAttachment getAttachment () {
+			return attachment;
+		}
+
+		public int getOffset () {
+			return offset;
+		}
+
+		/** The number of properties the timeline changes. */
+		public int getCount () {
+			return count;
+		}
+
+		/** The property values for each frame. */
+		public float[][] getValues () {
+			return values;
+		}
+
+		/** Sets the time and values for the specified frame.
+		 * @param frame Between 0 and <code>frameCount</code>, inclusive.
+		 * @param time The frame time in seconds.
+		 * @param values The values, {@link #getCount()} of them. The array is stored, not copied. */
+		public void setFrame (int frame, float time, float[] values) {
+			frames[frame] = time;
+			this.values[frame] = values;
+		}
+
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			Slot[] slots = skeleton.slots.items;
+			int frame = apply(slots[slotIndex], time, alpha, from, constrained, lastFrame);
+			for (int s : attachment.getTimelineSlots()) {
+				int f = apply(slots[s], time, alpha, from, constrained, lastFrame);
+				if (f != lastFrame) frame = f;
+			}
+			return frame;
+		}
+
+		private int apply (Slot slot, float time, float alpha, MixFrom from, boolean constrained, int lastFrame) {
+			if (time < frames[0] && from == MixFrom.current) return lastFrame;
+			SlotPose pose = timelinePose(slot, attachment, constrained);
+			if (pose == null) return lastFrame;
+			float[] setup = setup(pose);
+			float[] block = pose.writableBlock();
+			int o = offset, count = this.count;
+
+			float[] frames = this.frames;
+			if (time < frames[0]) {
+				switch (from) {
+				case setup -> System.arraycopy(setup, o, block, o, count);
+				case first -> {
+					for (int v = 0; v < count; v++)
+						block[o + v] += (setup[o + v] - block[o + v]) * alpha;
+				}
+				}
+				return lastFrame;
+			}
+
+			float[] v1, v2;
+			float percent;
+			int frame = frames.length - 1;
+			if (time >= frames[frame]) { // Time is after last frame.
+				percent = 0;
+				v1 = values[frame];
+				v2 = v1;
+			} else {
+				frame = search(frames, time, lastFrame);
+				percent = getCurvePercent(time, frame);
+				v1 = values[frame];
+				v2 = values[frame + 1];
+			}
+
+			if (alpha == 1) {
+				if (percent == 0)
+					System.arraycopy(v1, 0, block, o, count);
+				else {
+					for (int v = 0; v < count; v++) {
+						float value = v1[v];
+						block[o + v] = value + (v2[v] - value) * percent;
+					}
+				}
+			} else {
+				float[] baseValues = from == MixFrom.setup ? setup : block;
+				for (int v = 0; v < count; v++) {
+					float value = v1[v], b = baseValues[o + v];
+					block[o + v] = b + (value + (v2[v] - value) * percent - b) * alpha;
+				}
+			}
+			return frame;
+		}
+	}
+
+	/** Changes a boolean property in the {@link SlotPose#getBlock() block} of a slot's {@link ShapeAttachment}, such as a style's
+	 * visibility. */
+	static public class StyleBoolTimeline extends Timeline implements StyleTimeline {
+		static public final int ENTRIES = 2;
+		static private final int VALUE = 1;
+
+		final int slotIndex, offset;
+		final ShapeAttachment attachment;
+
+		/** @param offset The property's offset in the block. */
+		public StyleBoolTimeline (int frameCount, int slotIndex, ShapeAttachment attachment, int offset) {
+			super(frameCount, propertyId(Property.style, attachment.getId(), slotIndex, offset));
+			this.slotIndex = slotIndex;
+			this.attachment = attachment;
+			this.offset = offset;
+			instant = true;
+		}
+
+		public int getFrameEntries () {
+			return ENTRIES;
+		}
+
+		public int getSlotIndex () {
+			return slotIndex;
+		}
+
+		public ShapeAttachment getAttachment () {
+			return attachment;
+		}
+
+		public int getOffset () {
+			return offset;
+		}
+
+		/** Sets the time and value for the specified frame.
+		 * @param frame Between 0 and <code>frameCount</code>, inclusive.
+		 * @param time The frame time in seconds. */
+		public void setFrame (int frame, float time, boolean value) {
+			frame *= ENTRIES;
+			frames[frame] = time;
+			frames[frame + VALUE] = value ? 1 : 0;
+		}
+
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			Slot[] slots = skeleton.slots.items;
+			int frame = apply(slots[slotIndex], time, from, mixOut, constrained, lastFrame);
+			for (int s : attachment.getTimelineSlots()) {
+				int f = apply(slots[s], time, from, mixOut, constrained, lastFrame);
+				if (f != lastFrame) frame = f;
+			}
+			return frame;
+		}
+
+		private int apply (Slot slot, float time, MixFrom from, boolean mixOut, boolean constrained, int lastFrame) {
+			boolean before = mixOut || time < frames[0];
+			if (before && from == MixFrom.current) return lastFrame;
+			SlotPose pose = timelinePose(slot, attachment, constrained);
+			if (pose == null) return lastFrame;
+			if (before) {
+				pose.writableBlock()[offset] = setup(pose)[offset];
+				return lastFrame;
+			}
+			int i = search(frames, time, ENTRIES, lastFrame);
+			pose.writableBlock()[offset] = frames[i + VALUE];
+			return i;
+		}
+	}
+
+	/** Changes the frame index ({@link Style#getSequenceOffset()}) for a texture {@link Paint#getSequence()} in the
+	 * {@link SlotPose#getBlock() block} of a slot's {@link ShapeAttachment}. */
+	static public class StyleSequenceTimeline extends Timeline implements StyleTimeline {
+		static public final int ENTRIES = 3;
+		static final int MODE = 1, DELAY = 2;
+
+		final int slotIndex, offset;
+		final ShapeAttachment attachment;
+
+		/** @param offset The sequence frame index's offset in the block. */
+		public StyleSequenceTimeline (int frameCount, int slotIndex, ShapeAttachment attachment, int offset) {
+			super(frameCount, propertyId(Property.style, attachment.getId(), slotIndex, offset));
+			this.slotIndex = slotIndex;
+			this.attachment = attachment;
+			this.offset = offset;
+			instant = true;
+		}
+
+		public int getFrameEntries () {
+			return ENTRIES;
+		}
+
+		public int getSlotIndex () {
+			return slotIndex;
+		}
+
+		public ShapeAttachment getAttachment () {
+			return attachment;
+		}
+
+		public int getOffset () {
+			return offset;
+		}
+
+		/** Sets the time, mode, index, and frame time for the specified frame.
+		 * @param frame Between 0 and <code>frameCount</code>, inclusive.
+		 * @param delay Seconds between frames. */
+		public void setFrame (int frame, float time, SequenceMode mode, int index, float delay) {
+			frame *= ENTRIES;
+			frames[frame] = time;
+			frames[frame + MODE] = mode.ordinal() | (index << 4);
+			frames[frame + DELAY] = delay;
+		}
+
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			Slot[] slots = skeleton.slots.items;
+			int frame = apply(slots[slotIndex], time, from, mixOut, constrained, lastFrame);
+			for (int s : attachment.getTimelineSlots()) {
+				int f = apply(slots[s], time, from, mixOut, constrained, lastFrame);
+				if (f != lastFrame) frame = f;
+			}
+			return frame;
+		}
+
+		private int apply (Slot slot, float time, MixFrom from, boolean mixOut, boolean constrained, int lastFrame) {
+			float[] frames = this.frames;
+			boolean before = mixOut || time < frames[0];
+			if (before && from == MixFrom.current) return lastFrame;
+			SlotPose pose = timelinePose(slot, attachment, constrained);
+			if (pose == null) return lastFrame;
+			if (before) {
+				pose.writableBlock()[offset] = setup(pose)[offset];
+				return lastFrame;
+			}
+
+			int i = search(frames, time, ENTRIES, lastFrame);
+			int modeAndIndex = (int)frames[i + MODE];
+			pose.writableBlock()[offset] = sequence(pose) //
+				.indexAt(time, SequenceMode.values[modeAndIndex & 0xf], modeAndIndex >> 4, frames[i], frames[i + DELAY]);
+			return i;
+		}
+
+		private Sequence sequence (SlotPose pose) {
+			Array<Style> styles = ((ShapeAttachment)pose.getAttachment()).getStyles();
+			Object[] items = styles.items;
+			for (int i = 0, n = styles.size; i < n; i++) {
+				var style = (Style)items[i];
+				if (style.getSequenceOffset() == offset) return style.getTexture().getSequence();
+			}
+			throw new IllegalStateException("No sequence at block offset: " + offset);
 		}
 	}
 
@@ -1698,8 +2522,7 @@ public class Animation {
 		final Attachment attachment;
 
 		public SequenceTimeline (int frameCount, int slotIndex, Attachment attachment) {
-			super(frameCount,
-				(long)Property.sequence.ordinal() << 53 | (long)slotIndex << 32 | ((HasSequence)attachment).getSequence().getId());
+			super(frameCount, propertyId(Property.sequence, ((HasSequence)attachment).getSequence().getId(), slotIndex, 0));
 			this.slotIndex = slotIndex;
 			this.attachment = attachment;
 			instant = true;
@@ -1730,77 +2553,157 @@ public class Animation {
 			frames[frame + DELAY] = delay;
 		}
 
-		public void apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
-			boolean add, boolean out, boolean appliedPose) {
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
 			Slot[] slots = skeleton.slots.items;
-			if (!attachment.isTimelineActive(slots, slotIndex, appliedPose)) return;
+			if (!attachment.isTimelineActive(slots, slotIndex, constrained)) return lastFrame;
 			int[] timelineSlots = attachment.getTimelineSlots();
 
 			float[] frames = this.frames;
-			if (out || time < frames[0]) {
+			if (mixOut || time < frames[0]) {
 				if (from != MixFrom.current) {
-					setupPose(slots[slotIndex], appliedPose);
-					for (int slotIndex : timelineSlots)
-						setupPose(slots[slotIndex], appliedPose);
+					setupPose(slots[slotIndex], constrained);
+					for (int s : timelineSlots)
+						setupPose(slots[s], constrained);
 				}
-				return;
+				return lastFrame;
 			}
 
-			int i = search(frames, time, ENTRIES);
+			int i = search(frames, time, ENTRIES, lastFrame);
 			float before = frames[i];
 			int modeAndIndex = (int)frames[i + MODE];
 			float delay = frames[i + DELAY];
 
-			applyToSlot(slots[slotIndex], appliedPose, time, before, modeAndIndex, delay);
-			for (int slotIndex : timelineSlots)
-				applyToSlot(slots[slotIndex], appliedPose, time, before, modeAndIndex, delay);
+			applyToSlot(slots[slotIndex], constrained, time, before, modeAndIndex, delay);
+			for (int s : timelineSlots)
+				applyToSlot(slots[s], constrained, time, before, modeAndIndex, delay);
+			return i;
 		}
 
-		private void setupPose (Slot slot, boolean appliedPose) {
-			if (!slot.bone.active) return;
-			SlotPose pose = appliedPose ? slot.appliedPose : slot.pose;
-			if (pose.attachment == null || pose.attachment.getTimelineAttachment() != attachment) return;
-			pose.setSequenceIndex(-1);
+		private void setupPose (Slot slot, boolean constrained) {
+			SlotPose pose = timelinePose(slot, attachment, constrained);
+			if (pose != null) pose.setSequenceIndex(-1);
 		}
 
-		private void applyToSlot (Slot slot, boolean appliedPose, float time, float before, int modeAndIndex, float delay) {
-			if (!slot.bone.active) return;
-			SlotPose pose = appliedPose ? slot.appliedPose : slot.pose;
-			if (pose.attachment == null || pose.attachment.getTimelineAttachment() != attachment) return;
+		private void applyToSlot (Slot slot, boolean constrained, float time, float before, int modeAndIndex, float delay) {
+			SlotPose pose = timelinePose(slot, attachment, constrained);
+			if (pose == null) return;
+			pose.setSequenceIndex(((HasSequence)pose.attachment).getSequence() //
+				.indexAt(time, SequenceMode.values[modeAndIndex & 0xf], modeAndIndex >> 4, before, delay));
+		}
+	}
 
-			int index = modeAndIndex >> 4, count = ((HasSequence)pose.attachment).getSequence().getRegions().length;
-			SequenceMode mode = SequenceMode.values[modeAndIndex & 0xf];
-			if (mode != SequenceMode.hold) {
-				index += (time - before) / delay + 0.0001f;
-				switch (mode) {
-				case once -> index = Math.min(count - 1, index);
-				case loop -> index %= count;
-				case pingpong -> {
-					int n = (count << 1) - 2;
-					index = n == 0 ? 0 : index % n;
-					if (index >= count) index = n - index;
-				}
-				case onceReverse -> index = Math.max(count - 1 - index, 0);
-				case loopReverse -> index = count - 1 - (index % count);
-				case pingpongReverse -> {
-					int n = (count << 1) - 2;
-					index = n == 0 ? 0 : (index + count - 1) % n;
-					if (index >= count) index = n - index;
-				}
-				}
+	/** Changes the width and height in the {@link SlotPose#getBlock() block} of a slot's {@link ScissorAttachment}. Not
+	 * additive. */
+	static public class ScissorTimeline extends CurveTimeline implements SlotTimeline {
+		static public final int ENTRIES = 3;
+		static private final int WIDTH = 1, HEIGHT = 2;
+
+		final int slotIndex;
+		final ScissorAttachment attachment;
+
+		public ScissorTimeline (int frameCount, int bezierCount, int slotIndex, ScissorAttachment attachment) {
+			super(frameCount, bezierCount, propertyId(Property.scissor, attachment.getId(), slotIndex, 0));
+			this.slotIndex = slotIndex;
+			this.attachment = attachment;
+		}
+
+		public int getFrameEntries () {
+			return ENTRIES;
+		}
+
+		public int getSlotIndex () {
+			return slotIndex;
+		}
+
+		public ScissorAttachment getAttachment () {
+			return attachment;
+		}
+
+		/** Sets the time, width, and height for the specified frame.
+		 * @param frame Between 0 and <code>frameCount</code>, inclusive.
+		 * @param time The frame time in seconds. */
+		public void setFrame (int frame, float time, float width, float height) {
+			frame *= ENTRIES;
+			frames[frame] = time;
+			frames[frame + WIDTH] = width;
+			frames[frame + HEIGHT] = height;
+		}
+
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			Slot[] slots = skeleton.slots.items;
+			int frame = apply(slots[slotIndex], time, alpha, from, constrained, lastFrame);
+			for (int s : attachment.getTimelineSlots()) {
+				int f = apply(slots[s], time, alpha, from, constrained, lastFrame);
+				if (f != lastFrame) frame = f;
 			}
-			pose.setSequenceIndex(index);
+			return frame;
+		}
+
+		private int apply (Slot slot, float time, float alpha, MixFrom from, boolean constrained, int lastFrame) {
+			if (time < frames[0] && from == MixFrom.current) return lastFrame;
+			SlotPose pose = timelinePose(slot, attachment, constrained);
+			if (pose == null) return lastFrame;
+			float[] setup = setup(pose);
+			float[] block = pose.writableBlock();
+			int w = ScissorAttachment.WIDTH, h = ScissorAttachment.HEIGHT;
+
+			float[] frames = this.frames;
+			if (time < frames[0]) {
+				switch (from) {
+				case setup -> {
+					block[w] = setup[w];
+					block[h] = setup[h];
+				}
+				case first -> {
+					block[w] += (setup[w] - block[w]) * alpha;
+					block[h] += (setup[h] - block[h]) * alpha;
+				}
+				}
+				return lastFrame;
+			}
+
+			float width, height;
+			int i = search(frames, time, ENTRIES, lastFrame), curveType = (int)curves[i / ENTRIES];
+			switch (curveType) {
+			case LINEAR -> {
+				float before = frames[i];
+				width = frames[i + WIDTH];
+				height = frames[i + HEIGHT];
+				float t = (time - before) / (frames[i + ENTRIES] - before);
+				width += (frames[i + ENTRIES + WIDTH] - width) * t;
+				height += (frames[i + ENTRIES + HEIGHT] - height) * t;
+			}
+			case STEPPED -> {
+				width = frames[i + WIDTH];
+				height = frames[i + HEIGHT];
+			}
+			default -> {
+				width = getBezierValue(time, i, WIDTH, curveType - BEZIER);
+				height = getBezierValue(time, i, HEIGHT, curveType + BEZIER_SIZE - BEZIER);
+			}
+			}
+
+			if (alpha != 1) {
+				float[] base = from == MixFrom.setup ? setup : block;
+				width = base[w] + (width - base[w]) * alpha;
+				height = base[h] + (height - base[h]) * alpha;
+			}
+			block[w] = width;
+			block[h] = height;
+			return i;
 		}
 	}
 
 	/** Fires an {@link Event} when specific animation times are reached. */
 	static public class EventTimeline extends Timeline {
-		static private final long[] propertyIds = {(long)Property.event.ordinal() << 58};
+		static private final long[] IDS = {(long)Property.event.ordinal() << 58};
 
 		private final Event[] events;
 
 		public EventTimeline (int frameCount) {
-			super(frameCount, propertyIds);
+			super(frameCount, IDS);
 			events = new Event[frameCount];
 			instant = true;
 		}
@@ -1821,26 +2724,26 @@ public class Animation {
 			events[frame] = event;
 		}
 
-		/** Fires events for frames > <code>lastTime</code> and <= <code>time</code>. */
-		public void apply (@Null Skeleton skeleton, float lastTime, float time, @Null Array<Event> firedEvents, float alpha,
-			MixFrom from, boolean add, boolean out, boolean appliedPose) {
-			if (firedEvents == null) return;
+		/** Fires events for frames > {@code lastTime} and <= {@code time}. */
+		public int apply (@Null Skeleton skeleton, float lastTime, float time, @Null Array<Event> firedEvents, float alpha,
+			MixFrom from, boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (firedEvents == null) return lastFrame;
 
 			float[] frames = this.frames;
 			int frameCount = frames.length;
 
 			if (lastTime > time) { // Apply after lastTime for looped animations.
-				apply(null, lastTime, Integer.MAX_VALUE, firedEvents, 0, null, false, false, false);
+				apply(null, lastTime, Integer.MAX_VALUE, firedEvents, 0, null, false, false, false, lastFrame);
 				lastTime = -1f;
 			} else if (lastTime >= frames[frameCount - 1]) // Last time is after last frame.
-				return;
-			if (time < frames[0]) return;
+				return lastFrame;
+			if (time < frames[0]) return lastFrame;
 
 			int i;
 			if (lastTime < frames[0])
 				i = 0;
 			else {
-				i = search(frames, lastTime) + 1;
+				i = search(frames, lastTime, lastFrame) + 1;
 				float frameTime = frames[i];
 				while (i > 0) { // Fire multiple events with the same frame.
 					if (frames[i - 1] != frameTime) break;
@@ -1849,18 +2752,19 @@ public class Animation {
 			}
 			for (; i < frameCount && time >= frames[i]; i++)
 				firedEvents.add(events[i]);
+			return i - 1; // time >= frames[0], so at least one frame was passed.
 		}
 	}
 
 	/** Changes the {@link Skeleton#getDrawOrder()}. */
 	static public class DrawOrderTimeline extends Timeline {
-		static final long propertyID = (long)Property.drawOrder.ordinal() << 53;
-		static private final long[] propertyIds = {propertyID};
+		static final long ID = (long)Property.drawOrder.ordinal() << 58;
+		static private final long[] IDS = {ID};
 
 		private final int[][] drawOrders;
 
 		public DrawOrderTimeline (int frameCount) {
-			super(frameCount, propertyIds);
+			super(frameCount, IDS);
 			drawOrders = new int[frameCount][];
 			instant = true;
 		}
@@ -1883,28 +2787,32 @@ public class Animation {
 			drawOrders[frame] = drawOrder;
 		}
 
-		public void apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
-			boolean add, boolean out, boolean appliedPose) {
-			Slot[] pose = (appliedPose ? skeleton.drawOrder.appliedPose : skeleton.drawOrder.pose).items;
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			boolean before = mixOut || time < frames[0];
+			if (before && from == MixFrom.current) return lastFrame;
+			Slot[] pose = (constrained ? skeleton.drawOrder.constrain(false) : skeleton.drawOrder.pose).items;
 			Slot[] setup = skeleton.slots.items;
-			if (out || time < frames[0]) {
-				if (from != MixFrom.current) arraycopy(setup, 0, pose, 0, skeleton.slots.size);
-				return;
+			if (before) {
+				System.arraycopy(setup, 0, pose, 0, skeleton.slots.size);
+				return lastFrame;
 			}
 
-			int[] order = drawOrders[search(frames, time)];
+			int frame = search(frames, time, lastFrame);
+			int[] order = drawOrders[frame];
 			if (order == null)
-				arraycopy(setup, 0, pose, 0, skeleton.slots.size);
+				System.arraycopy(setup, 0, pose, 0, skeleton.slots.size);
 			else {
 				for (int i = 0, n = order.length; i < n; i++)
 					pose[i] = setup[order[i]];
 			}
+			return frame;
 		}
 	}
 
 	/** Changes a subset of the {@link Skeleton#getDrawOrder() draw order}. */
 	static public class DrawOrderFolderTimeline extends Timeline {
-		static private final long propertyID = (long)Property.drawOrderFolder.ordinal() << 53;
+		static private final long ID = (long)Property.drawOrderFolder.ordinal() << 58;
 
 		private final int[] slots;
 		private final boolean[] inFolder;
@@ -1917,8 +2825,8 @@ public class Animation {
 			this.slots = slots;
 			drawOrders = new int[frameCount][];
 			inFolder = new boolean[slotCount];
-			for (int i : slots)
-				inFolder[i] = true;
+			for (int s : slots)
+				inFolder[s] = true;
 			instant = true;
 		}
 
@@ -1926,7 +2834,7 @@ public class Animation {
 			int n = slots.length;
 			var ids = new long[n];
 			for (int i = 0; i < n; i++)
-				ids[i] = propertyID | slots[i];
+				ids[i] = ID | slots[i];
 			return ids;
 		}
 
@@ -1953,27 +2861,31 @@ public class Animation {
 			drawOrders[frame] = drawOrder;
 		}
 
-		public void apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
-			boolean add, boolean out, boolean appliedPose) {
-			Slot[] pose = (appliedPose ? skeleton.drawOrder.appliedPose : skeleton.drawOrder.pose).items;
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			boolean before = mixOut || time < frames[0];
+			if (before && from == MixFrom.current) return lastFrame;
+			Slot[] pose = (constrained ? skeleton.drawOrder.constrain(true) : skeleton.drawOrder.pose).items;
 			Slot[] setup = skeleton.slots.items;
-			if (out || time < frames[0]) {
-				if (from != MixFrom.current) setup(pose, setup);
-			} else {
-				int[] order = drawOrders[search(frames, time)];
-				if (order == null)
-					setup(pose, setup);
-				else {
-					boolean[] inFolder = this.inFolder;
-					int[] slots = this.slots;
-					for (int i = 0, found = 0, done = slots.length;; i++) {
-						if (inFolder[pose[i].data.index]) {
-							pose[i] = setup[slots[order[found]]];
-							if (++found == done) break;
-						}
+			if (before) {
+				setup(pose, setup);
+				return lastFrame;
+			}
+			int frame = search(frames, time, lastFrame);
+			int[] order = drawOrders[frame];
+			if (order == null)
+				setup(pose, setup);
+			else {
+				boolean[] inFolder = this.inFolder;
+				int[] slots = this.slots;
+				for (int i = 0, found = 0, done = slots.length;; i++) {
+					if (inFolder[pose[i].data.index]) {
+						pose[i] = setup[slots[order[found]]];
+						if (++found == done) break;
 					}
 				}
 			}
+			return frame;
 		}
 
 		private void setup (Slot[] pose, Slot[] setup) {
@@ -1989,8 +2901,8 @@ public class Animation {
 	}
 
 	static public interface ConstraintTimeline {
-		/** The index of the constraint in {@link Skeleton#constraints} that will be changed when this timeline is applied, or -1 if
-		 * a specific constraint will not be changed. */
+		/** The {@link Skeleton#constraints} index of the constraint that will be changed when this timeline is applied, or -1 if a
+		 * specific constraint will not be changed. */
 		public int getConstraintIndex ();
 	}
 
@@ -2003,7 +2915,7 @@ public class Animation {
 		final int constraintIndex;
 
 		public IkConstraintTimeline (int frameCount, int bezierCount, int constraintIndex) {
-			super(frameCount, bezierCount, (long)Property.ikConstraint.ordinal() << 53 | constraintIndex);
+			super(frameCount, bezierCount, (long)Property.ikConstraint.ordinal() << 58 | constraintIndex);
 			this.constraintIndex = constraintIndex;
 		}
 
@@ -2030,11 +2942,12 @@ public class Animation {
 			frames[frame + STRETCH] = stretch ? 1 : 0;
 		}
 
-		public void apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
-			boolean add, boolean out, boolean appliedPose) {
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
 			var constraint = (IkConstraint)skeleton.constraints.items[constraintIndex];
-			if (!constraint.active) return;
-			IkConstraintPose pose = appliedPose ? constraint.appliedPose : constraint.pose;
+			if (!constraint.active) return lastFrame;
+			IkConstraintPose pose = constrained ? constraint.constrain(skeleton) : constraint.pose;
 
 			float[] frames = this.frames;
 			if (time < frames[0]) {
@@ -2055,11 +2968,11 @@ public class Animation {
 					pose.stretch = setup.stretch;
 				}
 				}
-				return;
+				return lastFrame;
 			}
 
 			float mix, softness;
-			int i = search(frames, time, ENTRIES), curveType = (int)curves[i / ENTRIES];
+			int i = search(frames, time, ENTRIES, lastFrame), curveType = (int)curves[i / ENTRIES];
 			switch (curveType) {
 			case LINEAR -> {
 				float before = frames[i];
@@ -2079,20 +2992,21 @@ public class Animation {
 			}
 			}
 
-			IkConstraintPose base = from == MixFrom.setup ? constraint.data.setupPose : pose;
-			pose.mix = base.mix + (mix - base.mix) * alpha;
-			pose.softness = base.softness + (softness - base.softness) * alpha;
-			if (out) {
+			IkConstraintPose basePose = from == MixFrom.setup ? constraint.data.setupPose : pose;
+			pose.mix = basePose.mix + (mix - basePose.mix) * alpha;
+			pose.softness = basePose.softness + (softness - basePose.softness) * alpha;
+			if (mixOut) {
 				if (from == MixFrom.setup) {
-					pose.bendDirection = base.bendDirection;
-					pose.compress = base.compress;
-					pose.stretch = base.stretch;
+					pose.bendDirection = basePose.bendDirection;
+					pose.compress = basePose.compress;
+					pose.stretch = basePose.stretch;
 				}
 			} else {
 				pose.bendDirection = (int)frames[i + BEND_DIRECTION];
 				pose.compress = frames[i + COMPRESS] != 0;
 				pose.stretch = frames[i + STRETCH] != 0;
 			}
+			return i;
 		}
 	}
 
@@ -2100,13 +3014,13 @@ public class Animation {
 	 * {@link TransformConstraintPose#mixY}, {@link TransformConstraintPose#mixScaleX}, {@link TransformConstraintPose#mixScaleY},
 	 * and {@link TransformConstraintPose#mixShearY}. */
 	static public class TransformConstraintTimeline extends CurveTimeline implements ConstraintTimeline {
-		static public final int ENTRIES = 7;
-		static private final int ROTATE = 1, X = 2, Y = 3, SCALEX = 4, SCALEY = 5, SHEARY = 6;
+		static public final int ENTRIES = 9;
+		static private final int ROTATE = 1, X = 2, Y = 3, SCALEX = 4, SCALEY = 5, SHEARY = 6, DISTANCE = 7, DIRECTION = 8;
 
 		final int constraintIndex;
 
 		public TransformConstraintTimeline (int frameCount, int bezierCount, int constraintIndex) {
-			super(frameCount, bezierCount, (long)Property.transformConstraint.ordinal() << 53 | constraintIndex);
+			super(frameCount, bezierCount, (long)Property.transformConstraint.ordinal() << 58 | constraintIndex);
 			this.constraintIndex = constraintIndex;
 			additive = true;
 		}
@@ -2119,11 +3033,11 @@ public class Animation {
 			return constraintIndex;
 		}
 
-		/** Sets the time, rotate mix, translate mix, scale mix, and shear mix for the specified frame.
+		/** Sets the time, rotate mix, translate mix, scale mix, shear mix, distance mix, and direction mix for the specified frame.
 		 * @param frame Between 0 and <code>frameCount</code>, inclusive.
 		 * @param time The frame time in seconds. */
 		public void setFrame (int frame, float time, float mixRotate, float mixX, float mixY, float mixScaleX, float mixScaleY,
-			float mixShearY) {
+			float mixShearY, float mixDistance, float mixDirection) {
 			frame *= ENTRIES;
 			frames[frame] = time;
 			frames[frame + ROTATE] = mixRotate;
@@ -2132,13 +3046,16 @@ public class Animation {
 			frames[frame + SCALEX] = mixScaleX;
 			frames[frame + SCALEY] = mixScaleY;
 			frames[frame + SHEARY] = mixShearY;
+			frames[frame + DISTANCE] = mixDistance;
+			frames[frame + DIRECTION] = mixDirection;
 		}
 
-		public void apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
-			boolean add, boolean out, boolean appliedPose) {
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
 			var constraint = (TransformConstraint)skeleton.constraints.items[constraintIndex];
-			if (!constraint.active) return;
-			TransformConstraintPose pose = appliedPose ? constraint.appliedPose : constraint.pose;
+			if (!constraint.active) return lastFrame;
+			TransformConstraintPose pose = constrained ? constraint.constrain(skeleton) : constraint.pose;
 
 			float[] frames = this.frames;
 			if (time < frames[0]) {
@@ -2151,6 +3068,8 @@ public class Animation {
 					pose.mixScaleX = setup.mixScaleX;
 					pose.mixScaleY = setup.mixScaleY;
 					pose.mixShearY = setup.mixShearY;
+					pose.mixDistance = setup.mixDistance;
+					pose.mixDirection = setup.mixDirection;
 				}
 				case first -> {
 					pose.mixRotate += (setup.mixRotate - pose.mixRotate) * alpha;
@@ -2159,13 +3078,15 @@ public class Animation {
 					pose.mixScaleX += (setup.mixScaleX - pose.mixScaleX) * alpha;
 					pose.mixScaleY += (setup.mixScaleY - pose.mixScaleY) * alpha;
 					pose.mixShearY += (setup.mixShearY - pose.mixShearY) * alpha;
+					pose.mixDistance += (setup.mixDistance - pose.mixDistance) * alpha;
+					pose.mixDirection += (setup.mixDirection - pose.mixDirection) * alpha;
 				}
 				}
-				return;
+				return lastFrame;
 			}
 
-			float rotate, x, y, scaleX, scaleY, shearY;
-			int i = search(frames, time, ENTRIES), curveType = (int)curves[i / ENTRIES];
+			float rotate, x, y, scaleX, scaleY, shearY, distance, direction;
+			int i = search(frames, time, ENTRIES, lastFrame), curveType = (int)curves[i / ENTRIES];
 			switch (curveType) {
 			case LINEAR -> {
 				float before = frames[i];
@@ -2175,6 +3096,8 @@ public class Animation {
 				scaleX = frames[i + SCALEX];
 				scaleY = frames[i + SCALEY];
 				shearY = frames[i + SHEARY];
+				distance = frames[i + DISTANCE];
+				direction = frames[i + DIRECTION];
 				float t = (time - before) / (frames[i + ENTRIES] - before);
 				rotate += (frames[i + ENTRIES + ROTATE] - rotate) * t;
 				x += (frames[i + ENTRIES + X] - x) * t;
@@ -2182,6 +3105,8 @@ public class Animation {
 				scaleX += (frames[i + ENTRIES + SCALEX] - scaleX) * t;
 				scaleY += (frames[i + ENTRIES + SCALEY] - scaleY) * t;
 				shearY += (frames[i + ENTRIES + SHEARY] - shearY) * t;
+				distance += (frames[i + ENTRIES + DISTANCE] - distance) * t;
+				direction += (frames[i + ENTRIES + DIRECTION] - direction) * t;
 			}
 			case STEPPED -> {
 				rotate = frames[i + ROTATE];
@@ -2190,6 +3115,8 @@ public class Animation {
 				scaleX = frames[i + SCALEX];
 				scaleY = frames[i + SCALEY];
 				shearY = frames[i + SHEARY];
+				distance = frames[i + DISTANCE];
+				direction = frames[i + DIRECTION];
 			}
 			default -> {
 				rotate = getBezierValue(time, i, ROTATE, curveType - BEZIER);
@@ -2198,25 +3125,32 @@ public class Animation {
 				scaleX = getBezierValue(time, i, SCALEX, curveType + BEZIER_SIZE * 3 - BEZIER);
 				scaleY = getBezierValue(time, i, SCALEY, curveType + BEZIER_SIZE * 4 - BEZIER);
 				shearY = getBezierValue(time, i, SHEARY, curveType + BEZIER_SIZE * 5 - BEZIER);
+				distance = getBezierValue(time, i, DISTANCE, curveType + BEZIER_SIZE * 6 - BEZIER);
+				direction = getBezierValue(time, i, DIRECTION, curveType + BEZIER_SIZE * 7 - BEZIER);
 			}
 			}
 
-			TransformConstraintPose base = from == MixFrom.setup ? constraint.data.setupPose : pose;
+			TransformConstraintPose basePose = from == MixFrom.setup ? constraint.data.setupPose : pose;
 			if (add) {
-				pose.mixRotate = base.mixRotate + rotate * alpha;
-				pose.mixX = base.mixX + x * alpha;
-				pose.mixY = base.mixY + y * alpha;
-				pose.mixScaleX = base.mixScaleX + scaleX * alpha;
-				pose.mixScaleY = base.mixScaleY + scaleY * alpha;
-				pose.mixShearY = base.mixShearY + shearY * alpha;
+				pose.mixRotate = basePose.mixRotate + rotate * alpha;
+				pose.mixX = basePose.mixX + x * alpha;
+				pose.mixY = basePose.mixY + y * alpha;
+				pose.mixScaleX = basePose.mixScaleX + scaleX * alpha;
+				pose.mixScaleY = basePose.mixScaleY + scaleY * alpha;
+				pose.mixShearY = basePose.mixShearY + shearY * alpha;
+				pose.mixDistance = basePose.mixDistance + distance * alpha;
+				pose.mixDirection = basePose.mixDirection + direction * alpha;
 			} else {
-				pose.mixRotate = base.mixRotate + (rotate - base.mixRotate) * alpha;
-				pose.mixX = base.mixX + (x - base.mixX) * alpha;
-				pose.mixY = base.mixY + (y - base.mixY) * alpha;
-				pose.mixScaleX = base.mixScaleX + (scaleX - base.mixScaleX) * alpha;
-				pose.mixScaleY = base.mixScaleY + (scaleY - base.mixScaleY) * alpha;
-				pose.mixShearY = base.mixShearY + (shearY - base.mixShearY) * alpha;
+				pose.mixRotate = basePose.mixRotate + (rotate - basePose.mixRotate) * alpha;
+				pose.mixX = basePose.mixX + (x - basePose.mixX) * alpha;
+				pose.mixY = basePose.mixY + (y - basePose.mixY) * alpha;
+				pose.mixScaleX = basePose.mixScaleX + (scaleX - basePose.mixScaleX) * alpha;
+				pose.mixScaleY = basePose.mixScaleY + (scaleY - basePose.mixScaleY) * alpha;
+				pose.mixShearY = basePose.mixShearY + (shearY - basePose.mixShearY) * alpha;
+				pose.mixDistance = basePose.mixDistance + (distance - basePose.mixDistance) * alpha;
+				pose.mixDirection = basePose.mixDirection + (direction - basePose.mixDirection) * alpha;
 			}
+			return i;
 		}
 	}
 
@@ -2225,7 +3159,7 @@ public class Animation {
 		final int constraintIndex;
 
 		public ConstraintTimeline1 (int frameCount, int bezierCount, int constraintIndex, long property) {
-			super(frameCount, bezierCount, property << 53 | constraintIndex);
+			super(frameCount, bezierCount, property << 58 | (constraintIndex & 0xffffffffL));
 			this.constraintIndex = constraintIndex;
 		}
 
@@ -2241,13 +3175,15 @@ public class Animation {
 			additive = true;
 		}
 
-		public void apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
-			boolean add, boolean out, boolean appliedPose) {
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
 			var constraint = (PathConstraint)skeleton.constraints.items[constraintIndex];
-			if (constraint.active) {
-				PathConstraintPose pose = appliedPose ? constraint.appliedPose : constraint.pose;
-				pose.position = getAbsoluteValue(time, alpha, from, add, pose.position, constraint.data.setupPose.position);
-			}
+			if (!constraint.active) return lastFrame;
+			PathConstraintPose pose = constrained ? constraint.constrain(skeleton) : constraint.pose;
+			int frame = frame(time, lastFrame);
+			pose.position = getAbsoluteValue(time, frame, alpha, from, add, pose.position, constraint.data.setupPose.position);
+			return frame < 0 ? lastFrame : frame;
 		}
 	}
 
@@ -2257,13 +3193,15 @@ public class Animation {
 			super(frameCount, bezierCount, constraintIndex, Property.pathConstraintSpacing.ordinal());
 		}
 
-		public void apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
-			boolean add, boolean out, boolean appliedPose) {
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
 			var constraint = (PathConstraint)skeleton.constraints.items[constraintIndex];
-			if (constraint.active) {
-				PathConstraintPose pose = appliedPose ? constraint.appliedPose : constraint.pose;
-				pose.spacing = getAbsoluteValue(time, alpha, from, false, pose.spacing, constraint.data.setupPose.spacing);
-			}
+			if (!constraint.active) return lastFrame;
+			PathConstraintPose pose = constrained ? constraint.constrain(skeleton) : constraint.pose;
+			int frame = frame(time, lastFrame);
+			pose.spacing = getAbsoluteValue(time, frame, alpha, from, false, pose.spacing, constraint.data.setupPose.spacing);
+			return frame < 0 ? lastFrame : frame;
 		}
 	}
 
@@ -2275,7 +3213,7 @@ public class Animation {
 		final int constraintIndex;
 
 		public PathConstraintMixTimeline (int frameCount, int bezierCount, int constraintIndex) {
-			super(frameCount, bezierCount, (long)Property.pathConstraintMix.ordinal() << 53 | constraintIndex);
+			super(frameCount, bezierCount, (long)Property.pathConstraintMix.ordinal() << 58 | constraintIndex);
 			this.constraintIndex = constraintIndex;
 		}
 
@@ -2298,11 +3236,12 @@ public class Animation {
 			frames[frame + Y] = mixY;
 		}
 
-		public void apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
-			boolean add, boolean out, boolean appliedPose) {
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
 			var constraint = (PathConstraint)skeleton.constraints.items[constraintIndex];
-			if (!constraint.active) return;
-			PathConstraintPose pose = appliedPose ? constraint.appliedPose : constraint.pose;
+			if (!constraint.active) return lastFrame;
+			PathConstraintPose pose = constrained ? constraint.constrain(skeleton) : constraint.pose;
 
 			float[] frames = this.frames;
 			if (time < frames[0]) {
@@ -2319,11 +3258,11 @@ public class Animation {
 					pose.mixY += (setup.mixY - pose.mixY) * alpha;
 				}
 				}
-				return;
+				return lastFrame;
 			}
 
 			float rotate, x, y;
-			int i = search(frames, time, ENTRIES), curveType = (int)curves[i >> 2];
+			int i = search(frames, time, ENTRIES, lastFrame), curveType = (int)curves[i >> 2];
 			switch (curveType) {
 			case LINEAR -> {
 				float before = frames[i];
@@ -2347,16 +3286,17 @@ public class Animation {
 			}
 			}
 
-			PathConstraintPose base = from == MixFrom.setup ? constraint.data.setupPose : pose;
+			PathConstraintPose basePose = from == MixFrom.setup ? constraint.data.setupPose : pose;
 			if (add) {
-				pose.mixRotate = base.mixRotate + rotate * alpha;
-				pose.mixX = base.mixX + x * alpha;
-				pose.mixY = base.mixY + y * alpha;
+				pose.mixRotate = basePose.mixRotate + rotate * alpha;
+				pose.mixX = basePose.mixX + x * alpha;
+				pose.mixY = basePose.mixY + y * alpha;
 			} else {
-				pose.mixRotate = base.mixRotate + (rotate - base.mixRotate) * alpha;
-				pose.mixX = base.mixX + (x - base.mixX) * alpha;
-				pose.mixY = base.mixY + (y - base.mixY) * alpha;
+				pose.mixRotate = basePose.mixRotate + (rotate - basePose.mixRotate) * alpha;
+				pose.mixX = basePose.mixX + (x - basePose.mixX) * alpha;
+				pose.mixY = basePose.mixY + (y - basePose.mixY) * alpha;
 			}
+			return i;
 		}
 	}
 
@@ -2367,26 +3307,30 @@ public class Animation {
 			super(frameCount, bezierCount, constraintIndex, property);
 		}
 
-		public void apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
-			boolean add, boolean out, boolean appliedPose) {
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
 			if (add && !additive) add = false;
+			int frame;
 			if (constraintIndex == -1) {
-				float value = time >= frames[0] ? getCurveValue(time) : 0;
+				frame = frame(time, lastFrame);
+				float value = frame < 0 ? 0 : getCurveValue(time, frame);
 				PhysicsConstraint[] constraints = skeleton.physics.items;
 				for (int i = 0, n = skeleton.physics.size; i < n; i++) {
 					PhysicsConstraint constraint = constraints[i];
 					if (constraint.active && global(constraint.data)) {
-						PhysicsConstraintPose pose = appliedPose ? constraint.appliedPose : constraint.pose;
-						set(pose, getAbsoluteValue(time, alpha, from, add, get(pose), get(constraint.data.setupPose), value));
+						PhysicsConstraintPose pose = constrained ? constraint.constrain(skeleton) : constraint.pose;
+						set(pose, getAbsoluteValue(time, frame, alpha, from, add, get(pose), get(constraint.data.setupPose), value));
 					}
 				}
 			} else {
 				var constraint = (PhysicsConstraint)skeleton.constraints.items[constraintIndex];
-				if (constraint.active) {
-					PhysicsConstraintPose pose = appliedPose ? constraint.appliedPose : constraint.pose;
-					set(pose, getAbsoluteValue(time, alpha, from, add, get(pose), get(constraint.data.setupPose)));
-				}
+				if (!constraint.active) return lastFrame;
+				PhysicsConstraintPose pose = constrained ? constraint.constrain(skeleton) : constraint.pose;
+				frame = frame(time, lastFrame);
+				set(pose, getAbsoluteValue(time, frame, alpha, from, add, get(pose), get(constraint.data.setupPose)));
 			}
+			return frame < 0 ? lastFrame : frame;
 		}
 
 		abstract protected float get (PhysicsConstraintPose pose);
@@ -2533,19 +3477,19 @@ public class Animation {
 
 	/** Resets a physics constraint when specific animation times are reached. */
 	static public class PhysicsConstraintResetTimeline extends Timeline implements ConstraintTimeline {
-		static private final long[] propertyIds = {(long)Property.physicsConstraintReset.ordinal() << 58};
+		static private final long[] IDS = {(long)Property.physicsConstraintReset.ordinal() << 58};
 
 		final int constraintIndex;
 
 		/** @param constraintIndex -1 for all physics constraints in the skeleton. */
 		public PhysicsConstraintResetTimeline (int frameCount, int constraintIndex) {
-			super(frameCount, propertyIds);
+			super(frameCount, IDS);
 			this.constraintIndex = constraintIndex;
 			instant = true;
 		}
 
-		/** The index of the physics constraint in {@link Skeleton#constraints} that will be reset when this timeline is applied, or
-		 * -1 if all physics constraints in the skeleton will be reset. */
+		/** The {@link Skeleton#constraints} index of the physics constraint that will be reset when this timeline is applied, or -1
+		 * if all physics constraints in the skeleton will be reset. */
 		public int getConstraintIndex () {
 			return constraintIndex;
 		}
@@ -2560,25 +3504,31 @@ public class Animation {
 			frames[frame] = time;
 		}
 
-		/** Resets the physics constraint when frames > <code>lastTime</code> and <= <code>time</code>. */
-		public void apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
-			boolean add, boolean out, boolean appliedPose) {
+		/** Resets the physics constraint when frames > {@code lastTime} and <= {@code time}. */
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
 			PhysicsConstraint constraint = null;
 			if (constraintIndex != -1) {
 				constraint = (PhysicsConstraint)skeleton.constraints.items[constraintIndex];
-				if (!constraint.active) return;
+				if (!constraint.active) return lastFrame;
 			}
 
 			float[] frames = this.frames;
 
 			if (lastTime > time) { // Apply after lastTime for looped animations.
-				apply(skeleton, lastTime, Integer.MAX_VALUE, null, alpha, null, false, false, false);
+				apply(skeleton, lastTime, Integer.MAX_VALUE, null, alpha, null, false, false, false, lastFrame);
 				lastTime = -1f;
 			} else if (lastTime >= frames[frames.length - 1]) // Last time is after last frame.
-				return;
-			if (time < frames[0]) return;
+				return lastFrame;
+			if (time < frames[0]) return lastFrame;
 
-			if (lastTime < frames[0] || time >= frames[search(frames, lastTime) + 1]) {
+			int frame = 0;
+			boolean reset = true;
+			if (lastTime >= frames[0]) {
+				frame = search(frames, lastTime, lastFrame);
+				reset = time >= frames[frame + 1];
+			}
+			if (reset) {
 				if (constraint != null)
 					constraint.reset(skeleton);
 				else {
@@ -2589,6 +3539,7 @@ public class Animation {
 					}
 				}
 			}
+			return frame;
 		}
 	}
 
@@ -2598,13 +3549,15 @@ public class Animation {
 			super(frameCount, bezierCount, constraintIndex, Property.sliderTime.ordinal());
 		}
 
-		public void apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
-			boolean add, boolean out, boolean appliedPose) {
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
 			var constraint = (Slider)skeleton.constraints.items[constraintIndex];
-			if (constraint.active) {
-				SliderPose pose = appliedPose ? constraint.appliedPose : constraint.pose;
-				pose.time = getAbsoluteValue(time, alpha, from, add, pose.time, constraint.data.setupPose.time);
-			}
+			if (!constraint.active) return lastFrame;
+			SliderPose pose = constrained ? constraint.constrain(skeleton) : constraint.pose;
+			int frame = frame(time, lastFrame);
+			pose.time = getAbsoluteValue(time, frame, alpha, from, add, pose.time, constraint.data.setupPose.time);
+			return frame < 0 ? lastFrame : frame;
 		}
 	}
 
@@ -2615,13 +3568,135 @@ public class Animation {
 			additive = true;
 		}
 
-		public void apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
-			boolean add, boolean out, boolean appliedPose) {
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
 			var constraint = (Slider)skeleton.constraints.items[constraintIndex];
-			if (constraint.active) {
-				SliderPose pose = appliedPose ? constraint.appliedPose : constraint.pose;
-				pose.mix = getAbsoluteValue(time, alpha, from, add, pose.mix, constraint.data.setupPose.mix);
+			if (!constraint.active) return lastFrame;
+			SliderPose pose = constrained ? constraint.constrain(skeleton) : constraint.pose;
+			int frame = frame(time, lastFrame);
+			pose.mix = getAbsoluteValue(time, frame, alpha, from, add, pose.mix, constraint.data.setupPose.mix);
+			return frame < 0 ? lastFrame : frame;
+		}
+	}
+
+	/** Changes {@link RangeConstraintPose#getSoftness()} and the {@link RangeConstraintPose#getLimits() limits} of all
+	 * properties. */
+	static public class RangeConstraintTimeline extends CurveTimeline implements ConstraintTimeline {
+		static private final int SOFTNESS = 1, LIMITS = 2;
+
+		final int constraintIndex, entries;
+
+		/** @param bezierCount The maximum number of Bezier curves, up to the number of frames times the number of values per frame
+		 *           (excluding the time). See {@link #shrink(int)}.
+		 * @param propertyCount The number of {@link RangeConstraintData#getProperties() properties}. */
+		public RangeConstraintTimeline (int frameCount, int bezierCount, int constraintIndex, int propertyCount) {
+			super(frameCount, LIMITS + (propertyCount << 1), bezierCount,
+				new long[] {(long)Property.rangeConstraint.ordinal() << 58 | constraintIndex});
+			this.constraintIndex = constraintIndex;
+			entries = LIMITS + (propertyCount << 1);
+		}
+
+		/** The time, softness, then the minimum and maximum for each property. */
+		public int getFrameEntries () {
+			return entries;
+		}
+
+		public int getConstraintIndex () {
+			return constraintIndex;
+		}
+
+		/** Sets the time and softness for the specified frame. See {@link #setLimits(int, int, float, float)}.
+		 * @param frame Between 0 and <code>frameCount</code>, inclusive.
+		 * @param time The frame time in seconds. */
+		public void setFrame (int frame, float time, float softness) {
+			frame *= entries;
+			frames[frame] = time;
+			frames[frame + SOFTNESS] = softness;
+		}
+
+		/** Sets the minimum and maximum of a property for the specified frame.
+		 * @param frame Between 0 and <code>frameCount</code>, inclusive.
+		 * @param property The index of the property in {@link RangeConstraintData#getProperties()}. */
+		public void setLimits (int frame, int property, float min, float max) {
+			frame = frame * entries + LIMITS + (property << 1);
+			frames[frame] = min;
+			frames[frame + 1] = max;
+		}
+
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
+			var constraint = (RangeConstraint)skeleton.constraints.items[constraintIndex];
+			if (!constraint.active) return lastFrame;
+			RangeConstraintPose pose = constrained ? constraint.constrain(skeleton) : constraint.pose;
+			RangeConstraintPose setup = constraint.data.setupPose;
+			float[] limits = pose.limits, setupLimits = setup.limits;
+			int entries = this.entries, limitCount = entries - LIMITS;
+
+			float[] frames = this.frames;
+			if (time < frames[0]) {
+				switch (from) {
+				case setup -> {
+					pose.softness = setup.softness;
+					System.arraycopy(setupLimits, 0, limits, 0, limitCount);
+				}
+				case first -> {
+					pose.softness += (setup.softness - pose.softness) * alpha;
+					for (int i = 0; i < limitCount; i++)
+						limits[i] += (setupLimits[i] - limits[i]) * alpha;
+				}
+				}
+				return lastFrame;
 			}
+
+			int i = search(frames, time, entries, lastFrame), curveType = (int)curves[i / entries];
+			RangeConstraintPose base = from == MixFrom.setup ? setup : pose;
+			float[] baseLimits = base.limits;
+			switch (curveType) {
+			case LINEAR -> {
+				float before = frames[i], t = (time - before) / (frames[i + entries] - before);
+				float value = frames[i + SOFTNESS];
+				pose.softness = base.softness + (value + (frames[i + entries + SOFTNESS] - value) * t - base.softness) * alpha;
+				for (int v = 0, f = i + LIMITS; v < limitCount; v++, f++) {
+					value = frames[f];
+					limits[v] = baseLimits[v] + (value + (frames[f + entries] - value) * t - baseLimits[v]) * alpha;
+				}
+			}
+			case STEPPED -> {
+				pose.softness = base.softness + (frames[i + SOFTNESS] - base.softness) * alpha;
+				for (int v = 0, f = i + LIMITS; v < limitCount; v++, f++)
+					limits[v] = baseLimits[v] + (frames[f] - baseLimits[v]) * alpha;
+			}
+			default -> {
+				int bezier = curveType - BEZIER;
+				pose.softness = base.softness + (getBezierValue(time, i, SOFTNESS, bezier) - base.softness) * alpha;
+				for (int v = 0; v < limitCount; v++) {
+					bezier += BEZIER_SIZE;
+					limits[v] = baseLimits[v] + (getBezierValue(time, i, LIMITS + v, bezier) - baseLimits[v]) * alpha;
+				}
+			}
+			}
+			return i;
+		}
+	}
+
+	/** Changes {@link RangeConstraintPose#getMix()}. */
+	static public class RangeConstraintMixTimeline extends ConstraintTimeline1 {
+		public RangeConstraintMixTimeline (int frameCount, int bezierCount, int constraintIndex) {
+			super(frameCount, bezierCount, constraintIndex, Property.rangeConstraintMix.ordinal());
+			additive = true;
+		}
+
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
+			var constraint = (RangeConstraint)skeleton.constraints.items[constraintIndex];
+			if (!constraint.active) return lastFrame;
+			RangeConstraintPose pose = constrained ? constraint.constrain(skeleton) : constraint.pose;
+			int frame = frame(time, lastFrame);
+			pose.mix = getAbsoluteValue(time, frame, alpha, from, add, pose.mix, constraint.data.setupPose.mix);
+			return frame < 0 ? lastFrame : frame;
 		}
 	}
 }

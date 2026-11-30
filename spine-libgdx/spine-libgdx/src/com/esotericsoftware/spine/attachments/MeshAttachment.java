@@ -1,19 +1,21 @@
 /******************************************************************************
  * Spine Runtimes License Agreement
- * Last updated April 5, 2025. Replaces all prior versions.
+ * Last updated November 14, 2026. Replaces all prior versions.
  *
- * Copyright (c) 2013-2025, Esoteric Software LLC
+ * Copyright (c) 2013-2026, Esoteric Software LLC
  *
- * Integration of the Spine Runtimes into software or otherwise creating
- * derivative works of the Spine Runtimes is permitted under the terms and
- * conditions of Section 2 of the Spine Editor License Agreement:
- * http://esotericsoftware.com/spine-editor-license
- *
- * Otherwise, it is permitted to integrate the Spine Runtimes into software
- * or otherwise create derivative works of the Spine Runtimes (collectively,
- * "Products"), provided that each user of the Products must obtain their own
- * Spine Editor license and redistribution of the Products in any form must
- * include this license and copyright notice.
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
  *
  * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
  * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -23,17 +25,18 @@
  * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
  * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
  * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
 package com.esotericsoftware.spine.attachments;
 
-import static com.esotericsoftware.spine.utils.SpineUtils.*;
+import java.util.Arrays;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas.AtlasRegion;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Null;
 
 /** An attachment that displays a textured mesh. A mesh has hull vertices and internal vertices within the hull. Holes are not
@@ -41,7 +44,7 @@ import com.badlogic.gdx.utils.Null;
  * <p>
  * See <a href="https://esotericsoftware.com/spine-meshes">Mesh attachments</a> in the Spine User Guide. */
 public class MeshAttachment extends VertexAttachment implements HasSequence {
-	private final Sequence sequence;
+	final Sequence sequence;
 	float[] regionUVs;
 	private short[] triangles;
 	private int hullLength;
@@ -67,21 +70,13 @@ public class MeshAttachment extends VertexAttachment implements HasSequence {
 
 		path = other.path;
 		color.set(other.color);
-
-		regionUVs = new float[other.regionUVs.length];
-		arraycopy(other.regionUVs, 0, regionUVs, 0, regionUVs.length);
-
-		triangles = new short[other.triangles.length];
-		arraycopy(other.triangles, 0, triangles, 0, triangles.length);
-
+		regionUVs = Arrays.copyOf(other.regionUVs, other.regionUVs.length);
+		triangles = Arrays.copyOf(other.triangles, other.triangles.length);
 		hullLength = other.hullLength;
 		sequence = new Sequence(other.sequence);
 
 		// Nonessential.
-		if (other.edges != null) {
-			edges = new short[other.edges.length];
-			arraycopy(other.edges, 0, edges, 0, edges.length);
-		}
+		if (other.edges != null) edges = Arrays.copyOf(other.edges, other.edges.length);
 		width = other.width;
 		height = other.height;
 	}
@@ -163,8 +158,9 @@ public class MeshAttachment extends VertexAttachment implements HasSequence {
 	}
 
 	/** The source mesh if this is a linked mesh, else null. A linked mesh shares the {@link #bones}, {@link #vertices},
-	 * {@link #regionUVs}, {@link #triangles}, {@link #hullLength}, {@link #edges}, {@link #width}, and {@link #height} with the
-	 * source mesh, but may have a different {@link #name} or {@link #path}, and therefore a different texture region. */
+	 * {@link #weightedVertexCount}, {@link #regionUVs}, {@link #triangles}, {@link #hullLength}, {@link #edges}, {@link #width},
+	 * and {@link #height} with the source mesh, but may have a different {@link #name} or {@link #path}, and therefore a different
+	 * texture region. */
 	public @Null MeshAttachment getSourceMesh () {
 		return sourceMesh;
 	}
@@ -173,7 +169,9 @@ public class MeshAttachment extends VertexAttachment implements HasSequence {
 		this.sourceMesh = sourceMesh;
 		if (sourceMesh != null) {
 			bones = sourceMesh.bones;
+			fixedInfluence = sourceMesh.fixedInfluence;
 			vertices = sourceMesh.vertices;
+			weightedVertexCount = sourceMesh.weightedVertexCount;
 			regionUVs = sourceMesh.regionUVs;
 			triangles = sourceMesh.triangles;
 			hullLength = sourceMesh.hullLength;
@@ -190,6 +188,7 @@ public class MeshAttachment extends VertexAttachment implements HasSequence {
 		mesh.timelineAttachment = timelineAttachment;
 		mesh.path = path;
 		mesh.color.set(color);
+		if (groups != null) mesh.groups = new Array(groups);
 		mesh.setSourceMesh(sourceMesh != null ? sourceMesh : this);
 		mesh.updateSequence();
 		return mesh;

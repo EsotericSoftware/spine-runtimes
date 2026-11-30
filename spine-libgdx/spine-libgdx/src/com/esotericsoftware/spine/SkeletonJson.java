@@ -1,19 +1,21 @@
 /******************************************************************************
  * Spine Runtimes License Agreement
- * Last updated April 5, 2025. Replaces all prior versions.
+ * Last updated November 14, 2026. Replaces all prior versions.
  *
- * Copyright (c) 2013-2025, Esoteric Software LLC
+ * Copyright (c) 2013-2026, Esoteric Software LLC
  *
- * Integration of the Spine Runtimes into software or otherwise creating
- * derivative works of the Spine Runtimes is permitted under the terms and
- * conditions of Section 2 of the Spine Editor License Agreement:
- * http://esotericsoftware.com/spine-editor-license
- *
- * Otherwise, it is permitted to integrate the Spine Runtimes into software
- * or otherwise create derivative works of the Spine Runtimes (collectively,
- * "Products"), provided that each user of the Products must obtain their own
- * Spine Editor license and redistribution of the Products in any form must
- * include this license and copyright notice.
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
  *
  * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
  * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -23,13 +25,11 @@
  * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
  * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
  * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
 package com.esotericsoftware.spine;
-
-import static com.esotericsoftware.spine.utils.SpineUtils.*;
 
 import java.io.InputStream;
 import java.util.Arrays;
@@ -45,15 +45,19 @@ import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.Null;
 import com.badlogic.gdx.utils.SerializationException;
 
-import com.esotericsoftware.spine.Animation.AlphaTimeline;
 import com.esotericsoftware.spine.Animation.AttachmentTimeline;
-import com.esotericsoftware.spine.Animation.BoneTimeline2;
 import com.esotericsoftware.spine.Animation.CurveTimeline;
 import com.esotericsoftware.spine.Animation.CurveTimeline1;
 import com.esotericsoftware.spine.Animation.DeformTimeline;
 import com.esotericsoftware.spine.Animation.DrawOrderFolderTimeline;
 import com.esotericsoftware.spine.Animation.DrawOrderTimeline;
 import com.esotericsoftware.spine.Animation.EventTimeline;
+import com.esotericsoftware.spine.Animation.GroupAlphaTimeline;
+import com.esotericsoftware.spine.Animation.GroupClipTimeline;
+import com.esotericsoftware.spine.Animation.GroupRGB2Timeline;
+import com.esotericsoftware.spine.Animation.GroupRGBA2Timeline;
+import com.esotericsoftware.spine.Animation.GroupRGBATimeline;
+import com.esotericsoftware.spine.Animation.GroupRGBTimeline;
 import com.esotericsoftware.spine.Animation.IkConstraintTimeline;
 import com.esotericsoftware.spine.Animation.InheritTimeline;
 import com.esotericsoftware.spine.Animation.PathConstraintMixTimeline;
@@ -67,20 +71,29 @@ import com.esotericsoftware.spine.Animation.PhysicsConstraintMixTimeline;
 import com.esotericsoftware.spine.Animation.PhysicsConstraintResetTimeline;
 import com.esotericsoftware.spine.Animation.PhysicsConstraintStrengthTimeline;
 import com.esotericsoftware.spine.Animation.PhysicsConstraintWindTimeline;
-import com.esotericsoftware.spine.Animation.RGB2Timeline;
-import com.esotericsoftware.spine.Animation.RGBA2Timeline;
-import com.esotericsoftware.spine.Animation.RGBATimeline;
-import com.esotericsoftware.spine.Animation.RGBTimeline;
+import com.esotericsoftware.spine.Animation.RangeConstraintMixTimeline;
+import com.esotericsoftware.spine.Animation.RangeConstraintTimeline;
 import com.esotericsoftware.spine.Animation.RotateTimeline;
 import com.esotericsoftware.spine.Animation.ScaleTimeline;
 import com.esotericsoftware.spine.Animation.ScaleXTimeline;
 import com.esotericsoftware.spine.Animation.ScaleYTimeline;
+import com.esotericsoftware.spine.Animation.ScissorTimeline;
 import com.esotericsoftware.spine.Animation.SequenceTimeline;
 import com.esotericsoftware.spine.Animation.ShearTimeline;
 import com.esotericsoftware.spine.Animation.ShearXTimeline;
 import com.esotericsoftware.spine.Animation.ShearYTimeline;
 import com.esotericsoftware.spine.Animation.SliderMixTimeline;
 import com.esotericsoftware.spine.Animation.SliderTimeline;
+import com.esotericsoftware.spine.Animation.SlotAlphaTimeline;
+import com.esotericsoftware.spine.Animation.SlotRGB2Timeline;
+import com.esotericsoftware.spine.Animation.SlotRGBA2Timeline;
+import com.esotericsoftware.spine.Animation.SlotRGBATimeline;
+import com.esotericsoftware.spine.Animation.SlotRGBTimeline;
+import com.esotericsoftware.spine.Animation.StyleArrayTimeline;
+import com.esotericsoftware.spine.Animation.StyleBoolTimeline;
+import com.esotericsoftware.spine.Animation.StyleColorTimeline;
+import com.esotericsoftware.spine.Animation.StyleSequenceTimeline;
+import com.esotericsoftware.spine.Animation.StyleTimeline1;
 import com.esotericsoftware.spine.Animation.Timeline;
 import com.esotericsoftware.spine.Animation.TransformConstraintTimeline;
 import com.esotericsoftware.spine.Animation.TranslateTimeline;
@@ -91,6 +104,9 @@ import com.esotericsoftware.spine.ConstraintData.ScaleYMode;
 import com.esotericsoftware.spine.PathConstraintData.PositionMode;
 import com.esotericsoftware.spine.PathConstraintData.RotateMode;
 import com.esotericsoftware.spine.PathConstraintData.SpacingMode;
+import com.esotericsoftware.spine.RangeConstraintData.RangeProperty;
+import com.esotericsoftware.spine.TransformConstraintData.FromDirection;
+import com.esotericsoftware.spine.TransformConstraintData.FromDistance;
 import com.esotericsoftware.spine.TransformConstraintData.FromProperty;
 import com.esotericsoftware.spine.TransformConstraintData.FromRotate;
 import com.esotericsoftware.spine.TransformConstraintData.FromScaleX;
@@ -98,6 +114,8 @@ import com.esotericsoftware.spine.TransformConstraintData.FromScaleY;
 import com.esotericsoftware.spine.TransformConstraintData.FromShearY;
 import com.esotericsoftware.spine.TransformConstraintData.FromX;
 import com.esotericsoftware.spine.TransformConstraintData.FromY;
+import com.esotericsoftware.spine.TransformConstraintData.ToDirection;
+import com.esotericsoftware.spine.TransformConstraintData.ToDistance;
 import com.esotericsoftware.spine.TransformConstraintData.ToProperty;
 import com.esotericsoftware.spine.TransformConstraintData.ToRotate;
 import com.esotericsoftware.spine.TransformConstraintData.ToScaleX;
@@ -114,9 +132,21 @@ import com.esotericsoftware.spine.attachments.MeshAttachment;
 import com.esotericsoftware.spine.attachments.PathAttachment;
 import com.esotericsoftware.spine.attachments.PointAttachment;
 import com.esotericsoftware.spine.attachments.RegionAttachment;
+import com.esotericsoftware.spine.attachments.ScissorAttachment;
 import com.esotericsoftware.spine.attachments.Sequence;
 import com.esotericsoftware.spine.attachments.Sequence.SequenceMode;
 import com.esotericsoftware.spine.attachments.VertexAttachment;
+import com.esotericsoftware.spine.vector.Feather;
+import com.esotericsoftware.spine.vector.Fill;
+import com.esotericsoftware.spine.vector.Paint;
+import com.esotericsoftware.spine.vector.Paint.PaintType;
+import com.esotericsoftware.spine.vector.Paint.Tile;
+import com.esotericsoftware.spine.vector.ShapeAttachment;
+import com.esotericsoftware.spine.vector.Stroke;
+import com.esotericsoftware.spine.vector.Stroke.Align;
+import com.esotericsoftware.spine.vector.Stroke.Cap;
+import com.esotericsoftware.spine.vector.Stroke.Join;
+import com.esotericsoftware.spine.vector.Style;
 
 /** Loads skeleton data in the Spine JSON format.
  * <p>
@@ -127,6 +157,7 @@ import com.esotericsoftware.spine.attachments.VertexAttachment;
  * Runtimes Guide. */
 public class SkeletonJson extends SkeletonLoader {
 	private final Array<LinkedMesh> linkedMeshes = new Array(true, 8, LinkedMesh[]::new);
+	private final Array<LinkedShape> linkedShapes = new Array(true, 8, LinkedShape[]::new);
 
 	private final JsonMatcher parser = new JsonMatcher();
 
@@ -170,6 +201,7 @@ public class SkeletonJson extends SkeletonLoader {
 			if (skeletonMap != null) {
 				skeletonData.hash = skeletonMap.getString("hash", null);
 				skeletonData.version = skeletonMap.getString("spine", null);
+				checkVersion(skeletonData.version);
 				skeletonData.x = skeletonMap.getFloat("x", 0);
 				skeletonData.y = skeletonMap.getFloat("y", 0);
 				skeletonData.width = skeletonMap.getFloat("width", 0);
@@ -178,6 +210,8 @@ public class SkeletonJson extends SkeletonLoader {
 				skeletonData.fps = skeletonMap.getFloat("fps", 30);
 				skeletonData.imagesPath = skeletonMap.getString("images", null);
 				skeletonData.audioPath = skeletonMap.getString("audio", null);
+				if (skeletonMap.has("imagesEnabled")) skeletonData.images = skeletonMap.getBoolean("imagesEnabled"); // Do not port.
+				if (skeletonMap.has("audioEnabled")) skeletonData.audio = skeletonMap.getBoolean("audioEnabled");
 			}
 
 			// Bones.
@@ -213,20 +247,28 @@ public class SkeletonJson extends SkeletonLoader {
 			}
 
 			// Groups.
-			var clipSlots = new Array<String>();
+			JsonValue groupsMap = root.get("groups");
+			int groupCount = groupsMap == null ? 0 : groupsMap.size;
+			var clipSlots = new Array<String>(groupCount);
+			var clipGroups = new Array<String>(groupCount);
 			for (JsonValue groupMap = root.getChild("groups"); groupMap != null; groupMap = groupMap.next) {
-				var data = new GroupData(groupMap.getString("name"));
-				clipSlots.add(groupMap.getString("clipSlot", null));
+				var data = new GroupData(skeletonData.groups.size, groupMap.getString("name"));
+				data.combine = groupMap.getBoolean("combine", false);
 				data.clipInverse = groupMap.getBoolean("clipInverse", false);
+				data.clipLuminance = groupMap.getBoolean("clipLuminance", false);
+				data.setupPose.clipThreshold = groupMap.getFloat("clipThreshold", 0.5f);
+				data.setupPose.clipSoftness = groupMap.getFloat("clipSoftness", 1);
 				data.visible = groupMap.getBoolean("visible", true);
 
 				String color = groupMap.getString("color", null);
-				if (color != null) Color.valueOf(color, data.setupPose.color = new Color());
+				if (color != null) Color.valueOf(color, data.setupPose.color);
 
 				String dark = groupMap.getString("dark", null);
 				if (dark != null) Color.valueOf(dark, data.setupPose.darkColor = new Color());
 
 				skeletonData.groups.add(data);
+				clipSlots.add(groupMap.getString("clipSlot", null));
+				clipGroups.add(groupMap.getString("clipGroup", null));
 			}
 
 			// Slots.
@@ -257,13 +299,20 @@ public class SkeletonJson extends SkeletonLoader {
 				skeletonData.slots.add(data);
 			}
 
-			// Group clip slots.
+			// Group clip sources.
 			for (int i = 0, n = skeletonData.groups.size; i < n; i++) {
 				String name = clipSlots.get(i);
-				if (name == null) continue;
-				GroupData group = skeletonData.groups.get(i);
-				group.clipSlot = skeletonData.findSlot(name);
-				if (group.clipSlot == null) throw new SerializationException("Group clip slot not found: " + name);
+				if (name != null) {
+					GroupData group = skeletonData.groups.get(i);
+					group.clipSlot = skeletonData.findSlot(name);
+					if (group.clipSlot == null) throw new SerializationException("Group clip slot not found: " + name);
+				}
+				name = clipGroups.get(i);
+				if (name != null) {
+					GroupData group = skeletonData.groups.get(i);
+					group.clipGroup = skeletonData.findGroup(name);
+					if (group.clipGroup == null) throw new SerializationException("Group clip group not found: " + name);
+				}
 			}
 
 			// Constraints.
@@ -307,17 +356,23 @@ public class SkeletonJson extends SkeletonLoader {
 						data.bones.add(bone);
 					}
 
-					String sourceName = constraintMap.getString("source");
-					data.source = skeletonData.findBone(sourceName);
-					if (data.source == null)
-						throw new SerializationException("Transform constraint source bone not found: " + sourceName);
+					if (!constraintMap.has("vertices")) { // Else read after skins.
+						String sourceName = constraintMap.getString("source");
+						data.source = skeletonData.findBone(sourceName);
+						if (data.source == null)
+							throw new SerializationException("Transform constraint source bone not found: " + sourceName);
+					}
+					data.relativeSource = bone(skeletonData, constraintMap, "relativeSource");
+					data.relativeTarget = bone(skeletonData, constraintMap, "relativeTarget");
 
 					data.localSource = constraintMap.getBoolean("localSource", false);
 					data.localTarget = constraintMap.getBoolean("localTarget", false);
 					data.additive = constraintMap.getBoolean("additive", false);
 					data.clamp = constraintMap.getBoolean("clamp", false);
+					data.softness = constraintMap.getFloat("softness", 0);
 
-					boolean rotate = false, x = false, y = false, scaleX = false, scaleY = false, shearY = false;
+					boolean rotate = false, x = false, y = false, scaleX = false, scaleY = false, shearY = false, distance = false,
+						direction = false;
 					for (JsonValue fromEntry = constraintMap.getChild("properties"); fromEntry != null; fromEntry = fromEntry.next) {
 						FromProperty from = fromProperty(fromEntry.name);
 						float fromScale = propertyScale(fromEntry.name, scale);
@@ -352,6 +407,15 @@ public class SkeletonJson extends SkeletonLoader {
 								shearY = true;
 								to = new ToShearY();
 							}
+							case "distance" -> {
+								distance = true;
+								to = new ToDistance();
+								toScale = scale;
+							}
+							case "direction" -> {
+								direction = true;
+								to = new ToDirection();
+							}
 							default -> throw new SerializationException("Invalid transform constraint to property: " + toEntry.name);
 							}
 							to.offset = toEntry.getFloat("offset", 0) * toScale;
@@ -372,10 +436,12 @@ public class SkeletonJson extends SkeletonLoader {
 					TransformConstraintPose setup = data.setupPose;
 					if (rotate) setup.mixRotate = constraintMap.getFloat("mixRotate", 1);
 					if (x) setup.mixX = constraintMap.getFloat("mixX", 1);
-					if (y) setup.mixY = constraintMap.getFloat("mixY", setup.mixX);
+					if (y) setup.mixY = constraintMap.getFloat("mixY", x ? setup.mixX : 1);
 					if (scaleX) setup.mixScaleX = constraintMap.getFloat("mixScaleX", 1);
-					if (scaleY) setup.mixScaleY = constraintMap.getFloat("mixScaleY", setup.mixScaleX);
+					if (scaleY) setup.mixScaleY = constraintMap.getFloat("mixScaleY", scaleX ? setup.mixScaleX : 1);
 					if (shearY) setup.mixShearY = constraintMap.getFloat("mixShearY", 1);
+					if (distance) setup.mixDistance = constraintMap.getFloat("mixDistance", 1);
+					if (direction) setup.mixDirection = constraintMap.getFloat("mixDirection", 1);
 
 					skeletonData.constraints.add(data);
 				}
@@ -453,9 +519,12 @@ public class SkeletonJson extends SkeletonLoader {
 					data.setupPose.mix = constraintMap.getFloat("mix", 1);
 
 					String boneName = constraintMap.getString("bone", null);
-					if (boneName != null) {
-						data.bone = skeletonData.findBone(boneName);
-						if (data.bone == null) throw new SerializationException("Slider bone not found: " + boneName);
+					if (boneName != null || constraintMap.has("vertices")) { // Vertices are read after skins.
+						if (boneName != null) {
+							data.bone = skeletonData.findBone(boneName);
+							if (data.bone == null) throw new SerializationException("Slider bone not found: " + boneName);
+						}
+						data.relative = bone(skeletonData, constraintMap, "relative");
 						String property = constraintMap.getString("property");
 						data.property = fromProperty(property);
 						float propertyScale = propertyScale(property, scale);
@@ -463,9 +532,38 @@ public class SkeletonJson extends SkeletonLoader {
 						data.offset = constraintMap.getFloat("to", 0);
 						data.scale = constraintMap.getFloat("scale", 1) / propertyScale;
 						data.max = constraintMap.getFloat("max", 0);
+						data.softness = constraintMap.getFloat("softness", 0);
 						data.local = constraintMap.getBoolean("local", false);
 					} else
 						data.setupPose.time = constraintMap.getFloat("time", 0);
+
+					skeletonData.constraints.add(data);
+				}
+				case "range" -> {
+					var data = new RangeConstraintData(name);
+					data.skinRequired = skinRequired;
+
+					for (JsonValue entry = constraintMap.getChild("bones"); entry != null; entry = entry.next) {
+						BoneData bone = skeletonData.findBone(entry.asString());
+						if (bone == null) throw new SerializationException("Range constraint bone not found: " + entry);
+						data.bones.add(bone);
+					}
+
+					data.relative = bone(skeletonData, constraintMap, "relative");
+					data.local = constraintMap.getBoolean("local", false);
+
+					RangeConstraintPose setup = data.setupPose;
+					setup.mix = constraintMap.getFloat("mix", 1);
+					setup.softness = constraintMap.getFloat("softness", 0);
+					JsonValue properties = constraintMap.get("properties");
+					setup.limits = new float[properties == null ? 0 : properties.size << 1];
+					int l = 0;
+					for (JsonValue entry = properties == null ? null : properties.child; entry != null; entry = entry.next, l += 2) {
+						data.properties.add(rangeProperty(entry.name));
+						float propertyScale = propertyScale(entry.name, scale);
+						setup.limits[l] = entry.getFloat("min", 0) * propertyScale;
+						setup.limits[l + 1] = entry.getFloat("max", 0) * propertyScale;
+					}
 
 					skeletonData.constraints.add(data);
 				}
@@ -506,6 +604,11 @@ public class SkeletonJson extends SkeletonLoader {
 					if (constraint == null) throw new SerializationException("Skin slider not found: " + entry);
 					skin.constraints.add(constraint);
 				}
+				for (JsonValue entry = skinMap.getChild("range"); entry != null; entry = entry.next) {
+					RangeConstraintData constraint = skeletonData.findConstraint(entry.asString(), RangeConstraintData.class);
+					if (constraint == null) throw new SerializationException("Skin range constraint not found: " + entry);
+					skin.constraints.add(constraint);
+				}
 				skin.constraints.shrink();
 				for (JsonValue slotEntry = skinMap.getChild("attachments"); slotEntry != null; slotEntry = slotEntry.next) {
 					SlotData slot = skeletonData.findSlot(slotEntry.name);
@@ -530,25 +633,48 @@ public class SkeletonJson extends SkeletonLoader {
 			// Linked meshes.
 			LinkedMesh[] items = linkedMeshes.items;
 			for (int i = 0, n = linkedMeshes.size; i < n; i++) {
-				LinkedMesh linkedMesh = items[i];
-				Skin skin = linkedMesh.skin == null ? skeletonData.defaultSkin : skeletonData.findSkin(linkedMesh.skin);
-				if (skin == null) throw new SerializationException("Skin not found: " + linkedMesh.skin);
-				Attachment source = skin.getAttachment(linkedMesh.sourceIndex, linkedMesh.source);
-				if (source == null) throw new SerializationException("Source mesh not found: " + linkedMesh.source);
-				linkedMesh.mesh.setTimelineAttachment(linkedMesh.inheritTimelines ? (VertexAttachment)source : linkedMesh.mesh);
-				linkedMesh.mesh.setSourceMesh((MeshAttachment)source);
-				linkedMesh.mesh.updateSequence();
-				outer:
-				if (linkedMesh.inheritTimelines && linkedMesh.slotIndex != linkedMesh.sourceIndex) {
-					int[] slots = source.getTimelineSlots();
-					for (int existing : slots)
-						if (existing == linkedMesh.slotIndex) break outer;
-					int[] newSlots = Arrays.copyOf(slots, slots.length + 1);
-					newSlots[slots.length] = linkedMesh.slotIndex;
-					source.setTimelineSlots(newSlots);
-				}
+				LinkedMesh linked = items[i];
+				Skin skin = linked.skin == null ? skeletonData.defaultSkin : skeletonData.findSkin(linked.skin);
+				if (skin == null) throw new SerializationException("Skin not found: " + linked.skin);
+				Attachment source = skin.getAttachment(linked.sourceIndex, linked.source);
+				if (source == null) throw new SerializationException("Source mesh not found: " + linked.source);
+				linked.mesh.setTimelineAttachment(linked.inheritTimelines ? (VertexAttachment)source : linked.mesh);
+				linked.mesh.setSourceMesh((MeshAttachment)source);
+				linked.mesh.updateSequence();
+				if (linked.inheritTimelines && linked.slotIndex != linked.sourceIndex) addTimelineSlot(source, linked.slotIndex);
 			}
 			linkedMeshes.clear();
+
+			// Linked shapes.
+			LinkedShape[] shapeItems = linkedShapes.items;
+			for (int i = 0, n = linkedShapes.size; i < n; i++) {
+				LinkedShape linked = shapeItems[i];
+				Skin skin = linked.skin == null ? skeletonData.defaultSkin : skeletonData.findSkin(linked.skin);
+				if (skin == null) throw new SerializationException("Skin not found: " + linked.skin);
+				Attachment sourceAttachment = skin.getAttachment(linked.sourceIndex, linked.source);
+				if (sourceAttachment == null) throw new SerializationException("Source shape not found: " + linked.source);
+				var source = (ShapeAttachment)sourceAttachment;
+				ShapeAttachment shape = linked.shape;
+				shape.setSourceShape(source);
+				validateShape(shape, skeletonData);
+				shape.modified();
+				shape.setTimelineAttachment(linked.inheritTimelines ? source : shape);
+				if (linked.inheritTimelines && linked.slotIndex != linked.sourceIndex) addTimelineSlot(source, linked.slotIndex);
+			}
+			linkedShapes.clear();
+
+			// Vertex sources.
+			for (JsonValue constraintMap = root.getChild("constraints"); constraintMap != null; constraintMap = constraintMap.next) {
+				JsonValue map = constraintMap.get("vertices");
+				if (map == null) continue;
+				String name = constraintMap.getString("name");
+				switch (constraintMap.getString("type")) {
+				case "transform" -> skeletonData.findConstraint(name, TransformConstraintData.class).vertexSource = readVertexSource(
+					map, skeletonData);
+				case "slider" -> skeletonData.findConstraint(name, SliderData.class).vertexSource = readVertexSource(map,
+					skeletonData);
+				}
+			}
 
 			// Events.
 			for (JsonValue eventMap = root.getChild("events"); eventMap != null; eventMap = eventMap.next) {
@@ -594,7 +720,7 @@ public class SkeletonJson extends SkeletonLoader {
 		} catch (Throwable ex) {
 			if (skeletonData.version != null)
 				throw new SerializationException("Error reading JSON skeleton data, version: " + skeletonData.version, ex);
-			throw new SerializationException("Error JSON skeleton data.", ex);
+			throw new SerializationException("Error reading JSON skeleton data.", ex);
 		}
 	}
 
@@ -606,15 +732,54 @@ public class SkeletonJson extends SkeletonLoader {
 		case "scaleX" -> new FromScaleX();
 		case "scaleY" -> new FromScaleY();
 		case "shearY" -> new FromShearY();
+		case "distance" -> new FromDistance();
+		case "direction" -> new FromDirection();
 		default -> throw new SerializationException("Invalid from property: " + type);
 		};
 	}
 
+	private RangeProperty rangeProperty (String type) {
+		try {
+			return RangeProperty.valueOf(type);
+		} catch (IllegalArgumentException ex) {
+			throw new SerializationException("Invalid range property: " + type);
+		}
+	}
+
 	private float propertyScale (String type, float scale) {
 		return switch (type) {
-		case "x", "y" -> scale;
+		case "x", "y", "distance" -> scale;
 		default -> 1;
 		};
+	}
+
+	private VertexSource readVertexSource (JsonValue map, SkeletonData skeletonData) {
+		String slotName = map.getString("slot");
+		SlotData slot = skeletonData.findSlot(slotName);
+		if (slot == null) throw new SerializationException("Vertex source slot not found: " + slotName);
+		String skinName = map.getString("skin", null);
+		Skin skin = skinName == null ? skeletonData.defaultSkin : skeletonData.findSkin(skinName);
+		if (skin == null) throw new SerializationException("Vertex source skin not found: " + skinName);
+		String attachmentName = map.getString("attachment");
+		if (!(skin.getAttachment(slot.index, attachmentName) instanceof VertexAttachment attachment))
+			throw new SerializationException("Vertex source attachment not found: " + attachmentName);
+		var source = new VertexSource(slot, attachment);
+		int[] vertices = map.require("indices").asIntArray();
+		if (vertices.length != 3) throw new SerializationException("Vertex source requires 3 vertices: " + attachmentName);
+		System.arraycopy(vertices, 0, source.vertices, 0, 3);
+		float[] weights = map.require("weights").asFloatArray(), reference = map.require("reference").asFloatArray();
+		source.setWeights(weights[0], weights[1]);
+		source.setReference(reference[0] * scale, reference[1] * scale, reference[2] * scale, reference[3] * scale);
+		source.update();
+		return source;
+	}
+
+	private @Null BoneData bone (SkeletonData skeletonData, JsonValue constraintMap, String key) {
+		String name = constraintMap.getString(key, null);
+		if (name == null) return null;
+		BoneData bone = skeletonData.findBone(name);
+		if (bone == null) throw new SerializationException("Constraint " + key + " bone not found: " + name);
+		return bone;
 	}
 
 	private Attachment readAttachment (JsonValue map, Skin skin, int slotIndex, String placeholder, SkeletonData skeletonData) {
@@ -719,6 +884,84 @@ public class SkeletonJson extends SkeletonLoader {
 			if (color != null) Color.valueOf(color, point.getColor());
 			yield point;
 		}
+		case shape -> {
+			JsonValue stylesMap = map.get("styles");
+			var styles = new Array<Style>(true, stylesMap == null ? 0 : stylesMap.size, Style[]::new);
+			for (JsonValue styleMap = map.getChild("styles"); styleMap != null; styleMap = styleMap.next)
+				styles.add(readStyle(styleMap, skeletonData));
+			ShapeAttachment shape = attachmentLoader.newShapeAttachment(skin, placeholder, name, styles);
+			if (shape == null) yield null;
+
+			String color = map.getString("color", null);
+			if (color != null) Color.valueOf(color, shape.getColor());
+			JsonValue rigid = map.get("rigid");
+			if (rigid != null) shape.setRigidContours(rigid.asIntArray());
+
+			String source = map.getString("source", null);
+			if (source != null) {
+				int sourceIndex = slotIndex;
+				String slot = map.getString("slot", null);
+				if (slot != null) {
+					SlotData sourceSlot = skeletonData.findSlot(slot);
+					if (sourceSlot == null) throw new SerializationException("Source shape slot not found: " + slot);
+					sourceIndex = sourceSlot.index;
+				}
+				linkedShapes.add(new LinkedShape(shape, map.getString("skin", null), slotIndex, sourceIndex, source,
+					map.getBoolean("timelines", true)));
+				shape.updateStyleBlock();
+				yield shape;
+			}
+
+			shape.setContours(map.require("contours").asIntArray());
+			JsonValue split = map.get("split");
+			if (split != null && split.size > 0) shape.setSplitContours(split.asIntArray()); // Binary has no empty form.
+			shape.setControlLength(map.getInt("controls"));
+			readVertices(map, shape, map.getInt("vertexCount") << 1);
+
+			JsonValue cubics = map.get("cubics");
+			if (cubics != null) {
+				shape.setCubicContours(cubics.require("contours").asIntArray());
+				shape.setSplits(cubics.require("splits").asFloatArray());
+				int vertexCount = cubics.getInt("vertexCount");
+				float[] vertices = cubics.require("vertices").asFloatArray();
+				int weighted = cubics.getInt("weighted", 0);
+				if (weighted < 0 || weighted > vertexCount)
+					throw new SerializationException("Invalid weighted vertex count: " + weighted + ", vertex count: " + vertexCount);
+				if (weighted == 0) {
+					if (vertices.length != vertexCount << 1)
+						throw new SerializationException("Invalid vertices length: " + vertices.length + " != " + (vertexCount << 1));
+					if (scale != 1) {
+						for (int i = 0, n = vertices.length; i < n; i++)
+							vertices[i] *= scale;
+					}
+					shape.setCubicVertices(vertices);
+				} else {
+					shape.setCubicWeightedVertexCount(weighted << 1);
+					int unweighted = (vertexCount - weighted) << 1;
+					var weights = new FloatArray(vertexCount * 3 * 3);
+					var bones = new IntArray(vertexCount * 3);
+					for (int i = 0; i < unweighted; i++)
+						weights.add(vertices[i] * scale);
+					for (int i = unweighted, n = vertices.length; i < n;) {
+						int boneCount = (int)vertices[i++];
+						bones.add(boneCount);
+						for (int nn = i + (boneCount << 2); i < nn; i += 4) {
+							bones.add((int)vertices[i]);
+							weights.add(vertices[i + 1] * scale);
+							weights.add(vertices[i + 2] * scale);
+							weights.add(vertices[i + 3]);
+						}
+					}
+					shape.setCubicBones(bones.toArray());
+					shape.setCubicVertices(weights.toArray());
+				}
+			}
+
+			shape.updateStyleBlock();
+			validateShape(shape, skeletonData);
+			shape.modified();
+			yield shape;
+		}
 		case clipping -> {
 			ClippingAttachment clip = attachmentLoader.newClippingAttachment(skin, placeholder, name);
 			if (clip == null) yield null;
@@ -739,14 +982,34 @@ public class SkeletonJson extends SkeletonLoader {
 			if (color != null) Color.valueOf(color, clip.getColor());
 			yield clip;
 		}
+		case scissor -> {
+			ScissorAttachment scissor = attachmentLoader.newScissorAttachment(skin, placeholder, name);
+			if (scissor == null) yield null;
+
+			String end = map.getString("end", null);
+			if (end != null) {
+				SlotData slot = skeletonData.findSlot(end);
+				if (slot == null) throw new SerializationException("Scissor end slot not found: " + end);
+				scissor.setEndSlot(slot);
+			}
+
+			scissor.setX(map.getFloat("x", 0) * scale);
+			scissor.setY(map.getFloat("y", 0) * scale);
+			scissor.setWidth(map.getFloat("width") * scale);
+			scissor.setHeight(map.getFloat("height") * scale);
+
+			String color = map.getString("color", null);
+			if (color != null) Color.valueOf(color, scissor.getColor());
+			yield scissor;
+		}
 		default -> null;
 		};
 
 		if (attachment != null) {
-			JsonValue entry = map.getChild("groups");
-			if (entry != null) {
-				var groups = new Array<GroupData>();
-				for (; entry != null; entry = entry.next) {
+			JsonValue groupsMap = map.get("groups");
+			if (groupsMap != null) { // Empty means no groups, absent inherits the slot's.
+				var groups = new Array<GroupData>(true, groupsMap.size, GroupData[]::new);
+				for (JsonValue entry = groupsMap.child; entry != null; entry = entry.next) {
 					GroupData group = skeletonData.findGroup(entry.asString());
 					if (group == null)
 						throw new SerializationException("Attachment group not found: " + entry + ", attachment: " + name);
@@ -756,6 +1019,104 @@ public class SkeletonJson extends SkeletonLoader {
 			}
 		}
 		return attachment;
+	}
+
+	private Style readStyle (JsonValue map, SkeletonData skeletonData) {
+		float scale = this.scale;
+		Style style;
+		if (map.getString("type", "fill").equals("stroke")) {
+			var stroke = new Stroke();
+			stroke.setWidth(map.getFloat("width", 1) * scale);
+			stroke.setJoin(Join.valueOf(map.getString("join", Join.miter.name())));
+			stroke.setCap(Cap.valueOf(map.getString("cap", Cap.butt.name())));
+			stroke.setAlign(Align.valueOf(map.getString("align", Align.center.name())));
+			stroke.setMiterLimit(map.getFloat("miterLimit", 4));
+			stroke.setLocal(map.getBoolean("local", true));
+			JsonValue dashMap = map.get("dash");
+			if (dashMap != null) {
+				var dash = new Stroke.Dash();
+				float[] pattern = dashMap.require("pattern").asFloatArray();
+				if (scale != 1) {
+					for (int i = 0, n = pattern.length; i < n; i++)
+						pattern[i] *= scale;
+				}
+				dash.setPattern(pattern);
+				dash.setPhase(dashMap.getFloat("phase", 0) * scale);
+				dash.setFit(dashMap.getBoolean("fit", false));
+				stroke.setDash(dash);
+			}
+			JsonValue trimMap = map.get("trim");
+			if (trimMap != null) {
+				var trim = new Stroke.Trim();
+				trim.setStart(trimMap.getFloat("start", 0));
+				trim.setEnd(trimMap.getFloat("end", 1));
+				trim.setOffset(trimMap.getFloat("offset", 0));
+				trim.setSequential(trimMap.getBoolean("sequential", false));
+				stroke.setTrim(trim);
+			}
+			JsonValue taperMap = map.get("taper");
+			if (taperMap != null) {
+				var taper = new Stroke.Taper();
+				boolean relative = taperMap.getBoolean("relative", true);
+				float lengthScale = relative ? 1 : scale;
+				taper.setRelative(relative);
+				taper.setStartLength(taperMap.getFloat("startLength", 0.25f) * lengthScale);
+				taper.setEndLength(taperMap.getFloat("endLength", 0.25f) * lengthScale);
+				taper.setStartWidth(taperMap.getFloat("startWidth", 0));
+				taper.setEndWidth(taperMap.getFloat("endWidth", 0));
+				taper.setStartEase(taperMap.getFloat("startEase", 1));
+				taper.setEndEase(taperMap.getFloat("endEase", 1));
+				stroke.setTaper(taper);
+			}
+			style = stroke;
+		} else
+			style = new Fill();
+		style.setName(map.getString("name", ""));
+		style.setVisible(map.getBoolean("visible", true));
+		String color = map.getString("color", null);
+		if (color != null) Color.valueOf(color, style.getColor());
+
+		String blend = map.getString("blend", null);
+		if (blend != null) style.setBlend(BlendMode.valueOf(blend));
+
+		JsonValue paintMap = map.get("gradient");
+		if (paintMap != null) {
+			var paint = new Paint();
+			paint.setType(PaintType.valueOf(paintMap.getString("type", PaintType.linear.name())));
+			paint.setTile(Tile.valueOf(paintMap.getString("tile", Tile.clamp.name())));
+			paint.setStops(paintMap.require("stops").asFloatArray());
+			paint.setAnchor(paintMap.getInt("anchor"));
+			style.setGradient(paint);
+		}
+		paintMap = map.get("texture");
+		if (paintMap != null) {
+			var paint = new Paint();
+			paint.setType(PaintType.texture);
+			paint.setTileX(Tile.valueOf(paintMap.getString("tileX", Tile.clamp.name())));
+			paint.setTileY(Tile.valueOf(paintMap.getString("tileY", Tile.clamp.name())));
+			paint.setAnchor(paintMap.getInt("anchor"));
+			paint.setPath(paintMap.getString("path"));
+			paint.setSequence(readSequence(paintMap.get("sequence")));
+			style.setTexture(paint);
+		}
+		JsonValue featherMap = map.get("feather");
+		if (featherMap != null) {
+			var feather = new Feather();
+			feather.setStrength(featherMap.getFloat("strength", 10) * scale);
+			feather.setInner(featherMap.getBoolean("inner", false));
+			feather.setAnchor(featherMap.getInt("anchor"));
+			style.setFeather(feather);
+		}
+		JsonValue contours = map.get("contours");
+		if (contours != null) style.setContours(contours.asIntArray());
+		style.setRotated(map.getBoolean("rotated", false));
+		String bone = map.getString("bone", null);
+		if (bone != null) {
+			BoneData boneData = skeletonData.findBone(bone);
+			if (boneData == null) throw new SerializationException("Style bone not found: " + bone);
+			style.setBone(boneData.getIndex());
+		}
+		return style;
 	}
 
 	private Sequence readSequence (@Null JsonValue map) {
@@ -770,7 +1131,10 @@ public class SkeletonJson extends SkeletonLoader {
 	private void readVertices (JsonValue map, VertexAttachment attachment, int verticesLength) {
 		attachment.setWorldVerticesLength(verticesLength);
 		float[] vertices = map.require("vertices").asFloatArray();
-		if (verticesLength == vertices.length) {
+		int weighted = map.getInt("weighted", 0);
+		if (weighted == 0) {
+			if (verticesLength != vertices.length)
+				throw new SerializationException("Invalid vertices length: " + vertices.length + " != " + verticesLength);
 			if (scale != 1) {
 				for (int i = 0, n = vertices.length; i < n; i++)
 					vertices[i] *= scale;
@@ -778,25 +1142,36 @@ public class SkeletonJson extends SkeletonLoader {
 			attachment.setVertices(vertices);
 			return;
 		}
+		if (weighted < 0 || weighted > verticesLength >> 1) throw new SerializationException(
+			"Invalid weighted vertex count: " + weighted + ", vertex count: " + (verticesLength >> 1));
+		attachment.setWeightedVertexCount(weighted << 1);
+		int unweighted = verticesLength - (weighted << 1);
 		var weights = new FloatArray(verticesLength * 3 * 3);
 		var bones = new IntArray(verticesLength * 3);
-		for (int i = 0, n = vertices.length; i < n;) {
+		for (int i = 0; i < unweighted; i++)
+			weights.add(vertices[i] * scale);
+		int i = unweighted;
+		for (int ii = 0; ii < weighted; ii++) {
 			int boneCount = (int)vertices[i++];
 			bones.add(boneCount);
+			boolean influence = false;
 			for (int nn = i + (boneCount << 2); i < nn; i += 4) {
 				bones.add((int)vertices[i]);
 				weights.add(vertices[i + 1] * scale);
 				weights.add(vertices[i + 2] * scale);
 				weights.add(vertices[i + 3]);
+				if (vertices[i + 3] != 0) influence = true;
 			}
+			if (!influence) throw new SerializationException("Weighted vertex has no influence.");
 		}
+		if (i != vertices.length) throw new SerializationException("Invalid weighted vertices: " + i + " != " + vertices.length);
 		attachment.setBones(bones.toArray());
 		attachment.setVertices(weights.toArray());
 	}
 
 	private void readAnimation (JsonValue map, String name, SkeletonData skeletonData) {
 		float scale = this.scale;
-		var timelines = new Array<Timeline>(true, 16, Timeline[]::new);
+		var timelines = new Array<Timeline>(Timeline[]::new);
 
 		// Slot timelines.
 		for (JsonValue slotMap = map.getChild("slots"); slotMap != null; slotMap = slotMap.next) {
@@ -814,186 +1189,40 @@ public class SkeletonJson extends SkeletonLoader {
 						timeline.setFrame(frame, keyMap.getFloat("time", 0), keyMap.getString("name", null));
 					timelines.add(timeline);
 				}
-				case "rgba" -> {
-					var timeline = new RGBATimeline(frames, frames << 2, slot.index);
-					float time = keyMap.getFloat("time", 0);
-					String color = keyMap.getString("color");
-					float r = Integer.parseInt(color.substring(0, 2), 16) / 255f;
-					float g = Integer.parseInt(color.substring(2, 4), 16) / 255f;
-					float b = Integer.parseInt(color.substring(4, 6), 16) / 255f;
-					float a = Integer.parseInt(color.substring(6, 8), 16) / 255f;
-					for (int frame = 0, bezier = 0;; frame++) {
-						timeline.setFrame(frame, time, r, g, b, a);
-						JsonValue nextMap = keyMap.next;
-						if (nextMap == null) {
-							timeline.shrink(bezier);
-							break;
-						}
-						float time2 = nextMap.getFloat("time", 0);
-						color = nextMap.getString("color");
-						float nr = Integer.parseInt(color.substring(0, 2), 16) / 255f;
-						float ng = Integer.parseInt(color.substring(2, 4), 16) / 255f;
-						float nb = Integer.parseInt(color.substring(4, 6), 16) / 255f;
-						float na = Integer.parseInt(color.substring(6, 8), 16) / 255f;
-						JsonValue curve = keyMap.get("curve");
-						if (curve != null) {
-							bezier = readCurve(curve, timeline, bezier, frame, 0, time, time2, r, nr, 1);
-							bezier = readCurve(curve, timeline, bezier, frame, 1, time, time2, g, ng, 1);
-							bezier = readCurve(curve, timeline, bezier, frame, 2, time, time2, b, nb, 1);
-							bezier = readCurve(curve, timeline, bezier, frame, 3, time, time2, a, na, 1);
-						}
-						time = time2;
-						r = nr;
-						g = ng;
-						b = nb;
-						a = na;
-						keyMap = nextMap;
-					}
-					timelines.add(timeline);
+				case "rgba" -> readColorTimeline(timelines, keyMap, new SlotRGBATimeline(frames, frames << 2, slot.index), 4);
+				case "rgb" -> readColorTimeline(timelines, keyMap, new SlotRGBTimeline(frames, frames * 3, slot.index), 3);
+				case "alpha" -> readTimeline(timelines, keyMap, new SlotAlphaTimeline(frames, frames, slot.index), 0, 1);
+				case "rgba2" -> readColorTimeline(timelines, keyMap, new SlotRGBA2Timeline(frames, frames * 7, slot.index), 7);
+				case "rgb2" -> readColorTimeline(timelines, keyMap, new SlotRGB2Timeline(frames, frames * 6, slot.index), 6);
 				}
-				case "rgb" -> {
-					var timeline = new RGBTimeline(frames, frames * 3, slot.index);
-					float time = keyMap.getFloat("time", 0);
-					String color = keyMap.getString("color");
-					float r = Integer.parseInt(color.substring(0, 2), 16) / 255f;
-					float g = Integer.parseInt(color.substring(2, 4), 16) / 255f;
-					float b = Integer.parseInt(color.substring(4, 6), 16) / 255f;
-					for (int frame = 0, bezier = 0;; frame++) {
-						timeline.setFrame(frame, time, r, g, b);
-						JsonValue nextMap = keyMap.next;
-						if (nextMap == null) {
-							timeline.shrink(bezier);
-							break;
-						}
-						float time2 = nextMap.getFloat("time", 0);
-						color = nextMap.getString("color");
-						float nr = Integer.parseInt(color.substring(0, 2), 16) / 255f;
-						float ng = Integer.parseInt(color.substring(2, 4), 16) / 255f;
-						float nb = Integer.parseInt(color.substring(4, 6), 16) / 255f;
-						JsonValue curve = keyMap.get("curve");
-						if (curve != null) {
-							bezier = readCurve(curve, timeline, bezier, frame, 0, time, time2, r, nr, 1);
-							bezier = readCurve(curve, timeline, bezier, frame, 1, time, time2, g, ng, 1);
-							bezier = readCurve(curve, timeline, bezier, frame, 2, time, time2, b, nb, 1);
-						}
-						time = time2;
-						r = nr;
-						g = ng;
-						b = nb;
-						keyMap = nextMap;
-					}
-					timelines.add(timeline);
-				}
-				case "alpha" -> readTimeline(timelines, keyMap, new AlphaTimeline(frames, frames, slot.index), 0, 1);
-				case "rgba2" -> {
-					var timeline = new RGBA2Timeline(frames, frames * 7, slot.index);
-					float time = keyMap.getFloat("time", 0);
-					String color = keyMap.getString("light");
-					float r = Integer.parseInt(color.substring(0, 2), 16) / 255f;
-					float g = Integer.parseInt(color.substring(2, 4), 16) / 255f;
-					float b = Integer.parseInt(color.substring(4, 6), 16) / 255f;
-					float a = Integer.parseInt(color.substring(6, 8), 16) / 255f;
-					color = keyMap.getString("dark");
-					float r2 = Integer.parseInt(color.substring(0, 2), 16) / 255f;
-					float g2 = Integer.parseInt(color.substring(2, 4), 16) / 255f;
-					float b2 = Integer.parseInt(color.substring(4, 6), 16) / 255f;
-					for (int frame = 0, bezier = 0;; frame++) {
-						timeline.setFrame(frame, time, r, g, b, a, r2, g2, b2);
-						JsonValue nextMap = keyMap.next;
-						if (nextMap == null) {
-							timeline.shrink(bezier);
-							break;
-						}
-						float time2 = nextMap.getFloat("time", 0);
-						color = nextMap.getString("light");
-						float nr = Integer.parseInt(color.substring(0, 2), 16) / 255f;
-						float ng = Integer.parseInt(color.substring(2, 4), 16) / 255f;
-						float nb = Integer.parseInt(color.substring(4, 6), 16) / 255f;
-						float na = Integer.parseInt(color.substring(6, 8), 16) / 255f;
-						color = nextMap.getString("dark");
-						float nr2 = Integer.parseInt(color.substring(0, 2), 16) / 255f;
-						float ng2 = Integer.parseInt(color.substring(2, 4), 16) / 255f;
-						float nb2 = Integer.parseInt(color.substring(4, 6), 16) / 255f;
-						JsonValue curve = keyMap.get("curve");
-						if (curve != null) {
-							bezier = readCurve(curve, timeline, bezier, frame, 0, time, time2, r, nr, 1);
-							bezier = readCurve(curve, timeline, bezier, frame, 1, time, time2, g, ng, 1);
-							bezier = readCurve(curve, timeline, bezier, frame, 2, time, time2, b, nb, 1);
-							bezier = readCurve(curve, timeline, bezier, frame, 3, time, time2, a, na, 1);
-							bezier = readCurve(curve, timeline, bezier, frame, 4, time, time2, r2, nr2, 1);
-							bezier = readCurve(curve, timeline, bezier, frame, 5, time, time2, g2, ng2, 1);
-							bezier = readCurve(curve, timeline, bezier, frame, 6, time, time2, b2, nb2, 1);
-						}
-						time = time2;
-						r = nr;
-						g = ng;
-						b = nb;
-						a = na;
-						r2 = nr2;
-						g2 = ng2;
-						b2 = nb2;
-						keyMap = nextMap;
-					}
-					timelines.add(timeline);
-				}
-				case "rgb2" -> {
-					var timeline = new RGB2Timeline(frames, frames * 6, slot.index);
-					float time = keyMap.getFloat("time", 0);
-					String color = keyMap.getString("light");
-					float r = Integer.parseInt(color.substring(0, 2), 16) / 255f;
-					float g = Integer.parseInt(color.substring(2, 4), 16) / 255f;
-					float b = Integer.parseInt(color.substring(4, 6), 16) / 255f;
-					color = keyMap.getString("dark");
-					float r2 = Integer.parseInt(color.substring(0, 2), 16) / 255f;
-					float g2 = Integer.parseInt(color.substring(2, 4), 16) / 255f;
-					float b2 = Integer.parseInt(color.substring(4, 6), 16) / 255f;
-					for (int frame = 0, bezier = 0;; frame++) {
-						timeline.setFrame(frame, time, r, g, b, r2, g2, b2);
-						JsonValue nextMap = keyMap.next;
-						if (nextMap == null) {
-							timeline.shrink(bezier);
-							break;
-						}
-						float time2 = nextMap.getFloat("time", 0);
-						color = nextMap.getString("light");
-						float nr = Integer.parseInt(color.substring(0, 2), 16) / 255f;
-						float ng = Integer.parseInt(color.substring(2, 4), 16) / 255f;
-						float nb = Integer.parseInt(color.substring(4, 6), 16) / 255f;
-						color = nextMap.getString("dark");
-						float nr2 = Integer.parseInt(color.substring(0, 2), 16) / 255f;
-						float ng2 = Integer.parseInt(color.substring(2, 4), 16) / 255f;
-						float nb2 = Integer.parseInt(color.substring(4, 6), 16) / 255f;
-						JsonValue curve = keyMap.get("curve");
-						if (curve != null) {
-							bezier = readCurve(curve, timeline, bezier, frame, 0, time, time2, r, nr, 1);
-							bezier = readCurve(curve, timeline, bezier, frame, 1, time, time2, g, ng, 1);
-							bezier = readCurve(curve, timeline, bezier, frame, 2, time, time2, b, nb, 1);
-							bezier = readCurve(curve, timeline, bezier, frame, 3, time, time2, r2, nr2, 1);
-							bezier = readCurve(curve, timeline, bezier, frame, 4, time, time2, g2, ng2, 1);
-							bezier = readCurve(curve, timeline, bezier, frame, 5, time, time2, b2, nb2, 1);
-						}
-						time = time2;
-						r = nr;
-						g = ng;
-						b = nb;
-						r2 = nr2;
-						g2 = ng2;
-						b2 = nb2;
-						keyMap = nextMap;
-					}
-					timelines.add(timeline);
-				}
+			}
+		}
+
+		// Group timelines.
+		for (JsonValue groupMap = map.getChild("groups"); groupMap != null; groupMap = groupMap.next) {
+			GroupData group = skeletonData.findGroup(groupMap.name);
+			if (group == null) throw new SerializationException("Group not found: " + groupMap.name);
+			for (JsonValue timelineMap = groupMap.child; timelineMap != null; timelineMap = timelineMap.next) {
+				JsonValue keyMap = timelineMap.child;
+				if (keyMap == null) continue;
+
+				int frames = timelineMap.size;
+				switch (timelineMap.name) {
+				case "rgba" -> readColorTimeline(timelines, keyMap, new GroupRGBATimeline(frames, frames << 2, group.index), 4);
+				case "rgb" -> readColorTimeline(timelines, keyMap, new GroupRGBTimeline(frames, frames * 3, group.index), 3);
+				case "alpha" -> readTimeline(timelines, keyMap, new GroupAlphaTimeline(frames, frames, group.index), 0, 1);
+				case "rgba2" -> readColorTimeline(timelines, keyMap, new GroupRGBA2Timeline(frames, frames * 7, group.index), 7);
+				case "rgb2" -> readColorTimeline(timelines, keyMap, new GroupRGB2Timeline(frames, frames * 6, group.index), 6);
+				case "clip" -> readTimeline(timelines, keyMap, new GroupClipTimeline(frames, frames << 1, group.index),
+					new float[] {0.5f, 1}, 1, -1, "threshold", "softness");
 				}
 			}
 		}
 
 		// Bone timelines.
-		JsonValue boneMap = map.getChild("bones");
-		var bones = new IntArray(boneMap == null ? 0 : boneMap.size);
-		for (; boneMap != null; boneMap = boneMap.next) {
+		for (JsonValue boneMap = map.getChild("bones"); boneMap != null; boneMap = boneMap.next) {
 			BoneData bone = skeletonData.findBone(boneMap.name);
 			if (bone == null) throw new SerializationException("Bone not found: " + boneMap.name);
-			bones.add(bone.index);
 			for (JsonValue timelineMap = boneMap.child; timelineMap != null; timelineMap = timelineMap.next) {
 				JsonValue keyMap = timelineMap.child;
 				if (keyMap == null) continue;
@@ -1001,14 +1230,16 @@ public class SkeletonJson extends SkeletonLoader {
 				int frames = timelineMap.size;
 				switch (timelineMap.name) {
 				case "rotate" -> readTimeline(timelines, keyMap, new RotateTimeline(frames, frames, bone.index), 0, 1);
-				case "translate" -> //
-					readTimeline(timelines, keyMap, new TranslateTimeline(frames, frames << 1, bone.index), "x", "y", 0, scale);
+				case "translate" -> readTimeline(timelines, keyMap, //
+					new TranslateTimeline(frames, frames << 1, bone.index), new float[] {0, 0}, scale, -1, "x", "y");
 				case "translatex" -> readTimeline(timelines, keyMap, new TranslateXTimeline(frames, frames, bone.index), 0, scale);
 				case "translatey" -> readTimeline(timelines, keyMap, new TranslateYTimeline(frames, frames, bone.index), 0, scale);
-				case "scale" -> readTimeline(timelines, keyMap, new ScaleTimeline(frames, frames << 1, bone.index), "x", "y", 1, 1);
+				case "scale" -> readTimeline(timelines, keyMap, //
+					new ScaleTimeline(frames, frames << 1, bone.index), new float[] {1, 1}, 1, -1, "x", "y");
 				case "scalex" -> readTimeline(timelines, keyMap, new ScaleXTimeline(frames, frames, bone.index), 1, 1);
 				case "scaley" -> readTimeline(timelines, keyMap, new ScaleYTimeline(frames, frames, bone.index), 1, 1);
-				case "shear" -> readTimeline(timelines, keyMap, new ShearTimeline(frames, frames << 1, bone.index), "x", "y", 0, 1);
+				case "shear" -> readTimeline(timelines, keyMap, //
+					new ShearTimeline(frames, frames << 1, bone.index), new float[] {0, 0}, 1, -1, "x", "y");
 				case "shearx" -> readTimeline(timelines, keyMap, new ShearXTimeline(frames, frames, bone.index), 0, 1);
 				case "sheary" -> readTimeline(timelines, keyMap, new ShearYTimeline(frames, frames, bone.index), 0, 1);
 				case "inherit" -> {
@@ -1062,44 +1293,11 @@ public class SkeletonJson extends SkeletonLoader {
 			if (keyMap == null) continue;
 			TransformConstraintData constraint = skeletonData.findConstraint(timelineMap.name, TransformConstraintData.class);
 			if (constraint == null) throw new SerializationException("Transform constraint not found: " + timelineMap.name);
-			var timeline = new TransformConstraintTimeline(timelineMap.size, timelineMap.size * 6,
-				skeletonData.constraints.indexOf(constraint, true));
-			float time = keyMap.getFloat("time", 0);
-			float mixRotate = keyMap.getFloat("mixRotate", 1);
-			float mixX = keyMap.getFloat("mixX", 1), mixY = keyMap.getFloat("mixY", mixX);
-			float mixScaleX = keyMap.getFloat("mixScaleX", 1), mixScaleY = keyMap.getFloat("mixScaleY", 1);
-			float mixShearY = keyMap.getFloat("mixShearY", 1);
-			for (int frame = 0, bezier = 0;; frame++) {
-				timeline.setFrame(frame, time, mixRotate, mixX, mixY, mixScaleX, mixScaleY, mixShearY);
-				JsonValue nextMap = keyMap.next;
-				if (nextMap == null) {
-					timeline.shrink(bezier);
-					break;
-				}
-				float time2 = nextMap.getFloat("time", 0);
-				float mixRotate2 = nextMap.getFloat("mixRotate", 1);
-				float mixX2 = nextMap.getFloat("mixX", 1), mixY2 = nextMap.getFloat("mixY", mixX2);
-				float mixScaleX2 = nextMap.getFloat("mixScaleX", 1), mixScaleY2 = nextMap.getFloat("mixScaleY", 1);
-				float mixShearY2 = nextMap.getFloat("mixShearY", 1);
-				JsonValue curve = keyMap.get("curve");
-				if (curve != null) {
-					bezier = readCurve(curve, timeline, bezier, frame, 0, time, time2, mixRotate, mixRotate2, 1);
-					bezier = readCurve(curve, timeline, bezier, frame, 1, time, time2, mixX, mixX2, 1);
-					bezier = readCurve(curve, timeline, bezier, frame, 2, time, time2, mixY, mixY2, 1);
-					bezier = readCurve(curve, timeline, bezier, frame, 3, time, time2, mixScaleX, mixScaleX2, 1);
-					bezier = readCurve(curve, timeline, bezier, frame, 4, time, time2, mixScaleY, mixScaleY2, 1);
-					bezier = readCurve(curve, timeline, bezier, frame, 5, time, time2, mixShearY, mixShearY2, 1);
-				}
-				time = time2;
-				mixRotate = mixRotate2;
-				mixX = mixX2;
-				mixY = mixY2;
-				mixScaleX = mixScaleX2;
-				mixScaleY = mixScaleY2;
-				mixShearY = mixShearY2;
-				keyMap = nextMap;
-			}
-			timelines.add(timeline);
+			readTimeline(timelines, keyMap,
+				new TransformConstraintTimeline(timelineMap.size, timelineMap.size * 8,
+					skeletonData.constraints.indexOf(constraint, true)),
+				new float[] {1, 1, Float.NaN, 1, Float.NaN, 1, 1, 1}, 1, constraint.mapped(), "mixRotate", "mixX", "mixY",
+				"mixScaleX", "mixScaleY", "mixShearY", "mixDistance", "mixDirection");
 		}
 
 		// Path constraint timelines.
@@ -1122,35 +1320,8 @@ public class SkeletonJson extends SkeletonLoader {
 					readTimeline(timelines, keyMap, timeline, 0,
 						constraint.spacingMode == SpacingMode.length || constraint.spacingMode == SpacingMode.fixed ? scale : 1);
 				}
-				case "mix" -> {
-					var timeline = new PathConstraintMixTimeline(frames, frames * 3, index);
-					float time = keyMap.getFloat("time", 0);
-					float mixRotate = keyMap.getFloat("mixRotate", 1);
-					float mixX = keyMap.getFloat("mixX", 1), mixY = keyMap.getFloat("mixY", mixX);
-					for (int frame = 0, bezier = 0;; frame++) {
-						timeline.setFrame(frame, time, mixRotate, mixX, mixY);
-						JsonValue nextMap = keyMap.next;
-						if (nextMap == null) {
-							timeline.shrink(bezier);
-							break;
-						}
-						float time2 = nextMap.getFloat("time", 0);
-						float mixRotate2 = nextMap.getFloat("mixRotate", 1);
-						float mixX2 = nextMap.getFloat("mixX", 1), mixY2 = nextMap.getFloat("mixY", mixX2);
-						JsonValue curve = keyMap.get("curve");
-						if (curve != null) {
-							bezier = readCurve(curve, timeline, bezier, frame, 0, time, time2, mixRotate, mixRotate2, 1);
-							bezier = readCurve(curve, timeline, bezier, frame, 1, time, time2, mixX, mixX2, 1);
-							bezier = readCurve(curve, timeline, bezier, frame, 2, time, time2, mixY, mixY2, 1);
-						}
-						time = time2;
-						mixRotate = mixRotate2;
-						mixX = mixX2;
-						mixY = mixY2;
-						keyMap = nextMap;
-					}
-					timelines.add(timeline);
-				}
+				case "mix" -> readTimeline(timelines, keyMap, new PathConstraintMixTimeline(frames, frames * 3, index),
+					new float[] {1, 1, Float.NaN}, 1, -1, "mixRotate", "mixX", "mixY");
 				}
 			}
 		}
@@ -1213,6 +1384,38 @@ public class SkeletonJson extends SkeletonLoader {
 			}
 		}
 
+		// Range constraint timelines.
+		for (JsonValue constraintMap = map.getChild("range"); constraintMap != null; constraintMap = constraintMap.next) {
+			RangeConstraintData constraint = skeletonData.findConstraint(constraintMap.name, RangeConstraintData.class);
+			if (constraint == null) throw new SerializationException("Range constraint not found: " + constraintMap.name);
+			int index = skeletonData.constraints.indexOf(constraint, true);
+			for (JsonValue timelineMap = constraintMap.child; timelineMap != null; timelineMap = timelineMap.next) {
+				JsonValue keyMap = timelineMap.child;
+				if (keyMap == null) continue;
+
+				int frames = timelineMap.size;
+				switch (timelineMap.name) {
+				case "mix" -> readTimeline(timelines, keyMap, new RangeConstraintMixTimeline(frames, frames, index), 1, 1);
+				case "limits" -> {
+					int propertyCount = constraint.properties.size, values = 1 + (propertyCount << 1);
+					var timeline = new RangeConstraintTimeline(frames, frames * values, index, propertyCount);
+					var names = new String[values];
+					var scales = new float[values];
+					names[0] = "softness";
+					scales[0] = 1;
+					RangeProperty[] properties = constraint.properties.items;
+					for (int i = 0, v = 1; i < propertyCount; i++, v += 2) {
+						String propertyName = properties[i].name();
+						names[v] = propertyName + "Min";
+						names[v + 1] = propertyName + "Max";
+						scales[v] = scales[v + 1] = propertyScale(propertyName, scale);
+					}
+					readTimeline(timelines, keyMap, timeline, names, scales);
+				}
+				}
+			}
+		}
+
 		// Attachment timelines.
 		for (JsonValue attachmentsMap = map.getChild("attachments"); attachmentsMap != null; attachmentsMap = attachmentsMap.next) {
 			Skin skin = skeletonData.findSkin(attachmentsMap.name);
@@ -1222,36 +1425,40 @@ public class SkeletonJson extends SkeletonLoader {
 				if (slot == null) throw new SerializationException("Attachment slot not found: " + slotMap.name);
 				for (JsonValue attachmentMap = slotMap.child; attachmentMap != null; attachmentMap = attachmentMap.next) {
 					Attachment attachment = skin.getAttachment(slot.index, attachmentMap.name);
-					if (attachment == null) throw new SerializationException("Timeline attachment not found: " + attachmentMap.name);
+					if (attachment == null) continue; // Declined by the attachment loader.
 					for (JsonValue timelineMap = attachmentMap.child; timelineMap != null; timelineMap = timelineMap.next) {
 						JsonValue keyMap = timelineMap.child;
 						int frames = timelineMap.size;
 						switch (timelineMap.name) {
 						case "deform" -> {
 							var vertexAttachment = (VertexAttachment)attachment;
-							boolean weighted = vertexAttachment.getBones() != null;
 							float[] vertices = vertexAttachment.getVertices();
-							int deformLength = weighted ? (vertices.length / 3) << 1 : vertices.length;
+							int deformLength = vertexAttachment.getDeformLength();
+							int split = vertexAttachment.getUnweightedVertexCount();
+							boolean unweighted = split == deformLength;
 
 							var timeline = new DeformTimeline(frames, frames, slot.index, vertexAttachment);
 							float time = keyMap.getFloat("time", 0);
 							for (int frame = 0, bezier = 0;; frame++) {
 								float[] deform;
 								JsonValue verticesValue = keyMap.get("vertices");
-								if (verticesValue == null)
-									deform = weighted ? new float[deformLength] : vertices;
-								else {
+								if (verticesValue == null) {
+									if (unweighted)
+										deform = vertices;
+									else {
+										deform = new float[deformLength];
+										System.arraycopy(vertices, 0, deform, 0, split);
+									}
+								} else {
 									deform = new float[deformLength];
 									int start = keyMap.getInt("offset", 0);
-									arraycopy(verticesValue.asFloatArray(), 0, deform, start, verticesValue.size);
+									System.arraycopy(verticesValue.asFloatArray(), 0, deform, start, verticesValue.size);
 									if (scale != 1) {
 										for (int i = start, n = i + verticesValue.size; i < n; i++)
 											deform[i] *= scale;
 									}
-									if (!weighted) {
-										for (int i = 0; i < deformLength; i++)
-											deform[i] += vertices[i];
-									}
+									for (int i = 0; i < split; i++)
+										deform[i] += vertices[i];
 								}
 
 								timeline.setFrame(frame, time, deform);
@@ -1268,6 +1475,9 @@ public class SkeletonJson extends SkeletonLoader {
 							}
 							timelines.add(timeline);
 						}
+						case "scissor" -> readTimeline(timelines, keyMap,
+							new ScissorTimeline(frames, frames << 1, slot.index, (ScissorAttachment)attachment), new float[] {0, 0},
+							scale, -1, "width", "height");
 						case "sequence" -> {
 							var timeline = new SequenceTimeline(frames, slot.index, attachment);
 							float lastDelay = 0;
@@ -1278,6 +1488,96 @@ public class SkeletonJson extends SkeletonLoader {
 								lastDelay = delay;
 							}
 							timelines.add(timeline);
+						}
+						case "styles" -> {
+							var shape = (ShapeAttachment)attachment;
+							for (JsonValue styleMap = timelineMap.child; styleMap != null; styleMap = styleMap.next) {
+								Style style = shape.findStyle(styleMap.name);
+								if (style == null) throw new SerializationException("Style not found: " + styleMap.name);
+								for (JsonValue propMap = styleMap.child; propMap != null; propMap = propMap.next) {
+									keyMap = propMap.child;
+									if (keyMap == null) continue;
+									int frameCount = propMap.size;
+									switch (propMap.name) {
+									case "visible" -> {
+										var timeline = new StyleBoolTimeline(frameCount, slot.index, shape,
+											styleOffset(shape, style.getOffset() + Style.VISIBLE, 1));
+										for (int frame = 0; keyMap != null; keyMap = keyMap.next, frame++)
+											timeline.setFrame(frame, keyMap.getFloat("time", 0), keyMap.getBoolean("value", true));
+										timelines.add(timeline);
+									}
+									case "color" -> readColorTimeline(timelines, keyMap, new StyleColorTimeline(frameCount,
+										frameCount << 2, slot.index, shape, styleOffset(shape, style.getOffset() + Style.R, 4)), 4);
+									case "gradient" -> {
+										Paint paint = style.getGradient();
+										if (paint == null) throw new SerializationException("Style has no gradient: " + style.getName());
+										int count = paint.getStops().length;
+										readStyleArrayTimeline(timelines, keyMap, new StyleArrayTimeline(frameCount, frameCount, slot.index,
+											shape, styleOffset(shape, style.getStopsOffset(), count), count), 0);
+									}
+									case "dashPattern" -> {
+										Stroke stroke = stroke(style);
+										if (stroke.getDash() == null)
+											throw new SerializationException("Stroke has no dash: " + style.getName());
+										int count = stroke.getDash().getPattern().length;
+										int offset = styleOffset(shape, stroke.getDashOffset() + Stroke.DASH_PATTERN, count);
+										var timeline = new StyleArrayTimeline(frameCount, frameCount, slot.index, shape, offset, count);
+										readStyleArrayTimeline(timelines, keyMap, timeline, count);
+									}
+									case "taper" -> {
+										Stroke stroke = stroke(style);
+										if (stroke.getTaper() == null)
+											throw new SerializationException("Stroke has no taper: " + style.getName());
+										int count = Stroke.TAPER_END_EASE + 1;
+										int offset = styleOffset(shape, stroke.getTaperOffset(), count);
+										var timeline = new StyleArrayTimeline(frameCount, frameCount, slot.index, shape, offset, count);
+										readStyleArrayTimeline(timelines, keyMap, timeline,
+											stroke.getTaper().getRelative() ? 0 : Stroke.TAPER_END_LENGTH + 1);
+									}
+									case "sequenceIndex" -> {
+										var timeline = new StyleSequenceTimeline(frameCount, slot.index, shape,
+											styleOffset(shape, style.getSequenceOffset(), 1));
+										float lastDelay = 0;
+										for (int frame = 0; keyMap != null; keyMap = keyMap.next, frame++) {
+											float delay = keyMap.getFloat("delay", lastDelay);
+											timeline.setFrame(frame, keyMap.getFloat("time", 0),
+												SequenceMode.valueOf(keyMap.getString("mode", "hold")), keyMap.getInt("index", 0), delay);
+											lastDelay = delay;
+										}
+										timelines.add(timeline);
+									}
+									default -> {
+										int offset;
+										float valueScale = 1, defaultValue = 0;
+										switch (propMap.name) {
+										case "width" -> {
+											offset = stroke(style).getOffset() + Stroke.WIDTH;
+											valueScale = scale;
+										}
+										case "miterLimit" -> offset = stroke(style).getOffset() + Stroke.MITER_LIMIT;
+										case "dashPhase" -> {
+											offset = stroke(style).getDashOffset() + Stroke.DASH_PHASE;
+											valueScale = scale;
+										}
+										case "trimStart" -> offset = stroke(style).getTrimOffset() + Stroke.TRIM_START;
+										case "trimEnd" -> {
+											offset = stroke(style).getTrimOffset() + Stroke.TRIM_END;
+											defaultValue = 1;
+										}
+										case "trimOffset" -> offset = stroke(style).getTrimOffset() + Stroke.TRIM_OFFSET;
+										case "featherStrength" -> {
+											offset = style.getFeatherOffset();
+											valueScale = scale;
+										}
+										default -> throw new SerializationException("Invalid style property: " + propMap.name);
+										}
+										readTimeline(timelines, keyMap,
+											new StyleTimeline1(frameCount, frameCount, slot.index, shape, styleOffset(shape, offset, 1)),
+											defaultValue, valueScale);
+									}
+									}
+								}
+							}
 						}
 						}
 					}
@@ -1347,7 +1647,7 @@ public class SkeletonJson extends SkeletonLoader {
 			duration = Math.max(duration, items[i].getDuration());
 
 		Animation animation = new Animation(name);
-		animation.setTimelines(timelines, bones);
+		animation.setTimelines(timelines);
 		animation.setDuration(duration);
 
 		String color = map.getString("color", null);
@@ -1356,54 +1656,117 @@ public class SkeletonJson extends SkeletonLoader {
 		skeletonData.animations.add(animation);
 	}
 
-	private void readTimeline (Array<Timeline> timelines, JsonValue keyMap, CurveTimeline1 timeline, float defaultValue,
-		float scale) {
-		float time = keyMap.getFloat("time", 0), value = keyMap.getFloat("value", defaultValue) * scale;
+	/** @param scaled The number of leading values that are lengths, scaled by the skeleton scale. */
+	private void readStyleArrayTimeline (Array<Timeline> timelines, JsonValue keyMap, StyleArrayTimeline timeline, int scaled) {
+		float scale = this.scale, time = keyMap.getFloat("time", 0);
 		for (int frame = 0, bezier = 0;; frame++) {
-			timeline.setFrame(frame, time, value);
+			float[] values = keyMap.require("values").asFloatArray();
+			if (scale != 1) {
+				for (int i = 0; i < scaled; i++)
+					values[i] *= scale;
+			}
+			timeline.setFrame(frame, time, values);
 			JsonValue nextMap = keyMap.next;
 			if (nextMap == null) {
 				timeline.shrink(bezier);
-				timelines.add(timeline);
-				return;
+				break;
 			}
 			float time2 = nextMap.getFloat("time", 0);
-			float value2 = nextMap.getFloat("value", defaultValue) * scale;
 			JsonValue curve = keyMap.get("curve");
-			if (curve != null) bezier = readCurve(curve, timeline, bezier, frame, 0, time, time2, value, value2, scale);
+			if (curve != null) bezier = readCurve(curve, timeline, bezier, frame, 0, time, time2, 0, 1, 1);
 			time = time2;
-			value = value2;
 			keyMap = nextMap;
 		}
+		timelines.add(timeline);
 	}
 
-	private void readTimeline (Array<Timeline> timelines, JsonValue keyMap, BoneTimeline2 timeline, String name1, String name2,
-		float defaultValue, float scale) {
-		float time = keyMap.getFloat("time", 0);
-		float value1 = keyMap.getFloat(name1, defaultValue) * scale, value2 = keyMap.getFloat(name2, defaultValue) * scale;
-		for (int frame = 0, bezier = 0;; frame++) {
-			timeline.setFrame(frame, time, value1, value2);
+	private void readColorTimeline (Array<Timeline> timelines, JsonValue keyMap, CurveTimeline timeline, int n) {
+		float[] frames = timeline.frames;
+		int entries = n + 1;
+		frames[0] = keyMap.getFloat("time", 0);
+		color(keyMap, frames, 1, n);
+		for (int frame = 0, f = 0, bezier = 0;; frame++, f += entries) {
 			JsonValue nextMap = keyMap.next;
 			if (nextMap == null) {
 				timeline.shrink(bezier);
-				timelines.add(timeline);
-				return;
+				break;
 			}
-			float time2 = nextMap.getFloat("time", 0);
-			float nvalue1 = nextMap.getFloat(name1, defaultValue) * scale, nvalue2 = nextMap.getFloat(name2, defaultValue) * scale;
+			int nf = f + entries;
+			frames[nf] = nextMap.getFloat("time", 0);
+			color(nextMap, frames, nf + 1, n);
 			JsonValue curve = keyMap.get("curve");
 			if (curve != null) {
-				bezier = readCurve(curve, timeline, bezier, frame, 0, time, time2, value1, nvalue1, scale);
-				bezier = readCurve(curve, timeline, bezier, frame, 1, time, time2, value2, nvalue2, scale);
+				float time = frames[f], time2 = frames[nf];
+				for (int i = 1; i <= n; i++)
+					bezier = readCurve(curve, timeline, bezier, frame, i - 1, time, time2, frames[f + i], frames[nf + i], 1);
 			}
-			time = time2;
-			value1 = nvalue1;
-			value2 = nvalue2;
 			keyMap = nextMap;
 		}
+		timelines.add(timeline);
 	}
 
-	/** @param folderSlots Slot names are resolved to positions within this array. If null, slot indices are used as positions. */
+	private void readTimeline (Array<Timeline> timelines, JsonValue keyMap, CurveTimeline1 timeline, float defaultValue,
+		float scale) {
+		readTimeline(timelines, keyMap, timeline, new float[] {defaultValue}, scale, -1, "value");
+	}
+
+	private void readTimeline (Array<Timeline> timelines, JsonValue keyMap, CurveTimeline timeline, float[] defaults, float scale,
+		int mapped, String... names) {
+		float[] frames = timeline.frames;
+		int n = names.length, entries = n + 1;
+		frames[0] = keyMap.getFloat("time", 0);
+		values(keyMap, frames, 1, names, defaults, scale, mapped);
+		for (int frame = 0, f = 0, bezier = 0;; frame++, f += entries) {
+			JsonValue nextMap = keyMap.next;
+			if (nextMap == null) {
+				timeline.shrink(bezier);
+				break;
+			}
+			int nf = f + entries;
+			frames[nf] = nextMap.getFloat("time", 0);
+			values(nextMap, frames, nf + 1, names, defaults, scale, mapped);
+			JsonValue curve = keyMap.get("curve");
+			if (curve != null) {
+				float time = frames[f], time2 = frames[nf];
+				for (int i = 1, index = 0; i <= n; i++) {
+					if ((mapped & 1 << i - 1) != 0) {
+						bezier = readCurve(curve, timeline, bezier, frame, i - 1, index++, time, time2, frames[f + i], frames[nf + i],
+							scale);
+					} else if (!curve.isString()) //
+						timeline.setBezier(bezier++, frame, i - 1, time, 0, time, 0, time2, 0, time2, 0);
+				}
+			}
+			keyMap = nextMap;
+		}
+		timelines.add(timeline);
+	}
+
+	/** Reads a timeline with a scale for each value. Missing values are 0. */
+	private void readTimeline (Array<Timeline> timelines, JsonValue keyMap, CurveTimeline timeline, String[] names,
+		float[] scales) {
+		float[] frames = timeline.frames;
+		int n = names.length, entries = n + 1;
+		int f = 0;
+		for (JsonValue entry = keyMap; entry != null; entry = entry.next, f += entries) {
+			frames[f] = entry.getFloat("time", 0);
+			for (int i = 0; i < n; i++)
+				frames[f + 1 + i] = entry.getFloat(names[i], 0) * scales[i];
+		}
+		int bezier = 0;
+		f = 0;
+		for (int frame = 0; keyMap.next != null; keyMap = keyMap.next, frame++, f += entries) {
+			JsonValue curve = keyMap.get("curve");
+			if (curve == null) continue;
+			float time = frames[f], time2 = frames[f + entries];
+			for (int i = 1; i <= n; i++) {
+				bezier = readCurve(curve, timeline, bezier, frame, i - 1, time, time2, frames[f + i], frames[f + entries + i],
+					scales[i - 1]);
+			}
+		}
+		timeline.shrink(bezier);
+		timelines.add(timeline);
+	}
+
 	private @Null int[] readDrawOrder (SkeletonData skeletonData, JsonValue keyMap, int slotCount, @Null int[] folderSlots) {
 		JsonValue changes = keyMap.get("offsets");
 		if (changes == null) return null; // Setup draw order.
@@ -1444,11 +1807,17 @@ public class SkeletonJson extends SkeletonLoader {
 
 	int readCurve (JsonValue curve, CurveTimeline timeline, int bezier, int frame, int value, float time1, float time2,
 		float value1, float value2, float scale) {
+		return readCurve(curve, timeline, bezier, frame, value, value, time1, time2, value1, value2, scale);
+	}
+
+	/** @param index The curve's index in the curve array. */
+	int readCurve (JsonValue curve, CurveTimeline timeline, int bezier, int frame, int value, int index, float time1, float time2,
+		float value1, float value2, float scale) {
 		if (curve.isString()) {
 			if (curve.asString().equals("stepped")) timeline.setStepped(frame);
 			return bezier;
 		}
-		curve = curve.get(value << 2);
+		curve = curve.get(index << 2);
 		float cx1 = curve.asFloat();
 		curve = curve.next;
 		float cy1 = curve.asFloat() * scale;
@@ -1456,13 +1825,117 @@ public class SkeletonJson extends SkeletonLoader {
 		float cx2 = curve.asFloat();
 		curve = curve.next;
 		float cy2 = curve.asFloat() * scale;
-		setBezier(timeline, frame, value, bezier, time1, value1, cx1, cy1, cx2, cy2, time2, value2);
+		timeline.setBezier(bezier, frame, value, time1, value1, cx1, cy1, cx2, cy2, time2, value2);
 		return bezier + 1;
 	}
 
-	static void setBezier (CurveTimeline timeline, int frame, int value, int bezier, float time1, float value1, float cx1,
-		float cy1, float cx2, float cy2, float time2, float value2) {
-		timeline.setBezier(bezier, frame, value, time1, value1, cx1, cy1, cx2, cy2, time2, value2);
+	static void addTimelineSlot (Attachment source, int slotIndex) {
+		int[] slots = source.getTimelineSlots();
+		for (int existing : slots)
+			if (existing == slotIndex) return;
+		int[] newSlots = Arrays.copyOf(slots, slots.length + 1);
+		newSlots[slots.length] = slotIndex;
+		source.setTimelineSlots(newSlots);
+	}
+
+	/** Throws when shape data is out of range: contours, control length, contour lists, style bones, anchors, or a style block
+	 * over the timeline offset limit. Rendering doesn't check them. */
+	static private void validateShape (ShapeAttachment shape, SkeletonData skeletonData) {
+		String name = shape.getName();
+		int[] shapeContours = shape.getContours();
+		int count = shapeContours.length, controlLength = shape.getControlLength(), length = shape.getWorldVerticesLength();
+		if (controlLength < 0 || (controlLength & 1) != 0 || controlLength > length)
+			throw new SerializationException("Invalid control length: " + controlLength + ", shape: " + name);
+		for (int i = 0, previous = -1; i < count; i++) {
+			int start = shapeContours[i] >> 1;
+			if (start <= previous || (start & 1) != 0 || start >= controlLength)
+				throw new SerializationException("Invalid contour: " + shapeContours[i] + ", shape: " + name);
+			previous = start;
+		}
+		Array<Style> styles = shape.getStyles();
+		for (int i = 0, n = styles.size; i < n; i++) {
+			Style style = styles.get(i);
+			int[] contours = style.getContours();
+			if (contours != null) {
+				int invalid = invalidContour(contours, count);
+				if (invalid != -1) throw new SerializationException(
+					"Invalid style contour: " + contours[invalid] + ", style: " + style.getName() + ", shape: " + name);
+			}
+			int bone = style.getBone();
+			if (bone < -1 || bone >= skeletonData.bones.size)
+				throw new SerializationException("Invalid style bone: " + bone + ", style: " + style.getName() + ", shape: " + name);
+			Paint gradient = style.getGradient();
+			if (gradient != null)
+				validateAnchor(gradient.getAnchor(), gradient.getType() == PaintType.focalRadial ? 6 : 4, length, style, name);
+			Paint texture = style.getTexture();
+			if (texture != null) validateAnchor(texture.getAnchor(), 6, length, style, name);
+			Feather feather = style.getFeather();
+			if (feather != null) validateAnchor(feather.getAnchor(), 4, length, style, name);
+		}
+		if (shape.getSetupBlock().length > 32768) // Timeline property IDs keep 15 bits of offsets.
+			throw new SerializationException("Style block too large: " + shape.getSetupBlock().length + ", shape: " + name);
+		int[] rigid = shape.getRigidContours();
+		if (rigid != null) {
+			int invalid = invalidContour(rigid, count);
+			if (invalid != -1)
+				throw new SerializationException("Invalid rigid contour: " + rigid[invalid] + ", shape: " + shape.getName());
+		}
+		int[] split = shape.getSplitContours();
+		if (split != null) {
+			int invalid = invalidContour(split, count);
+			if (invalid != -1)
+				throw new SerializationException("Invalid split contour: " + split[invalid] + ", shape: " + shape.getName());
+		}
+	}
+
+	static private void validateAnchor (int anchor, int floats, int length, Style style, String name) {
+		if (anchor < 0 || (anchor & 1) != 0 || anchor + floats > length)
+			throw new SerializationException("Invalid anchor: " + anchor + ", style: " + style.getName() + ", shape: " + name);
+	}
+
+	static private int styleOffset (ShapeAttachment shape, int offset, int count) {
+		if (offset < 0 || offset + count > shape.getSetupBlock().length)
+			throw new SerializationException("Invalid style timeline offset: " + offset + ", shape: " + shape.getName());
+		return offset;
+	}
+
+	/** Returns the index of the first entry that isn't ascending, unique, and below the count, else -1. */
+	static private int invalidContour (int[] contours, int count) {
+		for (int i = 0, previous = -1; i < contours.length; i++) {
+			int c = contours[i];
+			if (c <= previous || c >= count) return i;
+			previous = c;
+		}
+		return -1;
+	}
+
+	static private Stroke stroke (Style style) {
+		if (!(style instanceof Stroke stroke)) throw new SerializationException("Style is not a stroke: " + style.getName());
+		return stroke;
+	}
+
+	static private void color (JsonValue keyMap, float[] frames, int f, int n) {
+		if (n > 4) {
+			hex(keyMap.getString("light"), frames, f, n - 3);
+			hex(keyMap.getString("dark"), frames, f + n - 3, 3);
+		} else
+			hex(keyMap.getString("color"), frames, f, n);
+	}
+
+	static private void hex (String color, float[] frames, int f, int n) {
+		for (int i = 0, c = 0; i < n; i++, c += 2)
+			frames[f + i] = Integer.parseInt(color.substring(c, c + 2), 16) / 255f;
+	}
+
+	static private void values (JsonValue keyMap, float[] frames, int f, String[] names, float[] defaults, float scale,
+		int mapped) {
+		for (int i = 0, n = names.length; i < n; i++) {
+			if ((mapped & 1 << i) == 0) continue;
+			float defaultValue = defaults[i];
+			if (Float.isNaN(defaultValue)) // Previous value, eg mixY defaults to mixX, or 1 when the previous isn't mapped.
+				defaultValue = (mapped & 1 << i - 1) != 0 ? frames[f + i - 1] : 1;
+			frames[f + i] = keyMap.getFloat(names[i], defaultValue) * scale;
+		}
 	}
 
 	static class LinkedMesh {
@@ -1474,6 +1947,23 @@ public class SkeletonJson extends SkeletonLoader {
 		public LinkedMesh (MeshAttachment mesh, String skin, int slotIndex, int sourceIndex, String source,
 			boolean inheritTimelines) {
 			this.mesh = mesh;
+			this.skin = skin;
+			this.slotIndex = slotIndex;
+			this.sourceIndex = sourceIndex;
+			this.source = source;
+			this.inheritTimelines = inheritTimelines;
+		}
+	}
+
+	static class LinkedShape {
+		String source, skin;
+		int slotIndex, sourceIndex;
+		ShapeAttachment shape;
+		boolean inheritTimelines;
+
+		public LinkedShape (ShapeAttachment shape, String skin, int slotIndex, int sourceIndex, String source,
+			boolean inheritTimelines) {
+			this.shape = shape;
 			this.skin = skin;
 			this.slotIndex = slotIndex;
 			this.sourceIndex = sourceIndex;

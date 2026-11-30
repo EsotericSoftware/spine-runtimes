@@ -1,19 +1,21 @@
 /******************************************************************************
  * Spine Runtimes License Agreement
- * Last updated April 5, 2025. Replaces all prior versions.
+ * Last updated November 14, 2026. Replaces all prior versions.
  *
- * Copyright (c) 2013-2025, Esoteric Software LLC
+ * Copyright (c) 2013-2026, Esoteric Software LLC
  *
- * Integration of the Spine Runtimes into software or otherwise creating
- * derivative works of the Spine Runtimes is permitted under the terms and
- * conditions of Section 2 of the Spine Editor License Agreement:
- * http://esotericsoftware.com/spine-editor-license
- *
- * Otherwise, it is permitted to integrate the Spine Runtimes into software
- * or otherwise create derivative works of the Spine Runtimes (collectively,
- * "Products"), provided that each user of the Products must obtain their own
- * Spine Editor license and redistribution of the Products in any form must
- * include this license and copyright notice.
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
  *
  * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
  * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -23,8 +25,8 @@
  * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
  * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
  * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
 /** biome-ignore-all lint/style/noNonNullAssertion: reference runtime expects some nullable to not be null */
@@ -87,6 +89,7 @@ export class AnimationState {
 				if (current.delay > 0) continue;
 				currentDelta = -current.delay;
 				current.delay = 0;
+				this.animationsChanged = true;
 			}
 
 			let next = current.next;
@@ -104,7 +107,7 @@ export class AnimationState {
 					}
 					continue;
 				}
-			} else if (current.trackLast >= current.trackEnd && !current.mixingFrom) {
+			} else if (current.trackLast >= current.trackEnd && current.mixedOut) {
 				tracks[i] = null;
 				this.queue.end(current);
 				this.clearNext(current);
@@ -137,16 +140,12 @@ export class AnimationState {
 		from.animationLast = from.nextAnimationLast;
 		from.trackLast = from.nextTrackLast;
 
-		// The from entry was applied at least once and the mix is complete.
-		if (to.nextTrackLast !== -1 && to.mixTime >= to.mixDuration) {
+		// The mix is complete and the from entry was applied with it complete, so it is mixed out.
+		if (from.mixedOut && to.mixTime >= to.mixDuration) {
 			// Mixing is complete for all entries before the from entry or the mix is instantaneous.
 			if (from.totalAlpha === 0 || to.mixDuration === 0) {
 				to.mixingFrom = from.mixingFrom;
 				if (from.mixingFrom != null) from.mixingFrom.mixingTo = to;
-				if (from.totalAlpha === 0) {
-					for (let next = to; next.mixingTo != null; next = next.mixingTo)
-						next.keepHold = true;
-				}
 				this.queue.end(from);
 			}
 			return finished;
@@ -174,11 +173,14 @@ export class AnimationState {
 			applied = true;
 
 			// Apply mixing from entries first.
-			let alpha = current.alpha;
+			let alpha = current.alpha, out = false;
 			if (current.mixingFrom)
 				alpha *= this.applyMixingFrom(current, skeleton);
-			else if (current.trackTime >= current.trackEnd && !current.next)
+			else if (current.trackTime >= current.trackEnd && !current.next) {
 				alpha = 0;
+				out = true;
+			}
+			current.mixedOut = out;
 
 			// Apply current entry.
 			let animationLast = current.animationLast, animationTime = current.getAnimationTime(), applyTime = animationTime;
@@ -203,7 +205,7 @@ export class AnimationState {
 				}
 			} else {
 				const timelineMode = current.timelineMode;
-				const retainAttachments = alpha >= current.alphaAttachmentThreshold;
+				const retainAttachments = !out && alpha >= current.alphaAttachmentThreshold;
 				const add = current.additive, shortestRotation = add || current.shortestRotation;
 				const firstFrame = !shortestRotation && current.timelinesRotation.length !== timelineCount << 1;
 				if (firstFrame) current.timelinesRotation.length = timelineCount << 1;
@@ -218,7 +220,7 @@ export class AnimationState {
 					} else {
 						// This fixes the WebKit 602 specific issue described at https://esotericsoftware.com/forum/d/10109-ios-10-disappearing-graphics
 						Utils.webkit602BugfixHelper(alpha);
-						timeline.apply(skeleton, animationLast, applyTime, applyEvents, alpha, from, add, false, false);
+						timeline.apply(skeleton, animationLast, applyTime, applyEvents, alpha, from, add, out, false);
 					}
 				}
 			}
@@ -303,6 +305,7 @@ export class AnimationState {
 
 		from.nextAnimationLast = animationTime;
 		from.nextTrackLast = from.trackTime;
+		from.mixedOut = mix === 1;
 		return mix;
 	}
 
@@ -369,6 +372,7 @@ export class AnimationState {
 		diff -= Math.ceil(diff / 360 - 0.5) * 360;
 		if (diff === 0) {
 			total = timelinesRotation[i];
+			total = timelinesRotation[i] = MathUtils.signum(total) * Math.ceil(Math.abs(total) / 360 - 0.5) * 360;
 		} else {
 			let lastTotal = 0, lastDiff = 0;
 			if (firstFrame) {
@@ -517,6 +521,7 @@ export class AnimationState {
 			current.mixTime = 0;
 
 			from.timelinesRotation.length = 0; // Reset rotation for mixing out, in case entry was mixed in.
+			from.mixedOut = false; // Reset in case it was applied past its track end.
 		}
 
 		this.queue.start(current);
@@ -733,7 +738,7 @@ export class AnimationState {
 		entry.mixTime = 0;
 		entry.mixDuration = !last ? 0 : this.data.getMix(last.animation!, animation);
 		entry.totalAlpha = 0;
-		entry.keepHold = false;
+		entry.mixedOut = false;
 		return entry;
 	}
 
@@ -753,7 +758,7 @@ export class AnimationState {
 		const tracks = this.tracks;
 		for (let i = 0, n = tracks.length; i < n; i++) {
 			const track = tracks[i];
-			if (!track) continue;
+			if (!track || track.delay > 0) continue;
 			let entry: TrackEntry | null = track;
 			while (entry.mixingFrom)
 				entry = entry.mixingFrom;
@@ -772,7 +777,7 @@ export class AnimationState {
 		timelineMode.length = timelinesCount;
 		const timelineHoldMix = entry.timelineHoldMix;
 		timelineHoldMix.length = 0;
-		const add = entry.additive, keepHold = entry.keepHold;
+		const add = entry.additive;
 		const to = entry.mixingTo;
 
 		for (let i = 0; i < timelinesCount; i++) {
@@ -786,21 +791,18 @@ export class AnimationState {
 			}
 
 			// Hold if the next entry will overwrite this property.
-			let mode: number;
 			if (to === null || timeline.instant || (to.additive && timeline.additive) || !to.animation?.hasTimeline(ids))
-				mode = from;
+				timelineMode[i] = from;
 			else {
-				mode = from | HOLD;
+				timelineMode[i] = from | HOLD;
 				// Find next entry that doesn't overwrite this property. Its mix fades out the hold, instead of it ending abruptly.
 				for (let next = to.mixingTo; next != null; next = next.mixingTo) {
 					if ((next.additive && timeline.additive) || !next.animation?.hasTimeline(ids)) {
-						if (next.mixDuration > 0) timelineHoldMix[i] = next;
+						timelineHoldMix[i] = next;
 						break;
 					}
 				}
 			}
-			if (keepHold) mode = (mode & ~HOLD) | (timelineMode[i] & HOLD);
-			timelineMode[i] = mode;
 		}
 	}
 
@@ -912,8 +914,6 @@ export class TrackEntry {
 	 *
 	 * See {@link resetRotationDirections}. */
 	shortestRotation = false;
-
-	keepHold = false;
 
 	/** When the interpolated mix percentage is less than the `eventThreshold` , event timelines are applied while
 	 * this animation is being mixed out. Defaults to 0, so event timelines are not applied while this animation is being mixed
@@ -1043,6 +1043,8 @@ export class TrackEntry {
 
 	totalAlpha = 0;
 
+	mixedOut = false;
+
 	mixInterpolation: Interpolation = Interpolation.linear;
 
 	/** Sets both {@link getMixDuration} and {@link getDelay}.
@@ -1078,9 +1080,9 @@ export class TrackEntry {
 
 	/** For each timeline:
 	 * - Bits 0-1: MixFrom.
-	 * - Bit 2, HOLD: 0 = mix out using alphaMix, 1 = apply full alpha to prevent dipping. Timeline is first on its track to
-	 * set the property and the next entry (mixingTo) also sets it. When held, timelineHoldMix's mix controls how the hold fades
-	 * out (for 3+ entry chains where the chain eventually stops setting the property). */
+	 * - Bit 2, HOLD: 0 = mix out using alphaMix, 1 = mix out using alphaHold. Set when the next entry (mixingTo) also sets
+	 * the property, so it mixes from the held value instead of the value dipping. The hold is faded out by the mix of
+	 * timelineHoldMix: the first later entry that doesn't set the property, or null if all later entries do. */
 	timelineMode = [] as number[];
 	timelineHoldMix = [] as TrackEntry[];
 	timelinesRotation = [] as number[];

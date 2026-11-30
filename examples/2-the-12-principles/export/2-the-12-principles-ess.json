@@ -1,7 +1,7 @@
 {
 "skeleton": {
-	"hash": "lpRmvf1YA1U",
-	"spine": "4.3.75-beta",
+	"hash": "T0dXewgv3yo",
+	"spine": "5.0.00-beta",
 	"x": -49.5,
 	"y": -51,
 	"width": 3256,
@@ -30,13 +30,21 @@
 		"color": "104ea4ff",
 		"icon": "rotate"
 	},
-	{ "name": "basket-lambertian", "parent": "basket-ball", "inherit": "noRotationOrReflection", "color": "104ea40a", "icon": "warning" },
+	{ "name": "basket-lambertian", "parent": "basket-ball", "inherit": "noRotationOrReflection", "color": "104ea40a", "icon": "warning", "visible": false },
 	{ "name": "tennis-ball", "parent": "root", "x": 59.55788, "y": 2583.902, "color": "e41010ff", "icon": "rotate" },
 	{ "name": "tennis-lambertian", "parent": "tennis-ball", "inherit": "noRotationOrReflection", "color": "9e000003", "icon": "warning" },
 	{ "name": "billiard-ball", "parent": "root", "x": 60.34524, "y": 2582.004, "color": "ffffffff", "icon": "rotate" },
 	{ "name": "billiard-lambertian", "parent": "billiard-ball", "inherit": "noRotationOrReflection", "color": "ffa7a712", "icon": "warning" },
-	{ "name": "bowling-ball", "parent": "root", "x": 76.13055, "y": 2613.821, "color": "ff9300ff", "icon": "rotate" },
-	{ "name": "bowling-lambertian", "parent": "bowling-ball", "inherit": "noRotationOrReflection", "color": "ff93001f", "icon": "rotate" },
+	{
+		"name": "bowling-ball",
+		"parent": "root",
+		"x": 76.13055,
+		"y": 2613.821,
+		"color": "ff9300ff",
+		"icon": "rotate",
+		"visible": false
+	},
+	{ "name": "bowling-lambertian", "parent": "bowling-ball", "inherit": "noRotationOrReflection", "color": "ff93001f", "icon": "rotate", "visible": false },
 	{ "name": "platform", "parent": "root", "x": 1814.4806, "y": 581.4718, "color": "00f4e4ff", "icon": "arrowUpDown" }
 ],
 "slots": [

@@ -1,19 +1,21 @@
 /******************************************************************************
  * Spine Runtimes License Agreement
- * Last updated April 5, 2025. Replaces all prior versions.
+ * Last updated November 14, 2026. Replaces all prior versions.
  *
- * Copyright (c) 2013-2025, Esoteric Software LLC
+ * Copyright (c) 2013-2026, Esoteric Software LLC
  *
- * Integration of the Spine Runtimes into software or otherwise creating
- * derivative works of the Spine Runtimes is permitted under the terms and
- * conditions of Section 2 of the Spine Editor License Agreement:
- * http://esotericsoftware.com/spine-editor-license
- *
- * Otherwise, it is permitted to integrate the Spine Runtimes into software
- * or otherwise create derivative works of the Spine Runtimes (collectively,
- * "Products"), provided that each user of the Products must obtain their own
- * Spine Editor license and redistribution of the Products in any form must
- * include this license and copyright notice.
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
  *
  * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
  * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -23,8 +25,8 @@
  * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
  * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
  * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
 package com.esotericsoftware.spine;
@@ -41,16 +43,17 @@ import com.esotericsoftware.spine.ConstraintData.ScaleYMode;
  * <p>
  * See <a href="https://esotericsoftware.com/spine-ik-constraints">IK constraints</a> in the Spine User Guide. */
 public class IkConstraint extends Constraint<IkConstraint, IkConstraintData, IkConstraintPose> {
-	final Array<BonePose> bones;
+	final Array<Bone> bones;
 	Bone target;
 
 	public IkConstraint (IkConstraintData data, Skeleton skeleton) {
 		super(data, new IkConstraintPose(), new IkConstraintPose());
 		if (skeleton == null) throw new IllegalArgumentException("skeleton cannot be null.");
 
-		bones = new Array(true, data.bones.size, BonePose[]::new);
-		for (BoneData boneData : data.bones)
-			bones.add(skeleton.bones.items[boneData.index].constrainedPose);
+		bones = new Array(true, data.bones.size, Bone[]::new);
+		BoneData[] dataBones = data.bones.items;
+		for (int i = 0, n = data.bones.size; i < n; i++)
+			bones.add(skeleton.bones.items[dataBones[i].index]);
 
 		target = skeleton.bones.items[data.target.index];
 	}
@@ -61,36 +64,12 @@ public class IkConstraint extends Constraint<IkConstraint, IkConstraintData, IkC
 		return copy;
 	}
 
-	/** Applies the constraint to the constrained bones. */
-	public void update (Skeleton skeleton, Physics physics) {
-		IkConstraintPose p = appliedPose;
-		if (p.mix == 0) return;
-		BonePose target = this.target.appliedPose;
-		BonePose[] bones = this.bones.items;
-		switch (this.bones.size) {
-		case 1 -> apply(skeleton, bones[0], target.worldX, target.worldY, p.compress, p.stretch, data.scaleYMode, p.mix);
-		case 2 -> apply(skeleton, bones[0], bones[1], target.worldX, target.worldY, p.bendDirection, p.stretch, data.scaleYMode,
-			p.softness, p.mix);
-		}
-	}
-
-	void sort (Skeleton skeleton) {
-		skeleton.sortBone(target);
-		Bone parent = bones.items[0].bone;
-		skeleton.sortBone(parent);
-		skeleton.updateCache.add(this);
-		parent.sorted = false;
-		skeleton.sortReset(parent.children);
-		skeleton.constrained(parent);
-		if (bones.size > 1) skeleton.constrained(bones.items[1].bone);
-	}
-
 	boolean isSourceActive () {
 		return target.active;
 	}
 
 	/** The 1 or 2 bones that will be modified by this IK constraint. */
-	public Array<BonePose> getBones () {
+	public Array<Bone> getBones () {
 		return bones;
 	}
 
@@ -104,18 +83,44 @@ public class IkConstraint extends Constraint<IkConstraint, IkConstraintData, IkC
 		this.target = target;
 	}
 
+	/** Applies the constraint to the constrained bones. */
+	public void apply (Skeleton skeleton, Physics physics) {
+		IkConstraintPose p = appliedPose;
+		if (p.mix == 0) return;
+		BonePose target = this.target.appliedPose;
+		Bone[] bones = this.bones.items;
+		switch (this.bones.size) {
+		case 1 -> {
+			target.validateWorldTransform(skeleton);
+			apply1(skeleton, bones[0], target.worldX, target.worldY, p.compress, p.stretch, data.scaleYMode, p.mix);
+		}
+		case 2 -> {
+			if (bones[0].appliedPose.inherit != Inherit.normal || bones[1].appliedPose.inherit != Inherit.normal) return;
+			target.validateWorldTransform(skeleton);
+			apply2(skeleton, bones[0], bones[1], target.worldX, target.worldY, p.bendDirection, p.stretch, data.scaleYMode,
+				p.softness, p.mix);
+		}
+		}
+	}
+
 	/** Applies 1 bone IK. The target is specified in the world coordinate system. */
-	static public void apply (Skeleton skeleton, BonePose bone, float targetX, float targetY, boolean compress, boolean stretch,
+	static private void apply1 (Skeleton skeleton, Bone bone, float targetX, float targetY, boolean compress, boolean stretch,
 		ScaleYMode scaleYMode, float mix) {
-		if (bone == null) throw new IllegalArgumentException("bone cannot be null.");
-		bone.modifyLocal(skeleton);
-		BonePose p = bone.bone.parent.appliedPose;
+		BonePose pose = bone.constrain(skeleton), p = bone.parent.appliedPose;
+		Inherit inherit = pose.inherit;
+		if (inherit == Inherit.onlyTranslation
+			|| ((compress || stretch) && (inherit == Inherit.noScale || inherit == Inherit.noScaleOrReflection)))
+			pose.validateWorldTransform(skeleton);
+		else
+			p.validateWorldTransform(skeleton);
+		pose.modifyLocal(skeleton);
 		float pa = p.a, pb = p.b, pc = p.c, pd = p.d;
-		float rotationIK = -bone.shearX - bone.rotation, tx, ty;
-		switch (bone.inherit) {
+		float rotation = pose.rotation, scaleX = pose.scaleX;
+		float rotationIK = -pose.shearX - rotation, tx, ty;
+		switch (pose.inherit) {
 		case onlyTranslation:
-			tx = (targetX - bone.worldX) * Math.signum(skeleton.scaleX);
-			ty = (targetY - bone.worldY) * Math.signum(skeleton.scaleY);
+			tx = (targetX - pose.worldX) * Math.signum(skeleton.scaleX);
+			ty = (targetY - pose.worldY) * Math.signum(skeleton.scaleY);
 			break;
 		case noRotationOrReflection:
 			float s = Math.abs(pa * pd - pb * pc) / Math.max(epsilon, pa * pa + pc * pc);
@@ -132,33 +137,33 @@ public class IkConstraint extends Constraint<IkConstraint, IkConstraintData, IkC
 				tx = 0;
 				ty = 0;
 			} else {
-				tx = (x * pd - y * pb) / d - bone.x;
-				ty = (y * pa - x * pc) / d - bone.y;
+				tx = (x * pd - y * pb) / d - pose.x;
+				ty = (y * pa - x * pc) / d - pose.y;
 			}
 		}
 		rotationIK += atan2Deg(ty, tx);
-		if (bone.scaleX < 0) rotationIK += 180;
+		if (scaleX < 0) rotationIK += 180;
 		if (rotationIK > 180)
 			rotationIK -= 360;
 		else if (rotationIK <= -180) //
 			rotationIK += 360;
-		bone.rotation += rotationIK * mix;
+		pose.rotation = rotation + rotationIK * mix;
 		if (compress || stretch) {
-			switch (bone.inherit) {
+			switch (pose.inherit) {
 			case noScale, noScaleOrReflection -> {
-				tx = targetX - bone.worldX;
-				ty = targetY - bone.worldY;
+				tx = targetX - pose.worldX;
+				ty = targetY - pose.worldY;
 			}
 			}
-			float b = bone.bone.data.length * bone.scaleX;
-			if (b > epsilon) {
+			float l = bone.data.length * scaleX;
+			if (l > epsilon) {
 				float dd = tx * tx + ty * ty;
-				if ((compress && dd < b * b) || (stretch && dd > b * b)) {
-					float s = ((float)Math.sqrt(dd) / b - 1) * mix + 1;
-					bone.scaleX *= s;
+				if ((compress && dd < l * l) || (stretch && dd > l * l)) {
+					float s = ((float)Math.sqrt(dd) / l - 1) * mix + 1;
+					pose.scaleX = scaleX * s;
 					switch (scaleYMode) {
-					case uniform -> bone.scaleY *= s;
-					case volume -> bone.scaleY /= s < 0.7f ? 0.25f + 0.642857f * s : s;
+					case uniform -> pose.scaleY *= s;
+					case volume -> pose.scaleY /= s < 0.7f ? 0.25f + 0.642857f * s : s;
 					}
 				}
 			}
@@ -166,15 +171,15 @@ public class IkConstraint extends Constraint<IkConstraint, IkConstraintData, IkC
 	}
 
 	/** Applies 2 bone IK. The target is specified in the world coordinate system.
-	 * @param child A direct descendant of the parent bone. */
-	static public void apply (Skeleton skeleton, BonePose parent, BonePose child, float targetX, float targetY, int bendDir,
+	 * @param childBone A direct descendant of the parent bone. */
+	static private void apply2 (Skeleton skeleton, Bone parentBone, Bone childBone, float targetX, float targetY, int bendDir,
 		boolean stretch, ScaleYMode scaleYMode, float softness, float mix) {
-		if (parent == null) throw new IllegalArgumentException("parent cannot be null.");
-		if (child == null) throw new IllegalArgumentException("child cannot be null.");
-		if (parent.inherit != Inherit.normal || child.inherit != Inherit.normal) return;
+		BonePose parent = parentBone.constrain(skeleton), child = childBone.constrain(skeleton);
+		parent.validateWorldTransform(skeleton);
 		parent.modifyLocal(skeleton);
 		child.modifyLocal(skeleton);
 		float px = parent.x, py = parent.y, psx = parent.scaleX, psy = parent.scaleY, csx = child.scaleX;
+		float cx = child.x, cy = child.y;
 		int os1, os2, s2;
 		if (psx < 0) {
 			psx = -psx;
@@ -197,38 +202,40 @@ public class IkConstraint extends Constraint<IkConstraint, IkConstraintData, IkC
 		boolean u = Math.abs(psx - psy) <= epsilon;
 		if (!u || stretch) {
 			child.y = 0;
-			cwx = a * child.x + parent.worldX;
-			cwy = c * child.x + parent.worldY;
+			cy = 0;
+			cwx = a * cx + parent.worldX;
+			cwy = c * cx + parent.worldY;
 		} else {
-			cwx = a * child.x + b * child.y + parent.worldX;
-			cwy = c * child.x + d * child.y + parent.worldY;
+			cwx = a * cx + b * cy + parent.worldX;
+			cwy = c * cx + d * cy + parent.worldY;
 		}
-		BonePose pp = parent.bone.parent.appliedPose;
-		a = pp.a;
-		b = pp.b;
-		c = pp.c;
-		d = pp.d;
-		float id = a * d - b * c, x = cwx - pp.worldX, y = cwy - pp.worldY;
+		BonePose p = parentBone.parent.appliedPose;
+		a = p.a;
+		b = p.b;
+		c = p.c;
+		d = p.d;
+		float id = a * d - b * c, x = cwx - p.worldX, y = cwy - p.worldY;
 		id = Math.abs(id) <= epsilon ? 0 : 1 / id;
 		float dx = (x * d - y * b) * id - px, dy = (y * a - x * c) * id - py;
-		float l1 = (float)Math.sqrt(dx * dx + dy * dy), l2 = child.bone.data.length * csx, a1, a2;
+		float l1 = (float)Math.sqrt(dx * dx + dy * dy), l2 = childBone.data.length * csx, a1, a2;
 		if (l1 < epsilon) {
-			apply(skeleton, parent, targetX, targetY, false, stretch, ScaleYMode.none, mix);
+			apply1(skeleton, parentBone, targetX, targetY, false, stretch, ScaleYMode.none, mix);
 			child.rotation = 0;
 			return;
 		}
-		x = targetX - pp.worldX;
-		y = targetY - pp.worldY;
+		x = targetX - p.worldX;
+		y = targetY - p.worldY;
 		float tx = (x * d - y * b) * id - px, ty = (y * a - x * c) * id - py;
 		float dd = tx * tx + ty * ty;
 		if (softness != 0) {
 			softness *= psx * (csx + 1) * 0.5f;
 			float td = (float)Math.sqrt(dd), sd = td - l1 - l2 * psx + softness;
 			if (sd > 0) {
-				float p = Math.min(1, sd / (softness * 2)) - 1;
-				p = (sd - softness * (1 - p * p)) / td;
-				tx -= p * tx;
-				ty -= p * ty;
+				if (stretch && u) sd = Math.min(sd, softness * 2);
+				float f = Math.min(1, sd / (softness * 2)) - 1;
+				f = (sd - softness * (1 - f * f)) / td;
+				tx -= f * tx;
+				ty -= f * ty;
 				dd = tx * tx + ty * ty;
 			}
 		}
@@ -305,18 +312,19 @@ public class IkConstraint extends Constraint<IkConstraint, IkConstraintData, IkC
 				a2 = maxAngle * bendDir;
 			}
 		}
-		float os = atan2(child.y, child.x) * s2;
-		a1 = (a1 - os) * radDeg + os1 - parent.rotation;
+		float os = atan2(cy, cx) * s2, rotation = parent.rotation;
+		a1 = (a1 - os) * radDeg + os1 - rotation;
 		if (a1 > 180)
 			a1 -= 360;
 		else if (a1 <= -180) //
 			a1 += 360;
-		parent.rotation += a1 * mix;
-		a2 = ((a2 + os) * radDeg - child.shearX) * s2 + os2 - child.rotation;
+		parent.rotation = rotation + a1 * mix;
+		rotation = child.rotation;
+		a2 = ((a2 + os) * radDeg - child.shearX) * s2 + os2 - rotation;
 		if (a2 > 180)
 			a2 -= 360;
 		else if (a2 <= -180) //
 			a2 += 360;
-		child.rotation += a2 * mix;
+		child.rotation = rotation + a2 * mix;
 	}
 }

@@ -1,19 +1,21 @@
 /******************************************************************************
  * Spine Runtimes License Agreement
- * Last updated April 5, 2025. Replaces all prior versions.
+ * Last updated November 14, 2026. Replaces all prior versions.
  *
- * Copyright (c) 2013-2025, Esoteric Software LLC
+ * Copyright (c) 2013-2026, Esoteric Software LLC
  *
- * Integration of the Spine Runtimes into software or otherwise creating
- * derivative works of the Spine Runtimes is permitted under the terms and
- * conditions of Section 2 of the Spine Editor License Agreement:
- * http://esotericsoftware.com/spine-editor-license
- *
- * Otherwise, it is permitted to integrate the Spine Runtimes into software
- * or otherwise create derivative works of the Spine Runtimes (collectively,
- * "Products"), provided that each user of the Products must obtain their own
- * Spine Editor license and redistribution of the Products in any form must
- * include this license and copyright notice.
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
  *
  * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
  * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -23,8 +25,8 @@
  * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
  * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
  * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
 package com.esotericsoftware.spine;
@@ -52,7 +54,9 @@ import com.badlogic.gdx.utils.viewport.ScreenViewport;
 
 import com.esotericsoftware.spine.AnimationState.AnimationStateAdapter;
 import com.esotericsoftware.spine.AnimationState.TrackEntry;
-import com.esotericsoftware.spine.utils.TwoColorPolygonBatch;
+import com.esotericsoftware.spine.gdx.SkeletonRenderer;
+import com.esotericsoftware.spine.gdx.SkeletonRendererDebug;
+import com.esotericsoftware.spine.gdx.SpineBatch;
 
 import java.awt.Toolkit;
 
@@ -68,7 +72,7 @@ public class SkeletonViewer extends ApplicationAdapter {
 	static float uiScale = 1;
 
 	Preferences prefs;
-	TwoColorPolygonBatch batch;
+	SpineBatch batch;
 	OrthographicCamera camera;
 	SkeletonRenderer renderer;
 	SkeletonRendererDebug debugRenderer;
@@ -93,7 +97,7 @@ public class SkeletonViewer extends ApplicationAdapter {
 		});
 
 		prefs = Gdx.app.getPreferences("spine-skeletonviewer");
-		batch = new TwoColorPolygonBatch(3100);
+		batch = new SpineBatch(3100);
 		camera = new OrthographicCamera();
 		renderer = new SkeletonRenderer();
 		debugRenderer = new SkeletonRendererDebug();
@@ -174,13 +178,13 @@ public class SkeletonViewer extends ApplicationAdapter {
 
 		ui.window.getTitleLabel().setText(skeletonFile.name());
 		{
-			Array<String> items = new Array();
+			Array<String> items = new Array(true, skeletonData.getSkins().size, String[]::new);
 			for (Skin skin : skeletonData.getSkins())
 				items.add(skin.getName());
 			ui.skinList.setItems(items);
 		}
 		{
-			Array<String> items = new Array();
+			Array<String> items = new Array(true, skeletonData.getAnimations().size, String[]::new);
 			for (Animation animation : skeletonData.getAnimations())
 				items.add(animation.getName());
 			ui.animationList.setItems(items);
@@ -256,8 +260,7 @@ public class SkeletonViewer extends ApplicationAdapter {
 
 			// Pose and render skeleton.
 			state.getData().setDefaultMix(ui.mixSlider.getValue());
-			renderer.setPremultipliedAlpha(ui.pmaCheckbox.isChecked());
-			batch.setPremultipliedAlpha(ui.pmaCheckbox.isChecked());
+			renderer.setPmaTextures(ui.pmaCheckbox.isChecked());
 
 			float scaleX = ui.xScaleSlider.getValue(), scaleY = ui.yScaleSlider.getValue();
 			if (skeleton.scaleX == 0) skeleton.scaleX = 0.01f;
@@ -285,7 +288,8 @@ public class SkeletonViewer extends ApplicationAdapter {
 			}
 
 			batch.begin();
-			renderer.draw(batch, skeleton);
+			renderer.record(skeleton);
+			renderer.draw(batch);
 			batch.end();
 
 			debugRenderer.setScale(camera.zoom);
@@ -297,6 +301,7 @@ public class SkeletonViewer extends ApplicationAdapter {
 			debugRenderer.setPaths(ui.debugPathsCheckbox.isChecked());
 			debugRenderer.setPoints(ui.debugPointsCheckbox.isChecked());
 			debugRenderer.setClipping(ui.debugClippingCheckbox.isChecked());
+			debugRenderer.setShapes(ui.debugShapesCheckbox.isChecked());
 			debugRenderer.draw(skeleton);
 		}
 

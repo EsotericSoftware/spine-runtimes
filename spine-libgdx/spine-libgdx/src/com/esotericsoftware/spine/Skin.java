@@ -1,19 +1,21 @@
 /******************************************************************************
  * Spine Runtimes License Agreement
- * Last updated April 5, 2025. Replaces all prior versions.
+ * Last updated November 14, 2026. Replaces all prior versions.
  *
- * Copyright (c) 2013-2025, Esoteric Software LLC
+ * Copyright (c) 2013-2026, Esoteric Software LLC
  *
- * Integration of the Spine Runtimes into software or otherwise creating
- * derivative works of the Spine Runtimes is permitted under the terms and
- * conditions of Section 2 of the Spine Editor License Agreement:
- * http://esotericsoftware.com/spine-editor-license
- *
- * Otherwise, it is permitted to integrate the Spine Runtimes into software
- * or otherwise create derivative works of the Spine Runtimes (collectively,
- * "Products"), provided that each user of the Products must obtain their own
- * Spine Editor license and redistribution of the Products in any form must
- * include this license and copyright notice.
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
  *
  * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
  * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -23,30 +25,33 @@
  * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
  * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
  * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
 package com.esotericsoftware.spine;
 
+import java.util.Arrays;
+
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Null;
-import com.badlogic.gdx.utils.OrderedSet;
 
 import com.esotericsoftware.spine.attachments.Attachment;
 import com.esotericsoftware.spine.attachments.MeshAttachment;
 
-/** Stores attachments by slot index and placeholder name. Multiple {@link Skeleton} instances can use the same skins.
+/** Stores attachments by slot index and placeholder name. Multiple {@link Skeleton} instances can use the same skins, and lookups
+ * are safe on multiple threads while the skin isn't modified.
  * <p>
  * See {@link SkeletonData#defaultSkin}, {@link Skeleton#skin}, and
  * <a href="https://esotericsoftware.com/spine-runtime-skins">Runtime skins</a> in the Spine Runtimes Guide. */
 public class Skin {
 	final String name;
-	final OrderedSet<SkinEntry> attachments = new OrderedSet();
+	final Array<SkinEntry> attachments = new Array(false, 8, SkinEntry[]::new);
+	private SkinEntry[] table = new SkinEntry[16];
+	private int shift = 28; // 32 - log2(table.length)
 	final Array<BoneData> bones = new Array(true, 0, BoneData[]::new);
 	final Array<ConstraintData> constraints = new Array(true, 0, ConstraintData[]::new);
-	private final SkinEntry lookup = new SkinEntry(0, "", null);
 
 	// Nonessential.
 	final Color color = new Color(0.99607843f, 0.61960787f, 0.30980393f, 1); // fe9e4fff
@@ -54,42 +59,39 @@ public class Skin {
 	public Skin (String name) {
 		if (name == null) throw new IllegalArgumentException("name cannot be null.");
 		this.name = name;
-		attachments.orderedItems().ordered = false;
 	}
 
 	/** Adds an attachment to the skin for the specified slot index and placeholder name. */
 	public void setAttachment (int slotIndex, String placeholder, Attachment attachment) {
 		if (attachment == null) throw new IllegalArgumentException("attachment cannot be null.");
-		var entry = new SkinEntry(slotIndex, placeholder, attachment);
-		if (!attachments.add(entry)) attachments.get(entry).attachment = attachment;
+		SkinEntry entry = find(slotIndex, placeholder);
+		if (entry != null)
+			entry.attachment = attachment;
+		else
+			add(new SkinEntry(slotIndex, placeholder, attachment));
 	}
 
 	/** Adds all attachments, bones, and constraints from the specified skin to this skin. */
 	public void addSkin (Skin skin) {
 		if (skin == null) throw new IllegalArgumentException("skin cannot be null.");
-
-		for (BoneData data : skin.bones)
-			if (!bones.contains(data, true)) bones.add(data);
-
-		for (ConstraintData data : skin.constraints)
-			if (!constraints.contains(data, true)) constraints.add(data);
-
-		for (SkinEntry entry : skin.attachments.orderedItems())
+		addBonesAndConstraints(skin);
+		ensureCapacity(attachments.size + skin.attachments.size);
+		SkinEntry[] entries = skin.attachments.items;
+		for (int i = 0, n = skin.attachments.size; i < n; i++) {
+			SkinEntry entry = entries[i];
 			setAttachment(entry.slotIndex, entry.placeholder, entry.attachment);
+		}
 	}
 
 	/** Adds all bones and constraints and copies of all attachments from the specified skin to this skin. Mesh attachments are not
 	 * copied, instead a new linked mesh is created. The attachment copies can be modified without affecting the originals. */
 	public void copySkin (Skin skin) {
 		if (skin == null) throw new IllegalArgumentException("skin cannot be null.");
-
-		for (BoneData data : skin.bones)
-			if (!bones.contains(data, true)) bones.add(data);
-
-		for (ConstraintData data : skin.constraints)
-			if (!constraints.contains(data, true)) constraints.add(data);
-
-		for (SkinEntry entry : skin.attachments.orderedItems()) {
+		addBonesAndConstraints(skin);
+		ensureCapacity(attachments.size + skin.attachments.size);
+		SkinEntry[] entries = skin.attachments.items;
+		for (int i = 0, n = skin.attachments.size; i < n; i++) {
+			SkinEntry entry = entries[i];
 			if (entry.attachment instanceof MeshAttachment mesh)
 				setAttachment(entry.slotIndex, entry.placeholder, mesh.newLinkedMesh());
 			else
@@ -97,35 +99,54 @@ public class Skin {
 		}
 	}
 
+	private void addBonesAndConstraints (Skin skin) {
+		BoneData[] bones = skin.bones.items;
+		for (int i = 0, n = skin.bones.size; i < n; i++)
+			if (!this.bones.contains(bones[i], true)) this.bones.add(bones[i]);
+		ConstraintData[] constraints = skin.constraints.items;
+		for (int i = 0, n = skin.constraints.size; i < n; i++)
+			if (!this.constraints.contains(constraints[i], true)) this.constraints.add(constraints[i]);
+	}
+
 	/** Returns the attachment for the specified slot index and placeholder name, or null. */
 	public @Null Attachment getAttachment (int slotIndex, String placeholder) {
-		lookup.set(slotIndex, placeholder);
-		SkinEntry entry = attachments.get(lookup);
+		SkinEntry entry = find(slotIndex, placeholder);
 		return entry != null ? entry.attachment : null;
 	}
 
 	/** Removes the attachment in the skin for the specified slot index and placeholder name, if any. */
 	public void removeAttachment (int slotIndex, String placeholder) {
-		lookup.set(slotIndex, placeholder);
-		attachments.remove(lookup);
+		int hash = hash(slotIndex, placeholder), i = hash >>> shift;
+		for (SkinEntry entry = table[i], previous = null; entry != null; previous = entry, entry = entry.next) {
+			if (entry.hash == hash && entry.slotIndex == slotIndex && entry.placeholder.equals(placeholder)) {
+				if (previous == null)
+					table[i] = entry.next;
+				else
+					previous.next = entry.next;
+				attachments.removeValue(entry, true);
+				return;
+			}
+		}
 	}
 
 	/** Returns all attachments in this skin. */
 	public Array<SkinEntry> getAttachments () {
-		return attachments.orderedItems();
+		return attachments;
 	}
 
 	/** Returns all attachments in this skin for the specified slot index. */
 	public void getAttachments (int slotIndex, Array<SkinEntry> attachments) {
 		if (slotIndex < 0) throw new IllegalArgumentException("slotIndex must be >= 0.");
 		if (attachments == null) throw new IllegalArgumentException("attachments cannot be null.");
-		for (SkinEntry entry : this.attachments.orderedItems())
-			if (entry.slotIndex == slotIndex) attachments.add(entry);
+		SkinEntry[] entries = this.attachments.items;
+		for (int i = 0, n = this.attachments.size; i < n; i++)
+			if (entries[i].slotIndex == slotIndex) attachments.add(entries[i]);
 	}
 
 	/** Clears all attachments, bones, and constraints. */
 	public void clear () {
-		attachments.clear(1024);
+		attachments.clear();
+		Arrays.fill(table, null);
 		bones.clear();
 		constraints.clear();
 	}
@@ -154,10 +175,47 @@ public class Skin {
 		return name;
 	}
 
+	@Null
+	SkinEntry find (int slotIndex, String placeholder) {
+		int hash = hash(slotIndex, placeholder);
+		for (SkinEntry entry = table[hash >>> shift]; entry != null; entry = entry.next)
+			if (entry.hash == hash && entry.slotIndex == slotIndex && entry.placeholder.equals(placeholder)) return entry;
+		return null;
+	}
+
+	void add (SkinEntry entry) {
+		attachments.add(entry);
+		if (attachments.size <= table.length)
+			link(entry);
+		else
+			ensureCapacity(attachments.size);
+	}
+
+	private void ensureCapacity (int size) {
+		int length = table.length;
+		if (size <= length) return;
+		do {
+			length <<= 1;
+			shift--;
+		} while (length < size);
+		table = new SkinEntry[length];
+		SkinEntry[] entries = attachments.items;
+		for (int i = 0, n = attachments.size; i < n; i++)
+			link(entries[i]);
+	}
+
+	private void link (SkinEntry entry) {
+		int i = entry.hash >>> shift;
+		entry.next = table[i];
+		table[i] = entry;
+	}
+
 	/** Attach each attachment in this skin if the corresponding attachment in the old skin is currently attached. */
 	void attachAll (Skeleton skeleton, Skin oldSkin) {
 		Slot[] slots = skeleton.slots.items;
-		for (SkinEntry entry : oldSkin.attachments.orderedItems()) {
+		SkinEntry[] entries = oldSkin.attachments.items;
+		for (int i = 0, n = oldSkin.attachments.size; i < n; i++) {
+			SkinEntry entry = entries[i];
 			SlotPose slot = slots[entry.slotIndex].pose;
 			if (slot.attachment == entry.attachment) {
 				Attachment attachment = getAttachment(entry.slotIndex, entry.placeholder);
@@ -166,12 +224,17 @@ public class Skin {
 		}
 	}
 
+	static int hash (int slotIndex, String placeholder) {
+		return (placeholder.hashCode() + slotIndex * 37) * 0x9E3779B9;
+	}
+
 	/** Stores an entry in the skin consisting of the slot index and placeholder name. */
 	static public class SkinEntry {
 		int slotIndex;
 		String placeholder;
 		@Null Attachment attachment;
-		private int hashCode;
+		int hash;
+		@Null SkinEntry next;
 
 		SkinEntry (int slotIndex, String placeholder, @Null Attachment attachment) {
 			set(slotIndex, placeholder);
@@ -183,7 +246,7 @@ public class Skin {
 			if (placeholder == null) throw new IllegalArgumentException("placeholder cannot be null.");
 			this.slotIndex = slotIndex;
 			this.placeholder = placeholder;
-			hashCode = placeholder.hashCode() + slotIndex * 37;
+			hash = hash(slotIndex, placeholder);
 		}
 
 		/** The {@link Skeleton#slots} index. */
@@ -199,17 +262,6 @@ public class Skin {
 		/** The attachment for this skin entry. */
 		public Attachment getAttachment () {
 			return attachment;
-		}
-
-		public int hashCode () {
-			return hashCode;
-		}
-
-		public boolean equals (Object object) {
-			if (object == null) return false;
-			var other = (SkinEntry)object;
-			if (slotIndex != other.slotIndex) return false;
-			return placeholder.equals(other.placeholder);
 		}
 
 		public String toString () {

@@ -1,3 +1,33 @@
+/******************************************************************************
+ * Spine Runtimes License Agreement
+ * Last updated November 14, 2026. Replaces all prior versions.
+ *
+ * Copyright (c) 2013-2026, Esoteric Software LLC
+ *
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
+ *
+ * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL ESOTERIC SOFTWARE LLC BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
+ * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *****************************************************************************/
 
 package com.esotericsoftware.spine;
 
@@ -15,10 +45,15 @@ import com.esotericsoftware.spine.BoneData.Inherit;
  * If the world transform is changed, call {@link #updateLocalTransform(Skeleton)} before using the local transform. The local
  * transform may be needed by other code (eg to apply another constraint).
  * <p>
- * After changing the world transform, call {@link #updateWorldTransform(Skeleton)} on every descendant bone. It may be more
- * convenient to modify the local transform instead, then call {@link Skeleton#updateWorldTransform(Physics)} to update the world
- * transforms for all bones and apply constraints. */
-public class BonePose implements Pose<BonePose>, Update {
+ * Constraints that write the world transform leave the local transform stale. After
+ * {@link Skeleton#updateWorldTransform(Physics)}, call {@link #validateLocalTransform(Skeleton)} before reading or changing local
+ * values.
+ * <p>
+ * To change the world transform, first call {@link #validateLocalTransform(Skeleton)} on every descendant bone, then after the
+ * change call {@link #updateWorldTransform(Skeleton)} on each of them, parents first. It may be more convenient to modify the
+ * local transform instead, then call {@link Skeleton#updateWorldTransform(Physics)} to update the world transforms for all bones
+ * and apply constraints. */
+public class BonePose implements Pose<BonePose> {
 	Bone bone;
 
 	float x, y, rotation, scaleX, scaleY, shearX, shearY;
@@ -26,7 +61,7 @@ public class BonePose implements Pose<BonePose>, Update {
 
 	float a, b, worldX;
 	float c, d, worldY;
-	int world, local;
+	int world, localStale;
 
 	public void set (BonePose pose) {
 		if (pose == null) throw new IllegalArgumentException("pose cannot be null.");
@@ -64,7 +99,7 @@ public class BonePose implements Pose<BonePose>, Update {
 		this.y = y;
 	}
 
-	/** The local rotation in degrees, counter clockwise. */
+	/** The local rotation in degrees, counterclockwise. */
 	public float getRotation () {
 		return rotation;
 	}
@@ -131,18 +166,24 @@ public class BonePose implements Pose<BonePose>, Update {
 		this.inherit = inherit;
 	}
 
-	/** Called by {@link Skeleton#updateCache()} to compute the world transform, if needed. */
-	public void update (Skeleton skeleton, Physics physics) {
-		if (world != skeleton.update) updateWorldTransform(skeleton);
+	/** Computes the world transform if it is not current, first computing parent world transforms as needed. Must be called on the
+	 * applied pose. Does nothing for an inactive bone. */
+	public void validateWorldTransform (Skeleton skeleton) {
+		if (world != skeleton.update && bone.active) {
+			Bone parent = bone.parent;
+			if (parent != null) parent.appliedPose.validateWorldTransform(skeleton);
+			updateWorldTransform(skeleton);
+		}
 	}
 
 	/** Computes the world transform using the parent bone's world transform and this applied local pose. Child bones are not
-	 * updated.
+	 * updated. If the local transform is stale because a constraint wrote the world transform, it is first computed from the world
+	 * transform, so the world transform is kept.
 	 * <p>
 	 * See <a href="https://esotericsoftware.com/spine-runtime-skeletons#World-transforms">World transforms</a> in the Spine
 	 * Runtimes Guide. */
 	public void updateWorldTransform (Skeleton skeleton) {
-		if (local == skeleton.update)
+		if (localStale == skeleton.update)
 			updateLocalTransform(skeleton);
 		else
 			world = skeleton.update;
@@ -245,7 +286,7 @@ public class BonePose implements Pose<BonePose>, Update {
 	 * Some information is ambiguous in the world transform, such as -1,-1 scale versus 180 rotation. The local transform after
 	 * calling this method is equivalent to the local transform used to compute the world transform, but may not be identical. */
 	public void updateLocalTransform (Skeleton skeleton) {
-		local = 0;
+		localStale = 0;
 		world = skeleton.update;
 
 		float sx = skeleton.scaleX, sy = skeleton.scaleY;
@@ -361,20 +402,35 @@ public class BonePose implements Pose<BonePose>, Update {
 	 * {@link #updateLocalTransform(Skeleton)} is called. Call this after {@link Skeleton#updateWorldTransform(Physics)} before
 	 * using the applied local transform. */
 	public void validateLocalTransform (Skeleton skeleton) {
-		if (local == skeleton.update) updateLocalTransform(skeleton);
+		if (localStale == skeleton.update) updateLocalTransform(skeleton);
 	}
 
+	/** Validates the local transform and marks the world transform of this bone and its descendants as not current. Must be called
+	 * on the applied pose before writing local values. */
 	void modifyLocal (Skeleton skeleton) {
-		if (local == skeleton.update) updateLocalTransform(skeleton);
-		world = 0;
-		resetWorld(skeleton, skeleton.update);
+		int update = skeleton.update;
+		if (world == update) { // Otherwise the local transform is valid and descendant world transforms are not current.
+			if (localStale == update) updateLocalTransform(skeleton);
+			world = 0;
+			resetWorld(skeleton, update);
+		}
 	}
 
+	/** Validates the parent world transform, marks the local transform stale and the world transforms of descendants as not
+	 * current. Must be called on the applied pose before writing world values. World values that are not written must be current.
+	 * For bones that may be descendants of each other, use {@link #modifyWorld(Skeleton, Bone[], int)}. */
 	void modifyWorld (Skeleton skeleton) {
+		validateParent(skeleton);
 		int update = skeleton.update;
-		local = update;
+		localStale = update;
 		world = update;
 		resetWorld(skeleton, update);
+	}
+
+	/** A bone's modified world transform is current, so its ancestors must be too. */
+	private void validateParent (Skeleton skeleton) {
+		Bone parent = bone.parent;
+		if (parent != null) parent.appliedPose.validateWorldTransform(skeleton);
 	}
 
 	private void resetWorld (Skeleton skeleton, int update) {
@@ -382,7 +438,7 @@ public class BonePose implements Pose<BonePose>, Update {
 		for (int i = 0, n = bone.children.size; i < n; i++) {
 			BonePose child = children[i].appliedPose;
 			if (child.world == update) {
-				if (child.local == update) child.updateLocalTransform(skeleton);
+				if (child.localStale == update) child.updateLocalTransform(skeleton);
 				child.world = 0;
 				child.resetWorld(skeleton, update);
 			}
@@ -528,14 +584,38 @@ public class BonePose implements Pose<BonePose>, Update {
 	public void rotateWorld (float degrees) {
 		degrees *= degRad;
 		float sin = sin(degrees), cos = cos(degrees);
-		float ra = a, rb = b;
-		a = cos * ra - sin * c;
-		b = cos * rb - sin * d;
-		c = sin * ra + cos * c;
-		d = sin * rb + cos * d;
+		float ra = a, rb = b, rc = c, rd = d;
+		a = cos * ra - sin * rc;
+		b = cos * rb - sin * rd;
+		c = sin * ra + cos * rc;
+		d = sin * rb + cos * rd;
 	}
 
 	public String toString () {
 		return bone.data.name;
+	}
+
+	/** {@link #modifyWorld(Skeleton)} for bones that may be descendants of each other, so a bone's new world transform isn't
+	 * discarded when an ancestor is modified after it. Each bone must be constrained and its world transform current. Call
+	 * {@link #validateParents(Skeleton, Bone[], int)} after writing world values. */
+	static void modifyWorld (Skeleton skeleton, Bone[] bones, int count) {
+		int update = skeleton.update;
+		for (int i = 0; i < count; i++)
+			bones[i].appliedPose.localStale = 0; // Not decomposed when an ancestor resets it, the world transform will be written.
+		for (int i = 0; i < count; i++)
+			bones[i].appliedPose.resetWorld(skeleton, update);
+		for (int i = 0; i < count; i++) {
+			BonePose pose = bones[i].appliedPose;
+			pose.localStale = update;
+			pose.world = update;
+		}
+	}
+
+	/** Computes stale bones between bones whose world values were written after {@link #modifyWorld(Skeleton, Bone[], int)}. */
+	static void validateParents (Skeleton skeleton, Bone[] bones, int count) {
+		if (count > 1) {
+			for (int i = 0; i < count; i++)
+				bones[i].appliedPose.validateParent(skeleton);
+		}
 	}
 }
