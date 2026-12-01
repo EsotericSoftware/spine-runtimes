@@ -35,6 +35,7 @@
 #include "SpineSkeleton.h"
 #include "SpineTransformConstraintData.h"
 #include "SpineBone.h"
+#include "SpineSlot.h"
 #include <spine/TransformConstraint.h>
 
 class SpineTransformConstraintPose;
@@ -55,6 +56,18 @@ public:
 	Ref<SpineBone> get_source();
 
 	void set_source(Ref<SpineBone> v);
+
+	Ref<SpineSlot> get_source_slot();
+
+	void set_source_slot(Ref<SpineSlot> v);
+
+	Ref<SpineBone> get_relative_source();
+
+	void set_relative_source(Ref<SpineBone> v);
+
+	Ref<SpineBone> get_relative_target();
+
+	void set_relative_target(Ref<SpineBone> v);
 
 	Ref<SpineTransformConstraintPose> get_pose();
 

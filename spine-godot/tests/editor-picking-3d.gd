@@ -117,7 +117,7 @@ func _run():
 	atlas_file.store_string("pixel.png\nsize: 1, 1\nfilter: Nearest, Nearest\npixel\nbounds: 0, 0, 1, 1\n")
 	atlas_file.close()
 	var json_file := FileAccess.open(directory.path_join("skeleton.spine-json"), FileAccess.WRITE)
-	json_file.store_string(JSON.stringify({"skeleton": {"spine": "4.3.75"}, "bones": [{"name": "root"}],
+	json_file.store_string(JSON.stringify({"skeleton": {"spine": "5.0.00"}, "bones": [{"name": "root"}],
 		"slots": [{"name": "slot", "bone": "root", "attachment": "region"}, {"name": "spare", "bone": "root"}],
 		"skins": [{"name": "default", "attachments": {
 			"slot": {"region": {"type": "region", "path": "pixel", "width": 2, "height": 2}},

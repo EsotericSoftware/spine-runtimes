@@ -186,5 +186,7 @@ void SpineBone::set_transform(Transform2D transform) {
 void SpineBone::update(Ref<SpineSkeleton> skeleton, SpineConstant::Physics physics) {
 	SPINE_CHECK(get_spine_object(), )
 	SPINE_CHECK(skeleton.is_valid() && skeleton->get_spine_object(), )
-	get_spine_object()->update(*skeleton->get_spine_object(), (spine::Physics) physics);
+	// Bones no longer have an update step: world transforms are computed on demand. Compute this bone's applied pose world
+	// transform from its parent's world transform and its applied local pose, as before.
+	get_spine_object()->getAppliedPose().updateWorldTransform(*skeleton->get_spine_object());
 }

@@ -257,6 +257,8 @@ Rect2 SpineSkeleton::get_bounds() {
 	float x, y, w, h;
 	spine::SkeletonClipping clipper;
 	skeleton->getBounds(x, y, w, h, bounds_vertex_buffer, &clipper);
+	// Without any visible region or mesh vertices the bounds are inverted (negative size).
+	if (!(w >= 0 && h >= 0)) return Rect2(0, 0, 0, 0);
 	return Rect2(x, y, w, h);
 }
 

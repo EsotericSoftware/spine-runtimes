@@ -243,7 +243,7 @@ pixel
 bounds: 0, 0, 1, 1
 """)
 	_write_text("fixture.spine-json", """{
-"skeleton": { "spine": "4.3.75" },
+"skeleton": { "spine": "5.0.00" },
 "bones": [ { "name": "root" }, { "name": "child", "parent": "root", "x": 5 } ],
 "slots": [ { "name": "slot", "bone": "child", "attachment": "pixel" } ],
 "skins": [ { "name": "default", "attachments": { "slot": { "pixel": { "type": "region", "path": "pixel", "width": 1, "height": 1 } } } } ],

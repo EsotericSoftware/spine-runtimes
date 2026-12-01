@@ -193,7 +193,7 @@ func _test_priority_limits():
 		for i in count:
 			slots.append({"name": "slot%d" % i, "bone": "root"})
 		_write_text("limit.spine-json", JSON.stringify({
-			"skeleton": {"spine": "4.3.75"}, "bones": [{"name": "root"}], "slots": slots
+			"skeleton": {"spine": "5.0.00"}, "bones": [{"name": "root"}], "slots": slots
 		}))
 		var sprite := _new_sprite_3d(_create_skeleton_data("limit.spine-json"))
 		_check(sprite.get_skeleton().get_slots().size() == count, "controller retains all %d slots without an artificial renderer cap" % count)
@@ -226,7 +226,7 @@ pixel
 bounds: 0, 0, 2, 2
 """)
 	_write_text("fixture.spine-json", """{
-"skeleton": { "spine": "4.3.75" },
+"skeleton": { "spine": "5.0.00" },
 "bones": [ { "name": "root" }, { "name": "child", "parent": "root", "x": 5 } ],
 "slots": [ { "name": "slot", "bone": "child", "attachment": "pixel" } ],
 "skins": [ { "name": "default", "attachments": { "slot": { "pixel": { "type": "region", "path": "pixel", "width": 2, "height": 2 } } } } ],

@@ -87,7 +87,7 @@
 		<method name="get_bounds">
 			<return type="Rect2" />
 			<description>
-				Returns the axis aligned bounding box (AABB) of the region and mesh attachments for the current pose. The bounds are relative to the [code]SpineSprite[/code] that stores the skeleton.
+				Returns the axis aligned bounding box (AABB) of the region and mesh attachments for the current pose. The bounds are relative to the [code]SpineSprite[/code] that stores the skeleton. Returns an empty [code]Rect2[/code] at the origin if no region or mesh attachment is visible.
 			</description>
 		</method>
 		<method name="get_color">

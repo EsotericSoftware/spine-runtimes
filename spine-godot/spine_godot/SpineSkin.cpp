@@ -156,16 +156,16 @@ void SpineSkin::copy_skin(Ref<SpineSkin> other) {
 Array SpineSkin::get_attachments() {
 	Array result;
 	SPINE_CHECK(get_spine_object(), result)
-	auto entries = get_spine_object()->getAttachments();
-	while (entries.hasNext()) {
-		spine::Skin::AttachmentMap::Entry &entry = entries.next();
+	auto &entries = get_spine_object()->getAttachments();
+	for (size_t i = 0; i < entries.size(); ++i) {
+		spine::SkinEntry *entry = entries[i];
 		Ref<SpineSkinEntry> entry_ref = memnew(SpineSkinEntry);
 		Ref<SpineAttachment> attachment_ref = nullptr;
-		if (entry._attachment) {
+		if (entry->getAttachment()) {
 			attachment_ref = Ref<SpineAttachment>(memnew(SpineAttachment));
-			attachment_ref->set_spine_object(get_spine_owner(), entry._attachment);
+			attachment_ref->set_spine_object(get_spine_owner(), entry->getAttachment());
 		}
-		entry_ref->init(entry._slotIndex, entry._placeholder.buffer(), attachment_ref);
+		entry_ref->init((int) entry->getSlotIndex(), entry->getPlaceholder().buffer(), attachment_ref);
 		result.push_back(entry_ref);
 	}
 	return result;

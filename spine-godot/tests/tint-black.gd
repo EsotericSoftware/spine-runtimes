@@ -137,6 +137,7 @@ func _run_mode(mode: String):
 	await _assert_zero_light_color(mode)
 	await _assert_slot_node_material_override(mode)
 	await _assert_blend_modes(mode)
+	await _assert_5_0_blend_modes(mode)
 
 func _create_fixture():
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(fixture_dir))
@@ -154,7 +155,7 @@ bands
 bounds: 0, 0, 48, 16
 """)
 	_write_text("fixture.spine-json", """{
-"skeleton": { "spine": "4.3.75" },
+"skeleton": { "spine": "5.0.00" },
 "bones": [ { "name": "root" } ],
 "slots": [
 	{ "name": "clipper", "bone": "root", "attachment": "clip" },
@@ -313,6 +314,32 @@ func _assert_blend_modes(mode: String):
 		_assert_not_equal(mode + " " + blend[0] + " gray band uses dark tint", _sample(without_dark, GRAY_X), _sample(with_dark, GRAY_X))
 		background.visible = false
 		slot.get_data().set_blend_mode(SpineConstant.BlendMode_Normal)
+
+func _assert_5_0_blend_modes(mode: String):
+	_reset_fixture_state()
+	background.visible = true
+	var normal := await _render_image()
+	for blend in [["darken", SpineConstant.BlendMode_Darken], ["lighten", SpineConstant.BlendMode_Lighten],
+			["exclusion", SpineConstant.BlendMode_Exclusion], ["linear burn", SpineConstant.BlendMode_LinearBurn]]:
+		slot.get_data().set_blend_mode(blend[1])
+		var image := await _render_image()
+		_assert_color(mode + " " + blend[0] + " draws as normal", _sample(image, WHITE_X), _sample(normal, WHITE_X))
+	slot.get_data().set_blend_mode(SpineConstant.BlendMode_Subtract)
+	_assert_not_equal(mode + " subtract doesn't draw as normal", _sample(await _render_image(), WHITE_X), _sample(normal, WHITE_X))
+	var background_only := _to_render_color(background.color)
+	slot.get_data().set_blend_mode(SpineConstant.BlendMode_Hidden)
+	var hidden := await _render_image()
+	_assert_color(mode + " hidden slot isn't drawn", _sample(hidden, WHITE_X), background_only)
+	_assert_color(mode + " hidden slot isn't drawn (black band)", _sample(hidden, BLACK_X), background_only)
+	slot.get_data().set_blend_mode(SpineConstant.BlendMode_Normal)
+	clipper_slot.get_data().set_blend_mode(SpineConstant.BlendMode_Hidden)
+	_set_clipping(true)
+	var clipped := await _render_image()
+	_assert_color(mode + " hidden clipping slot still clips", _sample(clipped, WHITE_X), background_only)
+	_assert_color(mode + " hidden clipping slot keeps the clipped band", _sample(clipped, BLACK_X), _sample(normal, BLACK_X))
+	_set_clipping(false)
+	clipper_slot.get_data().set_blend_mode(SpineConstant.BlendMode_Normal)
+	background.visible = false
 
 func _assert_two_color_bands(label: String, image: Image, light: Color, dark: Color):
 	_assert_color(label + " black band", _sample(image, BLACK_X), _two_color(0.0, light, dark))

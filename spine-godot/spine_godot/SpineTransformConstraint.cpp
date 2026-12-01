@@ -42,6 +42,12 @@ void SpineTransformConstraint::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_bones"), &SpineTransformConstraint::get_bones);
 	ClassDB::bind_method(D_METHOD("get_source"), &SpineTransformConstraint::get_source);
 	ClassDB::bind_method(D_METHOD("set_source", "v"), &SpineTransformConstraint::set_source);
+	ClassDB::bind_method(D_METHOD("get_source_slot"), &SpineTransformConstraint::get_source_slot);
+	ClassDB::bind_method(D_METHOD("set_source_slot", "v"), &SpineTransformConstraint::set_source_slot);
+	ClassDB::bind_method(D_METHOD("get_relative_source"), &SpineTransformConstraint::get_relative_source);
+	ClassDB::bind_method(D_METHOD("set_relative_source", "v"), &SpineTransformConstraint::set_relative_source);
+	ClassDB::bind_method(D_METHOD("get_relative_target"), &SpineTransformConstraint::get_relative_target);
+	ClassDB::bind_method(D_METHOD("set_relative_target", "v"), &SpineTransformConstraint::set_relative_target);
 	ClassDB::bind_method(D_METHOD("get_pose"), &SpineTransformConstraint::get_pose);
 	ClassDB::bind_method(D_METHOD("get_applied_pose"), &SpineTransformConstraint::get_applied_pose);
 	ClassDB::bind_method(D_METHOD("is_active"), &SpineTransformConstraint::is_active);
@@ -50,7 +56,8 @@ void SpineTransformConstraint::_bind_methods() {
 
 void SpineTransformConstraint::update(Ref<SpineSkeleton> skeleton) {
 	SPINE_CHECK(get_spine_object(), )
-	get_spine_object()->update(*skeleton->get_spine_object(), spine::Physics_Update);
+	SPINE_CHECK(skeleton.is_valid() && skeleton->get_spine_object(), )
+	get_spine_object()->apply(*skeleton->get_spine_object(), spine::Physics_Update);
 }
 
 Ref<SpineTransformConstraintData> SpineTransformConstraint::get_data() {
@@ -68,7 +75,7 @@ Array SpineTransformConstraint::get_bones() {
 	result.resize((int) bones.size());
 	for (int i = 0; i < bones.size(); ++i) {
 		auto bone = bones[i];
-		Ref<SpineBonePose> bone_ref(memnew(SpineBonePose));
+		Ref<SpineBone> bone_ref(memnew(SpineBone));
 		bone_ref->set_spine_object(get_spine_controller(), bone);
 		result[i] = bone_ref;
 	}
@@ -77,7 +84,7 @@ Array SpineTransformConstraint::get_bones() {
 
 Ref<SpineBone> SpineTransformConstraint::get_source() {
 	SPINE_CHECK(get_spine_object(), nullptr)
-	auto source = &get_spine_object()->getSource();
+	auto source = get_spine_object()->getSource();
 	if (!source) return nullptr;
 	Ref<SpineBone> target_ref(memnew(SpineBone));
 	target_ref->set_spine_object(get_spine_controller(), source);
@@ -87,8 +94,59 @@ Ref<SpineBone> SpineTransformConstraint::get_source() {
 void SpineTransformConstraint::set_source(Ref<SpineBone> v) {
 	SPINE_CHECK(get_spine_object(), )
 	if (v.is_valid() && v->get_spine_object()) {
-		get_spine_object()->setSource(*v->get_spine_object());
+		get_spine_object()->setSource(v->get_spine_object());
 	}
+}
+
+Ref<SpineSlot> SpineTransformConstraint::get_source_slot() {
+	SPINE_CHECK(get_spine_object(), nullptr)
+	auto slot = get_spine_object()->getSourceSlot();
+	if (!slot) return nullptr;
+	Ref<SpineSlot> slot_ref(memnew(SpineSlot));
+	slot_ref->set_spine_object(get_spine_controller(), slot);
+	return slot_ref;
+}
+
+void SpineTransformConstraint::set_source_slot(Ref<SpineSlot> v) {
+	SPINE_CHECK(get_spine_object(), )
+	spine::Slot *slot = v.is_valid() ? v->get_spine_object() : nullptr;
+	if (slot && !get_spine_object()->getData().getVertexSource()) {
+		ERR_PRINT("The transform constraint data has no vertex source.");
+		return;
+	}
+	if (!slot && !get_spine_object()->getSource()) {
+		ERR_PRINT("A transform constraint without a source bone requires a source slot.");
+		return;
+	}
+	get_spine_object()->setSourceSlot(slot);
+}
+
+Ref<SpineBone> SpineTransformConstraint::get_relative_source() {
+	SPINE_CHECK(get_spine_object(), nullptr)
+	auto bone = get_spine_object()->getRelativeSource();
+	if (!bone) return nullptr;
+	Ref<SpineBone> bone_ref(memnew(SpineBone));
+	bone_ref->set_spine_object(get_spine_controller(), bone);
+	return bone_ref;
+}
+
+void SpineTransformConstraint::set_relative_source(Ref<SpineBone> v) {
+	SPINE_CHECK(get_spine_object(), )
+	get_spine_object()->setRelativeSource(v.is_valid() ? v->get_spine_object() : nullptr);
+}
+
+Ref<SpineBone> SpineTransformConstraint::get_relative_target() {
+	SPINE_CHECK(get_spine_object(), nullptr)
+	auto bone = get_spine_object()->getRelativeTarget();
+	if (!bone) return nullptr;
+	Ref<SpineBone> bone_ref(memnew(SpineBone));
+	bone_ref->set_spine_object(get_spine_controller(), bone);
+	return bone_ref;
+}
+
+void SpineTransformConstraint::set_relative_target(Ref<SpineBone> v) {
+	SPINE_CHECK(get_spine_object(), )
+	get_spine_object()->setRelativeTarget(v.is_valid() ? v->get_spine_object() : nullptr);
 }
 
 Ref<SpineTransformConstraintPose> SpineTransformConstraint::get_pose() {
@@ -114,5 +172,5 @@ bool SpineTransformConstraint::is_active() {
 
 void SpineTransformConstraint::set_active(bool v) {
 	SPINE_CHECK(get_spine_object(), )
-	get_spine_object()->setActive(v);
+	static_cast<spine::PosedActive *>(get_spine_object())->setActive(v);
 }

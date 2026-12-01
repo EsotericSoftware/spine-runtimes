@@ -118,6 +118,24 @@
 		<constant name="BlendMode_Screen" value="3" enum="BlendMode">
 			Screen blending.
 		</constant>
+		<constant name="BlendMode_Darken" value="4" enum="BlendMode">
+			Darken blending. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_Lighten" value="5" enum="BlendMode">
+			Lighten blending. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_Subtract" value="6" enum="BlendMode">
+			Subtract blending. Drawn as normal by SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_Exclusion" value="7" enum="BlendMode">
+			Exclusion blending. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_LinearBurn" value="8" enum="BlendMode">
+			Linear burn blending. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_Hidden" value="9" enum="BlendMode">
+			The slot is not drawn. A clipping attachment in the slot still clips.
+		</constant>
 		<constant name="ScaleYMode_None" value="0" enum="ScaleYMode">
 			No Y-scale mode adjustment.
 		</constant>

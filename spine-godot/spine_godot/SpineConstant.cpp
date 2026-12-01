@@ -74,6 +74,12 @@ void SpineConstant::_bind_methods() {
 	BIND_ENUM_CONSTANT(BlendMode_Additive)
 	BIND_ENUM_CONSTANT(BlendMode_Multiply)
 	BIND_ENUM_CONSTANT(BlendMode_Screen)
+	BIND_ENUM_CONSTANT(BlendMode_Darken)
+	BIND_ENUM_CONSTANT(BlendMode_Lighten)
+	BIND_ENUM_CONSTANT(BlendMode_Subtract)
+	BIND_ENUM_CONSTANT(BlendMode_Exclusion)
+	BIND_ENUM_CONSTANT(BlendMode_LinearBurn)
+	BIND_ENUM_CONSTANT(BlendMode_Hidden)
 
 	BIND_ENUM_CONSTANT(ScaleYMode_None)
 	BIND_ENUM_CONSTANT(ScaleYMode_Uniform)

@@ -25,7 +25,7 @@
 		<method name="get_bones">
 			<return type="Array" />
 			<description>
-				Returns the bones that will be modified by this IK constraint. Modifying the array has no effect.
+				Returns the bones that will be modified by this IK constraint, as [SpineBone] instances. Modifying the array has no effect.
 			</description>
 		</method>
 		<method name="get_target">

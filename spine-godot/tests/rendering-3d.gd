@@ -315,7 +315,7 @@ bands
 bounds: 0, 0, 48, 16
 """)
 	_write_text("fixture.spine-json", """{
-"skeleton": { "spine": "4.3.75" },
+"skeleton": { "spine": "5.0.00" },
 "bones": [ { "name": "root" } ],
 "slots": [
 	{ "name": "clipper", "bone": "root", "attachment": "clip" },
@@ -327,7 +327,7 @@ bounds: 0, 0, 48, 16
 	"slot": {
 		"region": { "type": "region", "path": "bands", "width": 48, "height": 16, "color": "b380e680" },
 		"mesh": { "type": "mesh", "path": "bands", "uvs": [ 0, 0, 1, 0, 1, 1, 0, 1 ], "triangles": [ 0, 1, 2, 2, 3, 0 ], "vertices": [ -24, -8, 24, -8, 24, 8, -24, 8 ], "hull": 4, "width": 48, "height": 16, "color": "b380e680" },
-		"weighted": { "type": "mesh", "path": "bands", "uvs": [ 0, 0, 1, 0, 1, 1, 0, 1 ], "triangles": [ 0, 1, 2, 2, 3, 0 ], "vertices": [ 1, 0, -24, -8, 1, 1, 0, 24, -8, 1, 1, 0, 24, 8, 1, 1, 0, -24, 8, 1 ], "hull": 4, "width": 48, "height": 16, "color": "b380e680" }
+		"weighted": { "type": "mesh", "path": "bands", "uvs": [ 0, 0, 1, 0, 1, 1, 0, 1 ], "triangles": [ 0, 1, 2, 2, 3, 0 ], "vertices": [ 1, 0, -24, -8, 1, 1, 0, 24, -8, 1, 1, 0, 24, 8, 1, 1, 0, -24, 8, 1 ], "weighted": 4, "hull": 4, "width": 48, "height": 16, "color": "b380e680" }
 	},
 	"spare": { "region": { "type": "region", "path": "bands", "width": 48, "height": 16 } }
 } } ],

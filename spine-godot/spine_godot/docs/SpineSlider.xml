@@ -22,16 +22,42 @@
 			</description>
 		</method>
 		<method name="get_bone">
-			<return type="SpineBonePose" />
+			<return type="SpineBone" />
 			<description>
 				Returns the bone affected by this slider.
 			</description>
 		</method>
 		<method name="set_bone">
 			<return type="void" />
-			<param index="0" name="v" type="SpineBonePose" />
+			<param index="0" name="v" type="SpineBone" />
 			<description>
 				Sets the bone affected by this slider.
+			</description>
+		</method>
+		<method name="get_slot">
+			<return type="SpineSlot" />
+			<description>
+				Returns the slot of the slider data's vertex source, or null.
+			</description>
+		</method>
+		<method name="set_slot">
+			<return type="void" />
+			<param index="0" name="v" type="SpineSlot" />
+			<description>
+				Sets the slot of the slider data's vertex source.
+			</description>
+		</method>
+		<method name="get_relative">
+			<return type="SpineBone" />
+			<description>
+				Returns the bone the slider bone is read relative to, or null.
+			</description>
+		</method>
+		<method name="set_relative">
+			<return type="void" />
+			<param index="0" name="v" type="SpineBone" />
+			<description>
+				Sets the bone the slider bone is read relative to, or null.
 			</description>
 		</method>
 		<method name="get_pose">

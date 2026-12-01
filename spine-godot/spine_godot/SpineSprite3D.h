@@ -218,8 +218,7 @@ private:
 	std::vector<Vector3> bitangent_accum;
 	bool slots_dirty;
 	bool updating_meshes;
-	bool warned_multiply;
-	bool warned_screen;
+	int warned_blend_modes;
 	int active_batches;
 	int active_vertices;
 	int active_indices;

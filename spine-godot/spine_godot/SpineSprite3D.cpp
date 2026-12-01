@@ -500,9 +500,9 @@ SpineSprite3D::SpineSprite3D()
 	  depth_write_enabled(true), alpha_cutoff(0.001f), sorting_step(1.0f), render_priority(0), cull_mode(CULL_DISABLED), lighting_enabled(false),
 	  normal_map_enabled(true), normal_map_flip_y(true), normal_scale(1.0f), specular(0.25f), roughness(0.65f), metallic(0.0f),
 	  shadow_casting(SHADOW_CASTING_OFF), shadow_alpha_cutoff(0.3f), preview_skin("Default"), preview_animation("-- Empty --"), preview_frame(false),
-	  preview_time(0), skeleton_clipper(new spine::SkeletonClipping()), slots_dirty(true), updating_meshes(false), warned_multiply(false),
-	  warned_screen(false), active_batches(0), active_vertices(0), active_indices(0), mesh_builds(0), index_uploads(0), vertex_uploads(0),
-	  tangent_uploads(0), attribute_uploads(0), material_builds(0) {
+	  preview_time(0), skeleton_clipper(new spine::SkeletonClipping()), slots_dirty(true), updating_meshes(false), warned_blend_modes(0),
+	  active_batches(0), active_vertices(0), active_indices(0), mesh_builds(0), index_uploads(0), vertex_uploads(0), tangent_uploads(0),
+	  attribute_uploads(0), material_builds(0) {
 	controller = Ref<SpineController>(memnew(SpineController));
 	controller->set_listener(this);
 	quad_indices.setSize(6, 0);
@@ -613,8 +613,7 @@ void SpineSprite3D::remove_render_items() {
 	shadow_materials.clear();
 	active_batches = active_vertices = active_indices = 0;
 	slots_dirty = true;
-	warned_multiply = false;
-	warned_screen = false;
+	warned_blend_modes = 0;
 #ifdef TOOLS_ENABLED
 	editor_geometry_dirty = true;
 	update_editor_selection();
@@ -786,18 +785,35 @@ void fragment() {
 	return shader;
 }
 
+static const char *get_blend_mode_name(spine::BlendMode blend_mode) {
+	switch (blend_mode) {
+		case spine::BlendMode_Multiply:
+			return "multiply";
+		case spine::BlendMode_Screen:
+			return "screen";
+		case spine::BlendMode_Darken:
+			return "darken";
+		case spine::BlendMode_Lighten:
+			return "lighten";
+		case spine::BlendMode_Subtract:
+			return "subtract";
+		case spine::BlendMode_Exclusion:
+			return "exclusion";
+		case spine::BlendMode_LinearBurn:
+			return "linear burn";
+		default:
+			return "this";
+	}
+}
+
 Ref<ShaderMaterial> SpineSprite3D::get_material(SpineRendererObject *renderer_object, bool premultiplied_alpha, spine::BlendMode blend_mode,
 												const Ref<ShaderMaterial> &override_material) {
-	if (blend_mode == spine::BlendMode_Multiply) {
-		if (!warned_multiply) {
-			WARN_PRINT("SpineSprite3D does not yet support multiply blending; affected slots use normal blending.");
-			warned_multiply = true;
-		}
-		blend_mode = spine::BlendMode_Normal;
-	} else if (blend_mode == spine::BlendMode_Screen) {
-		if (!warned_screen) {
-			WARN_PRINT("SpineSprite3D does not yet support screen blending; affected slots use normal blending.");
-			warned_screen = true;
+	if (blend_mode != spine::BlendMode_Normal && blend_mode != spine::BlendMode_Additive) {
+		int bit = 1 << (int) blend_mode;
+		if (!(warned_blend_modes & bit)) {
+			WARN_PRINT(String("SpineSprite3D does not yet support ") + get_blend_mode_name(blend_mode) +
+					   " blending; affected slots use normal blending.");
+			warned_blend_modes |= bit;
 		}
 		blend_mode = spine::BlendMode_Normal;
 	}
@@ -958,6 +974,11 @@ void SpineSprite3D::update_render_items(Ref<SpineSkeleton> skeleton_ref) {
 		spine::Slot *slot = skeleton->getDrawOrder().getAppliedPose()[i];
 		spine::Attachment *attachment = slot->getAppliedPose().getAttachment();
 		if (!attachment || !slot->getBone().isActive()) {
+			skeleton_clipper->clipEnd(*slot);
+			continue;
+		}
+		// Hidden slots aren't drawn, but their clipping attachments still clip.
+		if (slot->getData().getBlendMode() == spine::BlendMode_Hidden && !attachment->getRTTI().isExactly(spine::ClippingAttachment::rtti)) {
 			skeleton_clipper->clipEnd(*slot);
 			continue;
 		}

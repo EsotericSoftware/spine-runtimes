@@ -10,15 +10,19 @@
 	</tutorials>
 	<methods>
 		<method name="apply">
-			<return type="void" />
+			<return type="int" />
 			<argument index="0" name="skeleton" type="SpineSkeleton" />
 			<argument index="1" name="last_time" type="float" />
 			<argument index="2" name="time" type="float" />
 			<argument index="3" name="events" type="Array" />
 			<argument index="4" name="alpha" type="float" />
-			<argument index="5" name="blend" type="int" enum="SpineConstant.MixBlend" />
-			<argument index="6" name="direction" type="int" enum="SpineConstant.MixDirection" />
+			<argument index="5" name="from_setup" type="bool" />
+			<argument index="6" name="add" type="bool" />
+			<argument index="7" name="out" type="bool" />
+			<argument index="8" name="applied_pose" type="bool" />
+			<argument index="9" name="last_frame" type="int" default="0" />
 			<description>
+				Applies this timeline to the skeleton. Fired events are appended to [code]events[/code]. [code]from_setup[/code] mixes from the setup pose instead of the current pose, [code]add[/code] adds timeline values for timelines that support it, [code]out[/code] is true when mixing out, and [code]applied_pose[/code] modifies the applied pose instead of the pose. [code]last_frame[/code] is the frame index this timeline returned when it was last applied, or 0. Returns the frame index used, to pass as [code]last_frame[/code] the next time this timeline is applied.
 			</description>
 		</method>
 		<method name="get_duration">

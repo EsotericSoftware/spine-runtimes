@@ -19,7 +19,7 @@
 		<method name="get_bones">
 			<return type="Array" />
 			<description>
-				The bones that will be modified by this transform constraint. Modifying the array has no effect.
+				The bones that will be modified by this transform constraint, as [SpineBone] instances. Modifying the array has no effect.
 			</description>
 		</method>
 		<method name="get_data">
@@ -37,7 +37,25 @@
 		<method name="get_source">
 			<return type="SpineBone" />
 			<description>
-				The source bone whose world transform will be copied to the constrained bones.
+				The source bone whose world transform will be copied to the constrained bones, or null when the data's vertex source is used.
+			</description>
+		</method>
+		<method name="get_source_slot">
+			<return type="SpineSlot" />
+			<description>
+				The slot of the transform constraint data's vertex source, or null.
+			</description>
+		</method>
+		<method name="get_relative_source">
+			<return type="SpineBone" />
+			<description>
+				When set, the source bone is read relative to this bone.
+			</description>
+		</method>
+		<method name="get_relative_target">
+			<return type="SpineBone" />
+			<description>
+				When set, the constrained bones are set relative to this bone.
 			</description>
 		</method>
 		<method name="is_active">
@@ -55,6 +73,27 @@
 			<return type="void" />
 			<argument index="0" name="v" type="SpineBone" />
 			<description>
+			</description>
+		</method>
+		<method name="set_source_slot">
+			<return type="void" />
+			<argument index="0" name="v" type="SpineSlot" />
+			<description>
+				Sets the slot of the transform constraint data's vertex source.
+			</description>
+		</method>
+		<method name="set_relative_source">
+			<return type="void" />
+			<argument index="0" name="v" type="SpineBone" />
+			<description>
+				Sets the bone the source bone is read relative to, or null.
+			</description>
+		</method>
+		<method name="set_relative_target">
+			<return type="void" />
+			<argument index="0" name="v" type="SpineBone" />
+			<description>
+				Sets the bone the constrained bones are set relative to, or null.
 			</description>
 		</method>
 		<method name="update">

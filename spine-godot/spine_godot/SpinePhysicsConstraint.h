@@ -49,8 +49,8 @@ public:
 
 	Ref<SpinePhysicsConstraintData> get_data();
 
-	Ref<SpineBonePose> get_bone();
-	void set_bone(Ref<SpineBonePose> v);
+	Ref<SpineBone> get_bone();
+	void set_bone(Ref<SpineBone> v);
 
 	Ref<SpinePhysicsConstraintPose> get_pose();
 	Ref<SpinePhysicsConstraintPose> get_applied_pose();

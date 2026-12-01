@@ -62,7 +62,7 @@ Array SpineTransformConstraintData::get_bones() {
 
 Ref<SpineBoneData> SpineTransformConstraintData::get_source() {
 	SPINE_CHECK(get_spine_constraint_data(), nullptr)
-	auto bone = &get_spine_constraint_data()->getSource();
+	auto bone = get_spine_constraint_data()->getSource();
 	if (!bone) return nullptr;
 	Ref<SpineBoneData> slot_ref(memnew(SpineBoneData));
 	slot_ref->set_spine_object(get_spine_owner(), bone);

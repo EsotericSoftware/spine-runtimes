@@ -199,7 +199,7 @@ func _many_data(count: int, alternate := false, alternate_texture := false, atla
 			"x": (i % 128) * 0.5 - 32, "y": (i / 128) * 0.2 - 12}}
 		if count > 16384 and i == count - 1:
 			attachments[name].region.merge({"width": 48, "height": 16, "x": 0, "y": 0}, true)
-	_write_text("many.spine-json", JSON.stringify({"skeleton": {"spine": "4.3.75"}, "bones": [{"name": "root"}],
+	_write_text("many.spine-json", JSON.stringify({"skeleton": {"spine": "5.0.00"}, "bones": [{"name": "root"}],
 		"slots": slots, "skins": [{"name": "default", "attachments": attachments}]}))
 	var file := SpineSkeletonFileResource.new()
 	_expect_ok("load many-slot skeleton", file.load_from_file(fixture_dir.path_join("many.spine-json")))

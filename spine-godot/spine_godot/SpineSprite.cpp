@@ -100,6 +100,33 @@
 #endif
 #endif
 
+// Canvas materials for the Spine blend modes Godot can draw.
+enum SpineCanvasBlend {
+	SpineCanvasBlend_Normal = 0,
+	SpineCanvasBlend_Additive,
+	SpineCanvasBlend_Multiply,
+	SpineCanvasBlend_Screen,
+	SpineCanvasBlend_Subtract,
+	SpineCanvasBlend_Count
+};
+
+// Maps a Spine blend mode to the nearest canvas material. Blend modes without a Godot equivalent (darken, lighten, exclusion,
+// linear burn) draw as normal. Hidden slots aren't drawn.
+static SpineCanvasBlend get_canvas_blend(spine::BlendMode blend_mode) {
+	switch (blend_mode) {
+		case spine::BlendMode_Additive:
+			return SpineCanvasBlend_Additive;
+		case spine::BlendMode_Multiply:
+			return SpineCanvasBlend_Multiply;
+		case spine::BlendMode_Screen:
+			return SpineCanvasBlend_Screen;
+		case spine::BlendMode_Subtract:
+			return SpineCanvasBlend_Subtract;
+		default:
+			return SpineCanvasBlend_Normal;
+	}
+}
+
 // Needed due to shared lib initializers in GDExtension.
 // See: https://x.com/badlogicgames/status/1843661872404591068
 struct SpineSpriteStatics {
@@ -107,9 +134,9 @@ private:
 	static SpineSpriteStatics *_instance;
 
 public:
-	Ref<CanvasItemMaterial> default_materials[4] = {};
+	Ref<CanvasItemMaterial> default_materials[SpineCanvasBlend_Count] = {};
 #if VERSION_MAJOR > 3 && VERSION_MINOR >= 3
-	Ref<ShaderMaterial> tint_black_materials[4] = {};
+	Ref<ShaderMaterial> tint_black_materials[SpineCanvasBlend_Count] = {};
 #endif
 	int sprite_count;
 	spine::Array<unsigned short> quad_indices;
@@ -132,23 +159,27 @@ public:
 
 		Ref<CanvasItemMaterial> material_normal(memnew(CanvasItemMaterial));
 		material_normal->set_blend_mode(CanvasItemMaterial::BLEND_MODE_MIX);
-		default_materials[spine::BlendMode_Normal] = material_normal;
+		default_materials[SpineCanvasBlend_Normal] = material_normal;
 
 		Ref<CanvasItemMaterial> material_additive(memnew(CanvasItemMaterial));
 		material_additive->set_blend_mode(CanvasItemMaterial::BLEND_MODE_ADD);
-		default_materials[spine::BlendMode_Additive] = material_additive;
+		default_materials[SpineCanvasBlend_Additive] = material_additive;
 
 		Ref<CanvasItemMaterial> material_multiply(memnew(CanvasItemMaterial));
 		material_multiply->set_blend_mode(CanvasItemMaterial::BLEND_MODE_MUL);
-		default_materials[spine::BlendMode_Multiply] = material_multiply;
+		default_materials[SpineCanvasBlend_Multiply] = material_multiply;
 
 		Ref<CanvasItemMaterial> material_screen(memnew(CanvasItemMaterial));
 		material_screen->set_blend_mode(CanvasItemMaterial::BLEND_MODE_SUB);
-		default_materials[spine::BlendMode_Screen] = material_screen;
+		default_materials[SpineCanvasBlend_Screen] = material_screen;
+
+		Ref<CanvasItemMaterial> material_subtract(memnew(CanvasItemMaterial));
+		material_subtract->set_blend_mode(CanvasItemMaterial::BLEND_MODE_SUB);
+		default_materials[SpineCanvasBlend_Subtract] = material_subtract;
 
 #if VERSION_MAJOR > 3 && VERSION_MINOR >= 3
-		const char *blend_modes[] = {"blend_mix", "blend_add", "blend_mul", "blend_sub"};
-		for (int i = 0; i < 4; i++) {
+		const char *blend_modes[SpineCanvasBlend_Count] = {"blend_mix", "blend_add", "blend_mul", "blend_sub", "blend_sub"};
+		for (int i = 0; i < SpineCanvasBlend_Count; i++) {
 			Ref<Shader> shader(memnew(Shader));
 			shader->set_code(String("shader_type canvas_item;\nrender_mode ") + blend_modes[i] + ";\n" + R"(
 				varying vec4 light_color;
@@ -689,7 +720,7 @@ SpineSprite::~SpineSprite() {
 	auto statics = SpineSpriteStatics::instance();
 	statics.sprite_count--;
 	if (!statics.sprite_count) {
-		for (int i = 0; i < 4; i++) statics.default_materials[i].unref();
+		for (int i = 0; i < SpineCanvasBlend_Count; i++) statics.default_materials[i].unref();
 	}
 }
 
@@ -751,7 +782,7 @@ void SpineSprite::generate_meshes_for_slots(Ref<SpineSkeleton> skeleton_ref) {
 	for (int i = 0, n = (int) skeleton->getSlots().size(); i < n; i++) {
 		auto mesh_instance = memnew(SpineMesh2D);
 		mesh_instance->set_position(Vector2(0, 0));
-		mesh_instance->set_material(statics.default_materials[spine::BlendMode_Normal]);
+		mesh_instance->set_material(statics.default_materials[SpineCanvasBlend_Normal]);
 		// Needed so that debug drawables are rendered in front of attachments
 		mesh_instance->set_draw_behind_parent(true);
 		add_child(mesh_instance);
@@ -998,6 +1029,11 @@ void SpineSprite::update_meshes(Ref<SpineSkeleton> skeleton_ref) {
 			skeleton_clipper->clipEnd(*slot);
 			continue;
 		}
+		// Hidden slots aren't drawn, but their clipping attachments still clip.
+		if (slot->getData().getBlendMode() == spine::BlendMode_Hidden && !attachment->getRTTI().isExactly(spine::ClippingAttachment::rtti)) {
+			skeleton_clipper->clipEnd(*slot);
+			continue;
+		}
 
 		spine::Color skeleton_color = skeleton->getColor();
 		spine::Color slot_color = slot->getAppliedPose().getColor();
@@ -1108,7 +1144,7 @@ void SpineSprite::update_meshes(Ref<SpineSkeleton> skeleton_ref) {
 
 			mesh_instance->renderer_object = renderer_object;
 
-			spine::BlendMode blend_mode = slot->getData().getBlendMode();
+			SpineCanvasBlend blend_mode = get_canvas_blend(slot->getData().getBlendMode());
 			Ref<Material> custom_material;
 
 			// See if we have a slot node for this slot with a custom material
@@ -1117,17 +1153,20 @@ void SpineSprite::update_meshes(Ref<SpineSkeleton> skeleton_ref) {
 				auto slot_node = nodes[0];
 				if (slot_node) {
 					switch (blend_mode) {
-						case spine::BlendMode_Normal:
+						case SpineCanvasBlend_Normal:
 							custom_material = slot_node->get_normal_material();
 							break;
-						case spine::BlendMode_Additive:
+						case SpineCanvasBlend_Additive:
 							custom_material = slot_node->get_additive_material();
 							break;
-						case spine::BlendMode_Multiply:
+						case SpineCanvasBlend_Multiply:
 							custom_material = slot_node->get_multiply_material();
 							break;
-						case spine::BlendMode_Screen:
+						case SpineCanvasBlend_Screen:
 							custom_material = slot_node->get_screen_material();
+							break;
+						default:
+							// No custom material for subtract, it uses the default material.
 							break;
 					}
 				}
@@ -1136,17 +1175,19 @@ void SpineSprite::update_meshes(Ref<SpineSkeleton> skeleton_ref) {
 			// Else, check if we have a material on the sprite itself
 			if (!custom_material.is_valid()) {
 				switch (blend_mode) {
-					case spine::BlendMode_Normal:
+					case SpineCanvasBlend_Normal:
 						custom_material = normal_material;
 						break;
-					case spine::BlendMode_Additive:
+					case SpineCanvasBlend_Additive:
 						custom_material = additive_material;
 						break;
-					case spine::BlendMode_Multiply:
+					case SpineCanvasBlend_Multiply:
 						custom_material = multiply_material;
 						break;
-					case spine::BlendMode_Screen:
+					case SpineCanvasBlend_Screen:
 						custom_material = screen_material;
+						break;
+					default:
 						break;
 				}
 			}

@@ -49,7 +49,8 @@ void SpinePhysicsConstraint::_bind_methods() {
 
 void SpinePhysicsConstraint::update(Ref<SpineSkeleton> skeleton, SpineConstant::Physics physics) {
 	SPINE_CHECK(get_spine_object(), )
-	get_spine_object()->update(*skeleton->get_spine_object(), (spine::Physics) physics);
+	SPINE_CHECK(skeleton.is_valid() && skeleton->get_spine_object(), )
+	get_spine_object()->apply(*skeleton->get_spine_object(), (spine::Physics) physics);
 }
 
 Ref<SpinePhysicsConstraintData> SpinePhysicsConstraint::get_data() {
@@ -60,16 +61,16 @@ Ref<SpinePhysicsConstraintData> SpinePhysicsConstraint::get_data() {
 	return data_ref;
 }
 
-Ref<SpineBonePose> SpinePhysicsConstraint::get_bone() {
+Ref<SpineBone> SpinePhysicsConstraint::get_bone() {
 	SPINE_CHECK(get_spine_object(), nullptr)
 	auto target = &get_spine_object()->getBone();
 	if (!target) return nullptr;
-	Ref<SpineBonePose> target_ref(memnew(SpineBonePose));
+	Ref<SpineBone> target_ref(memnew(SpineBone));
 	target_ref->set_spine_object(get_spine_controller(), target);
 	return target_ref;
 }
 
-void SpinePhysicsConstraint::set_bone(Ref<SpineBonePose> v) {
+void SpinePhysicsConstraint::set_bone(Ref<SpineBone> v) {
 	SPINE_CHECK(get_spine_object(), )
 	if (v.is_valid() && v->get_spine_object()) {
 		get_spine_object()->setBone(*v->get_spine_object());

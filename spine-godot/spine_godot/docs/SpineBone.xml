@@ -110,7 +110,7 @@
 			<param index="0" name="skeleton" type="SpineSkeleton" />
 			<param index="1" name="physics" type="int" enum="SpineConstant.Physics" />
 			<description>
-				Updates this bone. This is called internally when the skeleton's world transform is computed and should typically not be called directly. The physics parameter determines how physics are applied. See [enum SpineConstant.Physics].
+				Computes the world transform of this bone's applied pose using the parent bone's world transform and the applied local pose. Child bones are not updated. World transforms are computed on demand by [method SpineSkeleton.update_world_transform], so this should typically not be called directly. The physics parameter is ignored.
 			</description>
 		</method>
 		<method name="get_transform">

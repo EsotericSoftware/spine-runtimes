@@ -37,8 +37,9 @@
 #endif
 
 void SpineTimeline::_bind_methods() {
-	ClassDB::bind_method(D_METHOD("apply", "skeleton", "last_time", "time", "events", "alpha", "from_setup", "add", "out", "applied_pose"),
-						 &SpineTimeline::apply);
+	ClassDB::bind_method(D_METHOD("apply", "skeleton", "last_time", "time", "events", "alpha", "from_setup", "add", "out", "applied_pose",
+								  "last_frame"),
+						 &SpineTimeline::apply, DEFVAL(0));
 	ClassDB::bind_method(D_METHOD("get_frame_entries"), &SpineTimeline::get_frame_entries);
 	ClassDB::bind_method(D_METHOD("get_frame_count"), &SpineTimeline::get_frame_count);
 	ClassDB::bind_method(D_METHOD("get_frames"), &SpineTimeline::get_frames);
@@ -47,17 +48,20 @@ void SpineTimeline::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_type"), &SpineTimeline::get_type);
 }
 
-void SpineTimeline::apply(Ref<SpineSkeleton> skeleton, float last_time, float time, Array events, float alpha, bool from_setup, bool add, bool out,
-						  bool applied_pose) {
-	SPINE_CHECK(get_spine_object(), )
-	if (!skeleton->get_spine_object()) return;
+int SpineTimeline::apply(Ref<SpineSkeleton> skeleton, float last_time, float time, Array events, float alpha, bool from_setup, bool add, bool out,
+						 bool applied_pose, int last_frame) {
+	SPINE_CHECK(get_spine_object(), 0)
+	if (!skeleton.is_valid() || !skeleton->get_spine_object()) return 0;
 	spine::Array<spine::Event *> spine_events;
-	spine_events.setSize((int) events.size(), nullptr);
-	for (int i = 0; i < events.size(); ++i) {
-		events[i] = ((Ref<SpineEvent>) spine_events[i])->get_spine_object();
+	int frame = get_spine_object()->apply(*(skeleton->get_spine_object()), last_time, time, &spine_events, alpha,
+										  from_setup ? spine::MixFrom_Setup : spine::MixFrom_Current, add, out, applied_pose, last_frame);
+	// Fired events are appended to the passed array.
+	for (size_t i = 0; i < spine_events.size(); ++i) {
+		Ref<SpineEvent> event_ref(memnew(SpineEvent));
+		event_ref->set_spine_object(skeleton->get_spine_controller(), spine_events[i]);
+		events.push_back(event_ref);
 	}
-	get_spine_object()->apply(*(skeleton->get_spine_object()), last_time, time, &spine_events, alpha,
-							  from_setup ? spine::MixFrom_Setup : spine::MixFrom_Current, add, out, applied_pose);
+	return frame;
 }
 
 int SpineTimeline::get_frame_entries() {

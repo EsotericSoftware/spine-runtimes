@@ -34,6 +34,7 @@
 #include "SpineCommon.h"
 #include "SpineSliderData.h"
 #include "SpineBone.h"
+#include "SpineSlot.h"
 #include <spine/Slider.h>
 
 class SpineSliderPose;
@@ -52,6 +53,12 @@ public:
 
 	Ref<SpineBone> get_bone();
 	void set_bone(Ref<SpineBone> v);
+
+	Ref<SpineSlot> get_slot();
+	void set_slot(Ref<SpineSlot> v);
+
+	Ref<SpineBone> get_relative();
+	void set_relative(Ref<SpineBone> v);
 
 	Ref<SpineSliderPose> get_pose();
 	Ref<SpineSliderPose> get_applied_pose();

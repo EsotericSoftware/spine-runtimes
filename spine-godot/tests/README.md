@@ -49,7 +49,7 @@ SCRIPT="$(pwd)/spine-godot/tests/tint-black.gd"
 "$GODOT" --path "$(pwd)/spine-godot/example-v4-extension" --script "$SCRIPT"
 ```
 
-The test waits for multiple `RenderingServer.frame_post_draw` signals after each state change. It covers region and mesh attachments, dynamic dark colors, disabling and re-enabling dark colors while reusing draw-order meshes, initial and updated clipping topology, additive and multiply blend modes, sprite and `SpineSlotNode` custom-material overrides, a zero RGB light color with parent `CanvasItem` modulation, and alpha. HDR 2D snapshots use linear expected colors when a `RenderingDevice` is active.
+The test waits for multiple `RenderingServer.frame_post_draw` signals after each state change. It covers region and mesh attachments, dynamic dark colors, disabling and re-enabling dark colors while reusing draw-order meshes, initial and updated clipping topology, additive and multiply blend modes, subtract and the blend modes drawn as normal, hidden slots and hidden clipping slots, sprite and `SpineSlotNode` custom-material overrides, a zero RGB light color with parent `CanvasItem` modulation, and alpha. HDR 2D snapshots use linear expected colors when a `RenderingDevice` is active.
 
 ## AnimationPlayer (Godot 4)
 

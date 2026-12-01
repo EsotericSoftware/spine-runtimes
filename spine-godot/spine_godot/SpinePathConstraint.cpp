@@ -50,7 +50,8 @@ void SpinePathConstraint::_bind_methods() {
 
 void SpinePathConstraint::update(Ref<SpineSkeleton> skeleton) {
 	SPINE_CHECK(get_spine_object(), )
-	get_spine_object()->update(*skeleton->get_spine_object(), spine::Physics_Update);
+	SPINE_CHECK(skeleton.is_valid() && skeleton->get_spine_object(), )
+	get_spine_object()->apply(*skeleton->get_spine_object(), spine::Physics_Update);
 }
 
 Ref<SpinePathConstraintPose> SpinePathConstraint::get_pose() {
@@ -76,7 +77,7 @@ Array SpinePathConstraint::get_bones() {
 	result.resize((int) bones.size());
 	for (int i = 0; i < bones.size(); ++i) {
 		auto bone = bones[i];
-		Ref<SpineBonePose> bone_ref(memnew(SpineBonePose));
+		Ref<SpineBone> bone_ref(memnew(SpineBone));
 		bone_ref->set_spine_object(get_spine_controller(), bone);
 		result[i] = bone_ref;
 	}
@@ -114,5 +115,5 @@ bool SpinePathConstraint::is_active() {
 
 void SpinePathConstraint::set_active(bool v) {
 	SPINE_CHECK(get_spine_object(), )
-	get_spine_object()->setActive(v);
+	static_cast<spine::PosedActive *>(get_spine_object())->setActive(v);
 }

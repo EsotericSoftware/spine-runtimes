@@ -57,7 +57,7 @@ func _run():
 		attachments[name] = {"pixel": {"type": "region", "path": "pixel", "width": 0.4, "height": 0.4,
 			"x": (i % 16) - 8, "y": (i / 16) - 4}}
 	var json_file := FileAccess.open(directory.path_join("skeleton.spine-json"), FileAccess.WRITE)
-	json_file.store_string(JSON.stringify({"skeleton": {"spine": "4.3.75"}, "bones": [{"name": "root"}], "slots": slots,
+	json_file.store_string(JSON.stringify({"skeleton": {"spine": "5.0.00"}, "bones": [{"name": "root"}], "slots": slots,
 		"skins": [{"name": "default", "attachments": attachments}]}))
 	json_file.close()
 	var atlas := SpineAtlasResource.new()

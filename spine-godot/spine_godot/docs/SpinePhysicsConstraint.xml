@@ -24,14 +24,14 @@
 			</description>
 		</method>
 		<method name="get_bone">
-			<return type="SpineBonePose" />
+			<return type="SpineBone" />
 			<description>
 				Returns the bone constrained by this physics constraint.
 			</description>
 		</method>
 		<method name="set_bone">
 			<return type="void" />
-			<param index="0" name="v" type="SpineBonePose" />
+			<param index="0" name="v" type="SpineBone" />
 			<description>
 				Sets the bone constrained by this physics constraint.
 			</description>

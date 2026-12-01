@@ -84,7 +84,7 @@ func _compressed_normal_data() -> SpineSkeletonDataResource:
 	_check(normal.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_NORMAL) == OK, "compress two-channel DDS normal fixture")
 	_check(normal.save_dds(compressed_fixture_dir.path_join("n_compressed.dds")) == OK, "save DDS normal fixture")
 	var atlas_contents := "compressed.dds\nsize: 64, 64\nfilter: Linear, Linear\ncompressed\nbounds: 0, 0, 64, 64\n"
-	var skeleton_contents := JSON.stringify({"skeleton": {"spine": "4.3.75"}, "bones": [{"name": "root"}],
+	var skeleton_contents := JSON.stringify({"skeleton": {"spine": "5.0.00"}, "bones": [{"name": "root"}],
 		"slots": [{"name": "slot", "bone": "root", "attachment": "compressed"}], "skins": [{"name": "default", "attachments": {
 			"slot": {"compressed": {"type": "region", "path": "compressed", "width": 200, "height": 200}}}}]})
 	var atlas_file := FileAccess.open(compressed_fixture_dir.path_join("compressed.atlas"), FileAccess.WRITE)
@@ -108,7 +108,7 @@ func _half_alpha_data() -> SpineSkeletonDataResource:
 	image.fill(Color(1, 1, 1, 0.5))
 	_check(image.save_png(fixture_dir.path_join("half.png")) == OK, "save half-alpha shadow texture")
 	_write_text("half.atlas", "half.png\nsize: 8, 8\nfilter: Nearest, Nearest\nhalf\nbounds: 0, 0, 8, 8\n")
-	_write_text("half.spine-json", JSON.stringify({"skeleton": {"spine": "4.3.75"}, "bones": [{"name": "root"}],
+	_write_text("half.spine-json", JSON.stringify({"skeleton": {"spine": "5.0.00"}, "bones": [{"name": "root"}],
 		"slots": [{"name": "slot", "bone": "root", "attachment": "half"}], "skins": [{"name": "default", "attachments": {
 			"slot": {"half": {"type": "region", "path": "half", "width": 200, "height": 200}}}}]}))
 	var atlas := SpineAtlasResource.new()

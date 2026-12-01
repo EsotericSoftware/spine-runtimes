@@ -41,6 +41,10 @@ void SpineSlider::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_data"), &SpineSlider::get_data);
 	ClassDB::bind_method(D_METHOD("get_bone"), &SpineSlider::get_bone);
 	ClassDB::bind_method(D_METHOD("set_bone", "v"), &SpineSlider::set_bone);
+	ClassDB::bind_method(D_METHOD("get_slot"), &SpineSlider::get_slot);
+	ClassDB::bind_method(D_METHOD("set_slot", "v"), &SpineSlider::set_slot);
+	ClassDB::bind_method(D_METHOD("get_relative"), &SpineSlider::get_relative);
+	ClassDB::bind_method(D_METHOD("set_relative", "v"), &SpineSlider::set_relative);
 	ClassDB::bind_method(D_METHOD("get_pose"), &SpineSlider::get_pose);
 	ClassDB::bind_method(D_METHOD("get_applied_pose"), &SpineSlider::get_applied_pose);
 	ClassDB::bind_method(D_METHOD("is_active"), &SpineSlider::is_active);
@@ -49,7 +53,8 @@ void SpineSlider::_bind_methods() {
 
 void SpineSlider::update(Ref<SpineSkeleton> skeleton, SpineConstant::Physics physics) {
 	SPINE_CHECK(get_spine_object(), )
-	get_spine_object()->update(*skeleton->get_spine_object(), (spine::Physics) physics);
+	SPINE_CHECK(skeleton.is_valid() && skeleton->get_spine_object(), )
+	get_spine_object()->apply(*skeleton->get_spine_object(), (spine::Physics) physics);
 }
 
 Ref<SpineSliderData> SpineSlider::get_data() {
@@ -62,17 +67,49 @@ Ref<SpineSliderData> SpineSlider::get_data() {
 
 Ref<SpineBone> SpineSlider::get_bone() {
 	SPINE_CHECK(get_spine_object(), nullptr)
-	auto &bone = get_spine_object()->getBone();
+	auto bone = get_spine_object()->getBone();
+	if (!bone) return nullptr;
 	Ref<SpineBone> bone_ref(memnew(SpineBone));
-	bone_ref->set_spine_object(get_spine_controller(), &bone);
+	bone_ref->set_spine_object(get_spine_controller(), bone);
 	return bone_ref;
 }
 
 void SpineSlider::set_bone(Ref<SpineBone> v) {
 	SPINE_CHECK(get_spine_object(), )
-	if (v.is_valid() && v->get_spine_object()) {
-		get_spine_object()->setBone(*v->get_spine_object());
+	get_spine_object()->setBone(v.is_valid() ? v->get_spine_object() : nullptr);
+}
+
+Ref<SpineSlot> SpineSlider::get_slot() {
+	SPINE_CHECK(get_spine_object(), nullptr)
+	auto slot = get_spine_object()->getSlot();
+	if (!slot) return nullptr;
+	Ref<SpineSlot> slot_ref(memnew(SpineSlot));
+	slot_ref->set_spine_object(get_spine_controller(), slot);
+	return slot_ref;
+}
+
+void SpineSlider::set_slot(Ref<SpineSlot> v) {
+	SPINE_CHECK(get_spine_object(), )
+	spine::Slot *slot = v.is_valid() ? v->get_spine_object() : nullptr;
+	if (slot && !get_spine_object()->getData().getVertexSource()) {
+		ERR_PRINT("The slider data has no vertex source.");
+		return;
 	}
+	get_spine_object()->setSlot(slot);
+}
+
+Ref<SpineBone> SpineSlider::get_relative() {
+	SPINE_CHECK(get_spine_object(), nullptr)
+	auto bone = get_spine_object()->getRelative();
+	if (!bone) return nullptr;
+	Ref<SpineBone> bone_ref(memnew(SpineBone));
+	bone_ref->set_spine_object(get_spine_controller(), bone);
+	return bone_ref;
+}
+
+void SpineSlider::set_relative(Ref<SpineBone> v) {
+	SPINE_CHECK(get_spine_object(), )
+	get_spine_object()->setRelative(v.is_valid() ? v->get_spine_object() : nullptr);
 }
 
 Ref<SpineSliderPose> SpineSlider::get_pose() {
@@ -98,5 +135,5 @@ bool SpineSlider::is_active() {
 
 void SpineSlider::set_active(bool v) {
 	SPINE_CHECK(get_spine_object(), )
-	get_spine_object()->setActive(v);
+	static_cast<spine::PosedActive *>(get_spine_object())->setActive(v);
 }

@@ -57,7 +57,8 @@ class SpineControllerOperation {
 	Ref<SpineController> controller;
 
 public:
-	SpineControllerOperation(const Ref<SpineController> &controller) : controller(controller) {
+	// Call through the non-const member: Godot 3's const Ref only exposes a const pointer.
+	SpineControllerOperation(const Ref<SpineController> &p_controller) : controller(p_controller) {
 		controller->begin_native_operation();
 	}
 

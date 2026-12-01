@@ -19,7 +19,7 @@
 		<method name="get_bones">
 			<return type="Array" />
 			<description>
-				The bones that will be modified by this path constraint. Modifying the array has no effect.
+				The bones that will be modified by this path constraint, as [SpineBone] instances. Modifying the array has no effect.
 			</description>
 		</method>
 		<method name="get_data">

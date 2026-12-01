@@ -92,7 +92,13 @@ public:
 		BlendMode_Normal = 0,
 		BlendMode_Additive,
 		BlendMode_Multiply,
-		BlendMode_Screen
+		BlendMode_Screen,
+		BlendMode_Darken,
+		BlendMode_Lighten,
+		BlendMode_Subtract,
+		BlendMode_Exclusion,
+		BlendMode_LinearBurn,
+		BlendMode_Hidden
 	};
 
 	enum ScaleYMode {
