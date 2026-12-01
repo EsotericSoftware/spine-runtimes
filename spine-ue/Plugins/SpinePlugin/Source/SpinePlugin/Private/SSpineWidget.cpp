@@ -91,9 +91,8 @@ void SSpineWidget::SetData(USpineWidget *Widget) {
 		skeleton->setupPose();
 		skeleton->updateWorldTransform(Physics_None);
 		float x, y, w, h;
-		skeleton->getBounds(x, y, w, h);
-		// Without any visible region or mesh vertices the bounds are inverted (negative size).
-		if (!(w >= 0 && h >= 0)) x = y = w = h = 0;
+		// Nothing is bounded when no region or mesh attachment is visible.
+		if (!skeleton->getBounds(x, y, w, h)) x = y = w = h = 0;
 		boundsMin.X = x;
 		boundsMin.Y = y;
 		boundsSize.X = w;
