@@ -35,7 +35,7 @@ using namespace spine;
 
 RTTI_IMPL(PathAttachment, VertexAttachment)
 
-PathAttachment::PathAttachment(const String &name) : VertexAttachment(name), _closed(false), _constantSpeed(false), _color(1, 0.5f, 0, 1) { // ff7f00ff
+PathAttachment::PathAttachment(const String &name) : VertexAttachment(name), _closed(false), _constantSpeed(false), _color(1, 0.5f, 0, 1) {// ff7f00ff
 }
 
 Array<float> &PathAttachment::getLengths() {

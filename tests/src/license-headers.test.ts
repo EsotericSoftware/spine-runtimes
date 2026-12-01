@@ -39,122 +39,122 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const canonicalLicense = readFileSync(path.join(root, 'LICENSE'), 'utf8').replace(/\r\n?/g, '\n').trimEnd();
 const sources = [
-    'spine-c/codegen/src/license-header.ts',
-    'spine-c/codegen/src/c-writer.ts',
-    'spine-c/codegen/src/types.ts',
-    'spine-flutter/codegen/src/dart-writer.ts',
-    'spine-flutter/codegen/src/ffigen-config.ts',
-    'spine-ios/codegen/src/swift-writer.ts',
-    'tests/src/generate-cpp-serializer.ts',
-    'tests/src/generate-haxe-serializer.ts',
-    'tests/src/generate-java-serializer.ts'
+	'spine-c/codegen/src/license-header.ts',
+	'spine-c/codegen/src/c-writer.ts',
+	'spine-c/codegen/src/types.ts',
+	'spine-flutter/codegen/src/dart-writer.ts',
+	'spine-flutter/codegen/src/ffigen-config.ts',
+	'spine-ios/codegen/src/swift-writer.ts',
+	'tests/src/generate-cpp-serializer.ts',
+	'tests/src/generate-haxe-serializer.ts',
+	'tests/src/generate-java-serializer.ts'
 ];
 
-function assertHeader(content: string, style: 'block' | 'line', license: string, file: string) {
-    const lines = content.split('\n');
-    let actual: string;
-    if (style === 'block') {
-        assert.equal(lines[0], '/******************************************************************************', file);
-        const end = lines.indexOf(' *****************************************************************************/');
-        assert.ok(end > 0, file);
-        actual = lines.slice(1, end).map(line => {
-            assert.match(line, /^ \*( |$)/, file);
-            return line === ' *' ? '' : line.slice(3);
-        }).join('\n');
-        assert.equal(lines[end + 1], '', file);
-        assert.ok(lines.slice(end + 2).join('\n').trim(), file);
-    } else {
-        assert.equal(lines[0], '//', file);
-        const end = lines.findIndex(line => !line.startsWith('//'));
-        assert.ok(end > 2, file);
-        assert.equal(lines[end - 1], '//', file);
-        actual = lines.slice(1, end - 1).map(line => {
-            assert.match(line, /^\/\/( |$)/, file);
-            return line === '//' ? '' : line.slice(3);
-        }).join('\n');
-        assert.equal(lines[end], '', file);
-        assert.ok(lines.slice(end + 1).join('\n').trim(), file);
-    }
-    assert.equal(actual, license, file);
-    assert.equal(content.split('Spine Runtimes License Agreement').length - 1, 1, file);
+function assertHeader (content: string, style: 'block' | 'line', license: string, file: string) {
+	const lines = content.split('\n');
+	let actual: string;
+	if (style === 'block') {
+		assert.equal(lines[0], '/******************************************************************************', file);
+		const end = lines.indexOf(' *****************************************************************************/');
+		assert.ok(end > 0, file);
+		actual = lines.slice(1, end).map(line => {
+			assert.match(line, /^ \*( |$)/, file);
+			return line === ' *' ? '' : line.slice(3);
+		}).join('\n');
+		assert.equal(lines[end + 1], '', file);
+		assert.ok(lines.slice(end + 2).join('\n').trim(), file);
+	} else {
+		assert.equal(lines[0], '//', file);
+		const end = lines.findIndex(line => !line.startsWith('//'));
+		assert.ok(end > 2, file);
+		assert.equal(lines[end - 1], '//', file);
+		actual = lines.slice(1, end - 1).map(line => {
+			assert.match(line, /^\/\/( |$)/, file);
+			return line === '//' ? '' : line.slice(3);
+		}).join('\n');
+		assert.equal(lines[end], '', file);
+		assert.ok(lines.slice(end + 1).join('\n').trim(), file);
+	}
+	assert.equal(actual, license, file);
+	assert.equal(content.split('Spine Runtimes License Agreement').length - 1, 1, file);
 }
 
-function filesIn(dir: string): string[] {
-    return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-        const file = path.join(dir, entry.name);
-        return entry.isDirectory() ? filesIn(file) : [file];
-    });
+function filesIn (dir: string): string[] {
+	return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+		const file = path.join(dir, entry.name);
+		return entry.isDirectory() ? filesIn(file) : [file];
+	});
 }
 
 for (const [name, licenseText] of [
-    ['current license', canonicalLicense + '\n'],
-    ['longer CRLF license', canonicalLicense.replace('Copyright', 'Additional license paragraph.\n\nCopyright')
-        + '\n\n' + Array.from({ length: 40 }, (_, i) => `Additional license line ${i}.`).join('\n') + '\n'],
-    ['shorter license without final newline', 'Spine Runtimes License Agreement\n\nShort license fixture.']
+	['current license', canonicalLicense + '\n'],
+	['longer CRLF license', canonicalLicense.replace('Copyright', 'Additional license paragraph.\n\nCopyright')
+		+ '\n\n' + Array.from({ length: 40 }, (_, i) => `Additional license line ${i}.`).join('\n') + '\n'],
+	['shorter license without final newline', 'Spine Runtimes License Agreement\n\nShort license fixture.']
 ]) {
-    test(name, async t => {
-        const sandbox = mkdtempSync(path.join(tmpdir(), 'spine-license-'));
-        t.after(() => rmSync(sandbox, { recursive: true, force: true }));
-        const copy = (source: string, destination = source) => {
-            const target = path.join(sandbox, destination);
-            mkdirSync(path.dirname(target), { recursive: true });
-            copyFileSync(path.join(root, source), target);
-        };
-        for (const source of sources) copy(source);
-        // Keep tsx from resolving the checked-in JS to its TS sibling.
-        copy('spine-ios/codegen/src/swift-writer.js', 'spine-ios/codegen/src/checked-in-swift-writer.js');
-        writeFileSync(path.join(sandbox, 'package.json'), '{"type":"module"}');
-        const license = licenseText.trimEnd();
-        writeFileSync(path.join(sandbox, 'LICENSE'), name.includes('CRLF') ? licenseText.replace(/\n/g, '\r\n') : licenseText);
-        const load = (file: string) => import(pathToFileURL(path.join(sandbox, file)).href);
-        const output = path.join(sandbox, 'output');
+	test(name, async t => {
+		const sandbox = mkdtempSync(path.join(tmpdir(), 'spine-license-'));
+		t.after(() => rmSync(sandbox, { recursive: true, force: true }));
+		const copy = (source: string, destination = source) => {
+			const target = path.join(sandbox, destination);
+			mkdirSync(path.dirname(target), { recursive: true });
+			copyFileSync(path.join(root, source), target);
+		};
+		for (const source of sources) copy(source);
+		// Keep tsx from resolving the checked-in JS to its TS sibling.
+		copy('spine-ios/codegen/src/swift-writer.js', 'spine-ios/codegen/src/checked-in-swift-writer.js');
+		writeFileSync(path.join(sandbox, 'package.json'), '{"type":"module"}');
+		const license = licenseText.trimEnd();
+		writeFileSync(path.join(sandbox, 'LICENSE'), name.includes('CRLF') ? licenseText.replace(/\n/g, '\r\n') : licenseText);
+		const load = (file: string) => import(pathToFileURL(path.join(sandbox, file)).href);
+		const output = path.join(sandbox, 'output');
 
-        const cType = {
-            name: 'spine_license_fixture',
-            cppType: { name: 'LicenseFixture', kind: 'class', loc: { line: 1, col: 1 }, members: [] },
-            constructors: [], destructor: null, methods: []
-        };
-        const cEnum = {
-            name: 'spine_license_mode',
-            cppType: { name: 'LicenseMode', kind: 'enum', loc: { line: 1, col: 1 }, values: [] },
-            values: [{ name: 'SPINE_LICENSE_MODE_NORMAL', value: '0' }]
-        };
-        const { CWriter } = await load('spine-c/codegen/src/c-writer.ts');
-        const cWriter = new CWriter(path.join(output, 'c/src/generated'));
-        assertHeader(cWriter.writeClassHeader(cType), 'block', license, 'C class header');
-        assertHeader(cWriter.writeClassSource(cType), 'block', license, 'C class source');
-        assertHeader(cWriter.writeEnumHeader(cEnum), 'block', license, 'C enum header');
-        await cWriter.writeAll([cType], [cEnum], [], {}, {});
+		const cType = {
+			name: 'spine_license_fixture',
+			cppType: { name: 'LicenseFixture', kind: 'class', loc: { line: 1, col: 1 }, members: [] },
+			constructors: [], destructor: null, methods: []
+		};
+		const cEnum = {
+			name: 'spine_license_mode',
+			cppType: { name: 'LicenseMode', kind: 'enum', loc: { line: 1, col: 1 }, values: [] },
+			values: [{ name: 'SPINE_LICENSE_MODE_NORMAL', value: '0' }]
+		};
+		const { CWriter } = await load('spine-c/codegen/src/c-writer.ts');
+		const cWriter = new CWriter(path.join(output, 'c/src/generated'));
+		assertHeader(cWriter.writeClassHeader(cType), 'block', license, 'C class header');
+		assertHeader(cWriter.writeClassSource(cType), 'block', license, 'C class source');
+		assertHeader(cWriter.writeEnumHeader(cEnum), 'block', license, 'C enum header');
+		await cWriter.writeAll([cType], [cEnum], [], {}, {});
 
-        const { DartWriter } = await load('spine-flutter/codegen/src/dart-writer.ts');
-        await new DartWriter(path.join(output, 'dart/lib/generated')).writeAll([cType], [cEnum], []);
-        for (const [file, dir] of [['swift-writer.ts', 'swift-ts'], ['checked-in-swift-writer.js', 'swift-js']]) {
-            const { SwiftWriter } = await load('spine-ios/codegen/src/' + file);
-            await new SwiftWriter(path.join(output, dir)).writeAll([cType], [cEnum], []);
-        }
+		const { DartWriter } = await load('spine-flutter/codegen/src/dart-writer.ts');
+		await new DartWriter(path.join(output, 'dart/lib/generated')).writeAll([cType], [cEnum], []);
+		for (const [file, dir] of [['swift-writer.ts', 'swift-ts'], ['checked-in-swift-writer.js', 'swift-js']]) {
+			const { SwiftWriter } = await load('spine-ios/codegen/src/' + file);
+			await new SwiftWriter(path.join(output, dir)).writeAll([cType], [cEnum], []);
+		}
 
-        const ir = { publicMethods: [], writeMethods: [], enumMappings: {} };
-        const { generateCppFromIR } = await load('tests/src/generate-cpp-serializer.ts');
-        const { generateReflectionBasedHaxe } = await load('tests/src/generate-haxe-serializer.ts');
-        const { generateJavaFromIR } = await load('tests/src/generate-java-serializer.ts');
-        writeFileSync(path.join(output, 'SkeletonSerializer.h'), generateCppFromIR(ir));
-        writeFileSync(path.join(output, 'SkeletonSerializer.hx'), generateReflectionBasedHaxe(ir));
-        writeFileSync(path.join(output, 'SkeletonSerializer.java'), generateJavaFromIR(ir));
+		const ir = { publicMethods: [], writeMethods: [], enumMappings: {} };
+		const { generateCppFromIR } = await load('tests/src/generate-cpp-serializer.ts');
+		const { generateReflectionBasedHaxe } = await load('tests/src/generate-haxe-serializer.ts');
+		const { generateJavaFromIR } = await load('tests/src/generate-java-serializer.ts');
+		writeFileSync(path.join(output, 'SkeletonSerializer.h'), generateCppFromIR(ir));
+		writeFileSync(path.join(output, 'SkeletonSerializer.hx'), generateReflectionBasedHaxe(ir));
+		writeFileSync(path.join(output, 'SkeletonSerializer.java'), generateJavaFromIR(ir));
 
-        const generated = filesIn(output);
-        assert.equal(generated.length, 23);
-        for (const file of generated) {
-            const style = /\.(dart|swift)$/.test(file) ? 'line' : 'block';
-            assertHeader(readFileSync(file, 'utf8'), style, license, path.relative(output, file));
-        }
+		const generated = filesIn(output);
+		assert.equal(generated.length, 23);
+		for (const file of generated) {
+			const style = /\.(dart|swift)$/.test(file) ? 'line' : 'block';
+			assertHeader(readFileSync(file, 'utf8'), style, license, path.relative(output, file));
+		}
 
-        const { createFFigenConfig } = await load('spine-flutter/codegen/src/ffigen-config.ts');
-        const yamlFile = path.join(output, 'ffigen.yaml');
-        writeFileSync(yamlFile, createFFigenConfig());
-        const yaml = readFileSync(yamlFile, 'utf8');
-        const preamble = yaml.match(/^preamble: \|\n([\s\S]*?)^comments:/m)![1]
-            .split('\n').map(line => line.startsWith('  ') ? line.slice(2) : line).join('\n');
-        assertHeader(preamble, 'line', license, 'ffigen preamble');
-        assert.match(preamble, /\/\/ ignore_for_file: camel_case_types/);
-    });
+		const { createFFigenConfig } = await load('spine-flutter/codegen/src/ffigen-config.ts');
+		const yamlFile = path.join(output, 'ffigen.yaml');
+		writeFileSync(yamlFile, createFFigenConfig());
+		const yaml = readFileSync(yamlFile, 'utf8');
+		const preamble = yaml.match(/^preamble: \|\n([\s\S]*?)^comments:/m)![1]
+			.split('\n').map(line => line.startsWith('  ') ? line.slice(2) : line).join('\n');
+		assertHeader(preamble, 'line', license, 'ffigen preamble');
+		assert.match(preamble, /\/\/ ignore_for_file: camel_case_types/);
+	});
 }

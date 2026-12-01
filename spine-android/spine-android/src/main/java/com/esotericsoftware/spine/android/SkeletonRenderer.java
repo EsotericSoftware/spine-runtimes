@@ -70,8 +70,8 @@ import android.os.Build;
 import android.os.SystemClock;
 
 /** Renders a {@link Skeleton}'s current pose to a {@link Canvas}: a {@link RenderCompiler} with {@link RenderConfig#canvas()}
- * emits the pose as {@link RenderCommands}, which {@link #renderToCanvas(Canvas, RenderCommands)} draws. Blend modes Canvas
- * lacks (subtract, linear burn, and before API 29 multiply and exclusion) draw as normal. */
+ * emits the pose as {@link RenderCommands}, which {@link #renderToCanvas(Canvas, RenderCommands)} draws. Blend modes Canvas lacks
+ * (subtract, linear burn, and before API 29 multiply and exclusion) draw as normal. */
 public class SkeletonRenderer {
 	static private final int MAX_VERTICES = 32000, FILTERS = 32, COVERAGE_FILTERS = 8, GRADIENTS = 64, COMPOSES = 16,
 		MAX_BLURS = 128;
@@ -224,7 +224,8 @@ public class SkeletonRenderer {
 			case GROUP_BEGIN: {
 				flush(canvas);
 				int b = c[i + GROUP_BOUNDS], o = c[i + GROUP_COLOR], blend = c[i + GROUP_BLEND];
-				int light = rgba(values[o], values[o + 1], values[o + 2], 1), dark = rgba(values[o + 4], values[o + 5], values[o + 6], 0);
+				int light = rgba(values[o], values[o + 1], values[o + 2], 1),
+					dark = rgba(values[o + 4], values[o + 5], values[o + 6], 0);
 				float alpha = values[o + 3];
 				groupBounds.addAll(values, b, 4);
 				int mode = groupMode(commands, i, n, light == -1 && dark == 0, alpha, blend);
@@ -253,8 +254,8 @@ public class SkeletonRenderer {
 					maskPaint.setColorFilter(null);
 				} else {
 					maskPaint.setXfermode(dstIn);
-					maskPaint.setColorFilter(coverageFilter(luminance, inverse, remap == -1 ? 0.5f : values[remap],
-						remap == -1 ? 1 : values[remap + 1]));
+					maskPaint.setColorFilter(
+						coverageFilter(luminance, inverse, remap == -1 ? 0.5f : values[remap], remap == -1 ? 1 : values[remap + 1]));
 				}
 				canvas.saveLayer(bounds, maskPaint); // A layer: drawing with DST_IN leaves pixels outside the source untouched.
 				if (luminance) canvas.drawColor(Color.BLACK); // Opaque, so the filter's straight rgb is premultiplied.
@@ -401,8 +402,8 @@ public class SkeletonRenderer {
 		}
 		Paint paint = batchTexture.getPaint(batchBlend);
 		if (batchDark != 0) paint.setColorFilter(filter(batchLight, batchDark, -1));
-		canvas.drawVertices(Canvas.VertexMode.TRIANGLES, vertices.size, vertices.items, 0, uvs.items, 0, colors, 0, indices.items, 0,
-			indices.size, paint);
+		canvas.drawVertices(Canvas.VertexMode.TRIANGLES, vertices.size, vertices.items, 0, uvs.items, 0, colors, 0, indices.items,
+			0, indices.size, paint);
 		if (batchDark != 0) paint.setColorFilter(null);
 		vertices.size = 0;
 		uvs.size = 0;
@@ -668,8 +669,7 @@ public class SkeletonRenderer {
 		local.invert(local);
 		float sx = 1f / region.width, sy = 1f / region.height, bx = region.borderX * sx, by = region.borderY * sy;
 		boolean flipX = s0 > s1, flipY = t0 > t1;
-		local.preConcat(
-			affine(scaleMatrix, flipX ? -sx : sx, 0, 0, flipY ? -sy : sy, flipX ? 1 + bx : -bx, flipY ? 1 + by : -by));
+		local.preConcat(affine(scaleMatrix, flipX ? -sx : sx, 0, 0, flipY ? -sy : sy, flipX ? 1 + bx : -bx, flipY ? 1 + by : -by));
 		if (space != null) local.postConcat(space);
 		shader.setLocalMatrix(local);
 		return shader;

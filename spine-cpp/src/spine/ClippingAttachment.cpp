@@ -37,7 +37,8 @@ using namespace spine;
 
 RTTI_IMPL(ClippingAttachment, VertexAttachment)
 
-ClippingAttachment::ClippingAttachment(const String &name) : VertexAttachment(name), _endSlot(NULL), _convex(false), _inverse(false), _color(0.8079f, 0.2275f, 0.2275f, 1) { // ce3a3aff
+ClippingAttachment::ClippingAttachment(const String &name)
+	: VertexAttachment(name), _endSlot(NULL), _convex(false), _inverse(false), _color(0.8079f, 0.2275f, 0.2275f, 1) {// ce3a3aff
 }
 
 SlotData *ClippingAttachment::getEndSlot() {

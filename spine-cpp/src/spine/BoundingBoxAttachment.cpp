@@ -35,7 +35,7 @@ using namespace spine;
 
 RTTI_IMPL(BoundingBoxAttachment, VertexAttachment)
 
-BoundingBoxAttachment::BoundingBoxAttachment(const String &name) : VertexAttachment(name), _color(0.3765f, 0.9412f, 0, 1) { // 60f000ff
+BoundingBoxAttachment::BoundingBoxAttachment(const String &name) : VertexAttachment(name), _color(0.3765f, 0.9412f, 0, 1) {// 60f000ff
 }
 
 Color &BoundingBoxAttachment::getColor() {

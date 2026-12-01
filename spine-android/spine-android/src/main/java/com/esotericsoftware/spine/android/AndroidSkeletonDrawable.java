@@ -71,8 +71,7 @@ import java.net.URL;
  *
  * To render the current pose of the {@link Skeleton}, use {@link SkeletonRenderer#render(Skeleton, Matrix, int, int)},
  * {@link SkeletonRenderer#renderToCanvas(Canvas, RenderCommands)},
- * {@link SkeletonRenderer#renderToBitmap(float, float, int, Skeleton)},
- * depending on your needs. */
+ * {@link SkeletonRenderer#renderToBitmap(float, float, int, Skeleton)}, depending on your needs. */
 public class AndroidSkeletonDrawable {
 
 	private final AndroidTextureAtlas atlas;
