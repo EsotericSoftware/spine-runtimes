@@ -757,6 +757,7 @@ Skin *SkeletonBinary::readSkin(DataInput &input, SkeletonData &skeletonData, boo
 				return NULL;
 			}
 			String placeholder(input.readStringRef());
+			_attachmentLoader->clearError();// An error set by an earlier call must not fail this attachment.
 			Attachment *attachment = readAttachment(input, skeletonData, *skin, slotIndex, placeholder, nonessential);
 			if (!attachment && !_attachmentLoader->getError().isEmpty()) {
 				setError(_attachmentLoader->getError(), "");

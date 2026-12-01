@@ -215,11 +215,31 @@ const char *Json::parseValue(Json *item, const char *value) {
 
 static const unsigned char firstByteMark[7] = {0x00, 0x00, 0xC0, 0xE0, 0xF0, 0xF8, 0xFC};
 
+/// Parses 4 hex digits at str, before end. Returns false if there aren't 4.
+static bool parseHex4(const char *str, const char *end, unsigned *value) {
+	if (end - str < 4) return false;
+	unsigned result = 0;
+	for (int i = 0; i < 4; i++) {
+		char c = str[i];
+		result <<= 4;
+		if (c >= '0' && c <= '9')
+			result |= c - '0';
+		else if (c >= 'a' && c <= 'f')
+			result |= c - 'a' + 10;
+		else if (c >= 'A' && c <= 'F')
+			result |= c - 'A' + 10;
+		else
+			return false;
+	}
+	*value = result;
+	return true;
+}
+
 const char *Json::parseString(Json *item, const char *str) {
-	const char *ptr = str + 1;
+	const char *ptr = str + 1, *end;
 	char *ptr2;
 	char *out;
-	int len = 0;
+	int len;
 	unsigned uc, uc2;
 	if (*str != '\"') {
 		/* TODO: don't need this check when called from parseValue, but do need from parseObject */
@@ -227,20 +247,28 @@ const char *Json::parseString(Json *item, const char *str) {
 		return 0;
 	} /* not a string! */
 
-	while (*ptr != '\"' && *ptr && ++len) {
+	/* Find the closing quote. The output is never longer than the input: escapes produce at most as many bytes as they use. */
+	while (*ptr != '\"' && *ptr) {
 		if (*ptr++ == '\\') {
-			ptr++; /* Skip escaped quotes. */
+			if (!*ptr) break; /* Backslash at the end of the input. */
+			ptr++;            /* Skip escaped quotes. */
 		}
 	}
+	if (*ptr != '\"') { /* Unterminated string. */
+		_error = str;
+		return 0;
+	}
+	end = ptr;
+	len = (int) (end - (str + 1));
 
-	out = SpineExtension::alloc<char>(len + 1, __FILE__, __LINE__); /* The length needed for the string, roughly. */
+	out = SpineExtension::alloc<char>(len + 1, __FILE__, __LINE__);
 	if (!out) {
 		return 0;
 	}
 
 	ptr = str + 1;
 	ptr2 = out;
-	while (*ptr != '\"' && *ptr) {
+	while (ptr < end) {
 		if (*ptr != '\\') {
 			*ptr2++ = *ptr++;
 		} else {
@@ -263,7 +291,11 @@ const char *Json::parseString(Json *item, const char *str) {
 					break;
 				case 'u': {
 					/* transcode utf16 to utf8. */
-					sscanf(ptr + 1, "%4x", &uc);
+					if (!parseHex4(ptr + 1, end, &uc)) { /* Requires 4 hex digits before the closing quote. */
+						SpineExtension::free(out, __FILE__, __LINE__);
+						_error = ptr;
+						return 0;
+					}
 					ptr += 4; /* get the unicode char. */
 
 					if ((uc >= 0xDC00 && uc <= 0xDFFF) || uc == 0) {
@@ -272,10 +304,9 @@ const char *Json::parseString(Json *item, const char *str) {
 
 					/* TODO provide an option to ignore surrogates, use unicode replacement character? */
 					if (uc >= 0xD800 && uc <= 0xDBFF) /* UTF16 surrogate pairs.	*/ {
-						if (ptr[1] != '\\' || ptr[2] != 'u') {
+						if (end - ptr < 3 || ptr[1] != '\\' || ptr[2] != 'u' || !parseHex4(ptr + 3, end, &uc2)) {
 							break; /* missing second-half of surrogate.	*/
 						}
-						sscanf(ptr + 3, "%4x", &uc2);
 						ptr += 6;
 						if (uc2 < 0xDC00 || uc2 > 0xDFFF) {
 							break; /* invalid second-half of surrogate.	*/
@@ -321,10 +352,7 @@ const char *Json::parseString(Json *item, const char *str) {
 	}
 
 	*ptr2 = 0;
-
-	if (*ptr == '\"') {
-		ptr++; /* TODO error handling if not \" or \0 ? */
-	}
+	ptr = end + 1; /* Skip the closing quote. */
 
 	item->_valueString = out;
 	item->_type = JSON_STRING;

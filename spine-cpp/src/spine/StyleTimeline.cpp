@@ -388,7 +388,7 @@ StyleSequenceTimeline::~StyleSequenceTimeline() {
 void StyleSequenceTimeline::setFrame(int frame, float time, SequenceMode mode, int index, float delay) {
 	frame *= ENTRIES;
 	_frames[frame] = time;
-	_frames[frame + MODE] = (float) (mode | (index << 4));
+	_frames[frame + MODE] = (float) (mode | (int) ((unsigned int) index << 4));// Unsigned: a negative index shifts like Java.
 	_frames[frame + DELAY] = delay;
 }
 

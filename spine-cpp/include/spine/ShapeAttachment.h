@@ -62,7 +62,8 @@ namespace spine {
 		void updateStyleBlock();
 
 		/// Call after changing the vertices or topology to derive the geometry caches and style bounds, then call it on each linked
-		/// shape.
+		/// shape, which copies the source's geometry. Required before the shape is used again: getters don't sync (they may be called
+		/// from multiple threads), debug builds assert, and the reference runtime throws.
 		void modified();
 
 		/// The geometry version, unique across attachments, changed by modified(). A linked shape has its source's version.

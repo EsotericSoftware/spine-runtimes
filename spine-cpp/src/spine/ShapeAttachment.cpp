@@ -31,6 +31,8 @@
 
 #include <spine/ShapeAttachment.h>
 
+#include <assert.h>
+
 #include <spine/Bone.h>
 #include <spine/Feather.h>
 #include <spine/Fill.h>
@@ -344,15 +346,17 @@ void ShapeAttachment::deriveDistinctBones() {
 }
 
 ShapeAttachment *ShapeAttachment::derived() {
-	// The reference runtime throws if modified() was not called after the source shape changed: this syncs instead, so the local
-	// geometry copied from the source always matches the source's derived data.
-	if (_sourceShape != NULL && _derivedVersion != _sourceShape->_version) modified();
+	// modified() must be called after changing the geometry, and on linked shapes after their source was modified (it copies the
+	// source's geometry). The reference runtime throws otherwise. Not synced here: getters may be called from multiple threads.
+	assert(_sourceShape == NULL ? _derivedVersion == _version
+								: _derivedVersion == _sourceShape->_version && _sourceShape->_derivedVersion == _sourceShape->_version);
 	return _sourceShape != NULL ? _sourceShape : this;
 }
 
 bool ShapeAttachment::getWorldBounds(Skeleton &skeleton, Slot &slot, float *bounds, Array<float> &scratch) {
 	int worldCount = visibleLength(slot);
 	if (worldCount == -1) return false;
+	ShapeAttachment *geometry = derived();// Checks modified() was called before the geometry is read.
 	Array<float> &deform = slot.getAppliedPose().getDeform();
 	int unweighted = (int) getUnweightedVertexCount();
 	if (unweighted >= _controlLength) {
@@ -361,7 +365,7 @@ bool ShapeAttachment::getWorldBounds(Skeleton &skeleton, Slot &slot, float *boun
 			aabb(deform.buffer(), _controlLength, bounds);// Scratch, overwritten below.
 			hull = bounds;
 		} else
-			hull = derived()->_controlBounds;
+			hull = geometry->_controlBounds;
 		float hminX = hull[0], hminY = hull[1], hmaxX = hull[2], hmaxY = hull[3];
 		if (hminX > hmaxX) return false;// NaN.
 		BonePose &bone = slot.getBone().getAppliedPose();

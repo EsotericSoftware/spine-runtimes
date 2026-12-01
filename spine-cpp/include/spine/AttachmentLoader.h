@@ -71,7 +71,8 @@ namespace spine {
 
 		virtual ~AttachmentLoader();
 
-		/// The error set by the last failed new*() call, or empty. The skeleton loaders clear it before loading.
+		/// The error set by the last failed new*() call, or empty. The skeleton loaders clear it before each attachment, so only an
+		/// error set during that attachment's new*() call (with NULL returned) fails loading.
 		const String &getError() const;
 
 		/// Sets the error to fail loading when a new*() method returns NULL.

@@ -257,8 +257,13 @@ SkeletonData *SkeletonJson::readSkeletonDataFile(const String &path) {
 		return NULL;
 	}
 
-	SkeletonData *skeletonData = readSkeletonData(json);
+	// readFile doesn't NUL terminate, which the JSON parser needs to stop at the end of malformed input.
+	char *terminated = SpineExtension::alloc<char>(length + 1, __FILE__, __LINE__);
+	memcpy(terminated, json, length);
+	terminated[length] = 0;
 	SpineExtension::free(json, __FILE__, __LINE__);
+	SkeletonData *skeletonData = readSkeletonData(terminated);
+	SpineExtension::free(terminated, __FILE__, __LINE__);
 
 	if (skeletonData) {
 		// Name without extension.
@@ -719,6 +724,7 @@ bool SkeletonJson::readSkeletonData(Json *root, SkeletonData *skeletonData) {
 			SlotData *slot = skeletonData->findSlot(slotEntry->_name);
 			if (!slot) JSON_ERROR("Skin slot not found: ", slotEntry->_name);
 			for (Json *entry = slotEntry->_child; entry; entry = entry->_next) {
+				_attachmentLoader->clearError();// An error set by an earlier call must not fail this attachment.
 				Attachment *attachment = readAttachment(entry, skin, slot->getIndex(), entry->_name, skeletonData);
 				if (!attachment && !_attachmentLoader->getError().isEmpty()) {
 					setError(_attachmentLoader->getError(), "");
