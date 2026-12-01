@@ -795,7 +795,8 @@ class RenderPlan {
 		regions[r] = pages.size;
 		regions[r + 1] = 0;
 		regions[r + 2] = 0;
-		pages.add(w, h, clipW, 0, clipH);
+		pages.add(w, h, clipW);
+		pages.add(0, clipH);
 		return 1;
 	}
 

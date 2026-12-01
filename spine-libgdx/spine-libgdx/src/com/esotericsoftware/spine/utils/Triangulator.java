@@ -175,7 +175,8 @@ class Triangulator {
 				polygonIndices = polygonIndicesPool.obtain();
 			}
 			polygon.clear();
-			polygon.add(x1, y1, x2, y2, x3, y3);
+			polygon.add(x1, y1, x2, y2);
+			polygon.add(x3, y3);
 			polygonIndices.clear();
 			polygonIndices.add((short)t1, (short)t2, (short)t3);
 			lastWinding = winding(x1, y1, x2, y2, x3, y3);
