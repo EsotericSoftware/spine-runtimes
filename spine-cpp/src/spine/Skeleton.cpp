@@ -60,6 +60,7 @@
 #include <spine/ArrayUtils.h>
 
 #include <float.h>
+#include <limits.h>
 
 using namespace spine;
 
@@ -343,10 +344,8 @@ void Skeleton::getBounds(float &outX, float &outY, float &outWidth, float &outHe
 
 void Skeleton::getBounds(float &outX, float &outY, float &outWidth, float &outHeight, Array<float> &outVertexBuffer, SkeletonClipping *clipper) {
 	static unsigned short quadIndices[] = {0, 1, 2, 2, 3, 0};
-	float minX = FLT_MAX;
-	float minY = FLT_MAX;
-	float maxX = -FLT_MAX;
-	float maxY = -FLT_MAX;
+	// Integer limits like the reference runtime, so a skeleton without bounded attachments gives the same values.
+	float minX = (float) INT_MAX, minY = (float) INT_MAX, maxX = (float) INT_MIN, maxY = (float) INT_MIN;
 
 	Array<Slot *> &drawOrder = _drawOrder.getAppliedPose();
 	Slot **drawOrderSlots = drawOrder.buffer();

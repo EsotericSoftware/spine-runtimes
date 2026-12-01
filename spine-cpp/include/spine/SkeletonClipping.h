@@ -29,6 +29,7 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
+
 #ifndef Spine_SkeletonClipping_h
 #define Spine_SkeletonClipping_h
 
@@ -40,23 +41,64 @@ namespace spine {
 	class Skeleton;
 	class ClippingAttachment;
 
+	/// SkeletonClipping::visibility() results.
+	enum ClippingVisibility {
+		ClippingVisibility_Visible = 0,
+		ClippingVisibility_Hidden,
+		ClippingVisibility_Partial
+	};
+
+	/// Clips triangles to a clipping attachment's polygon, or to outside of it for inverse clipping.
 	class SP_API SkeletonClipping : public SpineObject {
 	public:
 		SkeletonClipping();
 
+		/// Starts clipping with the clipping attachment's world vertices, if clipping is not already active.
+		/// @return The number of convex polygons the clip is decomposed into, 0 if clipping did not start.
 		size_t clipStart(Skeleton &skeleton, Slot &slot, ClippingAttachment *clip);
+
+		/// Starts clipping with precomputed clip polygon world vertices, x,y pairs.
+		void clipStart(ClippingAttachment *clip, float *vertices, int offset, int count);
 
 		void clipEnd(Slot &slot);
 
 		void clipEnd();
 
+		bool isClipping();
+
+		/// The active clipping attachment, or NULL.
+		ClippingAttachment *getClipAttachment();
+
+		/// Incremented each time clipping starts.
+		int getVersion();
+
+		/// Inverse set when clipping started.
+		bool getInverse();
+
+		/// The world space clip polygon, made convex for non-convex inverse clips.
+		Array<float> &getPolygon();
+
+		/// Triangulates getPolygon(), once per clip. The returned array is reused.
+		Array<int> &triangulate();
+
+		/// Classifies x,y vertices against the active clip by their bounds: visible when no triangle needs clipping, hidden when
+		/// clipping removes them all, else partial. Requires isClipping().
+		ClippingVisibility visibility(float *vertices, int offset, int vertexCount);
+
+		/// Conservative maximum vertices the clipTriangles methods can output per source triangle for the active clip. Requires
+		/// isClipping().
+		int maxClippedVertices();
+
+		/// Clips x,y positions into getClippedVertices() and getClippedTriangles().
+		/// @return False when no triangle crossed or was hidden by the clip, so the source can be drawn unchanged.
 		bool clipTriangles(float *vertices, unsigned short *triangles, size_t trianglesLength);
 
+		/// Clips positions with the given stride and UVs into getClippedVertices(), getClippedUVs() and getClippedTriangles().
+		/// Unclipped triangles are copied.
+		/// @return False when no triangle crossed or was hidden by the clip, so the source can be drawn unchanged.
 		bool clipTriangles(float *vertices, unsigned short *triangles, size_t trianglesLength, float *uvs, size_t stride);
 
 		bool clipTriangles(Array<float> &vertices, Array<unsigned short> &triangles, Array<float> &uvs, size_t stride);
-
-		bool isClipping();
 
 		Array<float> &getClippedVertices();
 
@@ -75,10 +117,23 @@ namespace spine {
 		Array<float> _inverseVertices;
 		Array<float> _scratch;
 		ClippingAttachment *_clipAttachment;
-		bool _inverse;
+		bool _inverse, _convex;
+		bool _prepared, _single, _decomposed, _triangulated;
+		Array<int> *_triangles;
+		int _version, _maxClippedVertices;
+		float _minX, _minY, _maxX, _maxY;
 
-		/** Clips the input triangle against the convex, clockwise clipping area. If the triangle lies entirely within the clipping
-		  * area, false is returned. The clipping area must duplicate the first vertex at the end of the vertices list. */
+		void clipStart(ClippingAttachment *clip);
+
+		void prepare();
+
+		void prepareClip();
+
+		/// For non-inverse clips. Visible uses clip()'s edge test, so skipping it is exact.
+		ClippingVisibility triangleVisibility(float x1, float y1, float x2, float y2, float x3, float y3);
+
+		/// Clips the input triangle against the convex, clockwise clipping area. If the triangle lies entirely within the clipping
+		/// area, false is returned. The clipping area must duplicate the first vertex at the end of the vertices list.
 		bool clip(float x1, float y1, float x2, float y2, float x3, float y3, Array<float> *polygon);
 
 		void clipInverse(float x1, float y1, float x2, float y2, float x3, float y3, Array<float> *polygon);
@@ -86,6 +141,8 @@ namespace spine {
 		static bool makeClockwise(Array<float> &polygon);
 
 		void makeConvex(Array<float> &polygon);
+
+		static bool inside(Array<float> &polygon, float x, float y);
 	};
 }
 
