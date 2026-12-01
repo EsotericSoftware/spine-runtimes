@@ -86,7 +86,8 @@ public class GroupData extends PosedData<GroupPose> {
 	 * when translucent.
 	 * <p>
 	 * Inside a combined group, blend modes blend with the group's own content, not what is behind the group. Over areas the group
-	 * hasn't covered, multiply, darken, and subtract have no effect, while screen, lighten, and exclusion add light. */
+	 * hasn't covered, multiply, darken, subtract, and linear burn have no effect, while screen, lighten, and exclusion add
+	 * light. */
 	public boolean getCombine () {
 		return combine;
 	}

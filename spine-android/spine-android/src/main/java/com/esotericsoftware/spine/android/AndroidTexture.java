@@ -78,7 +78,7 @@ public class AndroidTexture extends Texture {
 		}
 	}
 
-	/** Subtract has no Canvas equivalent and draws as normal. */
+	/** Subtract and linear burn have no Canvas equivalent and draw as normal. */
 	static private android.graphics.BlendMode blendMode (BlendMode blendMode) {
 		switch (blendMode) {
 		case additive:
@@ -98,7 +98,7 @@ public class AndroidTexture extends Texture {
 		}
 	}
 
-	/** Before API 29: multiply, exclusion, and subtract draw as normal. */
+	/** Before API 29: multiply, exclusion, subtract, and linear burn draw as normal. */
 	static private PorterDuff.Mode porterDuff (BlendMode blendMode) {
 		switch (blendMode) {
 		case additive:

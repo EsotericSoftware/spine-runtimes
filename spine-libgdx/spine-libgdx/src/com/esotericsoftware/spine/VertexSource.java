@@ -40,8 +40,8 @@ import com.esotericsoftware.spine.attachments.VertexAttachment;
 import com.esotericsoftware.spine.vector.ShapeAttachment;
 
 /** A world transform read from 3 vertices of a vertex attachment, used instead of a bone as the source of a
- * {@link TransformConstraint} or {@link Slider}. The position is the weighted sum of the vertices. The rotation, scale, and
- * shear map the {@link #getReference() reference} edges to the vertices' current world edges. */
+ * {@link TransformConstraint} or {@link Slider}. The position is the weighted sum of the vertices. The rotation, scale, and shear
+ * map the {@link #getReference() reference} edges to the vertices' current world edges. */
 public class VertexSource {
 	final SlotData slot;
 	VertexAttachment attachment;

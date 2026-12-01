@@ -68,30 +68,40 @@ float4 spineTint(thread float4& textureColor, thread const float4& light, thread
 }
 
 static inline __attribute__((always_inline))
-float4 spineMinMax(thread float4& color, thread const float& minMax) {
-    if (minMax > 1.5) {
-        float _82 = color.w;
+float4 spinePreblend(thread float4& color, thread const float& preblend) {
+    if (preblend > 2.5) {
+        float _83 = color.w;
         float4 _84 = color;
-        float3 _87 = _84.xyz + float3(1.0 - _82);
+        float3 _87 = float3(_83) - _84.xyz;
         color.x = _87.x;
         color.y = _87.y;
         color.z = _87.z;
     }
+    else {
+        if (preblend > 1.5) {
+            float _100 = color.w;
+            float4 _102 = color;
+            float3 _105 = _102.xyz + float3(1.0 - _100);
+            color.x = _105.x;
+            color.y = _105.y;
+            color.z = _105.z;
+        }
+    }
     return color;
 }
 
-fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _115 [[buffer(0)]], texture2d<float> u_texture [[texture(0)]], sampler u_textureSmplr [[sampler(0)]]) {
+fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _133 [[buffer(0)]], texture2d<float> u_texture [[texture(0)]], sampler u_textureSmplr [[sampler(0)]]) {
     main0_out out = {};
     float4 param = u_texture.sample(u_textureSmplr, in.v_textureCoords);
     float4 param_1 = in.v_light;
     float4 param_2 = in.v_dark;
-    float param_3 = _115.u_flags.x;
-    float4 _127 = spineTint(param, param_1, param_2, param_3);
-    out.fragColor = _127;
+    float param_3 = _133.u_flags.x;
+    float4 _145 = spineTint(param, param_1, param_2, param_3);
+    out.fragColor = _145;
     float4 param_4 = out.fragColor;
-    float param_5 = _115.u_flags.y;
-    float4 _133 = spineMinMax(param_4, param_5);
-    out.fragColor = _133;
+    float param_5 = _133.u_flags.y;
+    float4 _151 = spinePreblend(param_4, param_5);
+    out.fragColor = _151;
     return out;
 }
 

@@ -29,7 +29,7 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-// Raster contract, also for host shaders: spineTint, lighting, group clip coverage, then spineMinMax. Uses no uniforms.
+// Raster contract, also for host shaders: spineTint, lighting, group clip coverage, then spinePreblend. Uses no uniforms.
 
 // Tint black color of a texture sample. pmaMode: u_flags.x, 0 straight in and out, 1 PMA, 2 premultiply after sampling.
 vec4 spineTint (vec4 textureColor, vec4 light, vec4 dark, float pmaMode) {
@@ -49,8 +49,12 @@ vec2 spineClipCoords (vec3 position, vec4 viewport, vec4 clipMap) {
 	return spineWindow(position, viewport) * clipMap.xy + clipMap.zw;
 }
 
-// Darken output over white for GL_MIN. minMax: u_flags.y, 2 darken, 1 lighten (no change).
-vec4 spineMinMax (vec4 color, float minMax) {
-	if (minMax > 1.5) color.rgb += 1.0 - color.a;
+// Preblend, the output adjusted for the blend equation: linear burn inverted for reverse subtract, darken over white for
+// GL_MIN. preblend: u_flags.y, 3 linear burn, 2 darken, 1 lighten (no change).
+vec4 spinePreblend (vec4 color, float preblend) {
+	if (preblend > 2.5)
+		color.rgb = color.a - color.rgb;
+	else if (preblend > 1.5)
+		color.rgb += 1.0 - color.a;
 	return color;
 }

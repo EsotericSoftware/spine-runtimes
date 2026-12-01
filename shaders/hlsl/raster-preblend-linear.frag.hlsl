@@ -30,11 +30,11 @@
  *****************************************************************************/
 
 cbuffer Uniforms : register(b0) {
-    row_major float4x4 _115_u_projection : packoffset(c0);
-    float4 _115_u_viewport : packoffset(c4);
-    float4 _115_u_clipMap : packoffset(c5);
-    float4 _115_u_textureMap : packoffset(c6);
-    float4 _115_u_flags : packoffset(c7);
+    row_major float4x4 _133_u_projection : packoffset(c0);
+    float4 _133_u_viewport : packoffset(c4);
+    float4 _133_u_clipMap : packoffset(c5);
+    float4 _133_u_textureMap : packoffset(c6);
+    float4 _133_u_flags : packoffset(c7);
 };
 
 Texture2D<float4> u_texture : register(t1);
@@ -67,14 +67,24 @@ float4 spineTint(inout float4 textureColor, float4 light, float4 dark, float pma
     return float4((((((textureColor.w - 1.0f) * min(pmaMode, 1.0f)) + 1.0f).xxx - textureColor.xyz) * dark.xyz) + (textureColor.xyz * light.xyz), textureColor.w * light.w);
 }
 
-float4 spineMinMax(inout float4 color, float minMax) {
-    if (minMax > 1.5f) {
-        float _82 = color.w;
+float4 spinePreblend(inout float4 color, float preblend) {
+    if (preblend > 2.5f) {
+        float _83 = color.w;
         float4 _84 = color;
-        float3 _87 = _84.xyz + (1.0f - _82).xxx;
+        float3 _87 = _83.xxx - _84.xyz;
         color.x = _87.x;
         color.y = _87.y;
         color.z = _87.z;
+    }
+    else {
+        if (preblend > 1.5f) {
+            float _100 = color.w;
+            float4 _102 = color;
+            float3 _105 = _102.xyz + (1.0f - _100).xxx;
+            color.x = _105.x;
+            color.y = _105.y;
+            color.z = _105.z;
+        }
     }
     return color;
 }
@@ -83,13 +93,13 @@ void frag_main() {
     float4 param = u_texture.Sample(_u_texture_sampler, v_textureCoords);
     float4 param_1 = v_light;
     float4 param_2 = v_dark;
-    float param_3 = _115_u_flags.x;
-    float4 _127 = spineTint(param, param_1, param_2, param_3);
-    fragColor = _127;
+    float param_3 = _133_u_flags.x;
+    float4 _145 = spineTint(param, param_1, param_2, param_3);
+    fragColor = _145;
     float4 param_4 = fragColor;
-    float param_5 = _115_u_flags.y;
-    float4 _133 = spineMinMax(param_4, param_5);
-    fragColor = _133;
+    float param_5 = _133_u_flags.y;
+    float4 _151 = spinePreblend(param_4, param_5);
+    fragColor = _151;
 }
 
 SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input) {

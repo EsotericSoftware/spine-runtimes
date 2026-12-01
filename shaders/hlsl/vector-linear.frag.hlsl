@@ -1094,17 +1094,26 @@ void frag_main() {
         fragColor = _2927;
         return;
     }
-    bool darken = _1838_u_flags.y > 1.5f;
+    bool darken = abs(_1838_u_flags.y - 2.0f) < 0.5f;
+    bool burn = _1838_u_flags.y > 2.5f;
     if (slab.y < 0.0f) {
         float4 param_9 = slab;
         fragColor = featherColor(param_9);
         if (darken) {
-            float _2946 = fragColor.w;
-            float4 _2948 = fragColor;
-            float3 _2951 = _2948.xyz + (1.0f - _2946).xxx;
-            fragColor.x = _2951.x;
-            fragColor.y = _2951.y;
-            fragColor.z = _2951.z;
+            float _2952 = fragColor.w;
+            float4 _2954 = fragColor;
+            float3 _2957 = _2954.xyz + (1.0f - _2952).xxx;
+            fragColor.x = _2957.x;
+            fragColor.y = _2957.y;
+            fragColor.z = _2957.z;
+        }
+        if (burn) {
+            float _2968 = fragColor.w;
+            float4 _2969 = fragColor;
+            float3 _2972 = _2968.xxx - _2969.xyz;
+            fragColor.x = _2972.x;
+            fragColor.y = _2972.y;
+            fragColor.z = _2972.z;
         }
         return;
     }
@@ -1114,40 +1123,48 @@ void frag_main() {
     bool param_13;
     bool param_14;
     float param_15;
-    float4 _2969 = shapeColor(param_10, param_11, param_12, param_13, param_14, param_15);
+    float4 _2990 = shapeColor(param_10, param_11, param_12, param_13, param_14, param_15);
     covered = param_13;
     gradient = param_14;
     polygonRecord = param_15;
-    float4 color_1 = _2969;
+    float4 color_1 = _2990;
     if (!covered) {
         fragColor = float4(float(darken).xxx, 0.0f);
         return;
     }
-    bool _2986 = true && gradient;
-    bool _2993;
-    if (_2986) {
-        _2993 = color_1.w > 0.996078431606292724609375f;
+    bool _3007 = true && gradient;
+    bool _3014;
+    if (_3007) {
+        _3014 = color_1.w > 0.996078431606292724609375f;
     }
     else {
-        _2993 = _2986;
+        _3014 = _3007;
     }
-    if (_2993) {
-        float4 _2996 = color_1;
+    if (_3014) {
+        float4 _3017 = color_1;
         float2 param_16 = gl_FragCoord.xy + 0.0f.xx;
-        float3 _3008 = clamp(_2996.xyz + (dither(param_16) * 0.0039215688593685626983642578125f).xxx, 0.0f.xxx, 1.0f.xxx);
-        color_1.x = _3008.x;
-        color_1.y = _3008.y;
-        color_1.z = _3008.z;
+        float3 _3029 = clamp(_3017.xyz + (dither(param_16) * 0.0039215688593685626983642578125f).xxx, 0.0f.xxx, 1.0f.xxx);
+        color_1.x = _3029.x;
+        color_1.y = _3029.y;
+        color_1.z = _3029.z;
     }
     float param_17 = polygonRecord;
     fragColor = color_1 * clipSample(param_17);
     if (darken) {
-        float _3024 = fragColor.w;
-        float4 _3026 = fragColor;
-        float3 _3029 = _3026.xyz + (1.0f - _3024).xxx;
-        fragColor.x = _3029.x;
-        fragColor.y = _3029.y;
-        fragColor.z = _3029.z;
+        float _3045 = fragColor.w;
+        float4 _3047 = fragColor;
+        float3 _3050 = _3047.xyz + (1.0f - _3045).xxx;
+        fragColor.x = _3050.x;
+        fragColor.y = _3050.y;
+        fragColor.z = _3050.z;
+    }
+    if (burn) {
+        float _3061 = fragColor.w;
+        float4 _3062 = fragColor;
+        float3 _3065 = _3061.xxx - _3062.xyz;
+        fragColor.x = _3065.x;
+        fragColor.y = _3065.y;
+        fragColor.z = _3065.z;
     }
 }
 

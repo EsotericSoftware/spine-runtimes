@@ -92,7 +92,7 @@ class GdxExecutor implements Disposable {
 	private int cursor, main, end, openTarget = -1, openPass;
 	private boolean producing, viewportUnknown, cullOff, coverage, uploaded;
 	private final IntArray lastUploads = new IntArray();
-	private int rasterState = -1, groupClip = NONE, minMax;
+	private int rasterState = -1, groupClip = NONE, preblend;
 	private final float[] groupClipMap = new float[8];
 	private int run = RUN_NONE;
 	private @Null Mesh runMesh;
@@ -280,7 +280,7 @@ class GdxExecutor implements Disposable {
 		endRun(batch);
 		restoreScissor(batch);
 		clearGroupClip(batch);
-		minMax(batch, 0);
+		preblend(batch, 0);
 	}
 
 	void draw (SpineBatch batch, int d) {
@@ -466,7 +466,7 @@ class GdxExecutor implements Disposable {
 				groupClip(batch, t[s + STATE_CLIP], values, u);
 			else
 				clearGroupClip(batch);
-			blendEquation(batch, GdxBlend.EQUATION[blend]);
+			blendEquation(batch, GdxBlend.EQUATION[blend], (int)values[u + UNIFORM_FLAGS + 1]);
 			batch.setPmaMode((int)values[u + UNIFORM_FLAGS]);
 			applyBlend(batch, blend);
 		}
@@ -873,8 +873,8 @@ class GdxExecutor implements Disposable {
 		if (gl30 == null) gl.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 	}
 
-	void blendEquation (SpineBatch batch, int equation) {
-		minMax(batch, equation == GL30.GL_MAX ? 1 : equation == GL30.GL_MIN ? 2 : 0);
+	void blendEquation (SpineBatch batch, int equation, int preblend) {
+		preblend(batch, preblend);
 		GLState glState = this.glState;
 		if (glState.equationRgb == equation && glState.equationAlpha == GL_FUNC_ADD) return;
 		batch.flush();
@@ -882,27 +882,27 @@ class GdxExecutor implements Disposable {
 	}
 
 	void resetBlendEquation (SpineBatch batch) {
-		blendEquation(batch, GL_FUNC_ADD);
+		blendEquation(batch, GL_FUNC_ADD, 0);
 	}
 
 	void restoreHostEquation (SpineBatch batch) {
-		minMax(batch, 0);
+		preblend(batch, 0);
 		GLState glState = this.glState;
 		if (glState.equationRgb == glState.baseEquationRgb && glState.equationAlpha == glState.baseEquationAlpha) return;
 		batch.flush();
 		glState.blendEquation(glState.baseEquationRgb, glState.baseEquationAlpha);
 	}
 
-	void minMax (SpineBatch batch, int minMax) {
-		if (minMax == this.minMax) return;
-		this.minMax = minMax;
-		batch.setMinMax(minMax);
+	void preblend (SpineBatch batch, int preblend) {
+		if (preblend == this.preblend) return;
+		this.preblend = preblend;
+		batch.setPreblend(preblend);
 		if (groupClip == NONE) unclippedShader(batch);
 	}
 
 	private void unclippedShader (SpineBatch batch) {
 		ShaderProgram shader = hostShader;
-		if (minMax != 0 && shader.fetchUniformLocation("u_flags", false) == -1) shader = programs.raster();
+		if (preblend != 0 && shader.fetchUniformLocation("u_flags", false) == -1) shader = programs.raster();
 		batch.setShader(shader);
 	}
 

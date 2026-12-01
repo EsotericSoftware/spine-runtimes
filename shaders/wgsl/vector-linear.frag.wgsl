@@ -2369,6 +2369,7 @@ fn main_1() {
     var param_211: f32;
     var param_212: vec4<f32>;
     var darken: bool;
+    var burn: bool;
     var param_213: vec4<f32>;
     var color_9: vec4<f32>;
     var param_214: vec4<f32>;
@@ -2379,121 +2380,141 @@ fn main_1() {
     var param_219: f32;
     var param_220: vec2<f32>;
     var param_221: f32;
-    var phi_2993_: bool;
+    var phi_3014_: bool;
 
-    let _e109 = v_local_1;
-    let _e110 = dpdx(_e109);
-    dpdx_5 = _e110;
-    let _e111 = v_local_1;
-    let _e112 = dpdy(_e111);
-    dpdy_5 = _e112;
-    let _e113 = v_slab_1;
-    slabTexel = _e113;
-    let _e114 = slabTexel;
-    param_204 = _e114;
-    let _e115 = fetch_u0028_f1_u003b((&param_204));
-    slab_3 = _e115;
-    let _e118 = unnamed.u_flags[2u];
-    if (_e118 > 0.5f) {
-        let _e121 = slab_3[1u];
-        if (_e121 < 0f) {
-            let _e123 = slab_3;
-            param_205 = _e123;
-            let _e124 = featherColor_u0028_vf4_u003b((&param_205));
-            color_8 = _e124;
+    let _e110 = v_local_1;
+    let _e111 = dpdx(_e110);
+    dpdx_5 = _e111;
+    let _e112 = v_local_1;
+    let _e113 = dpdy(_e112);
+    dpdy_5 = _e113;
+    let _e114 = v_slab_1;
+    slabTexel = _e114;
+    let _e115 = slabTexel;
+    param_204 = _e115;
+    let _e116 = fetch_u0028_f1_u003b((&param_204));
+    slab_3 = _e116;
+    let _e119 = unnamed.u_flags[2u];
+    if (_e119 > 0.5f) {
+        let _e122 = slab_3[1u];
+        if (_e122 < 0f) {
+            let _e124 = slab_3;
+            param_205 = _e124;
+            let _e125 = featherColor_u0028_vf4_u003b((&param_205));
+            color_8 = _e125;
         } else {
-            let _e125 = slab_3;
-            param_206 = _e125;
-            let _e126 = dpdx_5;
-            param_207 = _e126;
-            let _e127 = dpdy_5;
-            param_208 = _e127;
-            let _e128 = shapeColor_u0028_vf4_u003b_vf2_u003b_vf2_u003b_b1_u003b_b1_u003b_f1_u003b((&param_206), (&param_207), (&param_208), (&param_209), (&param_210), (&param_211));
-            let _e129 = param_209;
-            covered_1 = _e129;
-            let _e130 = param_210;
-            gradient_3 = _e130;
-            let _e131 = param_211;
-            polygonRecord_1 = _e131;
-            color_8 = _e128;
+            let _e126 = slab_3;
+            param_206 = _e126;
+            let _e127 = dpdx_5;
+            param_207 = _e127;
+            let _e128 = dpdy_5;
+            param_208 = _e128;
+            let _e129 = shapeColor_u0028_vf4_u003b_vf2_u003b_vf2_u003b_b1_u003b_b1_u003b_f1_u003b((&param_206), (&param_207), (&param_208), (&param_209), (&param_210), (&param_211));
+            let _e130 = param_209;
+            covered_1 = _e130;
+            let _e131 = param_210;
+            gradient_3 = _e131;
+            let _e132 = param_211;
+            polygonRecord_1 = _e132;
+            color_8 = _e129;
         }
-        let _e132 = color_8;
-        param_212 = _e132;
-        let _e133 = coverageOutput_u0028_vf4_u003b((&param_212));
-        fragColor = _e133;
+        let _e133 = color_8;
+        param_212 = _e133;
+        let _e134 = coverageOutput_u0028_vf4_u003b((&param_212));
+        fragColor = _e134;
         return;
     }
-    let _e136 = unnamed.u_flags[1u];
-    darken = (_e136 > 1.5f);
-    let _e139 = slab_3[1u];
-    if (_e139 < 0f) {
-        let _e141 = slab_3;
-        param_213 = _e141;
-        let _e142 = featherColor_u0028_vf4_u003b((&param_213));
-        fragColor = _e142;
-        let _e143 = darken;
-        if _e143 {
-            let _e145 = fragColor[3u];
-            let _e147 = fragColor;
-            let _e150 = (_e147.xyz + vec3((1f - _e145)));
-            fragColor[0u] = _e150.x;
-            fragColor[1u] = _e150.y;
-            fragColor[2u] = _e150.z;
+    let _e137 = unnamed.u_flags[1u];
+    darken = (abs((_e137 - 2f)) < 0.5f);
+    let _e143 = unnamed.u_flags[1u];
+    burn = (_e143 > 2.5f);
+    let _e146 = slab_3[1u];
+    if (_e146 < 0f) {
+        let _e148 = slab_3;
+        param_213 = _e148;
+        let _e149 = featherColor_u0028_vf4_u003b((&param_213));
+        fragColor = _e149;
+        let _e150 = darken;
+        if _e150 {
+            let _e152 = fragColor[3u];
+            let _e154 = fragColor;
+            let _e157 = (_e154.xyz + vec3((1f - _e152)));
+            fragColor[0u] = _e157.x;
+            fragColor[1u] = _e157.y;
+            fragColor[2u] = _e157.z;
+        }
+        let _e164 = burn;
+        if _e164 {
+            let _e166 = fragColor[3u];
+            let _e167 = fragColor;
+            let _e170 = (vec3(_e166) - _e167.xyz);
+            fragColor[0u] = _e170.x;
+            fragColor[1u] = _e170.y;
+            fragColor[2u] = _e170.z;
         }
         return;
     }
-    let _e157 = slab_3;
-    param_214 = _e157;
-    let _e158 = dpdx_5;
-    param_215 = _e158;
-    let _e159 = dpdy_5;
-    param_216 = _e159;
-    let _e160 = shapeColor_u0028_vf4_u003b_vf2_u003b_vf2_u003b_b1_u003b_b1_u003b_f1_u003b((&param_214), (&param_215), (&param_216), (&param_217), (&param_218), (&param_219));
-    let _e161 = param_217;
-    covered_1 = _e161;
-    let _e162 = param_218;
-    gradient_3 = _e162;
-    let _e163 = param_219;
-    polygonRecord_1 = _e163;
-    color_9 = _e160;
-    let _e164 = covered_1;
-    if !(_e164) {
-        let _e166 = darken;
-        let _e168 = vec3(select(0f, 1f, _e166));
-        fragColor = vec4<f32>(_e168.x, _e168.y, _e168.z, 0f);
+    let _e177 = slab_3;
+    param_214 = _e177;
+    let _e178 = dpdx_5;
+    param_215 = _e178;
+    let _e179 = dpdy_5;
+    param_216 = _e179;
+    let _e180 = shapeColor_u0028_vf4_u003b_vf2_u003b_vf2_u003b_b1_u003b_b1_u003b_f1_u003b((&param_214), (&param_215), (&param_216), (&param_217), (&param_218), (&param_219));
+    let _e181 = param_217;
+    covered_1 = _e181;
+    let _e182 = param_218;
+    gradient_3 = _e182;
+    let _e183 = param_219;
+    polygonRecord_1 = _e183;
+    color_9 = _e180;
+    let _e184 = covered_1;
+    if !(_e184) {
+        let _e186 = darken;
+        let _e188 = vec3(select(0f, 1f, _e186));
+        fragColor = vec4<f32>(_e188.x, _e188.y, _e188.z, 0f);
         return;
     }
-    let _e173 = gradient_3;
-    let _e174 = (true && _e173);
-    phi_2993_ = _e174;
-    if _e174 {
-        let _e176 = color_9[3u];
-        phi_2993_ = (_e176 > 0.99607843f);
+    let _e193 = gradient_3;
+    let _e194 = (true && _e193);
+    phi_3014_ = _e194;
+    if _e194 {
+        let _e196 = color_9[3u];
+        phi_3014_ = (_e196 > 0.99607843f);
     }
-    let _e179 = phi_2993_;
-    if _e179 {
-        let _e180 = color_9;
-        let _e182 = gl_FragCoord_1;
-        param_220 = (_e182.xy + vec2<f32>(0f, 0f));
-        let _e185 = dither_u0028_vf2_u003b((&param_220));
-        let _e191 = clamp((_e180.xyz + vec3((_e185 * 0.003921569f))), vec3(0f), vec3(1f));
-        color_9[0u] = _e191.x;
-        color_9[1u] = _e191.y;
-        color_9[2u] = _e191.z;
+    let _e199 = phi_3014_;
+    if _e199 {
+        let _e200 = color_9;
+        let _e202 = gl_FragCoord_1;
+        param_220 = (_e202.xy + vec2<f32>(0f, 0f));
+        let _e205 = dither_u0028_vf2_u003b((&param_220));
+        let _e211 = clamp((_e200.xyz + vec3((_e205 * 0.003921569f))), vec3(0f), vec3(1f));
+        color_9[0u] = _e211.x;
+        color_9[1u] = _e211.y;
+        color_9[2u] = _e211.z;
     }
-    let _e198 = color_9;
-    let _e199 = polygonRecord_1;
-    param_221 = _e199;
-    let _e200 = clipSample_u0028_f1_u003b((&param_221));
-    fragColor = (_e198 * _e200);
-    let _e202 = darken;
-    if _e202 {
-        let _e204 = fragColor[3u];
-        let _e206 = fragColor;
-        let _e209 = (_e206.xyz + vec3((1f - _e204)));
-        fragColor[0u] = _e209.x;
-        fragColor[1u] = _e209.y;
-        fragColor[2u] = _e209.z;
+    let _e218 = color_9;
+    let _e219 = polygonRecord_1;
+    param_221 = _e219;
+    let _e220 = clipSample_u0028_f1_u003b((&param_221));
+    fragColor = (_e218 * _e220);
+    let _e222 = darken;
+    if _e222 {
+        let _e224 = fragColor[3u];
+        let _e226 = fragColor;
+        let _e229 = (_e226.xyz + vec3((1f - _e224)));
+        fragColor[0u] = _e229.x;
+        fragColor[1u] = _e229.y;
+        fragColor[2u] = _e229.z;
+    }
+    let _e236 = burn;
+    if _e236 {
+        let _e238 = fragColor[3u];
+        let _e239 = fragColor;
+        let _e242 = (vec3(_e238) - _e239.xyz);
+        fragColor[0u] = _e242.x;
+        fragColor[1u] = _e242.y;
+        fragColor[2u] = _e242.z;
     }
     return;
 }

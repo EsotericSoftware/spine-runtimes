@@ -77,7 +77,7 @@ class GdxPrograms {
 		ShaderProgram shader = programs[SHADER_GROUP_CLIP];
 		if (shader != null) return shader;
 		return programs[SHADER_GROUP_CLIP] = program("group clip", "raster.vert", "raster.frag",
-			BATCH_DEFINES + "#define WINDOW\n#define GROUP_CLIP\n#define MIN_MAX\n" + linear());
+			BATCH_DEFINES + "#define WINDOW\n#define GROUP_CLIP\n#define PREBLEND\n" + linear());
 	}
 
 	ShaderProgram coverage () {
@@ -86,13 +86,13 @@ class GdxPrograms {
 		return programs[SHADER_COVERAGE] = program("coverage", "raster.vert", "coverage.frag", BATCH_DEFINES + linear());
 	}
 
-	/** The batch default's program, owned by the renderer: unclipped composites, nested multiplies, and darken and lighten draws
-	 * when the host shader lacks {@code u_flags}. */
+	/** The batch default's program, owned by the renderer: unclipped composites, nested multiplies, and darken, lighten, and
+	 * linear burn draws when the host shader lacks {@code u_flags}. */
 	ShaderProgram raster () {
 		ShaderProgram shader = programs[SHADER_RASTER];
 		if (shader != null) return shader;
 		return programs[SHADER_RASTER] = program("raster", "raster.vert", "raster.frag",
-			BATCH_DEFINES + "#define MIN_MAX\n" + linear());
+			BATCH_DEFINES + "#define PREBLEND\n" + linear());
 	}
 
 	ShaderProgram polygon (boolean groupClip) {

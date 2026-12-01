@@ -72,15 +72,16 @@ import com.badlogic.gdx.utils.Null;
  * <ul>
  * <li>x: 0 for straight textures and output (the application's content, see {@link #setPmaDrawing(boolean)}), 1 for premultiplied
  * textures and output, 2 to premultiply straight texture samples for premultiplied output.
- * <li>y: 1 for lighten, 2 for darken, else 0. These blend with GL_MAX and GL_MIN, which ignore blend factors, so darken must
- * output {@code rgb + 1 - alpha}.
+ * <li>y: 1 for lighten, 2 for darken, 3 for linear burn, else 0. Lighten and darken blend with GL_MAX and GL_MIN, which ignore
+ * blend factors, so darken must output {@code rgb + 1 - alpha}. Linear burn blends with GL_FUNC_REVERSE_SUBTRACT, so must output
+ * {@code alpha - rgb}.
  * <li>z, w: 0.
  * </ul>
  * A shader without {@code u_flags} must premultiply straight texture samples itself, as vertex colors are always premultiplied,
- * and is replaced for darken and lighten by a built-in shader, without its effects. Without
+ * and is replaced for darken, lighten, and linear burn by a built-in shader, without its effects. Without
  * {@link com.esotericsoftware.spine.render.Capabilities#blendMinMax}, darken and lighten blend as normal. These rules apply to
  * {@link SkeletonRenderer#setGroupClipShader(ShaderProgram) group clip shaders} too, which aren't replaced, so need
- * {@code u_flags} for darken and lighten.
+ * {@code u_flags} for darken, lighten, and linear burn.
  * <p>
  * The batch owns the GL blend state between {@link #begin()} and {@link #end()}. */
 public class SpineBatch implements PolygonBatch {
@@ -110,7 +111,7 @@ public class SpineBatch implements PolygonBatch {
 	private int blendDstFuncAlpha = GL_ONE_MINUS_SRC_ALPHA;
 	private int appliedSrc = -2, appliedDst, appliedSrcAlpha, appliedDstAlpha;
 	int pmaMode;
-	private int appliedPmaMode, minMax, appliedMinMax;
+	private int appliedPmaMode, preblend, appliedPreblend;
 
 	private final Color light = new Color(1, 1, 1, 1);
 	private final Color dark = new Color(0, 0, 0, 1);
@@ -1320,10 +1321,10 @@ public class SpineBatch implements PolygonBatch {
 		pending();
 	}
 
-	void setMinMax (int minMax) {
-		if (minMax == this.minMax) return;
+	void setPreblend (int preblend) {
+		if (preblend == this.preblend) return;
 		flush();
-		this.minMax = minMax;
+		this.preblend = preblend;
 		if (drawing) {
 			shader.bind();
 			applyFlags();
@@ -1332,8 +1333,8 @@ public class SpineBatch implements PolygonBatch {
 	}
 
 	private void pending () {
-		if (pmaMode != appliedPmaMode || minMax != appliedMinMax || blendSrcFunc != appliedSrc || blendDstFunc != appliedDst
-			|| blendSrcFuncAlpha != appliedSrcAlpha || blendDstFuncAlpha != appliedDstAlpha)
+		if (pmaMode != appliedPmaMode || preblend != appliedPreblend || blendSrcFunc != appliedSrc
+			|| blendDstFunc != appliedDst || blendSrcFuncAlpha != appliedSrcAlpha || blendDstFuncAlpha != appliedDstAlpha)
 			lastTexture = null;
 		else if (lastTexture == null) //
 			lastTexture = flushTexture;
@@ -1349,7 +1350,7 @@ public class SpineBatch implements PolygonBatch {
 	void applyPending () {
 		if (!drawing) return;
 		flush();
-		if (appliedPmaMode != pmaMode || appliedMinMax != minMax) {
+		if (appliedPmaMode != pmaMode || appliedPreblend != preblend) {
 			shader.bind();
 			applyFlags();
 		}
@@ -1366,9 +1367,9 @@ public class SpineBatch implements PolygonBatch {
 
 	private void applyFlags () {
 		appliedPmaMode = pmaMode;
-		appliedMinMax = minMax;
+		appliedPreblend = preblend;
 		int location = shader.fetchUniformLocation("u_flags", false);
-		if (location != -1) shader.setUniformf(location, pmaMode, minMax, 0, 0);
+		if (location != -1) shader.setUniformf(location, pmaMode, preblend, 0, 0);
 	}
 
 	private void applyBlend () {
@@ -1383,7 +1384,7 @@ public class SpineBatch implements PolygonBatch {
 
 	private void switchTexture (Texture texture) {
 		flush();
-		if (appliedPmaMode != pmaMode || appliedMinMax != minMax) {
+		if (appliedPmaMode != pmaMode || appliedPreblend != preblend) {
 			shader.bind(); // Vector or producer passes may have bound another program.
 			applyFlags();
 		}
@@ -1420,7 +1421,7 @@ public class SpineBatch implements PolygonBatch {
 		if (shader == newShader) return;
 		if (drawing) {
 			flush();
-			if (appliedMinMax != 0) clearMinMax();
+			if (appliedPreblend != 0) clearPreblend();
 		}
 		shader = newShader;
 		if (drawing) {
@@ -1429,7 +1430,7 @@ public class SpineBatch implements PolygonBatch {
 		}
 	}
 
-	private void clearMinMax () {
+	private void clearPreblend () {
 		int location = shader.fetchUniformLocation("u_flags", false);
 		if (location == -1) return;
 		shader.bind();
@@ -1514,7 +1515,7 @@ public class SpineBatch implements PolygonBatch {
 	 *           colors or its own shader. */
 	static public ShaderProgram createDefaultShader (boolean linearColorSpace) {
 		return program("tint black batch", "raster.vert", "raster.frag",
-			GdxPrograms.BATCH_DEFINES + "#define MIN_MAX\n" + (linearColorSpace ? "#define LINEAR_COLOR\n" : ""));
+			GdxPrograms.BATCH_DEFINES + "#define PREBLEND\n" + (linearColorSpace ? "#define LINEAR_COLOR\n" : ""));
 	}
 
 	/** The default vertex shader, for custom batch shaders: {@code raster.vert} with its names mapped to the batch's and alpha

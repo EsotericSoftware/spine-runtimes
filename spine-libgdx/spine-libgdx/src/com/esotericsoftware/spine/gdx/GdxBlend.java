@@ -40,18 +40,21 @@ import com.esotericsoftware.spine.BlendMode;
 
 /** GL blend factors and equations of the {@link BlendMode}s, by ordinal. Modes other than normal preserve the destination alpha.
  * The alpha equation is always GL_FUNC_ADD. GL_MIN (darken) and GL_MAX (lighten) ignore the factors: the source color must be
- * premultiplied, over white (rgb + 1 - alpha) for darken. */
+ * premultiplied, over white (rgb + 1 - alpha) for darken. Linear burn's GL_FUNC_REVERSE_SUBTRACT needs the source color inverted
+ * (alpha - rgb, straight 1 - rgb). */
 public final class GdxBlend {
 	/** Source color factor for straight and premultiplied output. */
 	static public final int[] SOURCE = {GL_SRC_ALPHA, GL_SRC_ALPHA, GL_DST_COLOR, GL_ONE, GL_ONE, GL_ONE, GL_SRC_ALPHA,
-		GL_ONE_MINUS_DST_COLOR};
-	static public final int[] PMA_SOURCE = {GL_ONE, GL_ONE, GL_DST_COLOR, GL_ONE, GL_ONE, GL_ONE, GL_ONE, GL_ONE_MINUS_DST_COLOR};
+		GL_ONE_MINUS_DST_COLOR, GL_SRC_ALPHA};
+	static public final int[] PMA_SOURCE = {GL_ONE, GL_ONE, GL_DST_COLOR, GL_ONE, GL_ONE, GL_ONE, GL_ONE, GL_ONE_MINUS_DST_COLOR,
+		GL_ONE};
 	static public final int[] DEST_COLOR = {GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ONE_MINUS_SRC_COLOR, GL_ONE,
-		GL_ONE, GL_ONE, GL_ONE_MINUS_SRC_COLOR};
-	static public final int[] SOURCE_ALPHA = {GL_ONE, GL_ZERO, GL_ZERO, GL_ZERO, GL_ZERO, GL_ZERO, GL_ZERO, GL_ZERO};
-	static public final int[] DEST_ALPHA = {GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE, GL_ONE, GL_ONE, GL_ONE, GL_ONE, GL_ONE};
+		GL_ONE, GL_ONE, GL_ONE_MINUS_SRC_COLOR, GL_ONE};
+	static public final int[] SOURCE_ALPHA = {GL_ONE, GL_ZERO, GL_ZERO, GL_ZERO, GL_ZERO, GL_ZERO, GL_ZERO, GL_ZERO, GL_ZERO};
+	static public final int[] DEST_ALPHA = {GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE, GL_ONE, GL_ONE, GL_ONE, GL_ONE, GL_ONE,
+		GL_ONE};
 	static public final int[] EQUATION = {GL_FUNC_ADD, GL_FUNC_ADD, GL_FUNC_ADD, GL_FUNC_ADD, GL_MIN, GL_MAX,
-		GL_FUNC_REVERSE_SUBTRACT, GL_FUNC_ADD};
+		GL_FUNC_REVERSE_SUBTRACT, GL_FUNC_ADD, GL_FUNC_REVERSE_SUBTRACT};
 
 	private GdxBlend () {
 	}

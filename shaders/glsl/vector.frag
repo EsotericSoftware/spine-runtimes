@@ -97,7 +97,7 @@ const vec2 COLOR_DITHER_OFFSET = ALPHA_DITHER ? vec2(19.0, 47.0) : vec2(0.0);
 		highp vec4 u_viewport; // Center x, y, half width, height.
 		highp vec4 u_clipMap; // Uniform clip uv = window * xy + zw. Coverage only: the remap, as in coverage.frag.
 		highp vec4 u_textureMap; // x: data page inverse height, without BITOPS.
-		highp vec4 u_flags; // x: paint pma, y: 2 darken, z: coverage only (1 alpha, 2 luminance, 3 inverse), w: uniform clip.
+		highp vec4 u_flags; // x: paint pma, y: 2 darken, 3 linear burn, z: coverage only (1 alpha, 2 luminance, 3 inverse), w: uniform clip.
 	};
 #else
 	uniform vec4 u_viewport, u_clipMap, u_textureMap, u_flags;
@@ -593,13 +593,14 @@ void main () {
 		fragColor = coverageOutput(color);
 		return;
 	}
-	bool darken = u_flags.y > 1.5;
+	bool darken = abs(u_flags.y - 2.0) < 0.5, burn = u_flags.y > 2.5;
 	if (slab.y < 0.0) {
 		fragColor = featherColor(slab);
 		#ifdef SHADE
 			fragColor = shade(fragColor, v_world, window());
 		#endif
 		if (darken) fragColor.rgb += 1.0 - fragColor.a;
+		if (burn) fragColor.rgb = fragColor.a - fragColor.rgb;
 		return;
 	}
 	vec4 color = shapeColor(slab, dpdx, dpdy, covered, gradient, polygonRecord);
@@ -614,4 +615,5 @@ void main () {
 		fragColor = shade(fragColor, v_world, window());
 	#endif
 	if (darken) fragColor.rgb += 1.0 - fragColor.a;
+	if (burn) fragColor.rgb = fragColor.a - fragColor.rgb;
 }

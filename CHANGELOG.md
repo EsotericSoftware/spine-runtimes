@@ -6,7 +6,7 @@
   - New renderer for vector, groups, clipping.
   - `ShapeAttachment` to render vector shapes.
   - Groups to tint, fade, combine, and clip rendering for a set of slots and attachments.
-  - Blend modes: darken, lighten, subtract, exclusion, hidden
+  - Blend modes: darken, lighten, subtract, exclusion, linear burn, hidden.
   - Transform constraint clamp and slider softness.
   - Transform constraints and sliders optional relative bones.
   - Transform constraint and slider `VertexSource` to read from 3 vertices of a vertex attachment instead of a bone.

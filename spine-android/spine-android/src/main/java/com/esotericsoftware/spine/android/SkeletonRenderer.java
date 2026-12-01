@@ -71,7 +71,7 @@ import android.os.SystemClock;
 
 /** Renders a {@link Skeleton}'s current pose to a {@link Canvas}: a {@link RenderCompiler} with {@link RenderConfig#canvas()}
  * emits the pose as {@link RenderCommands}, which {@link #renderToCanvas(Canvas, RenderCommands)} draws. Blend modes Canvas
- * lacks (subtract, and before API 29 multiply and exclusion) draw as normal. */
+ * lacks (subtract, linear burn, and before API 29 multiply and exclusion) draw as normal. */
 public class SkeletonRenderer {
 	static private final int MAX_VERTICES = 32000, FILTERS = 32, COVERAGE_FILTERS = 8, GRADIENTS = 64, COMPOSES = 16,
 		MAX_BLURS = 128;
@@ -139,7 +139,7 @@ public class SkeletonRenderer {
 	public SkeletonRenderer () {
 		RenderConfig config = RenderConfig.canvas();
 		config.maxRasterVertices = MAX_VERTICES;
-		config.blendModes &= ~(1 << BlendMode.BLEND_SUBTRACT);
+		config.blendModes &= ~(1 << BlendMode.BLEND_SUBTRACT | 1 << BlendMode.BLEND_LINEAR_BURN);
 		if (Build.VERSION.SDK_INT < 29) config.blendModes &= ~(1 << BlendMode.BLEND_MULTIPLY | 1 << BlendMode.BLEND_EXCLUSION);
 		compiler = new RenderCompiler(config, 0);
 		cutPaint.setXfermode(dstOut);

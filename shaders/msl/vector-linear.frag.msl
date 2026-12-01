@@ -1108,17 +1108,26 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _1838 [[bu
         out.fragColor = _2927;
         return out;
     }
-    bool darken = _1838.u_flags.y > 1.5;
+    bool darken = abs(_1838.u_flags.y - 2.0) < 0.5;
+    bool burn = _1838.u_flags.y > 2.5;
     if (slab.y < 0.0) {
         float4 param_9 = slab;
         out.fragColor = featherColor(param_9, u_data, u_dataSmplr, in.v_position, _1838, u_feather, u_featherSmplr, u_clip, u_clipSmplr);
         if (darken) {
-            float _2946 = out.fragColor.w;
-            float4 _2948 = out.fragColor;
-            float3 _2951 = _2948.xyz + float3(1.0 - _2946);
-            out.fragColor.x = _2951.x;
-            out.fragColor.y = _2951.y;
-            out.fragColor.z = _2951.z;
+            float _2952 = out.fragColor.w;
+            float4 _2954 = out.fragColor;
+            float3 _2957 = _2954.xyz + float3(1.0 - _2952);
+            out.fragColor.x = _2957.x;
+            out.fragColor.y = _2957.y;
+            out.fragColor.z = _2957.z;
+        }
+        if (burn) {
+            float _2968 = out.fragColor.w;
+            float4 _2969 = out.fragColor;
+            float3 _2972 = float3(_2968) - _2969.xyz;
+            out.fragColor.x = _2972.x;
+            out.fragColor.y = _2972.y;
+            out.fragColor.z = _2972.z;
         }
         return out;
     }
@@ -1128,40 +1137,48 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _1838 [[bu
     bool param_13;
     bool param_14;
     float param_15;
-    float4 _2969 = shapeColor(param_10, param_11, param_12, param_13, param_14, param_15, u_data, u_dataSmplr, u_paint, u_paintSmplr, in.v_position, _1838, u_feather, u_featherSmplr, in.v_local, gl_FragCoord);
+    float4 _2990 = shapeColor(param_10, param_11, param_12, param_13, param_14, param_15, u_data, u_dataSmplr, u_paint, u_paintSmplr, in.v_position, _1838, u_feather, u_featherSmplr, in.v_local, gl_FragCoord);
     covered = param_13;
     gradient = param_14;
     polygonRecord = param_15;
-    float4 color_1 = _2969;
+    float4 color_1 = _2990;
     if (!covered) {
         out.fragColor = float4(float3(float(darken)), 0.0);
         return out;
     }
-    bool _2986 = true && gradient;
-    bool _2993;
-    if (_2986) {
-        _2993 = color_1.w > 0.996078431606292724609375;
+    bool _3007 = true && gradient;
+    bool _3014;
+    if (_3007) {
+        _3014 = color_1.w > 0.996078431606292724609375;
     }
     else {
-        _2993 = _2986;
+        _3014 = _3007;
     }
-    if (_2993) {
-        float4 _2996 = color_1;
+    if (_3014) {
+        float4 _3017 = color_1;
         float2 param_16 = gl_FragCoord.xy + float2(0.0);
-        float3 _3008 = fast::clamp(_2996.xyz + float3(dither(param_16) * 0.0039215688593685626983642578125), float3(0.0), float3(1.0));
-        color_1.x = _3008.x;
-        color_1.y = _3008.y;
-        color_1.z = _3008.z;
+        float3 _3029 = fast::clamp(_3017.xyz + float3(dither(param_16) * 0.0039215688593685626983642578125), float3(0.0), float3(1.0));
+        color_1.x = _3029.x;
+        color_1.y = _3029.y;
+        color_1.z = _3029.z;
     }
     float param_17 = polygonRecord;
     out.fragColor = color_1 * clipSample(param_17, u_data, u_dataSmplr, in.v_position, _1838, u_clip, u_clipSmplr);
     if (darken) {
-        float _3024 = out.fragColor.w;
-        float4 _3026 = out.fragColor;
-        float3 _3029 = _3026.xyz + float3(1.0 - _3024);
-        out.fragColor.x = _3029.x;
-        out.fragColor.y = _3029.y;
-        out.fragColor.z = _3029.z;
+        float _3045 = out.fragColor.w;
+        float4 _3047 = out.fragColor;
+        float3 _3050 = _3047.xyz + float3(1.0 - _3045);
+        out.fragColor.x = _3050.x;
+        out.fragColor.y = _3050.y;
+        out.fragColor.z = _3050.z;
+    }
+    if (burn) {
+        float _3061 = out.fragColor.w;
+        float4 _3062 = out.fragColor;
+        float3 _3065 = float3(_3061) - _3062.xyz;
+        out.fragColor.x = _3065.x;
+        out.fragColor.y = _3065.y;
+        out.fragColor.z = _3065.z;
     }
     return out;
 }

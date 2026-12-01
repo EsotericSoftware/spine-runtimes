@@ -80,7 +80,7 @@ void main () {
 	#ifdef GROUP_CLIP
 		fragColor *= texture2D(u_clip, spineClipCoords(v_position, u_viewport, u_clipMap)).r;
 	#endif
-	#ifdef MIN_MAX
-		fragColor = spineMinMax(fragColor, u_flags.y);
+	#ifdef PREBLEND
+		fragColor = spinePreblend(fragColor, u_flags.y);
 	#endif
 }

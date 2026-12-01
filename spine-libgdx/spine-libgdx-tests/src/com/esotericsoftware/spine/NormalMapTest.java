@@ -232,7 +232,7 @@ public class NormalMapTest extends ApplicationAdapter {
 			+ "  float d = sqrt(dot(deltaPos, deltaPos));\n" //
 			+ "  float att = useShadow ? 1.0 / (attenuation.x + (attenuation.y * d) + (attenuation.z * d * d)) : 1.0;\n" //
 			+ "  gl_FragColor.rgb *= ambientColor * ambientIntensity + lightColor * lambert * att;\n" //
-			+ "  gl_FragColor = spineMinMax(gl_FragColor, u_flags.y);\n" //
+			+ "  gl_FragColor = spinePreblend(gl_FragColor, u_flags.y);\n" //
 			+ "}";
 		frag = GdxShaders.includes(frag);
 

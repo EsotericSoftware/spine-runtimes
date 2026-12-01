@@ -33,12 +33,12 @@ package com.esotericsoftware.spine;
 
 /** Determines how images are blended with existing pixels when drawn. Modes other than normal preserve the destination alpha, so
  * never change coverage, eg when rendering to a transparent target. Darken and lighten need min and max blending, else they blend
- * as normal.
+ * as normal. Linear burn needs the shader to invert its output.
  * <p>
  * Hidden is for slots only: the slot's attachment isn't drawn, but can still be a group's clip source. Its other attachments,
  * such as clipping and scissor, still apply. */
 public enum BlendMode {
-	normal, additive, multiply, screen, darken, lighten, subtract, exclusion, hidden;
+	normal, additive, multiply, screen, darken, lighten, subtract, exclusion, linearBurn, hidden;
 
 	static public final BlendMode[] values = values();
 	static public final int BLEND_NORMAL = normal.ordinal();
@@ -49,4 +49,5 @@ public enum BlendMode {
 	static public final int BLEND_LIGHTEN = lighten.ordinal();
 	static public final int BLEND_SUBTRACT = subtract.ordinal();
 	static public final int BLEND_EXCLUSION = exclusion.ordinal();
+	static public final int BLEND_LINEAR_BURN = linearBurn.ordinal();
 }

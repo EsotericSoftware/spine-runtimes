@@ -131,7 +131,8 @@ public class RenderCommands {
 	 * <ul>
 	 * <li>Lit members: every color pass, composites unshaded. For lighting that differs per draw (normal maps).
 	 * <li>Lit composites: main pass only, composites included. Exact for lighting linear in color (light textures), except
-	 * multiply, screen, and exclusion inside combined groups, whose product terms are lit once.
+	 * multiply, screen, and exclusion inside combined groups, whose product terms are lit once, and linear burn, whose alpha term
+	 * is lit.
 	 * </ul>
 	 * Shading both lights combined groups twice. Never shade group clip or feather passes. */
 	static public final int PROGRAM_RASTER = 0, PROGRAM_VECTOR = 1, PROGRAM_POLYGON = 2, PROGRAM_COVERAGE = 3,
@@ -140,7 +141,7 @@ public class RenderCommands {
 	/** Variant bits, a superset of the features a draw uses. Raster and polygon bits are the shader define after the prefix.
 	 * Raster {@code GROUP_CLIP} also needs {@code WINDOW} in raster.vert. vector.frag branches at runtime: its bits allow
 	 * specialized programs. */
-	static public final int RASTER_GROUP_CLIP = 1, RASTER_MIN_MAX = 2;
+	static public final int RASTER_GROUP_CLIP = 1, RASTER_PREBLEND = 2;
 	static public final int VECTOR_FEATHER = 1, VECTOR_INNER_FEATHER = 2, VECTOR_GRADIENT = 4, VECTOR_TEXTURE_PAINT = 8,
 		VECTOR_POLYGON_CLIP = 16, VECTOR_GROUP_CLIP = 32, VECTOR_COVERAGE = 64, VECTOR_LUMINANCE = 128;
 	static public final int POLYGON_GROUP_CLIP = 1;
@@ -162,14 +163,16 @@ public class RenderCommands {
 	 * <li>lighten: ONE, ONE, ZERO, ONE, max.
 	 * <li>subtract: ONE (SRC_ALPHA), ONE, ZERO, ONE, reverse subtract (dst - src).
 	 * <li>exclusion: ONE_MINUS_DST_COLOR, ONE_MINUS_SRC_COLOR, ZERO, ONE, add.
+	 * <li>linear burn: ONE (SRC_ALPHA), ONE, ZERO, ONE, reverse subtract. The program outputs {@code a - rgb} (a straight pipeline
+	 * {@code 1 - rgb}).
 	 * <li>COVERAGE and COMPOSITE: ONE, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA, add.
 	 * <li>COVERAGE_INVERSE: ZERO, ONE_MINUS_SRC_ALPHA, ZERO, ONE_MINUS_SRC_ALPHA, add.
 	 * <li>MULTIPLY_DST: DST_COLOR, ZERO, DST_ALPHA, ZERO, add.
 	 * <li>REPLACE: blending disabled.
 	 * </ul>
 	 * Modes outside {@link RenderConfig#blendModes} arrive as normal. Hidden never arrives. */
-	static public final int BLEND_COVERAGE = 8, BLEND_COVERAGE_INVERSE = 9, BLEND_MULTIPLY_DST = 10, BLEND_COMPOSITE = 11,
-		BLEND_REPLACE = 12;
+	static public final int BLEND_COVERAGE = 9, BLEND_COVERAGE_INVERSE = 10, BLEND_MULTIPLY_DST = 11, BLEND_COMPOSITE = 12,
+		BLEND_REPLACE = 13;
 
 	/** Uniform block float offsets, the std140 layout of the programs' {@code Uniforms} block ({@code u_projection}, ...).
 	 * Projection maps positions to clip space. Viewport is center x, y, half width, height: {@code window = ndc * zw + xy}. Clip
@@ -178,8 +181,8 @@ public class RenderCommands {
 	 * background (the region's cleared value), then the mode (1 when inverse, plus 2 for luminance). Texture map is
 	 * COMPOSITE_SCREEN's {@code texture uv = window * xy + zw}, VECTOR's x the data inverse height without {@code BITOPS}. Flags:
 	 * x the texture representation (0 straight textures and output, 1 premultiplied, 2 straight premultiplied after sampling), y
-	 * min max (1 lighten, 2 darken), z vector coverage only (1 alpha, 2 luminance, 3 alpha minus luminance), w vector clip
-	 * enabled. */
+	 * preblend (1 lighten, 2 darken, 3 linear burn), z vector coverage only (1 alpha, 2 luminance, 3 alpha minus luminance), w
+	 * vector clip enabled. */
 	static public final int UNIFORM_PROJECTION = 0, UNIFORM_VIEWPORT = 16, UNIFORM_CLIP_MAP = 20, UNIFORM_TEXTURE_MAP = 24,
 		UNIFORM_FLAGS = 28, UNIFORMS_SIZE = 32;
 

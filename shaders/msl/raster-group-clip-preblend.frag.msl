@@ -81,34 +81,44 @@ float2 spineClipCoords(thread const float3& position, thread const float4& viewp
 }
 
 static inline __attribute__((always_inline))
-float4 spineMinMax(thread float4& color, thread const float& minMax) {
-    if (minMax > 1.5) {
-        float _122 = color.w;
+float4 spinePreblend(thread float4& color, thread const float& preblend) {
+    if (preblend > 2.5) {
+        float _123 = color.w;
         float4 _124 = color;
-        float3 _127 = _124.xyz + float3(1.0 - _122);
+        float3 _127 = float3(_123) - _124.xyz;
         color.x = _127.x;
         color.y = _127.y;
         color.z = _127.z;
     }
+    else {
+        if (preblend > 1.5) {
+            float _140 = color.w;
+            float4 _142 = color;
+            float3 _145 = _142.xyz + float3(1.0 - _140);
+            color.x = _145.x;
+            color.y = _145.y;
+            color.z = _145.z;
+        }
+    }
     return color;
 }
 
-fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _154 [[buffer(0)]], texture2d<float> u_texture [[texture(0)]], texture2d<float> u_clip [[texture(1)]], sampler u_textureSmplr [[sampler(0)]], sampler u_clipSmplr [[sampler(1)]]) {
+fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _172 [[buffer(0)]], texture2d<float> u_texture [[texture(0)]], texture2d<float> u_clip [[texture(1)]], sampler u_textureSmplr [[sampler(0)]], sampler u_clipSmplr [[sampler(1)]]) {
     main0_out out = {};
     float4 param = u_texture.sample(u_textureSmplr, in.v_textureCoords);
     float4 param_1 = in.v_light;
     float4 param_2 = in.v_dark;
-    float param_3 = _154.u_flags.x;
-    float4 _166 = spineTint(param, param_1, param_2, param_3);
-    out.fragColor = _166;
+    float param_3 = _172.u_flags.x;
+    float4 _184 = spineTint(param, param_1, param_2, param_3);
+    out.fragColor = _184;
     float3 param_4 = in.v_position;
-    float4 param_5 = _154.u_viewport;
-    float4 param_6 = _154.u_clipMap;
+    float4 param_5 = _172.u_viewport;
+    float4 param_6 = _172.u_clipMap;
     out.fragColor *= u_clip.sample(u_clipSmplr, spineClipCoords(param_4, param_5, param_6)).x;
     float4 param_7 = out.fragColor;
-    float param_8 = _154.u_flags.y;
-    float4 _192 = spineMinMax(param_7, param_8);
-    out.fragColor = _192;
+    float param_8 = _172.u_flags.y;
+    float4 _210 = spinePreblend(param_7, param_8);
+    out.fragColor = _210;
     return out;
 }
 

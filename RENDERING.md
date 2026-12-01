@@ -213,7 +213,8 @@ Blend factors and equations are in the `BLEND_*` javadoc.
 
 - `BlendMode.hidden` slots aren't drawn, so no draw carries it: map only the drawn modes.
 - Use separate color and alpha equations. Non-normal modes preserve destination alpha.
-- Darken and lighten use min and max equations, which ignore factors, so the program adjusts its output by `u_flags.y`. A host shader replacing `RASTER` must apply it (`spineMinMax`), or be replaced for darken and lighten draws, as libgdx does (`SpineBatch` javadoc).
+- Darken and lighten use min and max equations, which ignore factors, and linear burn uses reverse subtract with an inverted source, so the program adjusts its output before blending by `u_flags.y`, the preblend (2 darken, 3 linear burn). A host shader replacing `RASTER` must apply it (`spinePreblend`), or be replaced for darken, lighten, and linear burn draws, as libgdx does (`SpineBatch` javadoc).
+- Pipelines without the runtime's programs make the linear burn adjustment themselves: output `a - rgb`, or `1 - rgb` when straight. Otherwise clear its bit from `blendModes`.
 - With premultiplied colors, additive arrives as normal with zero light alpha.
 - Output with shaders is premultiplied. A transparent target therefore holds premultiplied color. Composite it with ONE, ONE_MINUS_SRC_ALPHA.
 
@@ -228,6 +229,7 @@ Blend factors and equations are in the `BLEND_*` javadoc.
 A `RASTER` geometry references its arrays in place (`RASTER_*`):
 
 - Positions and UVs as separate float arrays.
+- Linear burn needs reverse subtract with ONE, ONE and the `a - rgb` output.
 - uint16 indices, relative to the draw's first vertex.
 - One light and dark color pair for the whole draw. Read the colors per channel, never by host byte order. Treat dark alpha as reserved.
 
@@ -247,7 +249,7 @@ Positions are world space, including the `record` transform. Shaderless backends
 
 The runtime's programs are unlit. Lighting is yours, added through hooks.
 
-**Raster.** Host shaders replacing `RASTER` call `raster.inc`'s functions in its stated order: `spineTint`, then your lighting, then the group clip coverage multiply, then `spineMinMax`. Output must be premultiplied. `raster.frag` is the reference.
+**Raster.** Host shaders replacing `RASTER` call `raster.inc`'s functions in its stated order: `spineTint`, then your lighting, then the group clip coverage multiply, then `spinePreblend`. Output must be premultiplied. `raster.frag` is the reference.
 
 **Vector and composites.** With `SHADE` defined, `vector.frag`, `composite.frag`, and `composite-screen.frag` call a `shade(color, world, target)` that you append after the file. It receives premultiplied color after coverage and clips. In a scope pass, `target` is offset from window pixels by the plan's viewport origin minus the draw's viewport origin. Screen-space light lookups add that offset. Shapes have no normals. libgdx: `SkeletonRenderer.setVectorShade`.
 
@@ -273,7 +275,7 @@ The runtime's programs are unlit. Lighting is yours, added through hooks.
 - **Paths.** Strokes, dashes, and trims arrive as fills, so you fill only closed nonzero paths. Paint layouts are in the `PAINT_*` javadoc. Use the paint's 2x3 matrix as the shader's local matrix. A `FILL_PATH_IMAGE` paint multiplies the gradient paint. Each paint has its own 2x3, and the tint applies to the product, not to each paint. Paths are world space: draw them on a canvas whose matrix is your world-to-view transform.
 - **Tile modes.** `TILE_CLAMP`, `TILE_REPEAT`, and `TILE_REFLECT` map to the canvas's clamp, repeat, and mirror. `TILE_NONE` is a decal mode: transparent outside the gradient's 0 to 1 or the image. Without one, emulate it. Extend a linear gradient past its ends with transparent hard stops at t 0 and 1, and a radial or focal one past its radius with a transparent hard stop at 1 only (their t is never below 0). Extend rather than clamp at the ends: a clamped t lands on the inner side of a hard stop at an end (Skia), so the transparent color never shows. Clamp an image whose region has a transparent texel border. spine-android does so before API 31. Under `TILE_NONE`, degenerate paints (coincident linear points, a zero radius, an image 2x3 of zeros) draw nothing.
 - **Feathers.** A feather is a Gaussian blur with sigma `FEATHER_SIGMA` × strength × view scale. That sigma approximates the GPU's different feather kernel, so canvas output is close to, but not identical with, GPU output. See the `FILL_PATH` javadoc and spine-android's `feather`.
-- **Blends.** Map to the canvas's modes, and composite group layers with `GROUP_BLEND`. Multiply, screen, and exclusion match over an opaque backdrop. Subtract has no canvas equivalent, so mask it out of `blendModes` (spine-android masks more on old API levels). Canvas blends write alpha, which differs only on transparent targets.
+- **Blends.** Map to the canvas's modes, and composite group layers with `GROUP_BLEND`. Multiply, screen, and exclusion match over an opaque backdrop. Subtract and linear burn have no canvas equivalent, so mask them out of `blendModes` (spine-android masks more on old API levels). Canvas blends write alpha, which differs only on transparent targets.
 - **Clip edges.** Canvas clip paths antialias, while Spine's polygon clips are hard edged.
 
 ## 9. Retained engines

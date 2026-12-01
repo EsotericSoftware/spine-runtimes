@@ -115,7 +115,7 @@ public class RenderCompiler {
 	private final IntArray splitIndices = new IntArray(0), sourceIndices = new IntArray(0);
 
 	private int passState, passX, passY, passWidth, passHeight, targetX, targetY;
-	private int rasterState, rasterUniforms, rasterBlend, rasterMinMax, rasterJob, rasterClip, rasterScissor;
+	private int rasterState, rasterUniforms, rasterBlend, rasterPreblend, rasterJob, rasterClip, rasterScissor;
 	private int scissorOffset = -1;
 	private final int[] scissorRect = new int[4];
 
@@ -923,7 +923,7 @@ public class RenderCompiler {
 		boolean pmaAdd = blend == BLEND_ADDITIVE && snapshot.pmaColors;
 		if (pmaAdd) blend = BLEND_NORMAL;
 		if (memberBlend != -1) blend = memberBlend;
-		int minMax = blend == BLEND_DARKEN ? 2 : blend == BLEND_LIGHTEN ? 1 : 0;
+		int preblend = blend == BLEND_DARKEN ? 2 : blend == BLEND_LIGHTEN ? 1 : blend == BLEND_LINEAR_BURN ? 3 : 0;
 		int color = entries[e + ENTRY_COLOR], light = snapshot.colors[color], dark = snapshot.darkColors[color];
 		Vertices vertices = source;
 		int tint = entries[e + ENTRY_TINT];
@@ -944,7 +944,7 @@ public class RenderCompiler {
 			if (visibility == Visibility.hidden) return;
 			partial = visibility == Visibility.partial;
 		}
-		int state = rasterState(blend, minMax, buffered ? plan.alias(entries[e + ENTRY_CLIP]) : -1, scissor);
+		int state = rasterState(blend, preblend, buffered ? plan.alias(entries[e + ENTRY_CLIP]) : -1, scissor);
 		if (partial)
 			clipped(state, e, light, dark);
 		else
@@ -1151,16 +1151,16 @@ public class RenderCompiler {
 		vertices.indexCount = entries[e + ENTRY_INDEX_COUNT];
 	}
 
-	private int rasterState (int blend, int minMax, int job, int scissor) {
-		if (rasterState != -1 && blend == rasterBlend && minMax == rasterMinMax && job == rasterJob && scissor == rasterScissor)
+	private int rasterState (int blend, int preblend, int job, int scissor) {
+		if (rasterState != -1 && blend == rasterBlend && preblend == rasterPreblend && job == rasterJob && scissor == rasterScissor)
 			return rasterState;
-		return newRasterState(blend, minMax, job, scissor);
+		return newRasterState(blend, preblend, job, scissor);
 	}
 
-	private int newRasterState (int blend, int minMax, int job, int scissor) {
+	private int newRasterState (int blend, int preblend, int job, int scissor) {
 		CommandWriter out = commands;
 		int u = rasterUniforms;
-		if (u == -1 || minMax != rasterMinMax || job != rasterJob) {
+		if (u == -1 || preblend != rasterPreblend || job != rasterJob) {
 			u = out.uniforms(plan.combined.val);
 			out.viewport(u, passX, passY, passWidth, passHeight);
 			int clip = NONE;
@@ -1170,13 +1170,13 @@ public class RenderCompiler {
 				out.vec4(u + UNIFORM_CLIP_MAP, scaleX, scaleY, (targetX - plan.clipX(job)) * scaleX,
 					(targetY - plan.clipY(job)) * scaleY);
 			}
-			out.vec4(u + UNIFORM_FLAGS, rasterPmaMode, minMax, 0, 0);
+			out.vec4(u + UNIFORM_FLAGS, rasterPmaMode, preblend, 0, 0);
 			rasterUniforms = u;
-			rasterMinMax = minMax;
+			rasterPreblend = preblend;
 			rasterJob = job;
 			rasterClip = clip;
 		}
-		int variant = (job != -1 ? RASTER_GROUP_CLIP : 0) | (minMax != 0 ? RASTER_MIN_MAX : 0);
+		int variant = (job != -1 ? RASTER_GROUP_CLIP : 0) | (preblend != 0 ? RASTER_PREBLEND : 0);
 		int state;
 		if (scissor == -1)
 			state = out.state(PROGRAM_RASTER, variant, blend, passState, passX, passY, passWidth, passHeight, u);

@@ -1037,17 +1037,26 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _1735 [[bu
         out.fragColor = coverageOutput(param_8, _1735);
         return out;
     }
-    bool darken = _1735.u_flags.y > 1.5;
+    bool darken = abs(_1735.u_flags.y - 2.0) < 0.5;
+    bool burn = _1735.u_flags.y > 2.5;
     if (slab.y < 0.0) {
         float4 param_9 = slab;
         out.fragColor = featherColor(param_9, u_data, u_dataSmplr, in.v_position, _1735, u_feather, u_featherSmplr, u_clip, u_clipSmplr);
         if (darken) {
-            float _2775 = out.fragColor.w;
-            float4 _2777 = out.fragColor;
-            float3 _2780 = _2777.xyz + float3(1.0 - _2775);
-            out.fragColor.x = _2780.x;
-            out.fragColor.y = _2780.y;
-            out.fragColor.z = _2780.z;
+            float _2781 = out.fragColor.w;
+            float4 _2783 = out.fragColor;
+            float3 _2786 = _2783.xyz + float3(1.0 - _2781);
+            out.fragColor.x = _2786.x;
+            out.fragColor.y = _2786.y;
+            out.fragColor.z = _2786.z;
+        }
+        if (burn) {
+            float _2797 = out.fragColor.w;
+            float4 _2798 = out.fragColor;
+            float3 _2801 = float3(_2797) - _2798.xyz;
+            out.fragColor.x = _2801.x;
+            out.fragColor.y = _2801.y;
+            out.fragColor.z = _2801.z;
         }
         return out;
     }
@@ -1057,40 +1066,48 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _1735 [[bu
     bool param_13;
     bool param_14;
     float param_15;
-    float4 _2798 = shapeColor(param_10, param_11, param_12, param_13, param_14, param_15, u_data, u_dataSmplr, u_paint, u_paintSmplr, in.v_position, _1735, u_feather, u_featherSmplr, in.v_local, gl_FragCoord);
+    float4 _2819 = shapeColor(param_10, param_11, param_12, param_13, param_14, param_15, u_data, u_dataSmplr, u_paint, u_paintSmplr, in.v_position, _1735, u_feather, u_featherSmplr, in.v_local, gl_FragCoord);
     covered = param_13;
     gradient = param_14;
     polygonRecord = param_15;
-    float4 color_1 = _2798;
+    float4 color_1 = _2819;
     if (!covered) {
         out.fragColor = float4(float3(float(darken)), 0.0);
         return out;
     }
-    bool _2815 = true && gradient;
-    bool _2822;
-    if (_2815) {
-        _2822 = color_1.w > 0.996078431606292724609375;
+    bool _2836 = true && gradient;
+    bool _2843;
+    if (_2836) {
+        _2843 = color_1.w > 0.996078431606292724609375;
     }
     else {
-        _2822 = _2815;
+        _2843 = _2836;
     }
-    if (_2822) {
-        float4 _2825 = color_1;
+    if (_2843) {
+        float4 _2846 = color_1;
         float2 param_16 = gl_FragCoord.xy + float2(0.0);
-        float3 _2837 = fast::clamp(_2825.xyz + float3(dither(param_16) * 0.0039215688593685626983642578125), float3(0.0), float3(1.0));
-        color_1.x = _2837.x;
-        color_1.y = _2837.y;
-        color_1.z = _2837.z;
+        float3 _2858 = fast::clamp(_2846.xyz + float3(dither(param_16) * 0.0039215688593685626983642578125), float3(0.0), float3(1.0));
+        color_1.x = _2858.x;
+        color_1.y = _2858.y;
+        color_1.z = _2858.z;
     }
     float param_17 = polygonRecord;
     out.fragColor = color_1 * clipSample(param_17, u_data, u_dataSmplr, in.v_position, _1735, u_clip, u_clipSmplr);
     if (darken) {
-        float _2853 = out.fragColor.w;
-        float4 _2855 = out.fragColor;
-        float3 _2858 = _2855.xyz + float3(1.0 - _2853);
-        out.fragColor.x = _2858.x;
-        out.fragColor.y = _2858.y;
-        out.fragColor.z = _2858.z;
+        float _2874 = out.fragColor.w;
+        float4 _2876 = out.fragColor;
+        float3 _2879 = _2876.xyz + float3(1.0 - _2874);
+        out.fragColor.x = _2879.x;
+        out.fragColor.y = _2879.y;
+        out.fragColor.z = _2879.z;
+    }
+    if (burn) {
+        float _2890 = out.fragColor.w;
+        float4 _2891 = out.fragColor;
+        float3 _2894 = float3(_2890) - _2891.xyz;
+        out.fragColor.x = _2894.x;
+        out.fragColor.y = _2894.y;
+        out.fragColor.z = _2894.z;
     }
     return out;
 }
