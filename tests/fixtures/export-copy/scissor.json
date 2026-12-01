@@ -1,0 +1,39 @@
+{
+"skeleton": { "spine": "5.0.00" },
+"bones": [
+	{ "name": "root" },
+	{ "name": "b1", "parent": "root", "x": 50, "rotation": 30 }
+],
+"slots": [
+	{ "name": "s", "bone": "b1", "attachment": "S" },
+	{ "name": "a", "bone": "root" },
+	{ "name": "b", "bone": "root" }
+],
+"skins": [
+	{
+		"name": "default",
+		"attachments": {
+			"s": {
+				"S": { "type": "scissor", "end": "a", "x": -10, "y": 20, "width": 120, "height": 80, "color": "11223344" }
+			}
+		}
+	}
+],
+"animations": {
+	"anim": {
+		"attachments": {
+			"default": {
+				"s": {
+					"S": {
+						"scissor": [
+							{ "width": 120, "height": 80, "curve": [ 0.2, 130, 0.4, 150, 0.2, 90, 0.4, 100 ] },
+							{ "time": 0.5, "width": 160, "height": 110, "curve": "stepped" },
+							{ "time": 1, "width": 40, "height": 30 }
+						]
+					}
+				}
+			}
+		}
+	}
+}
+}

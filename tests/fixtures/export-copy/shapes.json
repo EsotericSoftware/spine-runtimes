@@ -1,0 +1,248 @@
+{
+"skeleton": { "spine": "5.0.00" },
+"bones": [
+	{ "name": "root" },
+	{ "name": "b1", "parent": "root", "rotation": 30 },
+	{ "name": "b2", "parent": "root", "x": 100, "y": 200 },
+	{ "name": "sb1", "parent": "root", "x": 50, "skin": true },
+	{ "name": "sb2", "parent": "root", "y": 50, "skin": true },
+	{ "name": "b3", "parent": "root", "x": -30, "rotation": -45 }
+],
+"slots": [
+	{ "name": "a", "bone": "root", "attachment": "S" },
+	{ "name": "b", "bone": "b1", "attachment": "L1" },
+	{ "name": "c", "bone": "root", "attachment": "L2" },
+	{ "name": "d", "bone": "root", "attachment": "L3" },
+	{ "name": "e", "bone": "b1", "attachment": "R" },
+	{ "name": "f", "bone": "root", "attachment": "M" },
+	{ "name": "g", "bone": "root", "attachment": "LM" },
+	{ "name": "h", "bone": "root", "attachment": "LM2" },
+	{ "name": "k1", "bone": "root", "attachment": "K1" },
+	{ "name": "k2", "bone": "root", "attachment": "K2" }
+],
+"skins": [
+	{
+		"name": "default",
+		"attachments": {
+			"a": {
+				"S": {
+					"type": "shape",
+					"contours": [ 1, 36, 73, 100 ],
+					"controls": 56,
+					"vertexCount": 33,
+					"weighted": 33,
+					"vertices": [
+						1, 0, 0, 0, 1,  1, 0, 50, 0, 1,  1, 0, 100, 0, 1,  1, 0, 100, 50, 1,  1, 0, 100, 100, 1,
+						1, 0, 50, 100, 1,  1, 0, 0, 100, 1,  1, 0, 0, 50, 1,  1, 0, 0, 0, 1,
+						1, 0, 200, 0, 1,  1, 0, 205, 100, 1,  1, 0, 210, 200, 1,  1, 0, 215, 100, 1,  1, 0, 220, 0, 1,
+						1, 0, 225, 100, 1,  1, 0, 230, 200, 1,  1, 0, 235, 100, 1,  1, 0, 240, 0, 1,
+						1, 2, -40, -60, 1,  1, 2, 0, -60, 1,  1, 2, 40, -60, 1,  1, 2, 20, -35, 1,  1, 2, 0, -10, 1,
+						1, 2, -20, -35, 1,  1, 2, -40, -60, 1,
+						1, 5, -50, 120, 1,  1, 5, 0, 150, 1,  1, 5, 50, 120, 1,
+						1, 0, 0, 0, 1,  1, 0, 100, 100, 1,  1, 0, 0, 100, 1,  1, 0, 50, 50, 1,  1, 0, 55, 50, 1
+					],
+					"styles": [
+						{
+							"name": "fill", "color": "ff8040ff", "contours": [ 0 ],
+							"gradient": { "stops": [ 0, 1, 0, 0, 1, 1, 0, 0, 1, 1 ], "anchor": 56 },
+							"feather": { "strength": 4, "anchor": 62 }
+						},
+						{ "name": "stroke", "type": "stroke", "width": 4, "contours": [ 1 ],
+							"taper": { "relative": false, "startLength": 20, "endLength": 30, "endWidth": 0.5, "startEase": 0.5 } },
+						{ "name": "rigid", "contours": [ 2 ], "bone": "b1" }
+					]
+				}
+			},
+			"b": {
+				"L1": {
+					"type": "shape", "source": "S", "slot": "a",
+					"styles": [
+						{
+							"name": "fill", "color": "ff8040ff", "contours": [ 0 ],
+							"gradient": { "stops": [ 0, 1, 0, 0, 1, 1, 0, 0, 1, 1 ], "anchor": 56 },
+							"feather": { "strength": 4, "anchor": 62 }
+						},
+						{ "name": "stroke", "type": "stroke", "width": 4, "contours": [ 1 ],
+							"taper": { "relative": false, "startLength": 20, "endLength": 30, "endWidth": 0.5, "startEase": 0.5 } },
+						{ "name": "rigid", "contours": [ 2 ], "bone": "b1" },
+						{ "name": "extra", "type": "stroke", "width": 2, "contours": [ 1 ] },
+						{ "name": "edge", "type": "stroke", "width": 2, "contours": [ 3 ] }
+					]
+				}
+			},
+			"c": {
+				"L2": {
+					"type": "shape", "source": "S", "slot": "a",
+					"styles": [
+						{
+							"name": "fill", "color": "ff8040ff", "contours": [ 0 ],
+							"gradient": { "stops": [ 0, 1, 0, 0, 1, 1, 0, 0, 1, 1 ], "anchor": 56 },
+							"feather": { "strength": 4, "anchor": 62 }
+						},
+						{ "name": "stroke", "type": "stroke", "width": 4, "contours": [ 1 ],
+							"taper": { "relative": false, "startLength": 20, "endLength": 30, "endWidth": 0.5, "startEase": 0.5 } },
+						{ "name": "rigid", "contours": [ 2 ], "bone": "b1" }
+					]
+				}
+			},
+			"d": {
+				"L3": {
+					"type": "shape", "source": "S", "slot": "a", "timelines": false,
+					"styles": [
+						{
+							"name": "fill", "color": "ff8040ff", "contours": [ 0 ],
+							"gradient": { "stops": [ 0, 1, 0, 0, 1, 1, 0, 0, 1, 1 ], "anchor": 56 },
+							"feather": { "strength": 4, "anchor": 62 }
+						},
+						{ "name": "stroke", "type": "stroke", "width": 4, "contours": [ 1 ], "taper": { "startLength": 0.1, "endWidth": 0.25 } },
+						{ "name": "rigid", "contours": [ 2 ], "bone": "b1" },
+						{ "name": "extra2", "type": "stroke", "width": 3, "contours": [ 0, 1, 2 ] }
+					]
+				}
+			},
+			"e": {
+				"R": {
+					"type": "shape",
+					"contours": [ 1 ],
+					"controls": 18,
+					"vertexCount": 12,
+					"weighted": 3,
+					"vertices": [
+						300, 0, 330, 0, 360, 0, 360, 30, 360, 60, 330, 60, 300, 60, 300, 30, 300, 0,
+						1, 0, 330, 30, 1,  1, 0, 360, 30, 1,  1, 0, 330, 60, 1
+					],
+					"styles": [
+						{ "name": "fill", "gradient": { "type": "radial", "stops": [ 0, 1, 1, 1, 1, 1, 0, 0, 0, 1 ], "anchor": 18 } }
+					]
+				}
+			},
+			"f": {
+				"M": {
+					"type": "mesh",
+					"uvs": [ 1, 1, 0, 1, 0, 0, 1, 0 ],
+					"triangles": [ 1, 2, 3, 1, 3, 0 ],
+					"vertices": [ 500, 0, 400, 0, 400, 100, 500, 100 ],
+					"hull": 4,
+					"width": 100,
+					"height": 100
+				}
+			},
+			"g": {
+				"LM": { "type": "linkedmesh", "source": "M", "slot": "f", "width": 100, "height": 100 }
+			},
+			"h": {
+				"LM2": { "type": "linkedmesh", "source": "M", "slot": "f", "width": 100, "height": 100 }
+			}
+		}
+	},
+	{
+		"name": "s1",
+		"bones": [ "sb1" ],
+		"attachments": {
+			"k1": {
+				"K1": {
+					"type": "shape",
+					"contours": [ 1 ],
+					"controls": 18,
+					"vertexCount": 9,
+					"weighted": 9,
+					"vertices": [
+						2, 0, 600, 0, 0.5, 3, 550, 0, 0.5,  2, 0, 630, 0, 0.5, 3, 580, 0, 0.5,  2, 0, 660, 0, 0.5, 3, 610, 0, 0.5,
+						2, 0, 660, 30, 0.5, 3, 610, 30, 0.5,  2, 0, 660, 60, 0.5, 3, 610, 60, 0.5,  2, 0, 630, 60, 0.5, 3, 580, 60, 0.5,
+						2, 0, 600, 60, 0.5, 3, 550, 60, 0.5,  2, 0, 600, 30, 0.5, 3, 550, 30, 0.5,  2, 0, 600, 0, 0.5, 3, 550, 0, 0.5
+					],
+					"styles": [ { "name": "fill" } ]
+				}
+			}
+		}
+	},
+	{
+		"name": "s2",
+		"bones": [ "sb2" ],
+		"attachments": {
+			"k2": {
+				"K2": {
+					"type": "shape",
+					"contours": [ 1 ],
+					"controls": 18,
+					"vertexCount": 9,
+					"weighted": 9,
+					"vertices": [
+						2, 0, 600, 100, 0.5, 4, 600, 50, 0.5,  2, 0, 630, 100, 0.5, 4, 630, 50, 0.5,  2, 0, 660, 100, 0.5, 4, 660, 50, 0.5,
+						2, 0, 660, 130, 0.5, 4, 660, 80, 0.5,  2, 0, 660, 160, 0.5, 4, 660, 110, 0.5,  2, 0, 630, 160, 0.5, 4, 630, 110, 0.5,
+						2, 0, 600, 160, 0.5, 4, 600, 110, 0.5,  2, 0, 600, 130, 0.5, 4, 600, 80, 0.5,  2, 0, 600, 100, 0.5, 4, 600, 50, 0.5
+					],
+					"styles": [ { "name": "stroke", "type": "stroke", "width": 2 } ]
+				}
+			}
+		}
+	}
+],
+"animations": {
+	"anim": {
+		"attachments": {
+			"default": {
+				"a": {
+					"S": {
+						"deform": [
+							{ "time": 0 },
+							{ "time": 0.5, "offset": 20, "vertices": [ 30, 0 ] },
+							{ "time": 1 }
+						],
+						"styles": {
+							"fill": {
+								"color": [ { "time": 0, "color": "ff0000ff" }, { "time": 1, "color": "00ff00ff" } ],
+								"featherStrength": [ { "time": 0, "value": 4 }, { "time": 1, "value": 8 } ]
+							},
+							"stroke": {
+								"width": [ { "time": 0, "value": 4 }, { "time": 1, "value": 8 } ],
+								"taper": [
+									{ "time": 0, "values": [ 20, 30, 0, 0.5, 0.5, 1 ] },
+									{ "time": 1, "values": [ 40, 10, 0.25, 0, 1, 0 ] }
+								]
+							}
+						}
+					}
+				},
+				"b": {
+					"L1": {
+						"styles": {
+							"extra": {
+								"color": [ { "time": 0, "color": "ffffffff" }, { "time": 1, "color": "0000ffff" } ]
+							}
+						}
+					}
+				},
+				"d": {
+					"L3": {
+						"deform": [
+							{ "time": 0 },
+							{ "time": 0.5, "offset": 2, "vertices": [ 0, 20 ] },
+							{ "time": 1 }
+						],
+						"styles": {
+							"extra2": {
+								"visible": [ { "time": 0, "value": false }, { "time": 0.5 } ]
+							},
+							"stroke": {
+								"taper": [
+									{ "time": 0, "values": [ 0.1, 0.25, 0, 0.25, 1, 1 ] },
+									{ "time": 0.5, "values": [ 0.5, 0.5, 0.5, 0.5, 0, 0 ] }
+								]
+							}
+						}
+					}
+				},
+				"f": {
+					"M": {
+						"deform": [
+							{ "time": 0 },
+							{ "time": 1, "vertices": [ 10, 0, 0, 0, 0, 0, 0, 10 ] }
+						]
+					}
+				}
+			}
+		}
+	}
+}
+}

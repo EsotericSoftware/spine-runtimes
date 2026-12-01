@@ -1,0 +1,56 @@
+{
+"skeleton": { "spine": "5.0.00" },
+"bones": [
+	{ "name": "root" },
+	{ "name": "a", "parent": "root" },
+	{ "name": "b", "parent": "root" },
+	{ "name": "c", "parent": "root" },
+	{ "name": "d", "parent": "root" }
+],
+"slots": [
+	{ "name": "s", "bone": "root", "attachment": "M" },
+	{ "name": "t", "bone": "root", "attachment": "C" }
+],
+"skins": [
+	{
+		"name": "default",
+		"attachments": {
+			"s": {
+				"M": {
+					"type": "mesh",
+					"uvs": [ 0, 1, 0.5, 1, 1, 1, 1, 0, 0.5, 0, 0, 0 ],
+					"triangles": [ 0, 4, 5, 1, 3, 4, 0, 1, 4, 1, 2, 3 ],
+					"weighted": 6,
+					"vertices": [
+						2, 1, 0, 0, 0.25, 4, 0, 0, 0.75,
+						3, 1, 50, 0, 0.1, 2, 50, 0, 0.1, 4, 50, 0, 0.8,
+						2, 2, 100, 0, 0.2, 4, 100, 0, 0.8,
+						1, 3, 100, 100, 1,
+						2, 2, 50, 100, 0.2, 3, 50, 100, 0.8,
+						1, 3, 0, 100, 1
+					],
+					"hull": 6,
+					"width": 100,
+					"height": 100
+				}
+			},
+			"t": {
+				"C": {
+					"type": "mesh",
+					"uvs": [ 0, 1, 1, 1, 0.5, 0 ],
+					"triangles": [ 0, 1, 2 ],
+					"weighted": 3,
+					"vertices": [
+						2, 1, 200, 0, 0.5, 2, 200, 0, 0.5,
+						2, 2, 300, 0, 0.5, 1, 300, 0, 0.5,
+						1, 1, 250, 100, 1
+					],
+					"hull": 3,
+					"width": 100,
+					"height": 100
+				}
+			}
+		}
+	}
+]
+}

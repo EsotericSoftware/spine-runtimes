@@ -1,0 +1,109 @@
+{
+"skeleton": { "spine": "5.0.00" },
+"bones": [
+	{ "name": "root" },
+	{ "name": "b1", "parent": "root", "rotation": 30 }
+],
+"slots": [
+	{ "name": "u", "bone": "root", "attachment": "U" },
+	{ "name": "v", "bone": "b1", "attachment": "UL1" },
+	{ "name": "w", "bone": "root", "attachment": "UL2" }
+],
+"skins": [
+	{
+		"name": "default",
+		"attachments": {
+			"u": {
+				"U": {
+					"type": "shape",
+					"contours": [ 1 ],
+					"controls": 18,
+					"vertexCount": 12,
+					"vertices": [ 300, 0, 330, 0, 360, 0, 360, 30, 360, 60, 330, 60, 300, 60, 300, 30, 300, 0, 330, 30, 360, 30, 330, 60 ],
+					"styles": [
+						{
+							"name": "fill",
+							"texture": {
+								"path": "tex", "sequence": { "count": 3, "digits": 2, "setup": 1 }, "anchor": 18
+							}
+						},
+						{ "name": "stroke", "type": "stroke", "width": 3 }
+					],
+					"cubics": {
+						"contours": [ 1 ],
+						"splits": [ 1, 1, 1, 1 ],
+						"vertexCount": 15,
+						"vertices": [
+							300, 20, 300, 0, 320, 0, 340, 0, 360, 0, 360, 20, 360, 40, 360, 60, 340, 60, 320, 60, 300, 60, 300, 40,
+							330, 30, 360, 30, 330, 60
+						]
+					}
+				}
+			},
+			"v": {
+				"UL1": {
+					"type": "shape", "source": "U", "slot": "u",
+					"styles": [
+						{
+							"name": "fill",
+							"texture": {
+								"path": "tex", "sequence": { "count": 3, "digits": 2, "setup": 1 }, "anchor": 18
+							}
+						},
+						{ "name": "stroke", "type": "stroke", "width": 3 }
+					]
+				}
+			},
+			"w": {
+				"UL2": {
+					"type": "shape", "source": "U", "slot": "u", "timelines": false,
+					"styles": [
+						{
+							"name": "fill",
+							"texture": {
+								"path": "tex", "sequence": { "count": 3, "digits": 2, "setup": 1 }, "anchor": 18
+							}
+						},
+						{ "name": "stroke", "type": "stroke", "width": 3 },
+						{ "name": "extra", "type": "stroke", "width": 1 }
+					]
+				}
+			}
+		}
+	}
+],
+"animations": {
+	"anim": {
+		"attachments": {
+			"default": {
+				"u": {
+					"U": {
+						"deform": [
+							{ "time": 0 },
+							{ "time": 0.5, "offset": 2, "vertices": [ 40, 25 ] },
+							{ "time": 1 }
+						],
+						"styles": {
+							"fill": {
+								"sequenceIndex": [ { "time": 0, "mode": "loop", "index": 1, "delay": 0.1 } ]
+							},
+							"stroke": {
+								"width": [ { "time": 0, "value": 3 }, { "time": 1, "value": 6 } ]
+							}
+						}
+					}
+				},
+				"w": {
+					"UL2": {
+						"styles": {
+							"extra": {
+								"color": [ { "time": 0, "color": "ffffffff" }, { "time": 1, "color": "0000ffff" } ]
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+}

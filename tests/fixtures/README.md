@@ -1,0 +1,12 @@
+# Test fixtures
+
+`export-copy/` contains the Spine Editor's 5.0 feature test exports, copied from the editor repository's
+`spine-tools/test/export-copy` at `402b03aadd`, where they are used by `ExportCopyTest`. They are exported as
+`"spine": "5.0.00"` JSON only (no `.skel` yet) and have no atlas.
+
+They are small, atlas-less fixtures for 5.0 features the example projects don't use: groups (clip sources, inverse,
+luminance, threshold and softness), shapes with styles, paints (gradients, textures) and strokes (dashes, trims, tapers),
+scissor attachments, linked meshes, vertex sources, draw orders, and hold.
+
+`tests/java-load-all.sh` and `tests/compare-all.sh` load every `tests/fixtures/**/*.json` and `*.skel` with the regionless
+`-` attachment loader, in addition to the example exports.

@@ -1,0 +1,41 @@
+{
+"skeleton": { "spine": "5.0.00" },
+"bones": [
+	{ "name": "root" }
+],
+"groups": [
+	{ "name": "mask" },
+	{ "name": "content", "clipGroup": "mask", "clipInverse": true, "clipLuminance": true, "clipThreshold": 0.25, "clipSoftness": 0.5 },
+	{ "name": "slotClip", "clipSlot": "c", "clipSoftness": 0 }
+],
+"slots": [
+	{ "name": "m", "bone": "root", "attachment": "m", "groups": [ "mask" ] },
+	{ "name": "n", "bone": "root", "blend": "hidden", "groups": [ "mask" ] },
+	{ "name": "a", "bone": "root", "blend": "linearBurn", "groups": [ "content" ] },
+	{ "name": "c", "bone": "root", "blend": "hidden" },
+	{ "name": "b", "bone": "root", "groups": [ "slotClip" ] }
+],
+"skins": [
+	{
+		"name": "default",
+		"attachments": {
+			"m": {
+				"m": { "width": 10, "height": 10 }
+			}
+		}
+	}
+],
+"animations": {
+	"anim": {
+		"groups": {
+			"content": {
+				"clip": [
+					{ "threshold": 0.25, "softness": 0.5, "curve": [ 0.2, 0.3, 0.4, 0.4, 0.2, 0.6, 0.4, 0.8 ] },
+					{ "time": 0.5, "threshold": 0.75, "curve": "stepped" },
+					{ "time": 1 }
+				]
+			}
+		}
+	}
+}
+}

@@ -1,0 +1,57 @@
+{
+"skeleton": { "spine": "5.0.00" },
+"bones": [
+	{ "name": "root" },
+	{ "name": "b1", "parent": "root", "rotation": 30 },
+	{ "name": "t", "parent": "root" }
+],
+"slots": [
+	{ "name": "f", "bone": "root", "attachment": "M" },
+	{ "name": "g", "bone": "b1", "attachment": "LM" },
+	{ "name": "h", "bone": "root", "attachment": "LM2" }
+],
+"constraints": [
+	{ "type": "transform", "name": "tc", "bones": [ "t" ], "source": "root", "properties": { "x": { "to": { "x": { "max": 100 } } } } },
+	{ "type": "transform", "name": "tcLinked", "bones": [ "t" ], "source": "root", "properties": { "x": { "to": { "x": { "max": 100 } } } } }
+],
+"skins": [
+	{
+		"name": "default",
+		"attachments": {
+			"f": {
+				"M": {
+					"type": "mesh",
+					"uvs": [ 1, 1, 0, 1, 0, 0, 1, 0 ],
+					"triangles": [ 1, 2, 3, 1, 3, 0 ],
+					"vertices": [ 500, 0, 400, 0, 400, 100, 500, 100 ],
+					"hull": 4,
+					"width": 100,
+					"height": 100
+				}
+			},
+			"g": {
+				"LM": { "type": "linkedmesh", "source": "M", "slot": "f", "width": 100, "height": 100 }
+			},
+			"h": {
+				"LM2": { "type": "linkedmesh", "source": "M", "slot": "f", "width": 100, "height": 100 }
+			}
+		}
+	}
+],
+"animations": {
+	"anim": {
+		"attachments": {
+			"default": {
+				"f": {
+					"M": {
+						"deform": [
+							{ "time": 0 },
+							{ "time": 1, "vertices": [ 10, 0, 0, 0, 0, 0, 0, 10 ] }
+						]
+					}
+				}
+			}
+		}
+	}
+}
+}
