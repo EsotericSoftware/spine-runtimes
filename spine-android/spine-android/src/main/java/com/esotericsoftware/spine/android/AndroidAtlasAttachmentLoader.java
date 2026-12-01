@@ -42,6 +42,7 @@ import com.esotericsoftware.spine.attachments.MeshAttachment;
 import com.esotericsoftware.spine.attachments.PathAttachment;
 import com.esotericsoftware.spine.attachments.PointAttachment;
 import com.esotericsoftware.spine.attachments.RegionAttachment;
+import com.esotericsoftware.spine.attachments.ScissorAttachment;
 import com.esotericsoftware.spine.attachments.Sequence;
 import com.esotericsoftware.spine.vector.Paint;
 import com.esotericsoftware.spine.vector.ShapeAttachment;
@@ -102,5 +103,9 @@ public class AndroidAtlasAttachmentLoader implements AttachmentLoader {
 			if (texture != null) findRegions(name, texture.getPath(), texture.getSequence());
 		}
 		return new ShapeAttachment(name, styles);
+	}
+
+	public ScissorAttachment newScissorAttachment (Skin skin, String placeholder, String name) {
+		return new ScissorAttachment(name);
 	}
 }
