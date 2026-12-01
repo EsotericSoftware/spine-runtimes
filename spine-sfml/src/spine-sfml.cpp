@@ -42,14 +42,17 @@ static void ensureRenderer() {
     }
 }
 
+// Darken, lighten and linear burn need shader support and are drawn as normal, as is exclusion with straight alpha. Hidden slots
+// are not drawn (the renderer already skips them).
 static sf::BlendMode getSFMLBlendMode(BlendMode blendMode, bool premultipliedAlpha) {
+    sf::BlendMode normal = premultipliedAlpha ? sf::BlendMode(sf::BlendMode::One, sf::BlendMode::OneMinusSrcAlpha) : sf::BlendAlpha;
     switch (blendMode) {
         case BlendMode_Normal:
-            if (premultipliedAlpha) {
-                return sf::BlendMode(sf::BlendMode::One, sf::BlendMode::OneMinusSrcAlpha);
-            } else {
-                return sf::BlendAlpha;
-            }
+        case BlendMode_Darken:
+        case BlendMode_Lighten:
+        case BlendMode_LinearBurn:
+        case BlendMode_Hidden:
+            return normal;
         case BlendMode_Additive:
             if (premultipliedAlpha) {
                 return sf::BlendMode(sf::BlendMode::One, sf::BlendMode::One);
@@ -60,8 +63,15 @@ static sf::BlendMode getSFMLBlendMode(BlendMode blendMode, bool premultipliedAlp
             return sf::BlendMode(sf::BlendMode::DstColor, sf::BlendMode::OneMinusSrcAlpha);
         case BlendMode_Screen:
             return sf::BlendMode(sf::BlendMode::One, sf::BlendMode::OneMinusSrcColor);
+        case BlendMode_Subtract:
+            return sf::BlendMode(premultipliedAlpha ? sf::BlendMode::One : sf::BlendMode::SrcAlpha, sf::BlendMode::One,
+                                 sf::BlendMode::ReverseSubtract, sf::BlendMode::Zero, sf::BlendMode::One, sf::BlendMode::Add);
+        case BlendMode_Exclusion:
+            if (!premultipliedAlpha) return normal;
+            return sf::BlendMode(sf::BlendMode::OneMinusDstColor, sf::BlendMode::OneMinusSrcColor, sf::BlendMode::Add,
+                                 sf::BlendMode::Zero, sf::BlendMode::One, sf::BlendMode::Add);
         default:
-            return sf::BlendAlpha;
+            return normal;
     }
 }
 
@@ -84,7 +94,7 @@ void SFML_draw(Skeleton &skeleton, sf::RenderWindow &window, bool premultipliedA
         BlendMode blendMode = command->blendMode;
         void* textureHandle = command->texture;
 
-        if (textureHandle && numVertices > 0) {
+        if (textureHandle && numVertices > 0 && blendMode != BlendMode_Hidden) {
             sf::Texture* sfTexture = static_cast<sf::Texture*>(textureHandle);
             sf::Vector2u textureSize = sfTexture->getSize();
 

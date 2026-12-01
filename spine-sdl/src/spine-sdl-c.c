@@ -48,6 +48,47 @@ void spine_sdl_draw(spine_skeleton_drawable drawable, struct SDL_Renderer *sdl_r
 	spine_sdl_draw_skeleton(skeleton, sdl_renderer, premultipliedAlpha);
 }
 
+// Sets the texture blend mode for a Spine blend mode. Subtract and, with premultiplied alpha, exclusion use custom SDL blend
+// modes (falling back to normal if the renderer doesn't support them). Darken, lighten and linear burn need shader support
+// and are drawn as normal, as is screen. Returns false for hidden slots, which are not drawn (the renderer already skips them).
+static bool set_blend_mode(SDL_Texture *texture, spine_blend_mode blend_mode, bool premultipliedAlpha) {
+	SDL_BlendMode normal = premultipliedAlpha
+		? SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ONE,
+									 SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD)
+		: SDL_BLENDMODE_BLEND;
+	SDL_BlendMode target = normal;
+	switch (blend_mode) {
+		case SPINE_BLEND_MODE_NORMAL:
+		case SPINE_BLEND_MODE_SCREEN:
+		case SPINE_BLEND_MODE_DARKEN:
+		case SPINE_BLEND_MODE_LIGHTEN:
+		case SPINE_BLEND_MODE_LINEAR_BURN:
+			break;
+		case SPINE_BLEND_MODE_ADDITIVE:
+			target = premultipliedAlpha ? SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD,
+																	 SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD)
+										: SDL_BLENDMODE_ADD;
+			break;
+		case SPINE_BLEND_MODE_MULTIPLY:
+			target = SDL_BLENDMODE_MOD;
+			break;
+		case SPINE_BLEND_MODE_SUBTRACT:
+			target = SDL_ComposeCustomBlendMode(premultipliedAlpha ? SDL_BLENDFACTOR_ONE : SDL_BLENDFACTOR_SRC_ALPHA, SDL_BLENDFACTOR_ONE,
+												SDL_BLENDOPERATION_REV_SUBTRACT, SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+			break;
+		case SPINE_BLEND_MODE_EXCLUSION:
+			if (premultipliedAlpha)
+				target = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE_MINUS_DST_COLOR, SDL_BLENDFACTOR_ONE_MINUS_SRC_COLOR, SDL_BLENDOPERATION_ADD,
+													SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+			break;
+		case SPINE_BLEND_MODE_HIDDEN:
+		default:
+			return false;
+	}
+	if (SDL_SetTextureBlendMode(texture, target) != 0) SDL_SetTextureBlendMode(texture, normal);
+	return true;
+}
+
 void spine_sdl_draw_skeleton(spine_skeleton skeleton, struct SDL_Renderer *sdl_renderer, bool premultipliedAlpha) {
 	ensure_renderer();
 
@@ -101,48 +142,9 @@ void spine_sdl_draw_skeleton(spine_skeleton skeleton, struct SDL_Renderer *sdl_r
 			indices[i] = command_indices[i];
 		}
 
-		// Set blend mode
-		if (!premultipliedAlpha) {
-			switch (blend_mode) {
-				case SPINE_BLEND_MODE_NORMAL:
-					SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
-					break;
-				case SPINE_BLEND_MODE_MULTIPLY:
-					SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_MOD);
-					break;
-				case SPINE_BLEND_MODE_ADDITIVE:
-					SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_ADD);
-					break;
-				case SPINE_BLEND_MODE_SCREEN:
-					SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
-					break;
-			}
-		} else {
-			SDL_BlendMode target;
-			switch (blend_mode) {
-				case SPINE_BLEND_MODE_NORMAL:
-					target = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD,
-														SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
-					SDL_SetTextureBlendMode(texture, target);
-					break;
-				case SPINE_BLEND_MODE_MULTIPLY:
-					SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_MOD);
-					break;
-				case SPINE_BLEND_MODE_ADDITIVE:
-					target = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ONE,
-														SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
-					SDL_SetTextureBlendMode(texture, target);
-					break;
-				case SPINE_BLEND_MODE_SCREEN:
-					target = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD,
-														SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
-					SDL_SetTextureBlendMode(texture, target);
-					break;
-			}
-		}
-
-		// Draw the geometry
-		SDL_RenderGeometry(sdl_renderer, texture, vertices, num_vertices, indices, num_indices);
+		// Set blend mode and draw the geometry
+		if (set_blend_mode(texture, blend_mode, premultipliedAlpha))
+			SDL_RenderGeometry(sdl_renderer, texture, vertices, num_vertices, indices, num_indices);
 
 		// Move to next command
 		spine_render_command next = spine_render_command_get_next(command);
