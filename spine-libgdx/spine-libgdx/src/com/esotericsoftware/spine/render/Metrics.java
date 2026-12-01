@@ -32,8 +32,8 @@
 package com.esotericsoftware.spine.render;
 
 /** Live rendering diagnostics. Values require {@link RenderSettings#RENDER_METRICS}, except memory byte totals (all but
- * {@link #uploadBytes}). Counters cover either the skeletons drawn since the last plans rendered, the current frame, or the
- * current allocations. */
+ * {@link #uploadBytes}). Counters cover either the skeletons and shapes drawn since the last plans rendered, the current frame,
+ * or the current allocations. */
 public class Metrics {
 	/** Shape attachments omitted because shapes or clipping them was unavailable, and feathered path styles omitted by
 	 * {@link RenderConfig.PathFeathers#OMIT}. */

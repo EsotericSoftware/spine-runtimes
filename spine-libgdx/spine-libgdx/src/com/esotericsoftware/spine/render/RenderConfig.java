@@ -77,16 +77,17 @@ public class RenderConfig {
 	public @Null Capabilities capabilities;
 
 	/** Render target bytes shared by the sections between {@link RenderCompiler#reset() resets}: scope buffers, group and polygon
-	 * clip pages, and buffered feather pages, at 1 byte per R8 texel and 4 per RGBA8 texel. Skeletons beyond it compile as the
-	 * next plan. A single skeleton's excess groups, clips, or shapes drop whole. Budgets apply per compiler. Default 256MiB. */
+	 * clip pages, and buffered feather pages, at 1 byte per R8 texel and 4 per RGBA8 texel. Units (the skeletons and shapes of
+	 * {@link RenderCompiler#record} calls) beyond it compile as the next plan. A single unit's excess groups, clips, or shapes
+	 * drop whole. Budgets apply per compiler. Default 256MiB. */
 	public long maxTargetBytes = 256 * 1024 * 1024;
-	/** Mesh buffer bytes for vector shapes between resets, counting CPU staging plus GPU vertex and index buffers. Skeletons
-	 * beyond it compile as the next plan. A single skeleton's excess shapes drop whole. Default 32MiB. */
+	/** Mesh buffer bytes for vector shapes between resets, counting CPU staging plus GPU vertex and index buffers. Units beyond it
+	 * compile as the next plan. A single unit's excess shapes drop whole. Default 32MiB. */
 	public int maxMeshBytes = 32 * 1024 * 1024;
 	/** Maximum vector data page size, floored to 4KiB rows and capped by the device texture size. Default 16MiB. */
 	public int maxDataPageBytes = 16 * 1024 * 1024;
-	/** Maximum vector data pages between resets. Skeletons beyond them compile as the next plan. A single skeleton's excess shapes
-	 * drop whole. Default 4. */
+	/** Maximum vector data pages between resets. Units beyond them compile as the next plan. A single unit's excess shapes drop
+	 * whole. Default 4. */
 	public int maxDataPages = 4;
 
 	public RenderConfig () {
@@ -129,7 +130,7 @@ public class RenderConfig {
 		if (shaders && !pmaColors) throw new IllegalArgumentException("Shaders require PMA colors: " + config);
 		if (linearColorSpace) {
 			if (!shaders) throw new IllegalArgumentException("Linear color space requires shaders: " + config);
-			if (pmaTextures) throw new IllegalArgumentException("Linear color space requires straight textures: " + config);
+			if (pmaTextures) throw new IllegalArgumentException("Linear color space requires straight alpha textures: " + config);
 			if (shapes == Shapes.PATHS)
 				throw new IllegalArgumentException("Linear color space with PATHS shapes is not supported: " + config);
 		}

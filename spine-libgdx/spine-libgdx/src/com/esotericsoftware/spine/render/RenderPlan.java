@@ -56,8 +56,8 @@ import com.esotericsoftware.spine.vector.SlabEmitter;
  * in this order, each reading only earlier products: vector uploads and feather pages, {@link #produced(int)} group clip jobs
  * ascending, polygon clip pages, then scope streams in {@link #scopeOrder}. Then the main stream draws by run.
  * <p>
- * The plan walks its streams to compile their vector content as it adds each skeleton, a {@link SlabEmitter} boundary replacing
- * each {@link #BOUNDARY} draw. */
+ * The plan walks its streams to compile their vector content as it adds each unit (a recorded skeleton or shape), a
+ * {@link SlabEmitter} boundary replacing each {@link #BOUNDARY} draw. */
 class RenderPlan {
 	static final int CLIP_PAGE_WIDTH = 0, CLIP_PAGE_HEIGHT = 1, CLIP_PAGE_SIZE = 5;
 	static private final int CLIP_PAGE_SHELF_X = 2, CLIP_PAGE_SHELF_Y = 3, CLIP_PAGE_SHELF_HEIGHT = 4;
@@ -77,13 +77,13 @@ class RenderPlan {
 	/** Compile input: R8 clip pages, else RGBA. */
 	boolean r8Target;
 	/** Compile input: the render target bytes the plan may use for scopes, clip pages, and vector pages, beyond which it ends
-	 * before a skeleton or drops content. */
+	 * before a unit or drops content. */
 	long maxTargetBytes = Long.MAX_VALUE;
 
 	RenderSnapshot snapshot;
-	/** The recorded skeletons this plan renders. A budget may end the plan before the compile's {@code to}. */
-	int skeletonStart, skeletonEnd;
-	/** The snapshot record ranges of {@link #skeletonStart} to {@link #skeletonEnd}: entry, {@link RenderSnapshot#scopes} and
+	/** The recorded units this plan renders. A budget may end the plan before the compile's {@code to}. */
+	int unitStart, unitEnd;
+	/** The snapshot record ranges of {@link #unitStart} to {@link #unitEnd}: entry, {@link RenderSnapshot#scopes} and
 	 * {@link RenderSnapshot#clips} offsets. Tables indexed by scope or job hold this plan's values only in its ranges. Clip
 	 * queries outside them read as none. */
 	int entryStart, entryEnd, scopeStart, scopeEnd, clipStart, clipEnd;
@@ -153,14 +153,14 @@ class RenderPlan {
 	private final float[] corners = new float[8], polygon = new float[10];
 	private final int[] scissorRect = new int[4];
 
-	/** Compiles the recorded skeletons from {@code from} to {@code to} while their content fits the budgets, else ends the plan at
-	 * {@link #skeletonEnd}: render it, then compile the next from there. Content a lone skeleton can't fit is dropped.
+	/** Compiles the recorded units from {@code from} to {@code to} while their content fits the budgets, else ends the plan at
+	 * {@link #unitEnd}: render it, then compile the next from there. Content a lone unit can't fit is dropped.
 	 * @param vector Null without GPU shapes, whose snapshots record none. Used by one thread at a time. Its pages persist across
 	 *           compiles until {@link SlabEmitter#reset}. */
 	void compile (RenderSnapshot snapshot, int from, int to, Matrix4 projection, int viewportX, int viewportY, int viewportWidth,
 		int viewportHeight, @Null SlabEmitter vector) {
-		if (from < 0 || from >= to || to > snapshot.skeletonCount())
-			throw new IllegalArgumentException("Invalid skeleton range: " + from + " to " + to);
+		if (from < 0 || from >= to || to > snapshot.unitCount())
+			throw new IllegalArgumentException("Invalid unit range: " + from + " to " + to);
 		setView(snapshot, projection, viewportX, viewportY, viewportWidth, viewportHeight);
 		metrics = snapshot.metrics;
 		view();
@@ -169,15 +169,15 @@ class RenderPlan {
 		droppedGroupClips = metrics.droppedGroupClips;
 		for (boolean retry = false; !compile(from, end, vector, retry); retry = true) {
 			retire = Math.max(retire, markerCount);
-			end = skeletonEnd;
+			end = unitEnd;
 		}
 		retire(markerCount, retire);
 	}
 
-	private boolean compile (int skeleton, int end, @Null SlabEmitter vector, boolean retry) {
+	private boolean compile (int unit, int end, @Null SlabEmitter vector, boolean retry) {
 		RenderSnapshot snapshot = this.snapshot;
-		skeletonStart = skeleton;
-		range(skeleton);
+		unitStart = unit;
+		range(unit);
 		entryStart = entryEnd;
 		scopeStart = scopeEnd;
 		clipStart = clipEnd;
@@ -216,12 +216,12 @@ class RenderPlan {
 		compiledMain = 0;
 		boolean vectors = vector != null
 			&& vector.beginPlan(retry, snapshot.vectorCount > 0, combined, viewportX, viewportY, viewportWidth, viewportHeight);
-		// Skeleton by skeleton, so a plan costs its range rather than the range it may end before, and budgets cut where content
-		// stops fitting.
-		for (; skeleton < end; skeleton++) {
+		// Unit by unit, so a plan costs its range rather than the range it may end before, and budgets cut where content stops
+		// fitting.
+		for (; unit < end; unit++) {
 			int entryFrom = entryEnd, scopeFrom = scopeEnd, clipFrom = clipEnd;
-			range(skeleton + 1);
-			if (!fits(skeleton, entryFrom, scopeFrom, clipFrom)) {
+			range(unit + 1);
+			if (!fits(unit, entryFrom, scopeFrom, clipFrom)) {
 				entryEnd = entryFrom;
 				scopeEnd = scopeFrom;
 				clipEnd = clipFrom;
@@ -239,12 +239,12 @@ class RenderPlan {
 			}
 			int orderFrom = scopeOrder.size;
 			partition(entryFrom, scopeFrom, clipFrom, vectors);
-			if (vectors && !compileVector(vector, skeleton, clipFrom, orderFrom)) {
-				skeletonEnd = skeleton;
+			if (vectors && !compileVector(vector, unit, clipFrom, orderFrom)) {
+				unitEnd = unit;
 				return false;
 			}
 		}
-		skeletonEnd = skeleton;
+		unitEnd = unit;
 		draws = grow(draws, mainSize, 1);
 		if (mainVector) {
 			mainVector = false;
@@ -265,13 +265,13 @@ class RenderPlan {
 		return true;
 	}
 
-	/** Compiles the vector content of the skeleton just partitioned, sharing the target budget: a leading main boundary (ending
-	 * the earlier skeletons' main vector run), the coverage of its produced shape clip jobs, its scope streams, then the rest of
-	 * its main draws. Sets draws to {@code ~boundary}, the jobs' coverage boundaries, and their partial flags.
-	 * @param orderFrom The skeleton's first {@link #scopeOrder} index.
-	 * @return False when a budget ends the plan before the skeleton. */
-	private boolean compileVector (SlabEmitter vector, int skeleton, int clipFrom, int orderFrom) {
-		vector.beginSkeleton(targetBudget, skeleton == skeletonStart);
+	/** Compiles the vector content of the unit just partitioned, sharing the target budget: a leading main boundary (ending the
+	 * earlier units' main vector run), the coverage of its produced shape clip jobs, its scope streams, then the rest of its main
+	 * draws. Sets draws to {@code ~boundary}, the jobs' coverage boundaries, and their partial flags.
+	 * @param orderFrom The unit's first {@link #scopeOrder} index.
+	 * @return False when a budget ends the plan before the unit. */
+	private boolean compileVector (SlabEmitter vector, int unit, int clipFrom, int orderFrom) {
+		vector.beginUnit(targetBudget, unit == unitStart);
 		int mainFrom = compiledMain, mainTo = mainSize;
 		int mainSplit = mainFrom < mainTo && draws[mainFrom] < 0 ? mainFrom + 1 : mainFrom;
 		compileMain(vector, mainFrom, mainSplit);
@@ -318,10 +318,13 @@ class RenderPlan {
 			clipper.clipEnd();
 		}
 
-		compileMain(vector, mainSplit, mainTo);
-		// Settle the open polygon span's page now, so the next skeleton's budget checks see it. Its clip ends with the skeleton.
-		vector.viewport(viewportX, viewportY, viewportWidth, viewportHeight);
-		long budget = vector.endSkeleton();
+		// Settle the open polygon span's page now at the main viewport, which compileMain leaves, so the next unit's budget checks
+		// see it. Its clip ends with the skeleton.
+		if (mainSplit < mainTo)
+			compileMain(vector, mainSplit, mainTo);
+		else
+			vector.viewport(viewportX, viewportY, viewportWidth, viewportHeight);
+		long budget = vector.endUnit();
 		if (budget == -1) {
 			clipper.clipEnd();
 			return false;
@@ -367,14 +370,14 @@ class RenderPlan {
 		}
 	}
 
-	/** Sets only the view and the skeleton and entry ranges, for draw order sections, which walk the entries and build their
-	 * markers with {@link #marker(Marker, int)}. */
+	/** Sets only the view and the unit and entry ranges, for draw order sections, which walk the entries and build their markers
+	 * with {@link #marker(Marker, int)}. */
 	void drawOrder (RenderSnapshot snapshot, int from, int to, Matrix4 projection, int viewportX, int viewportY, int viewportWidth,
 		int viewportHeight) {
 		setView(snapshot, projection, viewportX, viewportY, viewportWidth, viewportHeight);
 		clear();
-		skeletonStart = from;
-		skeletonEnd = to;
+		unitStart = from;
+		unitEnd = to;
 		range(from);
 		entryStart = entryEnd;
 		range(to);
@@ -395,15 +398,15 @@ class RenderPlan {
 		this.viewportHeight = viewportHeight;
 	}
 
-	/** Sets the record range ends to the skeleton's record starts. */
-	private void range (int skeleton) {
+	/** Sets the record range ends to the unit's record starts. */
+	private void range (int unit) {
 		RenderSnapshot snapshot = this.snapshot;
-		int i = skeleton * SKELETON_SIZE;
-		if (i < snapshot.skeletons.size) {
-			int[] skeletons = snapshot.skeletons.items;
-			entryEnd = skeletons[i + SKELETON_ENTRY];
-			scopeEnd = skeletons[i + SKELETON_SCOPE];
-			clipEnd = skeletons[i + SKELETON_CLIP];
+		int i = unit * UNIT_SIZE;
+		if (i < snapshot.units.size) {
+			int[] units = snapshot.units.items;
+			entryEnd = units[i + UNIT_ENTRY];
+			scopeEnd = units[i + UNIT_SCOPE];
+			clipEnd = units[i + UNIT_CLIP];
 		} else {
 			entryEnd = snapshot.entriesSize;
 			scopeEnd = snapshot.scopes.size;
@@ -411,11 +414,12 @@ class RenderPlan {
 		}
 	}
 
-	/** Adds the skeleton's scopes and clips, its records being from the arguments to the range ends. The first skeleton drops what
-	 * doesn't fit.
-	 * @return False when a later skeleton doesn't fit the target budget, its changes undone: the plan ends before it. */
-	private boolean fits (int skeleton, int entryFrom, int scopeFrom, int clipFrom) {
-		boolean first = skeleton == skeletonStart, clips = clipFrom < clipEnd;
+	/** Adds the unit's scopes and clips, its records being from the arguments to the range ends. The first unit drops what doesn't
+	 * fit.
+	 * @return False when a later unit doesn't fit the target budget, its changes undone: the plan ends before it. */
+	private boolean fits (int unit, int entryFrom, int scopeFrom, int clipFrom) {
+		if (scopeFrom == scopeEnd && clipFrom == clipEnd) return true;
+		boolean first = unit == unitStart, clips = clipFrom < clipEnd;
 		long budget = targetBudget;
 		boolean omitted = this.omitted;
 		int droppedScopes = metrics.droppedScopeBuffers, droppedClips = metrics.droppedGroupClips;
@@ -638,7 +642,7 @@ class RenderPlan {
 		bounds[offset + 3] = Math.max(Math.min((int)maxY + PAD + 1, viewportY + viewportHeight) - y, 0);
 	}
 
-	/** @return False when a scope doesn't fit the target budget and isn't the first skeleton's. */
+	/** @return False when a scope doesn't fit the target budget and isn't the first unit's. */
 	private boolean budgetScopes (int scopeStart, boolean first) {
 		int[] scopes = snapshot.scopes.items, bounds = scopeBounds;
 		for (int s = scopeStart, n = scopeEnd; s < n; s += SCOPE_SIZE) {
@@ -703,7 +707,7 @@ class RenderPlan {
 	}
 
 	/** Parent and child use different pages to avoid sampling the render target.
-	 * @return False when a clip doesn't fit the target budget and isn't the first skeleton's. */
+	 * @return False when a clip doesn't fit the target budget and isn't the first unit's. */
 	private boolean packClips (int clipStart, boolean first) {
 		int[] regions = clipRegions, jobs = snapshot.clips.items, bounds = clipBounds, alias = clipAlias;
 		boolean[] live = clipLive;
@@ -793,21 +797,23 @@ class RenderPlan {
 		return 1;
 	}
 
-	/** Appends the skeleton's entries to the streams: its main draws after the plan's earlier skeletons', its scope streams to the
-	 * scope draws. With vector producers (shape clip coverage, vector content in scope streams), which compile before its main
-	 * draws, it first ends an open main vector run: the main draws then start with that boundary. */
+	/** Appends the unit's entries to the streams: its main draws after the plan's earlier units', its scope streams to the scope
+	 * draws. With vector producers (shape clip coverage, vector content in scope streams), which compile before its main draws, it
+	 * first ends an open main vector run: the main draws then start with that boundary. */
 	private void partition (int entryFrom, int scopeFrom, int clipFrom, boolean vectors) {
 		int streams = 1 + (scopeEnd - scopeFrom) / SCOPE_SIZE, base = scopeFrom / SCOPE_SIZE;
-		int[] counts = this.counts = size(this.counts, streams + 1);
-		Arrays.fill(counts, 0, streams + 1, 0);
-		streamPolygon = size(streamPolygon, streams);
-		streamScissor = size(streamScissor, streams);
-		streamVector = size(streamVector, streams);
+		int[] counts = this.counts;
+		if (streamPolygon.length < streams) streamPolygon = new int[streams];
+		if (streamScissor.length < streams) streamScissor = new int[streams];
+		if (streamVector.length < streams) streamVector = new boolean[streams];
 		scopeVector = false;
 		int total = scopeSize;
-		if (streams == 1) // No clip syncs without scopes.
-			draws = grow(draws, mainSize, ((entryEnd - entryFrom) / ENTRY_SIZE << 2) + 2);
-		else {
+		if (streams == 1) { // No clip syncs without scopes.
+			int need = ((entryEnd - entryFrom) / ENTRY_SIZE << 2) + 2;
+			if (draws.length < mainSize + need) draws = grow(draws, mainSize, need);
+		} else {
+			if (counts.length < streams + 1) this.counts = counts = new int[streams + 1];
+			Arrays.fill(counts, 0, streams + 1, 0);
 			partition(false, entryFrom, scopeFrom, streams);
 			for (int i = 2; i <= streams; i++) {
 				int count = counts[i];
@@ -820,7 +826,7 @@ class RenderPlan {
 			draws = grow(draws, mainSize, counts[1] + 2);
 			scopeDraws = grow(scopeDraws, scopeSize, total - scopeSize);
 		}
-		if (vectors && mainVector && (scopeVector || shapeCoverage(clipFrom))) {
+		if (vectors && mainVector && (scopeVector || (clipFrom < clipEnd && shapeCoverage(clipFrom)))) {
 			mainVector = false;
 			draws[mainSize++] = BOUNDARY;
 		}
@@ -845,20 +851,21 @@ class RenderPlan {
 		return false;
 	}
 
-	/** Counts or fills the skeleton's streams. The main stream's state carries across skeletons. Counting leaves it unchanged. */
+	/** Counts or fills the unit's streams. The main stream's state carries across units. Counting leaves it unchanged. */
 	private void partition (boolean fill, int entryFrom, int scopeFrom, int streams) {
 		RenderSnapshot snapshot = this.snapshot;
 		int[] entries = snapshot.entries, scopeBounds = this.scopeBounds;
 		IntArray stack = this.stack;
 		stack.clear();
-		int[] streamPolygon = this.streamPolygon;
-		Arrays.fill(streamPolygon, 1, streams, -1);
-		streamPolygon[0] = mainPolygon;
-		int[] streamScissor = this.streamScissor;
-		Arrays.fill(streamScissor, 1, streams, -1);
-		streamScissor[0] = mainScissor;
+		int[] streamPolygon = this.streamPolygon, streamScissor = this.streamScissor;
 		boolean[] streamVector = this.streamVector;
-		Arrays.fill(streamVector, 1, streams, false);
+		if (streams > 1) {
+			Arrays.fill(streamPolygon, 1, streams, -1);
+			Arrays.fill(streamScissor, 1, streams, -1);
+			Arrays.fill(streamVector, 1, streams, false);
+		}
+		streamPolygon[0] = mainPolygon;
+		streamScissor[0] = mainScissor;
 		streamVector[0] = mainVector;
 		int stream = 0, culledDepth = 0;
 		int polygonEntry = this.polygonEntry, polygonEndEntry = this.polygonEndEntry;

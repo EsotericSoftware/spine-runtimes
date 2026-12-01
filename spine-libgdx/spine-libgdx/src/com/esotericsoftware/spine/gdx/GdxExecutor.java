@@ -105,10 +105,6 @@ class GdxExecutor implements Disposable {
 	private final Matrix4 stateProjection = new Matrix4(), identity = new Matrix4();
 	private boolean hostKnown, projected;
 
-	GdxExecutor (RenderCompiler compiler, GLState glState, boolean vector) {
-		this(compiler, glState, vector, false);
-	}
-
 	GdxExecutor (RenderCompiler compiler, GLState glState, boolean vector, boolean linearColorSpace) {
 		programs.linear = linearColorSpace;
 		commands = compiler.getCommands();
@@ -283,7 +279,7 @@ class GdxExecutor implements Disposable {
 		preblend(batch, 0);
 	}
 
-	void draw (SpineBatch batch, int d) {
+	private void draw (SpineBatch batch, int d) {
 		int program = commands.states[commands.commands[d + DRAW_STATE] + STATE_PROGRAM];
 		switch (program) {
 		case PROGRAM_VECTOR -> vector(batch, d);
@@ -688,7 +684,7 @@ class GdxExecutor implements Disposable {
 		}
 	}
 
-	void endRun (SpineBatch batch) {
+	private void endRun (SpineBatch batch) {
 		if (run == RUN_NONE) return;
 		if (runMesh != null) runMesh.unbind(run == RUN_VECTOR ? vectorShader : runShader);
 		if (runBlend == BLEND_REPLACE) gl.glEnable(GL_BLEND);
@@ -824,7 +820,7 @@ class GdxExecutor implements Disposable {
 		return object instanceof FrameBuffer buffer ? buffer.getColorBufferTexture() : (Texture)object;
 	}
 
-	Disposable create (int kind, int width, int height, int flags) {
+	private Disposable create (int kind, int width, int height, int flags) {
 		return switch (kind) {
 		case DATA -> {
 			Texture texture = new Texture(new DataTextureData(this));
@@ -840,7 +836,7 @@ class GdxExecutor implements Disposable {
 		};
 	}
 
-	void disposeObject (Disposable object) {
+	private void disposeObject (Disposable object) {
 		object.dispose();
 	}
 
@@ -873,7 +869,7 @@ class GdxExecutor implements Disposable {
 		if (gl30 == null) gl.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 	}
 
-	void blendEquation (SpineBatch batch, int equation, int preblend) {
+	private void blendEquation (SpineBatch batch, int equation, int preblend) {
 		preblend(batch, preblend);
 		GLState glState = this.glState;
 		if (glState.equationRgb == equation && glState.equationAlpha == GL_FUNC_ADD) return;
@@ -881,7 +877,7 @@ class GdxExecutor implements Disposable {
 		glState.blendEquation(equation, GL_FUNC_ADD);
 	}
 
-	void resetBlendEquation (SpineBatch batch) {
+	private void resetBlendEquation (SpineBatch batch) {
 		blendEquation(batch, GL_FUNC_ADD, 0);
 	}
 
@@ -893,7 +889,7 @@ class GdxExecutor implements Disposable {
 		glState.blendEquation(glState.baseEquationRgb, glState.baseEquationAlpha);
 	}
 
-	void preblend (SpineBatch batch, int preblend) {
+	private void preblend (SpineBatch batch, int preblend) {
 		if (preblend == this.preblend) return;
 		this.preblend = preblend;
 		batch.setPreblend(preblend);

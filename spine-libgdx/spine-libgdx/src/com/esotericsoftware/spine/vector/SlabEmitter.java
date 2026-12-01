@@ -105,7 +105,7 @@ public class SlabEmitter {
 	}
 
 	/** Starts compiling a plan, clearing the previous plan's batches.
-	 * @param retry Compiles the plan again after a budget cut ended it before a skeleton, rolling back to its start.
+	 * @param retry Compiles the plan again after a budget cut ended it before a unit, rolling back to its start.
 	 * @param content The plan has vector content.
 	 * @return False without vector content: the plan makes no other calls. */
 	public boolean beginPlan (boolean retry, boolean content, Matrix4 combined, int viewportX, int viewportY, int viewportWidth,
@@ -113,10 +113,10 @@ public class SlabEmitter {
 		return compiler.beginPlan(retry, content, combined, viewportX, viewportY, viewportWidth, viewportHeight);
 	}
 
-	/** Starts a skeleton's content, charging its pages to the target budget.
-	 * @param first The plan's first skeleton, which drops what doesn't fit rather than ending the plan before it. */
-	public void beginSkeleton (long targetBudget, boolean first) {
-		compiler.beginSkeleton(targetBudget, first);
+	/** Starts a unit's content, charging its pages to the target budget.
+	 * @param first The plan's first unit, which drops what doesn't fit rather than ending the plan before it. */
+	public void beginUnit (long targetBudget, boolean first) {
+		compiler.beginUnit(targetBudget, first);
 	}
 
 	/** Sets the viewport of the target the next content draws into. */
@@ -125,7 +125,7 @@ public class SlabEmitter {
 	}
 
 	/** Compiles a {@link RenderSnapshot#VECTOR} entry under a group clip and the clipper's polygon clip. After a budget cut, the
-	 * skeleton's remaining calls do nothing.
+	 * unit's remaining calls do nothing.
 	 * @param groupClipJob An aliased clip job, or -1.
 	 * @param targetX The origin of the target the group clip's page maps from. */
 	public void shape (RenderSnapshot snapshot, int entry, int groupClipJob, int targetX, int targetY, SkeletonClipper clipper) {
@@ -145,10 +145,10 @@ public class SlabEmitter {
 		return compiler.boundary();
 	}
 
-	/** Settles the skeleton's deferred page charges at the current viewport.
-	 * @return The target budget left, or -1 when a budget ends the plan before the skeleton: compile the plan again. */
-	public long endSkeleton () {
-		return compiler.endSkeleton();
+	/** Settles the unit's deferred page charges at the current viewport.
+	 * @return The target budget left, or -1 when a budget ends the plan before the unit: compile the plan again. */
+	public long endUnit () {
+		return compiler.endUnit();
 	}
 
 	/** @return True when a budget dropped content. */

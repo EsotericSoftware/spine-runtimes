@@ -155,7 +155,7 @@ public class SkeletonRenderer {
 		compiler.clearOmitted();
 		compiler.beginFrame(++frame, SystemClock.uptimeMillis());
 		compiler.begin();
-		compiler.record(skeleton, null, null, false);
+		compiler.record(skeleton, null, null);
 		float[] v = matrixValues;
 		worldToView.getValues(v);
 		float[] m = transform.idt().val;

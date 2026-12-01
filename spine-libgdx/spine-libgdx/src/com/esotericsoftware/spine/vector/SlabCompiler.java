@@ -69,7 +69,7 @@ class SlabCompiler extends ShapeCompiler {
 	int maxMeshSlabs, maxMeshPages;
 	boolean productOpen, pmaTextures;
 	private long targetBudget;
-	private boolean firstSkeleton, cut;
+	private boolean firstUnit, cut;
 	private int compileDropped;
 	private final Metrics compileMark = new Metrics();
 	private boolean coverageDark;
@@ -132,9 +132,9 @@ class SlabCompiler extends ShapeCompiler {
 		return true;
 	}
 
-	void beginSkeleton (long targetBudget, boolean first) {
+	void beginUnit (long targetBudget, boolean first) {
 		this.targetBudget = targetBudget;
-		firstSkeleton = first;
+		firstUnit = first;
 	}
 
 	void shape (RenderSnapshot snapshot, int entry, int groupClipJob, int targetX, int targetY, SkeletonClipper clipper) {
@@ -157,9 +157,9 @@ class SlabCompiler extends ShapeCompiler {
 		return product.boundary();
 	}
 
-	/** Settles the skeleton's deferred charges: an open polygon clip span packs its page at the current viewport.
-	 * @return The target budget left, or -1 when a budget ends the plan before the skeleton, rolling back its content. */
-	long endSkeleton () {
+	/** Settles the unit's deferred charges: an open polygon clip span packs its page at the current viewport.
+	 * @return The target budget left, or -1 when a budget ends the plan before the unit, rolling back its content. */
+	long endUnit () {
 		if (!cut) closeSpan();
 		if (cut) {
 			abort();
@@ -314,10 +314,10 @@ class SlabCompiler extends ShapeCompiler {
 		}
 	}
 
-	/** Ends the plan before the skeleton whose content didn't fit. The plan's first skeleton drops it instead: only its content
-	 * was compiled before it. */
+	/** Ends the plan before the unit whose content didn't fit. The plan's first unit drops it instead: only its content was
+	 * compiled before it. */
 	private void overBudget () {
-		if (!firstSkeleton) cut = true;
+		if (!firstUnit) cut = true;
 	}
 
 	private boolean beginDataPage () {
@@ -332,7 +332,7 @@ class SlabCompiler extends ShapeCompiler {
 		binner.beginPlan();
 		stage();
 		cut = false;
-		firstSkeleton = true;
+		firstUnit = true;
 		this.targetBudget = targetBudget;
 		paintTexture = null;
 		paintTextureSampled = false;

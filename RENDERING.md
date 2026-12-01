@@ -27,8 +27,8 @@ var compiler = new RenderCompiler(RenderConfig.gpu(capabilities), 0); // 0: reso
 compiler.beginFrame(frameId, millis);           // host frame counter, wall clock
 compiler.begin();
 for (Skeleton skeleton : visibleSkeletons)
-	compiler.record(skeleton, null, null, false); // freeze the pose
-int count = compiler.skeletonCount();
+	compiler.record(skeleton, null, null); // freeze the pose
+int count = compiler.unitCount();
 for (int next = 0; next < count;) {
 	next = compiler.plan(next, count, projection, viewportX, viewportY, viewportWidth, viewportHeight);
 	int section = compiler.emit();
@@ -37,7 +37,7 @@ for (int next = 0; next < count;) {
 compiler.reset();                               // after the backend is done with the product
 ```
 
-The rules are in the `RenderCompiler` javadoc. Most often missed:
+Each `record` call adds a unit to the recording: a skeleton, or a shape recorded without one (section 2). Plans cover ranges of units. The rules are in the `RenderCompiler` javadoc. Most often missed:
 
 - Every `plan` must be emitted before the next `plan`.
 - `begin` throws while sections exist.
@@ -71,7 +71,7 @@ Unsupported content and content over budget are omitted whole. `getOmitted()` is
 
 ## 2. Recording, planning and views
 
-Recording freezes poses into a snapshot. It is independent of the camera and makes no graphics calls. Planning compiles a range of recorded skeletons for one view: a world-to-clip projection and a viewport in window pixels.
+Recording freezes poses into a snapshot. It is independent of the camera and makes no graphics calls. Planning compiles a range of recorded units for one view: a world-to-clip projection and a viewport in window pixels.
 
 Plans depend on the view because antialiasing, flattening tolerances, offscreen buffer sizes, culling, and scissor rects are all measured in pixels. **Record once, then plan and emit once per view**: each camera, each split-screen viewport, XR eye, etc.
 
@@ -85,9 +85,15 @@ Projective views work: the projection maps the skeleton's XY plane. Compose the 
 
 Budgets apply per product, meaning the sections between resets, and per compiler. If you run several compilers, split your frame budget across them.
 
-`plan` stops before the first skeleton that doesn't fit in the remaining budget, and returns that skeleton's index. Loop as shown in section 1. A skeleton too large on its own has its excess content dropped, and `getOmitted()` reports it. If you emit every section before executing any, for example to run all producers first, the budget covers them all together.
+`plan` stops before the first unit that doesn't fit in the remaining budget, and returns that unit's index. Loop as shown in section 1. A unit too large on its own has its excess content dropped, and `getOmitted()` reports it. If you emit every section before executing any, for example to run all producers first, the budget covers them all together.
 
-Record skeletons that draw together into one recording and plan them together. One plan shares uploads and pages and merges vector draws across skeletons, while separate plans per skeleton cost more. Use `record`'s `transform` for per-skeleton parent transforms, and skeleton separators (section 3) to interleave host content between skeletons.
+Record skeletons that draw together into one recording and plan them together. One plan shares uploads and pages and merges vector draws across skeletons, while separate plans per skeleton cost more. Use `record`'s `transform` for per-skeleton parent transforms, and `endRun` (section 3) where host content goes between skeletons or shapes.
+
+### Shapes without skeletons
+
+`record(shape, transform, color)` records a `ShapeAttachment` alone, for vector drawing without a skeleton, as if its slot had color `color` and its bone had world transform `transform`. The transform doesn't scale world space strokes and feathers. Style blend modes apply. Scissors, groups, and clips are ignored. A weighted shape throws.
+
+The transform and color are copied, the shape itself is read until `reset` (section 10). Call `ShapeAttachment.modified()` before recording after a geometry edit. A shape recorded several times draws with each record's transform and color. Each shape is its own unit, so budgets can end a plan between shapes.
 
 ### Render threads
 
@@ -128,7 +134,7 @@ Dispatch on the geometry kind (`GEOMETRY_*`): raster triangles (section 6), `QUA
 
 ### Runs and markers
 
-Separators passed to `record` split runs: each separator slot starts a run, and `skeletonSeparators` ends a run after each skeleton. Each run ends with a `RUN_END` carrying a `Marker` index, or -1 after the final run. Draw host content between runs, such as particles between slots.
+Separators passed to `record` split runs: each separator slot starts a run, and `endRun` ends a run after what was recorded so far (the marker's `slot` is null, its `skeleton` the skeleton recorded last, null after a shape or before anything). Every `endRun` ends a run, so consecutive calls give an empty run and a call before any `record` an empty first run: a loop over mixed content needs no special cases. Each run ends with a `RUN_END` carrying a `Marker` index, or -1 after the final run. Draw host content between runs, such as particles between slots.
 
 A marker describes the state at the separator, so host content can match it. Multiply your content by `tint`. Never sample a group clip page outside `groupClipBounds`, because pages are shared. Markers are metadata only, nothing is applied to host content automatically. In libgdx, `SkeletonRenderer.getGroupClipTexture(marker)` resolves the page.
 
@@ -223,13 +229,13 @@ Blend factors and equations are in the `BLEND_*` javadoc.
 - Premultiplied multiply is `dst * (src + 1 - a)`, so a modulate preset is exact when the shader outputs `rgb + 1 - a` with alpha 1.
 - Clip coverage is premultiplied alpha blending. Inverse coverage is modulate by `1 - coverage`. The nested clip product is modulate. Luminance coverage (luminance in color, alpha minus it when inverse) is premultiplied alpha blending too, as is any coverage remapped by threshold and softness. Luminance is of the colors as authored (sRGB): a pipeline converting colors to linear takes it before converting.
 - Without separate alpha equations, min and max also apply to alpha.
+- Linear burn needs reverse subtract with ONE, ONE and the `a - rgb` output.
 
 ## 6. Raster draws
 
 A `RASTER` geometry references its arrays in place (`RASTER_*`):
 
 - Positions and UVs as separate float arrays.
-- Linear burn needs reverse subtract with ONE, ONE and the `a - rgb` output.
 - uint16 indices, relative to the draw's first vertex.
 - One light and dark color pair for the whole draw. Read the colors per channel, never by host byte order. Treat dark alpha as reserved.
 
@@ -291,7 +297,7 @@ Engines that draw later from meshes and materials can consume the stream as data
 - **Per-camera lifetimes.** If several cameras' products can be in flight together, back each resource id with one object per camera, and per frame in flight for CPU-written kinds. Assign each camera's meshes, materials, textures, bounds, and producer buffer in one step, and keep them alive until that camera's draws finish.
 - **Bounds.** For culling, use `Skeleton.getBounds`, which includes padded shape bounds, transformed by the `record` transform. Alternatively, call `ShapeAttachment.getWorldBounds` with the transform per shape.
 - **One plane per skeleton.** Per-slot depth offsets can't be exact once groups or shapes flatten into a producer texture. Keep slot order without z offsets, or reject the combination.
-- **Per-slot data.** Draws carry `DRAW_ORDER`, the index in its skeleton's applied draw order of the draw's first slot, for depth offsets or per-slot materials (-1 for draws of no slot). A raster draw is one slot. A vector draw may batch consecutive slots and a composite draws a combined group, so their later slots share the first one's depth. Where depth tested content must go between two shapes, a separator slot there ends the vector draw.
+- **Per-slot data.** Draws carry `DRAW_ORDER`, the index in its skeleton's applied draw order of the draw's first slot, for depth offsets or per-slot materials (-1 for draws of no slot, such as shapes recorded without a skeleton). A raster draw is one slot. A vector draw may batch consecutive slots and a composite draws a combined group, so their later slots share the first one's depth. Where depth tested content must go between two shapes, a separator slot there ends the vector draw.
 
 ## 10. Threading
 

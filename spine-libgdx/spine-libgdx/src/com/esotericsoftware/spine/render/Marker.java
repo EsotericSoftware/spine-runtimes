@@ -43,16 +43,16 @@ import com.esotericsoftware.spine.Slot;
 import com.esotericsoftware.spine.attachments.ClippingAttachment;
 import com.esotericsoftware.spine.attachments.ScissorAttachment;
 
-/** Rendering state before a separator slot or after a skeleton, for drawing external content interleaved with the skeleton draw
- * order: {@link RenderCommands#markers}, one per {@link RenderCommands#RUN_END} that isn't a section's last. Valid until the
- * sections emitted after the next {@link RenderCompiler#reset()} reuse it. */
+/** Rendering state before a separator slot or at {@link RenderCompiler#endRun()}, for drawing external content interleaved with
+ * the draw order: {@link RenderCommands#markers}, one per {@link RenderCommands#RUN_END} that isn't a section's last. Valid until
+ * the sections emitted after the next {@link RenderCompiler#reset()} reuse it. */
 public class Marker {
-	/** The separator slot, which starts the next run, or null after a skeleton. */
+	/** The separator slot, which starts the next run, or null at {@link RenderCompiler#endRun()}. */
 	public @Null Slot slot;
-	/** Skeleton the separator is in or follows. */
-	public Skeleton skeleton;
+	/** Skeleton the separator is in, or at endRun the skeleton recorded last, null after a shape or before any unit. */
+	public @Null Skeleton skeleton;
 	/** Composed enclosing group tint of the skeleton's last draw before the separator, culled or not. White before its first draw
-	 * and after a skeleton. Multiply external content by this color. */
+	 * and at endRun. Multiply external content by this color. */
 	public final Color tint = new Color(1, 1, 1, 1);
 	/** The projection the plan compiled with, from world space to clip space (identity for {@link RenderCompiler#plan(int, int)}).
 	 * World positions, such as {@link #polygonClipVertices}, already include the transform given to

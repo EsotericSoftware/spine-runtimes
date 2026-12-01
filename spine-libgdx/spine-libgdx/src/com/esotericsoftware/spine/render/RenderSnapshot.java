@@ -66,17 +66,19 @@ import com.esotericsoftware.spine.attachments.Sequence;
 import com.esotericsoftware.spine.vector.ShapeAttachment;
 import com.esotericsoftware.spine.vector.Style;
 
-/** Camera independent rendering snapshot of one or more skeletons in draw order: entries, resolved pose geometry, scopes, tint
- * folds, and clip jobs. Valid until the next {@link #begin(boolean)}. Recording only reads the skeletons and their attachments,
- * so snapshots can record on other threads, one per thread, while the skeletons aren't modified. Public members are what the
- * shape compilers read of shape entries, and {@link #entriesSize} for hosts walking the entries. */
+/** Camera independent rendering snapshot of units in draw order: entries, resolved pose geometry, scopes, tint folds, and clip
+ * jobs. Each record call appends a unit, a skeleton or a shape. Valid until the next {@link #begin(boolean)}. Recording only
+ * reads the skeletons and attachments, so snapshots can record on other threads, one per thread, while the skeletons aren't
+ * modified. Public members are what the shape compilers read of shape entries, and {@link #entriesSize} for hosts walking the
+ * entries. */
 public class RenderSnapshot {
 	/** Entry types, the {@link #ENTRY_TYPE} field. */
 	static public final int RASTER = 0, VECTOR = 1, POLYGON_CLIP = 2, POLYGON_CLIP_END = 3, SEPARATOR = 4, SCOPE = 5,
 		SCOPE_END = 6, CLIP_SOURCE = 7;
 	/** Entry fields of every type. The object is an index in {@link #objects}: the attachment (a raster texture follows it), or
-	 * the SEPARATOR slot (null after a skeleton) followed by its skeleton. The draw order is the index in its skeleton's applied
-	 * draw order of the slot being recorded, -1 for CLIP_SOURCE entries and outside the slots. */
+	 * the SEPARATOR slot (null for {@link #endRun()}) followed by its skeleton (null after a shape or before any unit). The draw
+	 * order is the index in its skeleton's applied draw order of the slot being recorded, -1 for CLIP_SOURCE entries and entries
+	 * of no slot. */
 	static public final int ENTRY_TYPE = 0, ENTRY_OBJECT = 1, ENTRY_DRAW_ORDER = 12, ENTRY_SIZE = 13;
 	/** RASTER, VECTOR, and POLYGON_CLIP entry fields: position, point, or polygon offset and count in {@link #geometry} (-1 for a
 	 * VECTOR_FLAG_STATIC entry without VECTOR_FLAG_ANCHORS: its points are the attachment vertices), blend mode ordinal, tint
@@ -89,7 +91,7 @@ public class RenderSnapshot {
 	static public final int ENTRY_STATE = 5, ENTRY_FLAGS = 6, ENTRY_BLOCK = 7, ENTRY_BLOCK_LENGTH = 8;
 	/** SEPARATOR entry fields: the active POLYGON_CLIP entry offset and id among the recorded skeletons, -1 when none.
 	 * {@link #ENTRY_CLIP} is the effective group clip job, captured before groups close. {@link #ENTRY_TINT} is the tint state of
-	 * the skeleton's last draw before it, -1 when none or after the skeleton. SCOPE and SCOPE_END entry field: the scope record
+	 * the skeleton's last draw before it, -1 when none or for {@link #endRun()}. SCOPE and SCOPE_END entry field: the scope record
 	 * offset. */
 	static final int ENTRY_POLYGON_CLIP = 2, ENTRY_POLYGON_CLIP_ID = 3, ENTRY_SCOPE = 2;
 	/** RASTER, VECTOR, and SEPARATOR entry field: the {@link #geometry} offset of the active scissor's two world corners, the
@@ -126,8 +128,8 @@ public class RenderSnapshot {
 	static final int CLIP_KEY = 0, CLIP_GROUP = 1, CLIP_INVERSE = 2, CLIP_PARENT = 3, CLIP_ENTRY = 4, CLIP_COUNT = 5,
 		CLIP_LUMINANCE = 6, CLIP_REMAP = 7, CLIP_SIZE = 8;
 
-	/** Skeleton offsets: where a recorded skeleton's entries, scope records, and clip records start. */
-	static final int SKELETON_ENTRY = 0, SKELETON_SCOPE = 1, SKELETON_CLIP = 2, SKELETON_SIZE = 3;
+	/** Unit offsets: where a recorded unit's entries, scope records, and clip records start. */
+	static final int UNIT_ENTRY = 0, UNIT_SCOPE = 1, UNIT_CLIP = 2, UNIT_SIZE = 3;
 
 	static private final int STACK_GROUP = 0, STACK_SCOPE = 1, STACK_CLIP = 2, STACK_TINT = 3, STACK_SIZE = 4;
 	static private final int SOURCE_NONE = 0, SOURCE_OK = 1, SOURCE_UNAVAILABLE = 2;
@@ -173,8 +175,8 @@ public class RenderSnapshot {
 	final IntArray scopes = new IntArray(0);
 	/** Packed CLIP_* records. */
 	final IntArray clips = new IntArray(0);
-	/** Packed SKELETON_* records, one per {@link #record} call. */
-	final IntArray skeletons = new IntArray(0);
+	/** Packed UNIT_* records, one per {@link #record} call, and one for an {@link #endRun()} before any. */
+	final IntArray units = new IntArray(0);
 	/** World minX,minY,maxX,maxY per group, inverted (min > max) when empty. Skeletons with combined or clipped groups append
 	 * theirs in record order. A group collects bounds from its first scope or clip job, the only readers. */
 	final FloatArray groupBounds = new FloatArray(0);
@@ -215,7 +217,7 @@ public class RenderSnapshot {
 		objectsSize = 0;
 		scopes.clear();
 		clips.clear();
-		skeletons.clear();
+		units.clear();
 		groupBounds.clear();
 		stackIntsSize = 0;
 		stackFloatsSize = 0;
@@ -231,7 +233,8 @@ public class RenderSnapshot {
 		}
 	}
 
-	/** Clears the snapshot to record skeletons in draw order with {@link #record(Skeleton, Affine2, Array, boolean)}.
+	/** Clears the snapshot to record skeletons and shapes in draw order with {@link #record(Skeleton, Affine2, Array)} and
+	 * {@link #record(ShapeAttachment, Affine2, Color)}.
 	 * @param pmaColors Whether canonical RGB is multiplied by source alpha. */
 	void begin (boolean pmaColors) {
 		clear();
@@ -243,15 +246,14 @@ public class RenderSnapshot {
 	 * @param transform Applied to the skeleton's world coordinates, so skeletons drawn with different transforms can render as one
 	 *           plan, or null.
 	 * @param separators Slots before which to record a separator, so each starts a run, even when the slot doesn't have an
-	 *           attachment visible.
-	 * @param skeletonSeparator True to record a separator after the skeleton, ending a polygon clip it left open first. */
-	void record (Skeleton skeleton, @Null Affine2 transform, @Null Array<SlotData> separators, boolean skeletonSeparator) {
+	 *           attachment visible. */
+	void record (Skeleton skeleton, @Null Affine2 transform, @Null Array<SlotData> separators) {
 		if (polygonOpen) {
 			polygonOpen = false;
 			entry(POLYGON_CLIP_END);
 		}
 		int entryStart = entriesSize;
-		skeletons.add(entryStart, scopes.size, clips.size);
+		units.add(entryStart, scopes.size, clips.size);
 		this.skeleton = skeleton;
 		this.transform = transform;
 		lastTint = -1;
@@ -352,17 +354,53 @@ public class RenderSnapshot {
 		drawIndex = -1;
 		closeGroups();
 		clearScissors();
-		if (polygon != null) {
-			if (skeletonSeparator)
-				entry(POLYGON_CLIP_END);
-			else
-				polygonOpen = true;
-		}
-		if (skeletonSeparator) separator(null, -1);
+		if (polygon != null) polygonOpen = true;
 		if (transform != null) {
 			transform(transform, entryStart);
 			this.transform = null;
 		}
+	}
+
+	/** Appends a shape without a skeleton, freezing its transform and color. A polygon clip the previous skeleton left open ends
+	 * before it.
+	 * @param transform The shape's local to world transform, in place of a slot bone's world transform, or null for identity.
+	 * @param color Multiplies the shape's color, or null for white.
+	 * @throws IllegalArgumentException For a weighted shape. */
+	void record (ShapeAttachment shape, @Null Affine2 transform, @Null Color color) {
+		if (shape.getBones() != null) throw new IllegalArgumentException("Weighted shapes require a skeleton: " + shape.getName());
+		if (polygonOpen) {
+			polygonOpen = false;
+			entry(POLYGON_CLIP_END);
+		}
+		units.add(entriesSize, scopes.size, clips.size);
+		skeleton = null;
+		Color shapeColor = shape.getColor();
+		float r = shapeColor.r, g = shapeColor.g, b = shapeColor.b, a = shapeColor.a;
+		if (color != null) {
+			r *= color.r;
+			g *= color.g;
+			b *= color.b;
+			a *= color.a;
+		}
+		if (a != 0) {
+			if (RENDER_VECTOR && vector)
+				shapeEntry(shape, transform, r, g, b, a);
+			else {
+				omitted = true;
+				if (RENDER_METRICS) metrics.unsupportedShapes++;
+			}
+		}
+	}
+
+	/** Records a separator after the recorded units, ending a polygon clip the previous skeleton left open first. It belongs to
+	 * the last unit, or before any to an empty unit. */
+	void endRun () {
+		if (polygonOpen) {
+			polygonOpen = false;
+			entry(POLYGON_CLIP_END);
+		}
+		if (units.size == 0) units.add(entriesSize, scopes.size, clips.size);
+		separator(null, -1);
 	}
 
 	private boolean[] separatorSlots (Array<SlotData> separators) {
@@ -404,8 +442,8 @@ public class RenderSnapshot {
 		}
 	}
 
-	int skeletonCount () {
-		return skeletons.size / SKELETON_SIZE;
+	int unitCount () {
+		return units.size / UNIT_SIZE;
 	}
 
 	private void separator (@Null Slot slot, int polygonEntry) {
@@ -1197,6 +1235,68 @@ public class RenderSnapshot {
 		addObject(shape);
 		vectorCount++;
 		return e;
+	}
+
+	private void shapeEntry (ShapeAttachment shape, @Null Affine2 transform, float lightR, float lightG, float lightB,
+		float lightA) {
+		int flags = VECTOR_FLAG_STATIC, pointsOffset = -1, pointsCount = 0;
+		if (shape.getSplitContours() != null) {
+			flags = VECTOR_FLAG_SPLIT;
+			pointsCount = shape.getWorldVerticesLength();
+			pointsOffset = geometrySize;
+			float[] vertices = geometry;
+			if (vertices.length < pointsOffset + pointsCount) geometry = vertices = grow(vertices, pointsOffset, pointsCount);
+			geometrySize = pointsOffset + pointsCount;
+			System.arraycopy(shape.getVertices(), 0, vertices, pointsOffset, pointsCount);
+		}
+		int blends = shape.getStyleBlends() ? shape.getStyles().size : 0;
+		int state = geometrySize, t = state + VECTOR_STATE_TRANSFORM, light = state + VECTOR_STATE_LIGHT,
+			dark = state + VECTOR_STATE_DARK, stateSize = VECTOR_STATE_SIZE + blends;
+		float[] g = geometry;
+		if (g.length < state + stateSize) geometry = g = grow(g, state, stateSize);
+		geometrySize = state + stateSize;
+		if (transform == null) {
+			g[t] = 1;
+			g[t + 1] = 0;
+			g[t + 2] = 0;
+			g[t + 3] = 1;
+			g[t + 4] = 0;
+			g[t + 5] = 0;
+		} else {
+			g[t] = transform.m00;
+			g[t + 1] = transform.m01;
+			g[t + 2] = transform.m10;
+			g[t + 3] = transform.m11;
+			g[t + 4] = transform.m02;
+			g[t + 5] = transform.m12;
+		}
+		g[light] = lightR;
+		g[light + 1] = lightG;
+		g[light + 2] = lightB;
+		g[light + 3] = lightA;
+		g[dark] = 0;
+		g[dark + 1] = 0;
+		g[dark + 2] = 0;
+		if (blends > 0) {
+			flags |= VECTOR_FLAG_BLENDS;
+			Style[] styles = shape.getStyles().items;
+			for (int i = 0, o = state + VECTOR_STATE_RIGID; i < blends; i++) {
+				BlendMode mode = styles[i].getBlend();
+				g[o + i] = mode == null ? BLEND_NORMAL : supported(mode.ordinal());
+			}
+		}
+
+		int e = entry(VECTOR);
+		int[] entries = this.entries;
+		entries[e + ENTRY_OFFSET] = pointsOffset;
+		entries[e + ENTRY_COUNT] = pointsCount;
+		entries[e + ENTRY_BLEND] = BLEND_NORMAL;
+		entries[e + ENTRY_STATE] = state;
+		entries[e + ENTRY_FLAGS] = flags;
+		entries[e + ENTRY_BLOCK] = -1;
+		entries[e + ENTRY_BLOCK_LENGTH] = shape.getSetupBlock().length;
+		addObject(shape);
+		vectorCount++;
 	}
 
 	/** Transforms the weighted values by their bones without deform, except the controls of rigid contours. */

@@ -1333,8 +1333,8 @@ public class SpineBatch implements PolygonBatch {
 	}
 
 	private void pending () {
-		if (pmaMode != appliedPmaMode || preblend != appliedPreblend || blendSrcFunc != appliedSrc
-			|| blendDstFunc != appliedDst || blendSrcFuncAlpha != appliedSrcAlpha || blendDstFuncAlpha != appliedDstAlpha)
+		if (pmaMode != appliedPmaMode || preblend != appliedPreblend || blendSrcFunc != appliedSrc || blendDstFunc != appliedDst
+			|| blendSrcFuncAlpha != appliedSrcAlpha || blendDstFuncAlpha != appliedDstAlpha)
 			lastTexture = null;
 		else if (lastTexture == null) //
 			lastTexture = flushTexture;

@@ -35,6 +35,7 @@ import static com.badlogic.gdx.Gdx.*;
 import static com.badlogic.gdx.graphics.GL20.*;
 import static com.esotericsoftware.spine.render.RenderSettings.*;
 
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.math.Affine2;
@@ -55,6 +56,7 @@ import com.esotericsoftware.spine.render.RenderConfig.Groups;
 import com.esotericsoftware.spine.render.RenderConfig.PolygonClips;
 import com.esotericsoftware.spine.render.RenderConfig.Shapes;
 import com.esotericsoftware.spine.render.RenderSettings;
+import com.esotericsoftware.spine.vector.ShapeAttachment;
 
 /** Renders raster and vector skeleton attachments, with clipping and tint black, using a {@link SpineBatch}, which can also draw
  * the application's other content. Use one renderer for the whole application: each compiles shaders and keeps GPU pages and
@@ -73,7 +75,8 @@ import com.esotericsoftware.spine.render.RenderSettings;
  * <p>
  * Skeletons render at {@link #draw(SpineBatch)}, with the batch's matrices and shader at that time. Many skeletons with vector
  * content render much faster when recorded before one draw. {@link #prepare(SpineBatch)} before drawing anything else renders
- * offscreen buffers up front, which is faster on tile-based GPUs.
+ * offscreen buffers up front, which is faster on tile-based GPUs. {@link #record(ShapeAttachment, Affine2, Color)} records a
+ * shape without a skeleton, drawn in order with the skeletons.
  * <p>
  * Skeletons render PMA whether textures are PMA or not. Rendering into a transparent frame buffer yields premultiplied color, to
  * composite with GL_ONE, GL_ONE_MINUS_SRC_ALPHA. Custom batch and group clip shaders must follow {@link SpineBatch}'s shader
@@ -87,10 +90,10 @@ public class SkeletonRenderer implements Disposable {
 	final Metrics metrics;
 
 	boolean recording, sectionOpen;
-	private boolean skeletonSeparators, disposed;
+	private boolean disposed;
 	private @Null Array<SlotData> separators;
 	final IntArray prepared = new IntArray(); // Section IDs, until their main passes are drawn.
-	private int nextSkeleton, nextPrepared;
+	private int nextUnit, nextPrepared;
 	private int hostPmaMode, blendSrc, blendDst, blendSrcAlpha, blendDstAlpha;
 	private final Matrix4 projection = new Matrix4();
 
@@ -150,20 +153,52 @@ public class SkeletonRenderer implements Disposable {
 	 * @param transform May be null. */
 	public void record (Skeleton skeleton, @Null Affine2 transform) {
 		if (skeleton == null) throw new IllegalArgumentException("skeleton cannot be null.");
-		if (disposed) throw new IllegalStateException("The renderer is disposed.");
-		if (sectionOpen || prepared.size > 0) throw pending();
+		beginRecord();
 		try {
-			if (!recording) {
-				recording = true;
-				nextSkeleton = 0;
-				beginRecording();
-				compiler.begin();
-			}
-			compiler.record(skeleton, transform, separators, skeletonSeparators);
+			compiler.record(skeleton, transform, separators);
 		} catch (Throwable ex) {
 			recording = false;
 			throw ex;
 		}
+	}
+
+	/** Records a shape without a skeleton, rendered at the next {@link #prepare(SpineBatch)} or {@link #draw(SpineBatch)} in order
+	 * with the skeletons and shapes recorded before and after it, which it batches with. The transform and color are copied, the
+	 * rest of the shape is read when drawn: it must not change until then. See
+	 * {@link RenderCompiler#record(ShapeAttachment, Affine2, Color)}.
+	 * @param transform The shape's local to world transform, in place of a slot bone's world transform, applied before the batch
+	 *           matrices. May be null.
+	 * @param color Multiplies {@link ShapeAttachment#getColor()}. May be null.
+	 * @throws IllegalArgumentException For a shape with {@link ShapeAttachment#getBones() bones}.
+	 * @throws IllegalStateException While skeletons are prepared or partly drawn. */
+	public void record (ShapeAttachment shape, @Null Affine2 transform, @Null Color color) {
+		if (shape == null) throw new IllegalArgumentException("shape cannot be null.");
+		beginRecord();
+		try {
+			compiler.record(shape, transform, color);
+		} catch (Throwable ex) {
+			recording = false;
+			throw ex;
+		}
+	}
+
+	/** Ends a draw run after the skeletons and shapes recorded so far, so {@link #draw(SpineBatch)} returns a marker there for
+	 * drawing external content before those recorded next. Every call ends a run: consecutive calls give an empty run between
+	 * them, and a call before recording anything gives an empty first run.
+	 * @throws IllegalStateException While skeletons are prepared or partly drawn. */
+	public void endRun () {
+		beginRecord();
+		compiler.endRun();
+	}
+
+	private void beginRecord () {
+		if (disposed) throw new IllegalStateException("The renderer is disposed.");
+		if (sectionOpen || prepared.size > 0) throw pending();
+		if (recording) return;
+		nextUnit = 0;
+		beginRecording();
+		compiler.begin();
+		recording = true;
 	}
 
 	/** Makes the last recording pending again, to render the same poses at the next {@link #prepare(SpineBatch)} or
@@ -175,9 +210,9 @@ public class SkeletonRenderer implements Disposable {
 		if (disposed) throw new IllegalStateException("The renderer is disposed.");
 		if (recording || sectionOpen || prepared.size > 0)
 			throw new IllegalStateException("Skeletons are pending, draw until it returns null before replay.");
-		if (compiler.skeletonCount() == 0) throw new IllegalStateException("There is no recording to replay.");
+		if (compiler.unitCount() == 0) throw new IllegalStateException("There is no recording to replay.");
 		recording = true;
-		nextSkeleton = 0;
+		nextUnit = 0;
 		beginRecording();
 	}
 
@@ -213,13 +248,13 @@ public class SkeletonRenderer implements Disposable {
 		}
 	}
 
-	/** Draws the next draw run of the skeletons recorded or prepared and not yet drawn. Without separators that is all of them.
-	 * Runs end at {@link #setSeparators(Array) separators} and {@link #setSkeletonSeparators(boolean) skeleton separators}: call
-	 * draw until it returns null. The first call uses the batch shader, blend function, and matrices and the frame buffer,
-	 * viewport, and scissor ({@link #getGLState()}) at that time. After a run the batch is flushed and its blend function and the
-	 * host blend equation are restored for drawing external content. That content must restore what it changes of the batch
-	 * shader, blend function, and matrices, and of the frame buffer, viewport, scissor, clear color, blend equation, and face
-	 * culling ({@link #getGLState()}). A separator inside a combined group composites the group in two parts.
+	/** Draws the next draw run of the skeletons and shapes recorded or prepared and not yet drawn. Without separators or
+	 * {@link #endRun()} that is all of them. Runs end at {@link #setSeparators(Array) separators} and at each endRun: call draw
+	 * until it returns null. The first call uses the batch shader, blend function, and matrices and the frame buffer, viewport,
+	 * and scissor ({@link #getGLState()}) at that time. After a run the batch is flushed and its blend function and the host blend
+	 * equation are restored for drawing external content. That content must restore what it changes of the batch shader, blend
+	 * function, and matrices, and of the frame buffer, viewport, scissor, clear color, blend equation, and face culling
+	 * ({@link #getGLState()}). A separator inside a combined group composites the group in two parts.
 	 * @return The marker after the run, valid until the next record, prepare, or draw, or null after the final run or when nothing
 	 *         is pending.
 	 * @throws IllegalStateException If the batch is not drawing. */
@@ -324,7 +359,7 @@ public class SkeletonRenderer implements Disposable {
 
 	void build (SpineBatch batch) {
 		GLState glState = this.glState;
-		if (nextSkeleton == 0) glState.beginBuild();
+		if (nextUnit == 0) glState.beginBuild();
 
 		RenderCompiler compiler = this.compiler;
 		int vx = 0, vy = 0, vw = 0, vh = 0;
@@ -335,10 +370,10 @@ public class SkeletonRenderer implements Disposable {
 			vw = glState.baseViewportWidth;
 			vh = glState.baseViewportHeight;
 		}
-		int count = compiler.skeletonCount();
-		nextSkeleton = compiler.plan(nextSkeleton, count,
-			projection.set(batch.getProjectionMatrix()).mul(batch.getTransformMatrix()), vx, vy, vw, vh);
-		recording = nextSkeleton < count;
+		int count = compiler.unitCount();
+		nextUnit = compiler.plan(nextUnit, count, projection.set(batch.getProjectionMatrix()).mul(batch.getTransformMatrix()), vx,
+			vy, vw, vh);
+		recording = nextUnit < count;
 
 		Metrics metrics = this.metrics;
 		if (RENDER_METRICS && !warnedDropped && (metrics.unsupportedShapes | metrics.unsupportedGroups | metrics.droppedScopeBuffers
@@ -368,15 +403,6 @@ public class SkeletonRenderer implements Disposable {
 	 * {@link #draw(SpineBatch)}. Each separator slot starts a run, even when it doesn't have an attachment visible. */
 	public void setSeparators (@Null Array<SlotData> separators) {
 		this.separators = separators;
-	}
-
-	public boolean getSkeletonSeparators () {
-		return skeletonSeparators;
-	}
-
-	/** True to end a draw run after each skeleton recorded afterward, including the last. Default is false. */
-	public void setSkeletonSeparators (boolean skeletonSeparators) {
-		this.skeletonSeparators = skeletonSeparators;
 	}
 
 	/** The host GL state tracker, owned by this renderer. */

@@ -40,6 +40,7 @@ import static com.esotericsoftware.spine.utils.SpineUtils.size;
 
 import java.util.Arrays;
 
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.Affine2;
 import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.utils.Array;
@@ -63,12 +64,13 @@ import com.esotericsoftware.spine.vector.ShapeAttachment;
 import com.esotericsoftware.spine.vector.SlabEmitter;
 import com.esotericsoftware.spine.vector.Style;
 
-/** Emits skeleton rendering plans as {@link RenderCommands} for a backend, retaining the resources they reference in
+/** Emits skeleton and shape rendering plans as {@link RenderCommands} for a backend, retaining the resources they reference in
  * {@link RenderResources}. Without {@link Groups#BUFFERED} groups no resources are used.
  * <p>
  * Per frame, {@link #beginFrame(int, long)}, then per recording {@link #begin()} and {@link #record}s, then per plan
  * {@link #plan} and {@link #emit()}, and {@link #reset()} once the backend consumed the sections and nothing references the
- * product. A recording may be planned again, eg for another view.
+ * product. A recording may be planned again, eg for another view. Each record call appends a unit, a skeleton or a shape: plans
+ * cover ranges of units, and budgets end a plan between units. {@link #endRun()} ends a run where the host draws its own content.
  * <p>
  * The sections between resets are a product sharing pages and budgets. A section's draws may read data an earlier section
  * uploaded, and pages may grow: later uploads are supersets, and earlier sections' draws address a data page by its final rows. A
@@ -210,7 +212,8 @@ public class RenderCompiler {
 	 * the next {@link #begin()}. Default is {@link RenderConfig#pmaTextures}.
 	 * @throws IllegalArgumentException For true with {@link RenderConfig#linearColorSpace}. */
 	public void setPmaTextures (boolean pmaTextures) {
-		if (linearColorSpace && pmaTextures) throw new IllegalArgumentException("Linear color space requires straight textures.");
+		if (linearColorSpace && pmaTextures)
+			throw new IllegalArgumentException("Linear color space requires straight alpha textures.");
 		nextPmaTextures = pmaTextures;
 	}
 
@@ -226,27 +229,49 @@ public class RenderCompiler {
 		nextPmaColors = pmaColors;
 	}
 
-	/** Records the skeleton's current pose after the recorded skeletons: its entries in draw order with their pose state frozen. A
+	/** Records the skeleton's current pose after the recorded units: its entries in draw order with their pose state frozen. A
 	 * polygon clip the previous skeleton left open ends before them.
 	 * @param transform Applied to the skeleton's world coordinates, so skeletons drawn with different transforms can render as one
 	 *           plan, or null.
 	 * @param separators Slots before which to record a separator, so each starts a run, even when the slot doesn't have an
-	 *           attachment visible.
-	 * @param skeletonSeparators True to record a separator after the skeleton, ending a polygon clip it left open first. */
-	public void record (Skeleton skeleton, @Null Affine2 transform, @Null Array<SlotData> separators, boolean skeletonSeparators) {
-		snapshot.record(skeleton, transform, separators, skeletonSeparators);
+	 *           attachment visible. */
+	public void record (Skeleton skeleton, @Null Affine2 transform, @Null Array<SlotData> separators) {
+		snapshot.record(skeleton, transform, separators);
 	}
 
-	/** Plans the recorded skeletons from {@code from} to {@code to} while their content fits the product's remaining budgets.
+	/** Records a shape without a skeleton after the recorded units, drawn with the transform in place of its slot bone's world
+	 * transform. No scissor, group, or clip applies. The shape's blend is normal, its styles' blend modes apply.
+	 * <p>
+	 * The transform and color are copied. The shape's vertices, contours, styles, paints, and setup block are read until
+	 * {@link #reset()}, so the shape must not change until then. Call {@link ShapeAttachment#modified()} before recording after a
+	 * geometry edit. A shape recorded more than once draws the same geometry and style values with each record's transform and
+	 * color.
+	 * @param transform The whole local to world mapping. The transform doesn't scale world space strokes and feathers. Null for
+	 *           identity.
+	 * @param color Multiplies {@link ShapeAttachment#getColor()}, null for white.
+	 * @throws IllegalArgumentException For a shape with {@link ShapeAttachment#getBones() bones} (weights require a skeleton). */
+	public void record (ShapeAttachment shape, @Null Affine2 transform, @Null Color color) {
+		snapshot.record(shape, transform, color);
+	}
+
+	/** Ends the run after the recorded units, so the host can draw its own content there: the run's {@link RenderCommands#RUN_END}
+	 * gets a {@link Marker} whose slot is null and whose skeleton is the skeleton recorded last, null after a shape or before any
+	 * unit. Ends a polygon clip the previous skeleton left open first. Every call ends a run: consecutive calls give an empty run
+	 * between them, and a call before any unit gives an empty first run. */
+	public void endRun () {
+		snapshot.endRun();
+	}
+
+	/** Plans the recorded units from {@code from} to {@code to} while their content fits the product's remaining budgets.
 	 * @param projection World to clip space.
 	 * @param viewportX The viewport in window pixels, which may be 0s when {@link #needsViewport()} is false.
-	 * @return The skeleton the plan ends before: after emitting, plan from there until {@code to}.
+	 * @return The unit the plan ends before: after emitting, plan from there until {@code to}.
 	 * @throws IllegalStateException When the last plan wasn't emitted. */
 	public int plan (int from, int to, Matrix4 projection, int viewportX, int viewportY, int viewportWidth, int viewportHeight) {
 		if (compiled) throw new IllegalStateException("Emit the plan before the next plan.");
-		int count = snapshot.skeletonCount();
+		int count = snapshot.unitCount();
 		if (from < 0 || from >= to || to > count)
-			throw new IllegalArgumentException("Invalid skeleton range: " + from + " to " + to + " of " + count);
+			throw new IllegalArgumentException("Invalid unit range: " + from + " to " + to + " of " + count);
 		if (!buffered)
 			plan.drawOrder(snapshot, from, to, projection, viewportX, viewportY, viewportWidth, viewportHeight);
 		else {
@@ -259,7 +284,7 @@ public class RenderCompiler {
 		}
 		compiled = true;
 		if (snapshot.omitted || plan.omitted) omitted = true;
-		return plan.skeletonEnd;
+		return plan.unitEnd;
 	}
 
 	/** Plans without a view, for configs whose output doesn't depend on it ({@link RenderConfig#viewDependent()}) and recordings
@@ -271,9 +296,10 @@ public class RenderCompiler {
 		return plan(from, to, identity, 0, 0, 0, 0);
 	}
 
-	/** The number of skeletons recorded since {@link #begin()}. */
-	public int skeletonCount () {
-		return snapshot.skeletonCount();
+	/** The number of units recorded since {@link #begin()}, including the empty one an {@link #endRun()} before any record
+	 * starts. */
+	public int unitCount () {
+		return snapshot.unitCount();
 	}
 
 	/** True when the recording's plans read the viewport: buffered groups or clips, shapes, or scissors without clip paths.
