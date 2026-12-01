@@ -58,11 +58,18 @@ namespace spine {
 		/// Path to an audio file relative to the audio folder as defined in Spine.
 		const String &getAudioPath() const;
 
+		/// Also sets hasAudioPath() to true.
 		void setAudioPath(const String &inValue);
+
+		/// True if the event has an audio path, even an empty one. Events with audio have a volume and balance.
+		bool hasAudioPath() const;
+
+		void setHasAudioPath(bool hasAudioPath);
 
 	private:
 		const String _name;
 		String _audioPath;
+		bool _hasAudioPath;
 		Event _setupPose;
 	};
 }

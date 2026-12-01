@@ -59,11 +59,25 @@ namespace spine {
 	class ScissorAttachment;
 	class Style;
 
+	/// Creates attachments for SkeletonJson and SkeletonBinary.
+	///
+	/// A method may return NULL to decline the attachment: it is not loaded. If it returns NULL after setting an error with
+	/// setError(), loading fails with that error instead. When NULL is returned, ownership of the sequence or styles passed to the
+	/// method stays with the caller, which deletes them: the attachment loader must not keep or delete them. Otherwise ownership
+	/// passes to the returned attachment.
 	class SP_API AttachmentLoader : public SpineObject {
 	public:
 		AttachmentLoader();
 
 		virtual ~AttachmentLoader();
+
+		/// The error set by the last failed new*() call, or empty. The skeleton loaders clear it before loading.
+		const String &getError() const;
+
+		/// Sets the error to fail loading when a new*() method returns NULL.
+		void setError(const String &error);
+
+		void clearError();
 
 		/// @return May be NULL to not load any attachment.
 		virtual RegionAttachment *newRegionAttachment(Skin &skin, const String &placeholder, const String &name, const String &path,
@@ -90,11 +104,16 @@ namespace spine {
 
 		/// @return May be NULL to not load the attachment.
 		virtual ScissorAttachment *newScissorAttachment(Skin &skin, const String &placeholder, const String &name) = 0;
+
+	private:
+		String _error;
 	};
 
 	/// An attachment loader that creates attachments but does not resolve texture regions.
 	class SP_API AttachmentLoaderBase : public AttachmentLoader {
 	public:
+		AttachmentLoaderBase();
+
 		virtual RegionAttachment *newRegionAttachment(Skin &skin, const String &placeholder, const String &name, const String &path,
 													  Sequence *sequence) override;
 		virtual MeshAttachment *newMeshAttachment(Skin &skin, const String &placeholder, const String &name, const String &path,
@@ -110,6 +129,8 @@ namespace spine {
 	/// An attachment loader that declines all attachments.
 	class SP_API AttachmentLoaderNull : public AttachmentLoader {
 	public:
+		AttachmentLoaderNull();
+
 		virtual RegionAttachment *newRegionAttachment(Skin &skin, const String &placeholder, const String &name, const String &path,
 													  Sequence *sequence) override;
 		virtual MeshAttachment *newMeshAttachment(Skin &skin, const String &placeholder, const String &name, const String &path,

@@ -60,7 +60,7 @@ namespace spine {
 	public:
 		IkConstraint(IkConstraintData &data, Skeleton &skeleton);
 
-		virtual IkConstraint &copy(Skeleton &skeleton);
+		virtual IkConstraint &copy(Skeleton &skeleton) override;
 
 		/// Applies the constraint to the constrained bones.
 		virtual void apply(Skeleton &skeleton, Physics physics) override;

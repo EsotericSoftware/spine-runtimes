@@ -59,7 +59,7 @@ namespace spine {
 	public:
 		RangeConstraint(RangeConstraintData &data, Skeleton &skeleton);
 
-		RangeConstraint &copy(Skeleton &skeleton);
+		virtual RangeConstraint &copy(Skeleton &skeleton) override;
 
 		/// Applies the constraint to the constrained bones.
 		virtual void apply(Skeleton &skeleton, Physics physics) override;

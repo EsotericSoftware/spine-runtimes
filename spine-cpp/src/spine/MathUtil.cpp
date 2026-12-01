@@ -65,11 +65,18 @@ float MathUtil::fmod(float a, float b) {
 	return (float) ::fmod(a, b);
 }
 
-// The trigonometric functions compute in double precision and round to float, like the reference runtime. Calling the
-// float overloads (atan2f, sinf, ...) gives slightly different results.
+// With SPINE_STRICT_MATH the trigonometric functions and pow compute in double precision and round to float, like the reference
+// runtime, for bit-identical snapshot tests. By default they use the faster float functions, which can differ in the last bit.
+#ifdef SPINE_STRICT_MATH
+#define SPINE_MATH1(f, ff, x) ((float) ::f((double) (x)))
+#define SPINE_MATH2(f, ff, x, y) ((float) ::f((double) (x), (double) (y)))
+#else
+#define SPINE_MATH1(f, ff, x) (::ff(x))
+#define SPINE_MATH2(f, ff, x, y) (::ff(x, y))
+#endif
 
 float MathUtil::atan2(float y, float x) {
-	return (float) ::atan2((double) y, (double) x);
+	return SPINE_MATH2(atan2, atan2f, y, x);
 }
 
 float MathUtil::atan2Deg(float y, float x) {
@@ -77,27 +84,27 @@ float MathUtil::atan2Deg(float y, float x) {
 }
 
 float MathUtil::cos(float radians) {
-	return (float) ::cos((double) radians);
+	return SPINE_MATH1(cos, cosf, radians);
 }
 
 float MathUtil::sin(float radians) {
-	return (float) ::sin((double) radians);
+	return SPINE_MATH1(sin, sinf, radians);
 }
 
 float MathUtil::sqrt(float v) {
-	return (float) ::sqrt((double) v);
+	return ::sqrtf(v);// Correctly rounded, so the same as the double result rounded to float.
 }
 
 float MathUtil::acos(float v) {
-	return (float) ::acos((double) v);
+	return SPINE_MATH1(acos, acosf, v);
 }
 
 float MathUtil::sinDeg(float degrees) {
-	return (float) ::sin((double) (degrees * MathUtil::Deg_Rad));
+	return SPINE_MATH1(sin, sinf, degrees * MathUtil::Deg_Rad);
 }
 
 float MathUtil::cosDeg(float degrees) {
-	return (float) ::cos((double) (degrees * MathUtil::Deg_Rad));
+	return SPINE_MATH1(cos, cosf, degrees * MathUtil::Deg_Rad);
 }
 
 bool MathUtil::isNan(float v) {
@@ -139,7 +146,7 @@ float MathUtil::randomTriangular(float min, float max, float mode) {
 }
 
 float MathUtil::pow(float a, float b) {
-	return (float) ::pow((double) a, (double) b);
+	return SPINE_MATH2(pow, powf, a, b);
 }
 
 float MathUtil::ceil(float v) {

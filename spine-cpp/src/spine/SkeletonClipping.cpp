@@ -57,7 +57,7 @@ size_t SkeletonClipping::clipStart(Skeleton &skeleton, Slot &slot, ClippingAttac
 	return _clippingPolygons.size();
 }
 
-void SkeletonClipping::clipStart(ClippingAttachment *clip, float *vertices, int offset, int count) {
+void SkeletonClipping::clipStartVertices(ClippingAttachment *clip, float *vertices, int offset, int count) {
 	if (_clipAttachment != NULL) return;
 	if (count < 6) return;
 	memcpy(_clippingPolygon.setSize(count, 0).buffer(), vertices + offset, sizeof(float) * count);

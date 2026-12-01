@@ -36,7 +36,6 @@
 #include <spine/Array.h>
 #include <spine/SpineString.h>
 
-
 namespace spine {
 	class Atlas;
 
@@ -48,8 +47,10 @@ namespace spine {
 	/// Spine Runtimes Guide.
 	class SP_API AttachmentLoaderAtlas : public AttachmentLoaderBase {
 	public:
-		explicit AttachmentLoaderAtlas(Atlas &atlas);
+		explicit AttachmentLoaderAtlas(Atlas &atlas, bool allowMissingRegions = false);
 
+		/// If true, findRegion() may return NULL and attachments without regions are loaded. If false (the default), loading fails
+		/// with "Region not found in atlas" when a texture region is missing.
 		bool getAllowMissingRegions() const;
 		void setAllowMissingRegions(bool allowMissingRegions);
 
@@ -72,9 +73,16 @@ namespace spine {
 		AtlasRegion *findRegion(const String &path);
 
 	protected:
-		bool findSequenceRegions(const String &name, const String &basePath, Sequence *sequence);
-		bool findStyleRegions(const String &name, Array<Style *> &styles);
-		AtlasRegion *findRegion(const String &name, const String &path);
+		/// Sets each Sequence region by calling findRegion() for each texture region using Sequence::getPath().
+		/// @return False if a region is missing and getAllowMissingRegions() is false: the error is set.
+		virtual bool findSequenceRegions(const String &name, const String &basePath, Sequence *sequence);
+
+		/// Calls findSequenceRegions() for each style's texture paint.
+		virtual bool findStyleRegions(const String &name, Array<Style *> &styles);
+
+		/// Looks for the region with the specified path. If not found and getAllowMissingRegions() is false, sets the error and
+		/// returns NULL.
+		virtual AtlasRegion *findRegion(const String &name, const String &path);
 
 	private:
 		Atlas *_atlas;

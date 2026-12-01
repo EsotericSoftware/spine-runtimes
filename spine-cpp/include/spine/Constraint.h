@@ -56,9 +56,8 @@ namespace spine {
 		/// @param physics Determines how physics and other non-deterministic updates are applied.
 		virtual void apply(Skeleton &skeleton, Physics physics) = 0;
 
-		virtual bool isSourceActive() {
-			return true;
-		}
+		/// Returns false when a bone or slot the constraint reads is inactive, in which case the constraint isn't applied.
+		virtual bool isSourceActive() = 0;
 
 		/// Returns false when this constraint won't be updated by Skeleton::updateWorldTransform(Physics) because a skin is
 		/// required and the active skin does not contain this item.
@@ -66,6 +65,9 @@ namespace spine {
 
 		/// Sets the unconstrained pose to the setup pose.
 		virtual void setupPose() = 0;
+
+		/// Returns a copy of this constraint for the specified skeleton, which must be a copy of this constraint's skeleton.
+		virtual Constraint &copy(Skeleton &skeleton) = 0;
 
 	protected:
 		virtual void setActive(bool active) = 0;

@@ -50,7 +50,7 @@ namespace spine {
 
 		virtual ~Attachment();
 
-		/// Ordered group memberships, outer to inner. An empty array inherits the slot's groups.
+		/// Ordered group memberships, outer to inner. Only used if hasGroups() is true, else the attachment inherits the slot's groups.
 		Array<GroupData *> &getGroups();
 
 		/// False means the attachment inherits its slot's groups. True with an empty array means no group memberships.
@@ -99,6 +99,7 @@ namespace spine {
 		const int _id;
 		Array<GroupData *> _groups;
 		bool _hasGroups;
+		Array<float> _noSetupBlock;///< Returned by the base getSetupBlock(), so no shared empty array can be modified.
 		Attachment *_timelineAttachment;
 		Array<int> _timelineSlots;
 		int _refCount;

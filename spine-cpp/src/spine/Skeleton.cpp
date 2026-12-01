@@ -109,6 +109,48 @@ Skeleton::Skeleton(SkeletonData &skeletonData)
 	updateActive();
 }
 
+Skeleton::Skeleton(Skeleton &skeleton)
+	: _data(skeleton._data), _drawOrder(_slots), _skin(skeleton._skin), _color(skeleton._color), _x(skeleton._x), _y(skeleton._y),
+	  _scaleX(skeleton._scaleX), _scaleY(skeleton._scaleY), _windX(skeleton._windX), _windY(skeleton._windY), _gravityX(skeleton._gravityX),
+	  _gravityY(skeleton._gravityY), _time(skeleton._time), _update(1), _applying(false), _activeChanged(false), _skinChanged(skeleton._skinChanged),
+	  _newSkin(skeleton._newSkin) {
+	_bones.ensureCapacity(skeleton._bones.size());
+	for (size_t i = 0, n = skeleton._bones.size(); i < n; i++) {
+		Bone *bone = skeleton._bones[i], *newBone;
+		if (bone->getParent() == NULL)
+			newBone = new (__FILE__, __LINE__) Bone(*bone, NULL);
+		else {
+			Bone *parent = _bones[bone->getParent()->getData().getIndex()];
+			newBone = new (__FILE__, __LINE__) Bone(*bone, parent);
+			parent->getChildren().add(newBone);
+		}
+		_bones.add(newBone);
+	}
+
+	_groups.ensureCapacity(skeleton._groups.size());
+	for (size_t i = 0, n = skeleton._groups.size(); i < n; i++) _groups.add(new (__FILE__, __LINE__) Group(*skeleton._groups[i]));
+
+	_slots.ensureCapacity(skeleton._slots.size());
+	for (size_t i = 0, n = skeleton._slots.size(); i < n; i++) {
+		Slot *slot = skeleton._slots[i];
+		_slots.add(new (__FILE__, __LINE__) Slot(*slot, *_bones[slot->getBone().getData().getIndex()], *this));
+	}
+
+	Array<Slot *> &drawOrder = _drawOrder.getPose(), &order = skeleton._drawOrder.getPose();
+	drawOrder.clear();
+	for (size_t i = 0, n = order.size(); i < n; i++) drawOrder.add(_slots[order[i]->getData().getIndex()]);
+
+	_physics.ensureCapacity(skeleton._physics.size());
+	_constraints.ensureCapacity(skeleton._constraints.size());
+	for (size_t i = 0, n = skeleton._constraints.size(); i < n; i++) {
+		Constraint *constraint = &skeleton._constraints[i]->copy(*this);
+		if (constraint->getRTTI().instanceOf(PhysicsConstraint::rtti)) _physics.add(static_cast<PhysicsConstraint *>(constraint));
+		_constraints.add(constraint);
+	}
+
+	updateActive();
+}
+
 Skeleton::~Skeleton() {
 	ArrayUtils::deleteElements(_bones);
 	ArrayUtils::deleteElements(_slots);

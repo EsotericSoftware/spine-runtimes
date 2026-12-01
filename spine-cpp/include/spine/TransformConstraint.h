@@ -64,7 +64,7 @@ namespace spine {
 
 		TransformConstraint(TransformConstraintData &data, Skeleton &skeleton);
 
-		virtual TransformConstraint &copy(Skeleton &skeleton);
+		virtual TransformConstraint &copy(Skeleton &skeleton) override;
 
 		/// Applies the constraint to the constrained bones.
 		/// Applies the constraint to the constrained bones.

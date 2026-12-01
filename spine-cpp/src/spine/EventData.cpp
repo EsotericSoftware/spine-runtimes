@@ -35,8 +35,7 @@
 
 using namespace spine;
 
-EventData::EventData(const String &name) : _name(name), _audioPath(), _setupPose(-1, *this) {
-	assert(_name.length() > 0);
+EventData::EventData(const String &name) : _name(name), _audioPath(), _hasAudioPath(false), _setupPose(-1, *this) {
 }
 
 /// The name of the event, which is unique within the skeleton.
@@ -58,4 +57,13 @@ const String &EventData::getAudioPath() const {
 
 void EventData::setAudioPath(const String &inValue) {
 	_audioPath = inValue;
+	_hasAudioPath = true;
+}
+
+bool EventData::hasAudioPath() const {
+	return _hasAudioPath;
+}
+
+void EventData::setHasAudioPath(bool hasAudioPath) {
+	_hasAudioPath = hasAudioPath;
 }

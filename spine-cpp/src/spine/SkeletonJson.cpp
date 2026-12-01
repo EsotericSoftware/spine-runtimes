@@ -122,8 +122,11 @@ static inline Json *child(Json *map, const char *name) {
 }
 
 static inline bool equals(const char *a, const char *b) {
-	return strcmp(a, b) == 0;
+	return a != NULL && b != NULL && strcmp(a, b) == 0;
 }
+
+/// The string value of an array entry, or "" if it is not a string. A macro so it has SkeletonJson's access to Json.
+#define stringValue(entry) ((entry)->_type == Json::JSON_STRING && (entry)->_valueString != NULL ? (entry)->_valueString : "")
 
 static const char *rangePropertyNames[] = {"rotate", "x", "y", "scaleX", "scaleY", "shearY", "distance", "direction"};
 
@@ -156,6 +159,14 @@ static int alignValueOf(const char *value) {
 	static const char *names[] = {"center", "inside", "outside"};
 	for (int i = 0; i < 3; i++)
 		if (equals(names[i], value)) return i;
+	return -1;
+}
+
+/// Like BlendMode.valueOf: -1 for an unknown name.
+static int blendModeValueOf(const char *value) {
+	static const char *names[] = {"normal", "additive", "multiply", "screen", "darken", "lighten", "subtract", "exclusion", "linearBurn", "hidden"};
+	for (int i = 0; i < (int) (sizeof(names) / sizeof(names[0])); i++)
+		if (strcmp(value, names[i]) == 0) return i;
 	return -1;
 }
 
@@ -267,6 +278,7 @@ SkeletonData *SkeletonJson::readSkeletonDataFile(const String &path) {
 
 SkeletonData *SkeletonJson::readSkeletonData(const char *json) {
 	_error = "";
+	_attachmentLoader->clearError();
 	ArrayUtils::deleteElements(_linkedMeshes);
 	ArrayUtils::deleteElements(_linkedShapes);
 
@@ -392,12 +404,14 @@ bool SkeletonJson::readSkeletonData(Json *root, SkeletonData *skeletonData) {
 		}
 
 		data->setAttachmentName(Json::getString(slotMap, "attachment", NULL));
-		data->_blendMode = BlendMode_valueOf(Json::getString(slotMap, "blend", "normal"));
+		int blendMode = blendModeValueOf(Json::getString(slotMap, "blend", "normal"));
+		if (blendMode == -1) JSON_ERROR("Invalid slot blend mode: ", Json::getString(slotMap, "blend", ""));
+		data->_blendMode = (BlendMode) blendMode;
 		data->_visible = Json::getBoolean(slotMap, "visible", true);
 
 		for (Json *entry = child(slotMap, "groups"); entry; entry = entry->_next) {
-			GroupData *group = skeletonData->findGroup(entry->_valueString);
-			if (!group) JSON_ERROR(String("Slot group not found: ").append(entry->_valueString), String(", slot: ").append(slotName));
+			GroupData *group = skeletonData->findGroup(stringValue(entry));
+			if (!group) JSON_ERROR(String("Slot group not found: ").append(stringValue(entry)), String(", slot: ").append(slotName));
 			data->_groups.add(group);
 		}
 	}
@@ -428,8 +442,10 @@ bool SkeletonJson::readSkeletonData(Json *root, SkeletonData *skeletonData) {
 			data->_skinRequired = skinRequired;
 
 			for (Json *entry = child(constraintMap, "bones"); entry; entry = entry->_next) {
-				BoneData *bone = skeletonData->findBone(entry->_valueString);
-				if (!bone) JSON_ERROR("IK bone not found: ", entry->_valueString);
+				BoneData *bone = skeletonData->findBone(stringValue(entry));
+				if (!bone) JSON_ERROR("IK bone not found: ", stringValue(entry));
+				// IK reads the parent's pose: the reference runtime fails when applying.
+				if (!bone->getParent()) JSON_ERROR("IK bone has no parent: ", stringValue(entry));
 				data->_bones.add(bone);
 			}
 
@@ -452,8 +468,8 @@ bool SkeletonJson::readSkeletonData(Json *root, SkeletonData *skeletonData) {
 			data->_skinRequired = skinRequired;
 
 			for (Json *entry = child(constraintMap, "bones"); entry; entry = entry->_next) {
-				BoneData *bone = skeletonData->findBone(entry->_valueString);
-				if (!bone) JSON_ERROR("Transform constraint bone not found: ", entry->_valueString);
+				BoneData *bone = skeletonData->findBone(stringValue(entry));
+				if (!bone) JSON_ERROR("Transform constraint bone not found: ", stringValue(entry));
 				data->_bones.add(bone);
 			}
 
@@ -546,8 +562,8 @@ bool SkeletonJson::readSkeletonData(Json *root, SkeletonData *skeletonData) {
 			data->_skinRequired = skinRequired;
 
 			for (Json *entry = child(constraintMap, "bones"); entry; entry = entry->_next) {
-				BoneData *bone = skeletonData->findBone(entry->_valueString);
-				if (!bone) JSON_ERROR("Path bone not found: ", entry->_valueString);
+				BoneData *bone = skeletonData->findBone(stringValue(entry));
+				if (!bone) JSON_ERROR("Path bone not found: ", stringValue(entry));
 				data->_bones.add(bone);
 			}
 
@@ -635,8 +651,8 @@ bool SkeletonJson::readSkeletonData(Json *root, SkeletonData *skeletonData) {
 			data->_skinRequired = skinRequired;
 
 			for (Json *entry = child(constraintMap, "bones"); entry; entry = entry->_next) {
-				BoneData *bone = skeletonData->findBone(entry->_valueString);
-				if (!bone) JSON_ERROR("Range constraint bone not found: ", entry->_valueString);
+				BoneData *bone = skeletonData->findBone(stringValue(entry));
+				if (!bone) JSON_ERROR("Range constraint bone not found: ", stringValue(entry));
 				data->_bones.add(bone);
 			}
 
@@ -665,38 +681,38 @@ bool SkeletonJson::readSkeletonData(Json *root, SkeletonData *skeletonData) {
 		Skin *skin = new (__FILE__, __LINE__) Skin(Json::getString(skinMap, "name", ""));
 		skeletonData->_skins.add(skin);
 		for (Json *entry = child(skinMap, "bones"); entry; entry = entry->_next) {
-			BoneData *bone = skeletonData->findBone(entry->_valueString);
-			if (!bone) JSON_ERROR("Skin bone not found: ", entry->_valueString);
+			BoneData *bone = skeletonData->findBone(stringValue(entry));
+			if (!bone) JSON_ERROR("Skin bone not found: ", stringValue(entry));
 			skin->getBones().add(bone);
 		}
 		for (Json *entry = child(skinMap, "ik"); entry; entry = entry->_next) {
-			IkConstraintData *constraint = skeletonData->findConstraint<IkConstraintData>(entry->_valueString);
-			if (!constraint) JSON_ERROR("Skin IK constraint not found: ", entry->_valueString);
+			IkConstraintData *constraint = skeletonData->findConstraint<IkConstraintData>(stringValue(entry));
+			if (!constraint) JSON_ERROR("Skin IK constraint not found: ", stringValue(entry));
 			skin->getConstraints().add(constraint);
 		}
 		for (Json *entry = child(skinMap, "transform"); entry; entry = entry->_next) {
-			TransformConstraintData *constraint = skeletonData->findConstraint<TransformConstraintData>(entry->_valueString);
-			if (!constraint) JSON_ERROR("Skin transform constraint not found: ", entry->_valueString);
+			TransformConstraintData *constraint = skeletonData->findConstraint<TransformConstraintData>(stringValue(entry));
+			if (!constraint) JSON_ERROR("Skin transform constraint not found: ", stringValue(entry));
 			skin->getConstraints().add(constraint);
 		}
 		for (Json *entry = child(skinMap, "path"); entry; entry = entry->_next) {
-			PathConstraintData *constraint = skeletonData->findConstraint<PathConstraintData>(entry->_valueString);
-			if (!constraint) JSON_ERROR("Skin path constraint not found: ", entry->_valueString);
+			PathConstraintData *constraint = skeletonData->findConstraint<PathConstraintData>(stringValue(entry));
+			if (!constraint) JSON_ERROR("Skin path constraint not found: ", stringValue(entry));
 			skin->getConstraints().add(constraint);
 		}
 		for (Json *entry = child(skinMap, "physics"); entry; entry = entry->_next) {
-			PhysicsConstraintData *constraint = skeletonData->findConstraint<PhysicsConstraintData>(entry->_valueString);
-			if (!constraint) JSON_ERROR("Skin physics constraint not found: ", entry->_valueString);
+			PhysicsConstraintData *constraint = skeletonData->findConstraint<PhysicsConstraintData>(stringValue(entry));
+			if (!constraint) JSON_ERROR("Skin physics constraint not found: ", stringValue(entry));
 			skin->getConstraints().add(constraint);
 		}
 		for (Json *entry = child(skinMap, "slider"); entry; entry = entry->_next) {
-			SliderData *constraint = skeletonData->findConstraint<SliderData>(entry->_valueString);
-			if (!constraint) JSON_ERROR("Skin slider not found: ", entry->_valueString);
+			SliderData *constraint = skeletonData->findConstraint<SliderData>(stringValue(entry));
+			if (!constraint) JSON_ERROR("Skin slider not found: ", stringValue(entry));
 			skin->getConstraints().add(constraint);
 		}
 		for (Json *entry = child(skinMap, "range"); entry; entry = entry->_next) {
-			RangeConstraintData *constraint = skeletonData->findConstraint<RangeConstraintData>(entry->_valueString);
-			if (!constraint) JSON_ERROR("Skin range constraint not found: ", entry->_valueString);
+			RangeConstraintData *constraint = skeletonData->findConstraint<RangeConstraintData>(stringValue(entry));
+			if (!constraint) JSON_ERROR("Skin range constraint not found: ", stringValue(entry));
 			skin->getConstraints().add(constraint);
 		}
 		for (Json *slotEntry = child(skinMap, "attachments"); slotEntry; slotEntry = slotEntry->_next) {
@@ -704,6 +720,10 @@ bool SkeletonJson::readSkeletonData(Json *root, SkeletonData *skeletonData) {
 			if (!slot) JSON_ERROR("Skin slot not found: ", slotEntry->_name);
 			for (Json *entry = slotEntry->_child; entry; entry = entry->_next) {
 				Attachment *attachment = readAttachment(entry, skin, slot->getIndex(), entry->_name, skeletonData);
+				if (!attachment && !_attachmentLoader->getError().isEmpty()) {
+					setError(_attachmentLoader->getError(), "");
+					_attachmentLoader->clearError();
+				}
 				if (failed()) {
 					_error = String("Error reading attachment: ")
 								 .append(entry->_name)
@@ -750,6 +770,10 @@ bool SkeletonJson::readSkeletonData(Json *root, SkeletonData *skeletonData) {
 		shape->setSourceShape(source);
 		if (!validateShape(shape, skeletonData)) return false;
 		shape->modified();
+		// Shared timelines write the source's style block layout, which a linked shape can extend with more styles: the reference
+		// runtime fails when applying to a smaller block.
+		if (linked->_inheritTimelines && shape->getSetupBlock().size() < source->getSetupBlock().size())
+			JSON_ERROR("Linked shape style block is smaller than its source: ", shape->getName());
 		shape->setTimelineAttachment(linked->_inheritTimelines ? source : shape);
 		if (linked->_inheritTimelines && linked->_slotIndex != linked->_sourceIndex) addTimelineSlot(source, linked->_slotIndex);
 	}
@@ -782,6 +806,7 @@ bool SkeletonJson::readSkeletonData(Json *root, SkeletonData *skeletonData) {
 		setup._stringValue = Json::getString(eventMap, "string", "");
 		const char *audioPath = Json::getString(eventMap, "audio", NULL);
 		data->_audioPath = audioPath;
+		data->_hasAudioPath = audioPath != NULL;
 		if (audioPath) {
 			setup._volume = Json::getFloat(eventMap, "volume", 1);
 			setup._balance = Json::getFloat(eventMap, "balance", 0);
@@ -839,6 +864,8 @@ VertexSource *SkeletonJson::readVertexSource(Json *map, SkeletonData *skeletonDa
 		JSON_ERROR("Missing vertex source weights: ", attachmentName);
 	if (!Json::asFloatArray(Json::getItem(map, "reference"), reference) || reference.size() < 4)
 		JSON_ERROR("Missing vertex source reference: ", attachmentName);
+	for (int i = 0, count = (int) static_cast<VertexAttachment *>(attachment)->getWorldVerticesLength() >> 1; i < 3; i++)
+		if (vertices[i] < 0 || vertices[i] >= count) JSON_ERROR("Invalid vertex source vertex: ", attachmentName);
 	VertexSource *source = new (__FILE__, __LINE__) VertexSource(*slot, *static_cast<VertexAttachment *>(attachment));
 	for (int i = 0; i < 3; i++) source->_vertices[i] = vertices[i];
 	source->setWeights(weights[0], weights[1]);
@@ -867,7 +894,10 @@ Attachment *SkeletonJson::readAttachment(Json *map, Skin *skin, int slotIndex, c
 			const char *path = Json::getString(map, "path", name);
 			Sequence *sequence = readSequence(Json::getItem(map, "sequence"));
 			RegionAttachment *region = _attachmentLoader->newRegionAttachment(*skin, placeholder, name, path, sequence);
-			if (!region) return NULL;
+			if (!region) {
+				delete sequence;
+				return NULL;
+			}
 			region->_path = path;
 			region->setX(Json::getFloat(map, "x", 0) * scale);
 			region->setY(Json::getFloat(map, "y", 0) * scale);
@@ -888,7 +918,7 @@ Attachment *SkeletonJson::readAttachment(Json *map, Skin *skin, int slotIndex, c
 			BoundingBoxAttachment *box = _attachmentLoader->newBoundingBoxAttachment(*skin, placeholder, name);
 			if (!box) return NULL;
 			attachment = box;
-			if (!readVertices(map, box, Json::getInt(map, "vertexCount", 0) << 1)) break;
+			if (!readVertices(map, box, Json::getInt(map, "vertexCount", 0) << 1, skeletonData)) break;
 
 			const char *color = Json::getString(map, "color", NULL);
 			if (color) Color::valueOf(color, box->getColor());
@@ -899,7 +929,10 @@ Attachment *SkeletonJson::readAttachment(Json *map, Skin *skin, int slotIndex, c
 			const char *path = Json::getString(map, "path", name);
 			Sequence *sequence = readSequence(Json::getItem(map, "sequence"));
 			MeshAttachment *mesh = _attachmentLoader->newMeshAttachment(*skin, placeholder, name, path, sequence);
-			if (!mesh) return NULL;
+			if (!mesh) {
+				delete sequence;
+				return NULL;
+			}
 			attachment = mesh;
 			mesh->_path = path;
 
@@ -931,7 +964,7 @@ Attachment *SkeletonJson::readAttachment(Json *map, Skin *skin, int slotIndex, c
 				setError("Missing mesh uvs: ", name);
 				break;
 			}
-			if (!readVertices(map, mesh, (int) uvs.size())) break;
+			if (!readVertices(map, mesh, (int) uvs.size(), skeletonData)) break;
 			if (!Json::asUnsignedShortArray(Json::getItem(map, "triangles"), mesh->_triangles)) {
 				setError("Missing mesh triangles: ", name);
 				break;
@@ -954,7 +987,7 @@ Attachment *SkeletonJson::readAttachment(Json *map, Skin *skin, int slotIndex, c
 			path->setConstantSpeed(Json::getBoolean(map, "constantSpeed", true));
 
 			int vertexCount = Json::getInt(map, "vertexCount", 0);
-			if (!readVertices(map, path, vertexCount << 1)) break;
+			if (!readVertices(map, path, vertexCount << 1, skeletonData)) break;
 
 			Json *lengths = Json::getItem(map, "lengths");
 			if (!lengths) {
@@ -1039,7 +1072,7 @@ Attachment *SkeletonJson::readAttachment(Json *map, Skin *skin, int slotIndex, c
 				shape->setSplitContours(splitContours);
 			}
 			shape->setControlLength(Json::getInt(map, "controls", 0));
-			if (!readVertices(map, shape, Json::getInt(map, "vertexCount", 0) << 1)) break;
+			if (!readVertices(map, shape, Json::getInt(map, "vertexCount", 0) << 1, skeletonData)) break;
 
 			Json *cubics = Json::getItem(map, "cubics");
 			if (cubics) {
@@ -1115,7 +1148,7 @@ Attachment *SkeletonJson::readAttachment(Json *map, Skin *skin, int slotIndex, c
 			clip->setConvex(Json::getBoolean(map, "convex", false));
 			clip->setInverse(Json::getBoolean(map, "inverse", false));
 
-			if (!readVertices(map, clip, Json::getInt(map, "vertexCount", 0) << 1)) break;
+			if (!readVertices(map, clip, Json::getInt(map, "vertexCount", 0) << 1, skeletonData)) break;
 
 			const char *color = Json::getString(map, "color", NULL);
 			if (color) Color::valueOf(color, clip->getColor());
@@ -1154,9 +1187,9 @@ Attachment *SkeletonJson::readAttachment(Json *map, Skin *skin, int slotIndex, c
 		if (groupsMap) {// Empty means no groups, absent inherits the slot's.
 			Array<GroupData *> groups;
 			for (Json *entry = groupsMap->_child; entry; entry = entry->_next) {
-				GroupData *group = skeletonData->findGroup(entry->_valueString);
+				GroupData *group = skeletonData->findGroup(stringValue(entry));
 				if (!group) {
-					setError(String("Attachment group not found: ").append(entry->_valueString), String(", attachment: ").append(name));
+					setError(String("Attachment group not found: ").append(stringValue(entry)), String(", attachment: ").append(name));
 					break;
 				}
 				groups.add(group);
@@ -1235,7 +1268,13 @@ Style *SkeletonJson::readStyle(Json *map, SkeletonData *skeletonData) {
 	if (color) Color::valueOf(color, style->getColor());
 
 	const char *blend = Json::getString(map, "blend", NULL);
-	if (blend) style->setBlend(BlendMode_valueOf(blend));
+	if (blend) {
+		int blendMode = blendModeValueOf(blend);
+		if (blendMode == -1 || !style->setBlend((BlendMode) blendMode)) {
+			delete style;
+			JSON_ERROR("Invalid style blend mode: ", blend);
+		}
+	}
 
 	Json *paintMap = Json::getItem(map, "gradient");
 	if (paintMap) {
@@ -1243,7 +1282,7 @@ Style *SkeletonJson::readStyle(Json *map, SkeletonData *skeletonData) {
 		style->setGradient(paint);
 		int type = paintTypeValueOf(Json::getString(paintMap, "type", "linear"));
 		int tile = tileValueOf(Json::getString(paintMap, "tile", "clamp"));
-		if (type == -1 || tile == -1) {
+		if (type == -1 || type == PaintType_Texture || tile == -1) {
 			delete style;
 			JSON_ERROR("Invalid gradient type or tile: ", Json::getString(map, "name", ""));
 		}
@@ -1251,14 +1290,17 @@ Style *SkeletonJson::readStyle(Json *map, SkeletonData *skeletonData) {
 		paint->setTile((Tile) tile);
 		Array<float> stops;
 		Json::asFloatArray(Json::getItem(paintMap, "stops"), stops);
-		paint->setStops(stops);
+		if (!paint->setStops(stops)) {
+			delete style;
+			JSON_ERROR("Invalid gradient stops: ", Json::getString(map, "name", ""));
+		}
 		paint->setAnchor(Json::getInt(paintMap, "anchor", 0));
 	}
 	paintMap = Json::getItem(map, "texture");
 	if (paintMap) {
 		Paint *paint = new (__FILE__, __LINE__) Paint();
-		style->setTexture(paint);
 		paint->setType(PaintType_Texture);
+		style->setTexture(paint);
 		int tileX = tileValueOf(Json::getString(paintMap, "tileX", "clamp"));
 		int tileY = tileValueOf(Json::getString(paintMap, "tileY", "clamp"));
 		if (tileX == -1 || tileY == -1) {
@@ -1307,7 +1349,7 @@ Sequence *SkeletonJson::readSequence(Json *map) {
 	return sequence;
 }
 
-bool SkeletonJson::readVertices(Json *map, VertexAttachment *attachment, int verticesLength) {
+bool SkeletonJson::readVertices(Json *map, VertexAttachment *attachment, int verticesLength, SkeletonData *skeletonData) {
 	float scale = _scale;
 	attachment->setWorldVerticesLength(verticesLength);
 	Array<float> vertices;
@@ -1335,12 +1377,15 @@ bool SkeletonJson::readVertices(Json *map, VertexAttachment *attachment, int ver
 	for (int ii = 0; ii < weighted; ii++) {
 		if (i >= n) JSON_ERROR("Invalid weighted vertices: ", attachment->getName());
 		int boneCount = (int) vertices[i++];
+		if (boneCount < 0) JSON_ERROR("Invalid weighted vertices: ", attachment->getName());
 		bones.add(boneCount);
 		bool influence = false;
 		int nn = i + (boneCount << 2);
 		if (nn > n) JSON_ERROR("Invalid weighted vertices: ", attachment->getName());
 		for (; i < nn; i += 4) {
-			bones.add((int) vertices[i]);
+			int bone = (int) vertices[i];
+			if (bone < 0 || bone >= (int) skeletonData->getBones().size()) JSON_ERROR("Invalid weighted vertex bone: ", attachment->getName());
+			bones.add(bone);
 			weights.add(vertices[i + 1] * scale);
 			weights.add(vertices[i + 2] * scale);
 			weights.add(vertices[i + 3]);
@@ -1756,8 +1801,8 @@ bool SkeletonJson::readTimelines(Json *map, SkeletonData *skeletonData, Array<Ti
 		for (Json *timelineMap = drawOrderFoldersMap->_child; timelineMap; timelineMap = timelineMap->_next) {
 			Array<int> folderSlots;
 			for (Json *slotEntry = child(timelineMap, "slots"); slotEntry; slotEntry = slotEntry->_next) {
-				SlotData *slot = skeletonData->findSlot(slotEntry->_valueString);
-				if (!slot) JSON_ERROR("Draw order folder slot not found: ", slotEntry->_valueString);
+				SlotData *slot = skeletonData->findSlot(stringValue(slotEntry));
+				if (!slot) JSON_ERROR("Draw order folder slot not found: ", stringValue(slotEntry));
 				folderSlots.add(slot->getIndex());
 			}
 
@@ -1790,7 +1835,7 @@ bool SkeletonJson::readTimelines(Json *map, SkeletonData *skeletonData, Array<Ti
 			event->_intValue = Json::getInt(keyMap, "int", setup._intValue);
 			event->_floatValue = Json::getFloat(keyMap, "float", setup._floatValue);
 			event->_stringValue = Json::getString(keyMap, "string", setup._stringValue.buffer());
-			if (data->_audioPath.length() > 0) {
+			if (data->_hasAudioPath) {
 				event->_volume = Json::getFloat(keyMap, "volume", setup._volume);
 				event->_balance = Json::getFloat(keyMap, "balance", setup._balance);
 			}
@@ -1829,7 +1874,7 @@ bool SkeletonJson::readStyleTimelines(Json *timelineMap, ShapeAttachment *shape,
 				int offset = styleOffset(shape, style->getStopsOffset(), count);
 				JSON_CHECK();
 				StyleArrayTimeline *timeline = new (__FILE__, __LINE__) StyleArrayTimeline(frameCount, frameCount, slotIndex, *shape, offset, count);
-				readStyleArrayTimeline(timelines, keyMap, timeline, 0);
+				if (!readStyleArrayTimeline(timelines, keyMap, timeline, 0)) return false;
 			} else if (equals(propName, "dashPattern")) {
 				Stroke *s = stroke(style);
 				if (!s) JSON_ERROR("Style is not a stroke: ", style->getName());
@@ -1838,7 +1883,7 @@ bool SkeletonJson::readStyleTimelines(Json *timelineMap, ShapeAttachment *shape,
 				int offset = styleOffset(shape, s->getDashOffset() + Stroke::DASH_PATTERN, count);
 				JSON_CHECK();
 				StyleArrayTimeline *timeline = new (__FILE__, __LINE__) StyleArrayTimeline(frameCount, frameCount, slotIndex, *shape, offset, count);
-				readStyleArrayTimeline(timelines, keyMap, timeline, count);
+				if (!readStyleArrayTimeline(timelines, keyMap, timeline, count)) return false;
 			} else if (equals(propName, "taper")) {
 				Stroke *s = stroke(style);
 				if (!s) JSON_ERROR("Style is not a stroke: ", style->getName());
@@ -1847,7 +1892,8 @@ bool SkeletonJson::readStyleTimelines(Json *timelineMap, ShapeAttachment *shape,
 				int offset = styleOffset(shape, s->getTaperOffset(), count);
 				JSON_CHECK();
 				StyleArrayTimeline *timeline = new (__FILE__, __LINE__) StyleArrayTimeline(frameCount, frameCount, slotIndex, *shape, offset, count);
-				readStyleArrayTimeline(timelines, keyMap, timeline, s->getTaper()->getRelative() ? 0 : Stroke::TAPER_END_LENGTH + 1);
+				if (!readStyleArrayTimeline(timelines, keyMap, timeline, s->getTaper()->getRelative() ? 0 : Stroke::TAPER_END_LENGTH + 1))
+					return false;
 			} else if (equals(propName, "sequenceIndex")) {
 				int offset = styleOffset(shape, style->getSequenceOffset(), 1);
 				JSON_CHECK();
@@ -1902,11 +1948,14 @@ bool SkeletonJson::readStyleTimelines(Json *timelineMap, ShapeAttachment *shape,
 }
 
 /// @param scaled The number of leading values that are lengths, scaled by the skeleton scale.
-void SkeletonJson::readStyleArrayTimeline(Array<Timeline *> &timelines, Json *keyMap, StyleArrayTimeline *timeline, int scaled) {
+bool SkeletonJson::readStyleArrayTimeline(Array<Timeline *> &timelines, Json *keyMap, StyleArrayTimeline *timeline, int scaled) {
+	timelines.add(timeline);
 	float scale = _scale, time = Json::getFloat(keyMap, "time", 0);
 	Array<float> values;
 	for (int frame = 0, bezier = 0;; frame++) {
 		Json::asFloatArray(Json::getItem(keyMap, "values"), values);
+		// Applying reads getCount() values: the reference runtime fails when applying fewer.
+		if ((int) values.size() != timeline->getCount()) JSON_ERROR("Invalid style timeline values count: ", String().append((int) values.size()));
 		if (scale != 1) {
 			for (int i = 0; i < scaled && i < (int) values.size(); i++) values[i] *= scale;
 		}
@@ -1922,7 +1971,7 @@ void SkeletonJson::readStyleArrayTimeline(Array<Timeline *> &timelines, Json *ke
 		time = time2;
 		keyMap = nextMap;
 	}
-	timelines.add(timeline);
+	return true;
 }
 
 bool SkeletonJson::readColorTimeline(Array<Timeline *> &timelines, Json *keyMap, CurveTimeline *timeline, int n) {
@@ -2064,7 +2113,7 @@ int SkeletonJson::readCurve(Json *curve, CurveTimeline *timeline, int bezier, in
 int SkeletonJson::readCurve(Json *curve, CurveTimeline *timeline, int bezier, int frame, int value, int index, float time1, float time2, float value1,
 							float value2, float scale) {
 	if (curve->_type == Json::JSON_STRING) {
-		if (equals(curve->_valueString, "stepped")) timeline->setStepped(frame);
+		if (equals(stringValue(curve), "stepped")) timeline->setStepped(frame);
 		return bezier;
 	}
 	curve = Json::getItem(curve, index << 2);

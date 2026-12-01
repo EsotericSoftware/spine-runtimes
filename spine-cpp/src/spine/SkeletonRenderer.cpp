@@ -150,8 +150,10 @@ RenderCommand *SkeletonRenderer::render(Skeleton &skeleton) {
 			continue;
 		}
 
-		// Early out if the slot color is 0 or the bone is not active
-		if ((slot.getAppliedPose().getColor().a == 0 || !slot.getBone().isActive()) && !attachment->getRTTI().isExactly(ClippingAttachment::rtti)) {
+		// Early out if the slot color is 0, the bone is not active, or the slot is hidden (BlendMode_Hidden draws nothing, but its
+		// clipping attachment still applies).
+		if ((slot.getAppliedPose().getColor().a == 0 || !slot.getBone().isActive() || slot.getData().getBlendMode() == BlendMode_Hidden) &&
+			!attachment->getRTTI().isExactly(ClippingAttachment::rtti)) {
 			clipper.clipEnd(slot);
 			continue;
 		}
@@ -178,6 +180,10 @@ RenderCommand *SkeletonRenderer::render(Skeleton &skeleton) {
 			Sequence &sequence = regionAttachment->getSequence();
 			int sequenceIndex = sequence.resolveIndex(slot.getAppliedPose());
 			TextureRegion *region = sequence.getRegion(sequenceIndex);
+			if (!region) {// Loaded with missing regions allowed.
+				clipper.clipEnd(slot);
+				continue;
+			}
 			worldVertices->setSize(8, 0);
 			regionAttachment->computeWorldVertices(slot, regionAttachment->getOffsets(slot.getAppliedPose()), *worldVertices, 0, 2);
 			verticesCount = 4;
@@ -198,6 +204,10 @@ RenderCommand *SkeletonRenderer::render(Skeleton &skeleton) {
 			Sequence &sequence = mesh->getSequence();
 			int sequenceIndex = sequence.resolveIndex(slot.getAppliedPose());
 			TextureRegion *region = sequence.getRegion(sequenceIndex);
+			if (!region) {// Loaded with missing regions allowed.
+				clipper.clipEnd(slot);
+				continue;
+			}
 			worldVertices->setSize(mesh->getWorldVerticesLength(), 0);
 			mesh->computeWorldVertices(skeleton, slot, 0, mesh->getWorldVerticesLength(), worldVertices->buffer(), 0, 2);
 			verticesCount = (int32_t) (mesh->getWorldVerticesLength() >> 1);
@@ -210,8 +220,11 @@ RenderCommand *SkeletonRenderer::render(Skeleton &skeleton) {
 			ClippingAttachment *clip = (ClippingAttachment *) slot.getAppliedPose().getAttachment();
 			clipper.clipStart(skeleton, slot, clip);
 			continue;
-		} else
+		} else {
+			// TODO(render): shape and scissor attachments are drawn by the new renderer.
+			clipper.clipEnd(slot);
 			continue;
+		}
 
 		uint8_t r = static_cast<uint8_t>(skeleton.getColor().r * slot.getAppliedPose().getColor().r * attachmentColor->r * 255);
 		uint8_t g = static_cast<uint8_t>(skeleton.getColor().g * slot.getAppliedPose().getColor().g * attachmentColor->g * 255);
@@ -232,6 +245,11 @@ RenderCommand *SkeletonRenderer::render(Skeleton &skeleton) {
 			uvs = &clipper.getClippedUVs();
 			indices = &clipper.getClippedTriangles();
 			indicesCount = (int32_t) (clipper.getClippedTriangles().size());
+		}
+
+		if (verticesCount == 0 || indicesCount == 0) {// Clipped away.
+			clipper.clipEnd(slot);
+			continue;
 		}
 
 		RenderCommand *cmd = createRenderCommand(_allocator, verticesCount, indicesCount, slot.getData().getBlendMode(), texture);

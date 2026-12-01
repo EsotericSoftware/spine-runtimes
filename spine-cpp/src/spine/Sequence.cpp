@@ -55,7 +55,11 @@ Sequence::~Sequence() {
 int Sequence::indexAt(float time, SequenceMode mode, int index, float beforeTime, float delay) {
 	if (mode == SequenceMode_hold) return index;
 	int count = (int) _regions.size();
-	index = (int) (index + ((time - beforeTime) / delay + 0.0001f));
+	if (count == 0) return index;
+	// Like a Java (int) cast, which is defined for NaN and out of range values (eg a 0 delay), unlike C++. Kept far from the int
+	// limits so the arithmetic below can't overflow.
+	float frames = index + ((time - beforeTime) / delay + 0.0001f);
+	index = frames != frames ? 0 : frames >= 1e9f ? 1000000000 : frames <= -1e9f ? -1000000000 : (int) frames;
 	switch (mode) {
 		case SequenceMode_once:
 			index = MathUtil::min(count - 1, index);
@@ -84,7 +88,8 @@ int Sequence::indexAt(float time, SequenceMode mode, int index, float beforeTime
 		default:
 			break;
 	}
-	return index;
+	// Only invalid data (eg a negative delay) gives an index out of range, which the reference runtime throws for.
+	return index < 0 ? 0 : index >= count ? count - 1 : index;
 }
 
 void Sequence::update(RegionAttachment &attachment) {

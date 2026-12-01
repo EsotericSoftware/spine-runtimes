@@ -89,7 +89,11 @@ namespace spine {
 
 		/// Setup stops of a gradient, up to 16 position,r,g,b,a groups. Positions are 0 to 1 and don't decrease.
 		Array<float> &getStops();
-		void setStops(Array<float> &stops);
+		/// Returns false and changes nothing if the length isn't a multiple of 5 or there are more than 16 stops (the reference
+		/// runtime throws).
+		bool setStops(Array<float> &stops);
+
+		static const int GRADIENT_STOPS = 16;
 
 		/// The offset in the ShapeAttachment world vertices of the paint's first anchor point.
 		int getAnchor();

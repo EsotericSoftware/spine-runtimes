@@ -123,8 +123,7 @@ Array<float> &SlotPose::writableDeform(bool copy) {
 }
 
 Array<float> &SlotPose::getBlock() {
-	static Array<float> empty;
-	return _block != NULL ? *_block : empty;
+	return _block != NULL ? *_block : _noBlock;
 }
 
 bool SlotPose::hasBlock() {

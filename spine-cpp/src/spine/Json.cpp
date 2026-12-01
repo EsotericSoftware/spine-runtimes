@@ -73,10 +73,9 @@ Json *Json::getItem(Json *object, int childIndex) {
 
 const char *Json::getString(Json *object, const char *name, const char *defaultValue) {
 	object = getItem(object, name);
-	if (object) {
-		return object->_valueString;
-	}
-
+	// Like libgdx JsonValue getString, objects, arrays and null give the default. Unlike it, numbers and booleans do too (libgdx
+	// gives their text), so the result is never NULL unless the default is.
+	if (object && object->_type == JSON_STRING && object->_valueString) return object->_valueString;
 	return defaultValue;
 }
 
@@ -115,9 +114,9 @@ Json::Json(const char *value)
 #endif
 	  _child(NULL), _type(0), _size(0), _valueString(NULL), _valueInt(0), _valueFloat(0), _name(NULL) {
 	if (value) {
+		const char *start = value;
 		value = parseValue(this, skip(value));
-
-		assert(value);
+		if (!value && !_error) _error = start;// Parse failures are reported by getError().
 	}
 }
 
@@ -392,7 +391,8 @@ const char *Json::parseNumber(Json *item, const char *num) {
 	if (ptr != num) {
 		/* Parse success, number found. */
 		item->_valueFloat = (float) result;
-		item->_valueInt = (int) result;
+		// Saturates like a Java (int) cast: out of range values are UB in C++.
+		item->_valueInt = result != result ? 0 : result >= 2147483647.0 ? 2147483647 : result <= -2147483648.0 ? (-2147483647 - 1) : (int) result;
 		item->_type = JSON_NUMBER;
 		return ptr;
 	} else {

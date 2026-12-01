@@ -46,7 +46,8 @@
 
 using namespace spine;
 
-AttachmentLoaderAtlas::AttachmentLoaderAtlas(Atlas &atlas) : AttachmentLoaderBase(), _atlas(&atlas), _allowMissingRegions(false) {
+AttachmentLoaderAtlas::AttachmentLoaderAtlas(Atlas &atlas, bool allowMissingRegions)
+	: AttachmentLoaderBase(), _atlas(&atlas), _allowMissingRegions(allowMissingRegions) {
 }
 
 bool AttachmentLoaderAtlas::getAllowMissingRegions() const {
@@ -71,10 +72,7 @@ RegionAttachment *AttachmentLoaderAtlas::newRegionAttachment(Skin &skin, const S
 															 Sequence *sequence) {
 	SP_UNUSED(skin);
 	SP_UNUSED(placeholder);
-	if (!findSequenceRegions(name, path, sequence)) {
-		delete sequence;
-		return NULL;
-	}
+	if (!findSequenceRegions(name, path, sequence)) return NULL;
 	return new (__FILE__, __LINE__) RegionAttachment(name, sequence);
 }
 
@@ -82,10 +80,7 @@ MeshAttachment *AttachmentLoaderAtlas::newMeshAttachment(Skin &skin, const Strin
 														 Sequence *sequence) {
 	SP_UNUSED(skin);
 	SP_UNUSED(placeholder);
-	if (!findSequenceRegions(name, path, sequence)) {
-		delete sequence;
-		return NULL;
-	}
+	if (!findSequenceRegions(name, path, sequence)) return NULL;
 	return new (__FILE__, __LINE__) MeshAttachment(name, sequence);
 }
 
@@ -133,6 +128,8 @@ AtlasRegion *AttachmentLoaderAtlas::findRegion(const String &path) {
 }
 
 AtlasRegion *AttachmentLoaderAtlas::findRegion(const String &name, const String &path) {
-	SP_UNUSED(name);
-	return _atlas->findRegion(path);
+	AtlasRegion *region = _atlas->findRegion(path);
+	if (!region && !_allowMissingRegions)
+		setError(String("Region not found in atlas: ").append(path).append(" (attachment: ").append(name).append(")"));
+	return region;
 }

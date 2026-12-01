@@ -73,8 +73,14 @@ namespace spine {
 		Array<float> _deformOwned;
 		Array<float> *_block;///< The attachment's setup block (read only), &_blockOwned, a constrained pose alias, or NULL.
 		Array<float> _blockOwned;
+		Array<float> _noBlock;///< Returned by getBlock() when there is no block, so no shared empty array can be modified.
 
 		void set(SlotPose &pose, bool copyDeform);
+
+	private:
+		// Not copyable: the deform and block pointers can point into the pose itself. Use set() instead.
+		SlotPose(const SlotPose &);
+		SlotPose &operator=(const SlotPose &);
 
 	public:
 		SlotPose();
@@ -118,7 +124,8 @@ namespace spine {
 		Array<float> &writableDeform(bool copy);
 
 		/// The values of the attachment's keyable properties for this slot: the attachment's Attachment::getSetupBlock() until a
-		/// value is written, then the slot's own copy. Empty when the attachment has no keyable properties (see hasBlock()).
+		/// value is written, then the slot's own copy. Empty when the attachment has no keyable properties (see hasBlock()). Don't
+		/// modify it: use setBlockValue() or writableBlock().
 		Array<float> &getBlock();
 
 		/// False when the slot has no block, ie the attachment has no keyable properties or there is no attachment.

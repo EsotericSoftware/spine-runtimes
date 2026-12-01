@@ -73,7 +73,7 @@ namespace spine {
 
 		virtual void apply(Skeleton &skeleton, Physics physics) override;
 		bool isSourceActive() override;
-		PhysicsConstraint &copy(Skeleton &skeleton);
+		virtual PhysicsConstraint &copy(Skeleton &skeleton) override;
 
 		/// Resets all physics state that was the result of previous movement. Use this after moving a bone to prevent physics
 		/// from reacting to the movement.

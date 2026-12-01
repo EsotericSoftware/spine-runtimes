@@ -101,7 +101,7 @@ namespace spine {
 
 		static Sequence *readSequence(Json *map);
 
-		bool readVertices(Json *map, VertexAttachment *attachment, int verticesLength);
+		bool readVertices(Json *map, VertexAttachment *attachment, int verticesLength, SkeletonData *skeletonData);
 
 		bool readAnimation(Json *map, const char *name, SkeletonData *skeletonData);
 
@@ -109,7 +109,7 @@ namespace spine {
 
 		bool readStyleTimelines(Json *timelineMap, ShapeAttachment *shape, int slotIndex, Array<Timeline *> &timelines);
 
-		void readStyleArrayTimeline(Array<Timeline *> &timelines, Json *keyMap, StyleArrayTimeline *timeline, int scaled);
+		bool readStyleArrayTimeline(Array<Timeline *> &timelines, Json *keyMap, StyleArrayTimeline *timeline, int scaled);
 
 		bool readColorTimeline(Array<Timeline *> &timelines, Json *keyMap, CurveTimeline *timeline, int n);
 

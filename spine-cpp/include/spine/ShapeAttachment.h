@@ -154,6 +154,7 @@ namespace spine {
 		void rigidBounds(Array<int> *list, float *bounds);
 		void deriveWeightedOffsets();
 		void deriveDistinctBones();
+		void copySourceGeometry();
 		ShapeAttachment *derived();
 		int visibleLength(Slot &slot);
 		bool pad(Skeleton *skeleton, Slot &slot, float *world, float *local, int localOffset, int localLength, float minX, float minY, float maxX,

@@ -12,9 +12,15 @@ file(GLOB SOURCES "src/**/*.cpp")
 add_library(spine-cpp STATIC ${SOURCES} ${INCLUDES})
 target_include_directories(spine-cpp PUBLIC include)
 
-# Don't fuse multiply-adds (the default on e.g. arm64 clang): results then match the reference runtime bit for bit.
-if(NOT MSVC)
-    target_compile_options(spine-cpp PRIVATE -ffp-contract=off)
+# Strict math gives results that match the reference runtime (spine-libgdx) bit for bit, for the snapshot tests
+# (tests/compare-all.sh): trigonometry in double precision rounded to float like Java (see MathUtil.cpp), and no fused
+# multiply-adds, which clang uses by default on e.g. arm64. It is slower, so it is off by default.
+option(SPINE_STRICT_MATH "Match the reference runtime's float results exactly" OFF)
+if(SPINE_STRICT_MATH)
+    target_compile_definitions(spine-cpp PRIVATE SPINE_STRICT_MATH)
+    if(NOT MSVC)
+        target_compile_options(spine-cpp PRIVATE -ffp-contract=off)
+    endif()
 endif()
 
 if(SPINE_NO_FILE_IO)

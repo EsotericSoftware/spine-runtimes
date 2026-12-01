@@ -74,7 +74,7 @@ namespace spine {
 
 		PathConstraint(PathConstraintData &data, Skeleton &skeleton);
 
-		PathConstraint &copy(Skeleton &skeleton);
+		virtual PathConstraint &copy(Skeleton &skeleton) override;
 
 		/// Applies the constraint to the constrained bones.
 		virtual void apply(Skeleton &skeleton, Physics physics) override;

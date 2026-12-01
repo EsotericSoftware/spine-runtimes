@@ -47,9 +47,9 @@ namespace spine {
 	class SP_API SkinEntry : public SpineObject {
 		friend class Skin;
 
-	public:
 		SkinEntry(size_t slotIndex, const String &placeholder, Attachment *attachment);
 
+	public:
 		/// The Skeleton::getSlots() index.
 		size_t getSlotIndex() const;
 

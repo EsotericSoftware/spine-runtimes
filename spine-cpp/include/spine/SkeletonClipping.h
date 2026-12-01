@@ -29,7 +29,6 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-
 #ifndef Spine_SkeletonClipping_h
 #define Spine_SkeletonClipping_h
 
@@ -54,11 +53,14 @@ namespace spine {
 		SkeletonClipping();
 
 		/// Starts clipping with the clipping attachment's world vertices, if clipping is not already active.
-		/// @return The number of convex polygons the clip is decomposed into, 0 if clipping did not start.
+		/// @return The number of convex polygons the clip is decomposed into, 0 if clipping did not start. Unlike the reference
+		/// runtime, which prepares the clip lazily on first use, this prepares (and for concave clips triangulates and decomposes)
+		/// the clip immediately to return the count.
 		size_t clipStart(Skeleton &skeleton, Slot &slot, ClippingAttachment *clip);
 
-		/// Starts clipping with precomputed clip polygon world vertices, x,y pairs.
-		void clipStart(ClippingAttachment *clip, float *vertices, int offset, int count);
+		/// Starts clipping with precomputed clip polygon world vertices, x,y pairs. The clip is prepared lazily. Named clipStart in
+		/// the reference runtime: a distinct name keeps the C API's clip_start function name for the overload above.
+		void clipStartVertices(ClippingAttachment *clip, float *vertices, int offset, int count);
 
 		void clipEnd(Slot &slot);
 
@@ -89,7 +91,8 @@ namespace spine {
 		/// isClipping().
 		int maxClippedVertices();
 
-		/// Clips x,y positions into getClippedVertices() and getClippedTriangles().
+		/// Clips x,y positions into getClippedVertices() and getClippedTriangles(). Triangles are uint16: output over 65,536 vertices
+		/// (maxClippedVertices() per triangle) wraps them.
 		/// @return False when no triangle crossed or was hidden by the clip, so the source can be drawn unchanged.
 		bool clipTriangles(float *vertices, unsigned short *triangles, size_t trianglesLength);
 

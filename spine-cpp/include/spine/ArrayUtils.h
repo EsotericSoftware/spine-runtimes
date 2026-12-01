@@ -47,7 +47,6 @@ namespace spine {
 		/// @return May be NULL.
 		template<typename T>
 		static T *findWithName(Array<T *> &items, const String &name) {
-			assert(name.length() > 0);
 
 			for (size_t i = 0; i < items.size(); ++i) {
 				T *item = items[i];
@@ -62,7 +61,6 @@ namespace spine {
 		/// @return -1 if the item was not found.
 		template<typename T>
 		static int findIndexWithName(Array<T *> &items, const String &name) {
-			assert(name.length() > 0);
 
 			for (size_t i = 0, len = items.size(); i < len; ++i) {
 				T *item = items[i];
@@ -79,7 +77,6 @@ namespace spine {
 		/// @return May be NULL.
 		template<typename T>
 		static T *findWithDataName(Array<T *> &items, const String &name) {
-			assert(name.length() > 0);
 
 			for (size_t i = 0; i < items.size(); ++i) {
 				T *item = items[i];
@@ -94,7 +91,6 @@ namespace spine {
 		/// @return -1 if the item was not found.
 		template<typename T>
 		static int findIndexWithDataName(Array<T *> &items, const String &name) {
-			assert(name.length() > 0);
 
 			for (size_t i = 0, len = items.size(); i < len; ++i) {
 				T *item = items[i];

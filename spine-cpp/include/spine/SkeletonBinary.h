@@ -231,8 +231,9 @@ namespace spine {
 			}
 
 			inline int readInt(bool optimizePositive) {
-				unsigned char b = readUnsignedByte();
-				int value = b & 0x7F;
+				// Unsigned arithmetic: the 5th byte shifts into the sign bit, which is UB for int.
+				unsigned int b = readUnsignedByte();
+				unsigned int value = b & 0x7F;
 				if (b & 0x80) {
 					b = readUnsignedByte();
 					value |= (b & 0x7F) << 7;
@@ -242,12 +243,12 @@ namespace spine {
 						if (b & 0x80) {
 							b = readUnsignedByte();
 							value |= (b & 0x7F) << 21;
-							if (b & 0x80) value |= (readUnsignedByte() & 0x7F) << 28;
+							if (b & 0x80) value |= (readUnsignedByte() & 0x7Fu) << 28;
 						}
 					}
 				}
-				if (!optimizePositive) value = (((unsigned int) value >> 1) ^ -(value & 1));
-				return value;
+				if (!optimizePositive) value = (value >> 1) ^ (0u - (value & 1));
+				return (int) value;
 			}
 
 			char *readString() {
@@ -323,6 +324,10 @@ namespace spine {
 		float rangeScale(RangeProperty property);
 
 		VertexSource *readVertexSource(DataInput &input, SkeletonData &skeletonData);
+
+		void invalidStyle(DataInput &input, const char *message, const String &name);
+
+		static int readCount(DataInput &input);
 
 		BoneData *readOptionalBone(DataInput &input, Array<BoneData *> &bones);
 

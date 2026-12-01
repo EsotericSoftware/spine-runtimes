@@ -101,6 +101,38 @@
 
 using namespace spine;
 
+/// Returns the enum value, or 0 and sets the overflow flag if it is out of range: the reference runtime throws.
+template<typename Input>
+static int readEnum(Input &input, int value, int max) {
+	if (value >= 0 && value <= max) return value;
+	input.overflow = true;
+	input.cursor = input.end;
+	return 0;
+}
+
+/// Reads an index into the array. An invalid index sets the overflow flag and gives NULL: the reference runtime throws.
+template<typename Input, typename T>
+static T *readIndexed(Input &input, Array<T *> &array) {
+	int index = input.readInt(true);
+	if (index < 0 || index >= (int) array.size()) {
+		input.overflow = true;
+		input.cursor = input.end;
+		return NULL;
+	}
+	return array[index];
+}
+
+/// Reads a frame or bezier count. Counts larger than the remaining bytes can't be valid: they set the overflow flag and give 0.
+int SkeletonBinary::readCount(DataInput &input) {
+	int count = input.readInt(true);
+	if (count < 0 || (size_t) count > (size_t) (input.end - input.cursor)) {
+		input.overflow = true;
+		input.cursor = input.end;
+		return 0;
+	}
+	return count;
+}
+
 #define BINARY_ERROR(message, value)                                                                                                                 \
 	do {                                                                                                                                             \
 		setError(message, value);                                                                                                                    \
@@ -217,6 +249,7 @@ SkeletonData *SkeletonBinary::readSkeletonDataFile(const String &path) {
 
 SkeletonData *SkeletonBinary::readSkeletonData(const unsigned char *binary, const int length) {
 	_error = "";
+	_attachmentLoader->clearError();
 	if (binary == NULL || length <= 0) {
 		setError("Unable to read skeleton data.", "");
 		return NULL;
@@ -275,16 +308,16 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 	int n;
 
 	// Strings.
-	Array<char *> &strings = skeletonData->_strings.setSize(n = input.readInt(true), NULL);
+	Array<char *> &strings = skeletonData->_strings.setSize(n = readCount(input), NULL);
 	for (int i = 0; i < n && !input.overflow; i++) strings[i] = input.readString();
 	if (input.overflow) return false;
 
 	// Bones.
-	Array<BoneData *> &bones = skeletonData->_bones.setSize(n = input.readInt(true), NULL);
+	Array<BoneData *> &bones = skeletonData->_bones.setSize(n = readCount(input), NULL);
 	for (int i = 0; i < n; i++) {
 		if (input.overflow) return false;
 		String name(input.readString(), true);
-		BoneData *parent = i == 0 ? NULL : bones[input.readInt(true)];
+		BoneData *parent = i == 0 ? NULL : readIndexed(input, bones);
 		BoneData *data = new (__FILE__, __LINE__) BoneData(i, name, parent);
 		bones[i] = data;
 		BonePose &setup = data->_setupPose;
@@ -295,7 +328,7 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 		setup._scaleY = input.readFloat();
 		setup._shearX = input.readFloat();
 		setup._shearY = input.readFloat();
-		setup._inherit = (Inherit) input.readByte();
+		setup._inherit = (Inherit) readEnum(input, input.readByte(), Inherit_NoScaleOrReflection);
 		data->_length = input.readFloat() * scale;
 		data->_skinRequired = input.readBoolean();
 		if (nonessential) {
@@ -308,7 +341,7 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 	}
 
 	// Groups.
-	Array<GroupData *> &groups = skeletonData->_groups.setSize(n = input.readInt(true), NULL);
+	Array<GroupData *> &groups = skeletonData->_groups.setSize(n = readCount(input), NULL);
 	for (int i = 0; i < n; i++) {
 		if (input.overflow) return false;
 		GroupData *data = new (__FILE__, __LINE__) GroupData(i, String(input.readString(), true));
@@ -330,11 +363,12 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 	}
 
 	// Slots.
-	Array<SlotData *> &slots = skeletonData->_slots.setSize(n = input.readInt(true), NULL);
+	Array<SlotData *> &slots = skeletonData->_slots.setSize(n = readCount(input), NULL);
 	for (int i = 0; i < n; i++) {
 		if (input.overflow) return false;
 		String slotName(input.readString(), true);
-		BoneData *boneData = bones[input.readInt(true)];
+		BoneData *boneData = readIndexed(input, bones);
+		if (!boneData) return false;
 		SlotData *data = new (__FILE__, __LINE__) SlotData(i, slotName, *boneData);
 		slots[i] = data;
 		Color::rgba8888ToColor(data->_setupPose._color, input.readInt());
@@ -347,12 +381,13 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 
 		data->_attachmentName = input.readStringRef();
 		int flags = input.readByte();
+		if ((flags & 15) > BlendMode_Hidden) BINARY_ERROR("Invalid slot blend mode: ", slotName);
 		data->_blendMode = (BlendMode) (flags & 15);
 		data->_visible = (flags & 16) == 0;
 
-		int nn = input.readInt(true);
+		int nn = readCount(input);
 		Array<GroupData *> &slotGroups = data->_groups.setSize(nn, NULL);
-		for (int ii = 0; ii < nn; ii++) slotGroups[ii] = groups[input.readInt(true)];
+		for (int ii = 0; ii < nn; ii++) slotGroups[ii] = readIndexed(input, groups);
 	}
 
 	// Group clip sources: 0 for none, slot index << 1 | 1, or group index + 1 << 1.
@@ -377,12 +412,16 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 			case CONSTRAINT_IK: {
 				IkConstraintData *data = new (__FILE__, __LINE__) IkConstraintData(name);
 				constraints[i] = data;
-				Array<BoneData *> &constraintBones = data->_bones.setSize(nn = input.readInt(true), NULL);
-				for (int ii = 0; ii < nn; ii++) constraintBones[ii] = bones[input.readInt(true)];
-				data->_target = bones[input.readInt(true)];
+				Array<BoneData *> &constraintBones = data->_bones.setSize(nn = readCount(input), NULL);
+				for (int ii = 0; ii < nn; ii++) {
+					constraintBones[ii] = readIndexed(input, bones);
+					// IK reads the parent's pose: the reference runtime fails when applying.
+					if (constraintBones[ii] && !constraintBones[ii]->getParent()) BINARY_ERROR("IK bone has no parent: ", name);
+				}
+				data->_target = readIndexed(input, bones);
 				int flags = input.read();
 				data->_skinRequired = (flags & 1) != 0;
-				if ((flags & 2) != 0) data->_scaleYMode = (ScaleYMode) input.read();
+				if ((flags & 2) != 0) data->_scaleYMode = (ScaleYMode) readEnum(input, input.read(), ScaleYMode_Volume);
 				IkConstraintPose &setup = data->_setupPose;
 				setup._bendDirection = (flags & 4) != 0 ? -1 : 1;
 				setup._compress = (flags & 8) != 0;
@@ -394,8 +433,8 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 			case CONSTRAINT_TRANSFORM: {
 				TransformConstraintData *data = new (__FILE__, __LINE__) TransformConstraintData(name);
 				constraints[i] = data;
-				Array<BoneData *> &constraintBones = data->_bones.setSize(nn = input.readInt(true), NULL);
-				for (int ii = 0; ii < nn; ii++) constraintBones[ii] = bones[input.readInt(true)];
+				Array<BoneData *> &constraintBones = data->_bones.setSize(nn = readCount(input), NULL);
+				for (int ii = 0; ii < nn; ii++) constraintBones[ii] = readIndexed(input, bones);
 				data->_source = readOptionalBone(input, bones);// NULL for a vertex source, which is read after skins.
 				data->_relativeSource = readOptionalBone(input, bones);
 				data->_relativeTarget = readOptionalBone(input, bones);
@@ -449,14 +488,14 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 			case CONSTRAINT_PATH: {
 				PathConstraintData *data = new (__FILE__, __LINE__) PathConstraintData(name);
 				constraints[i] = data;
-				Array<BoneData *> &constraintBones = data->_bones.setSize(nn = input.readInt(true), NULL);
-				for (int ii = 0; ii < nn; ii++) constraintBones[ii] = bones[input.readInt(true)];
-				data->_slot = slots[input.readInt(true)];
+				Array<BoneData *> &constraintBones = data->_bones.setSize(nn = readCount(input), NULL);
+				for (int ii = 0; ii < nn; ii++) constraintBones[ii] = readIndexed(input, bones);
+				data->_slot = readIndexed(input, slots);
 				int flags = input.read();
 				data->_skinRequired = (flags & 1) != 0;
 				data->_positionMode = (PositionMode) ((flags >> 1) & 1);
 				data->_spacingMode = (SpacingMode) ((flags >> 2) & 3);
-				data->_rotateMode = (RotateMode) ((flags >> 4) & 3);
+				data->_rotateMode = (RotateMode) readEnum(input, (flags >> 4) & 3, RotateMode_ChainScale);
 				if ((flags & 128) != 0) data->_offsetRotation = input.readFloat();
 				PathConstraintPose &setup = data->_setupPose;
 				setup._position = input.readFloat();
@@ -471,7 +510,7 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 			case CONSTRAINT_PHYSICS: {
 				PhysicsConstraintData *data = new (__FILE__, __LINE__) PhysicsConstraintData(name);
 				constraints[i] = data;
-				data->_bone = bones[input.readInt(true)];
+				data->_bone = readIndexed(input, bones);
 				int flags = input.read();
 				data->_skinRequired = (flags & 1) != 0;
 				if ((flags & 2) != 0) data->_x = input.readFloat();
@@ -538,8 +577,8 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 			case CONSTRAINT_RANGE: {
 				RangeConstraintData *data = new (__FILE__, __LINE__) RangeConstraintData(name);
 				constraints[i] = data;
-				Array<BoneData *> &constraintBones = data->_bones.setSize(nn = input.readInt(true), NULL);
-				for (int ii = 0; ii < nn; ii++) constraintBones[ii] = bones[input.readInt(true)];
+				Array<BoneData *> &constraintBones = data->_bones.setSize(nn = readCount(input), NULL);
+				for (int ii = 0; ii < nn; ii++) constraintBones[ii] = readIndexed(input, bones);
 				data->_relative = readOptionalBone(input, bones);
 				int flags = input.read();
 				data->_skinRequired = (flags & 1) != 0;
@@ -547,7 +586,7 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 				RangeConstraintPose &setup = data->_setupPose;
 				setup._mix = (flags & 4) != 0 ? input.readFloat() : 1;
 				if ((flags & 8) != 0) setup._softness = input.readFloat();
-				nn = input.readInt(true);
+				nn = readCount(input);
 				Array<RangeProperty> &properties = data->_properties.setSize(nn, RangeProperty_Rotate);
 				Array<float> &limits = setup._limits.setSize(nn << 1, 0);
 				for (int ii = 0, l = 0; ii < nn; ii++, l += 2) {
@@ -564,6 +603,8 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 				BINARY_ERROR("Invalid constraint type: ", String().append(type));
 		}
 	}
+
+	if (input.overflow) return false;
 
 	// Default skin.
 	Skin *defaultSkin = readSkin(input, *skeletonData, true, nonessential);
@@ -611,11 +652,16 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 		ShapeAttachment *shape = linked->_shape;
 		shape->setSourceShape(source);
 		shape->modified();
+		// Shared timelines write the source's style block layout, which a linked shape can extend with more styles: the reference
+		// runtime fails when applying to a smaller block.
+		if (linked->_inheritTimelines && shape->getSetupBlock().size() < source->getSetupBlock().size())
+			BINARY_ERROR("Linked shape style block is smaller than its source: ", shape->getName());
 		shape->setTimelineAttachment(linked->_inheritTimelines ? source : shape);
 	}
 	ArrayUtils::deleteElements(_linkedShapes);
 
 	// Vertex sources.
+	if (input.overflow) return false;// Else zeros from a truncated stream would be read as missing source bones.
 	for (int i = 0; i < constraintCount; i++) {
 		ConstraintData *constraint = constraints[i];
 		if (constraint->getRTTI().isExactly(TransformConstraintData::rtti)) {
@@ -636,7 +682,7 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 	}
 
 	// Events.
-	Array<EventData *> &events = skeletonData->_events.setSize(n = input.readInt(true), NULL);
+	Array<EventData *> &events = skeletonData->_events.setSize(n = readCount(input), NULL);
 	for (int i = 0; i < n; i++) {
 		if (input.overflow) return false;
 		EventData *data = new (__FILE__, __LINE__) EventData(String(input.readString(), true));
@@ -648,6 +694,7 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 		char *audioPath = input.readString();
 		bool hasAudio = audioPath != NULL;
 		data->_audioPath.own(audioPath);
+		data->_hasAudioPath = hasAudio;
 		if (hasAudio) {
 			setup._volume = input.readFloat();
 			setup._balance = input.readFloat();
@@ -655,7 +702,7 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 	}
 
 	// Animations.
-	Array<Animation *> &animations = skeletonData->_animations.setSize(n = input.readInt(true), NULL);
+	Array<Animation *> &animations = skeletonData->_animations.setSize(n = readCount(input), NULL);
 	for (int i = 0; i < n; i++) {
 		if (input.overflow) return false;
 		String name(input.readString(), true);
@@ -689,17 +736,21 @@ Skin *SkeletonBinary::readSkin(DataInput &input, SkeletonData &skeletonData, boo
 		if (nonessential) Color::rgba8888ToColor(skin->getColor(), input.readInt());
 
 		int n;
-		Array<BoneData *> &skinBones = skin->getBones().setSize(n = input.readInt(true), NULL);
-		for (int i = 0; i < n; i++) skinBones[i] = skeletonData._bones[input.readInt(true)];
+		Array<BoneData *> &skinBones = skin->getBones().setSize(n = readCount(input), NULL);
+		for (int i = 0; i < n; i++) skinBones[i] = readIndexed(input, skeletonData._bones);
 
-		Array<ConstraintData *> &skinConstraints = skin->getConstraints().setSize(n = input.readInt(true), NULL);
-		for (int i = 0; i < n; i++) skinConstraints[i] = skeletonData._constraints[input.readInt(true)];
+		Array<ConstraintData *> &skinConstraints = skin->getConstraints().setSize(n = readCount(input), NULL);
+		for (int i = 0; i < n; i++) skinConstraints[i] = readIndexed(input, skeletonData._constraints);
 
 		slotCount = input.readInt(true);
 	}
 
 	for (int i = 0; i < slotCount; i++) {
 		int slotIndex = input.readInt(true);
+		if (slotIndex < 0 || slotIndex >= (int) skeletonData._slots.size()) {
+			delete skin;
+			BINARY_ERROR("Skin slot not found: ", String().append(slotIndex));
+		}
 		for (int ii = 0, nn = input.readInt(true); ii < nn; ii++) {
 			if (input.overflow) {
 				delete skin;
@@ -707,6 +758,10 @@ Skin *SkeletonBinary::readSkin(DataInput &input, SkeletonData &skeletonData, boo
 			}
 			String placeholder(input.readStringRef());
 			Attachment *attachment = readAttachment(input, skeletonData, *skin, slotIndex, placeholder, nonessential);
+			if (!attachment && !_attachmentLoader->getError().isEmpty()) {
+				setError(_attachmentLoader->getError(), "");
+				_attachmentLoader->clearError();
+			}
 			if (failed()) {
 				_error = String("Error reading attachment: ")
 							 .append(placeholder)
@@ -745,7 +800,10 @@ Attachment *SkeletonBinary::readAttachment(DataInput &input, SkeletonData &skele
 
 			String path = pathRef ? String(pathRef) : name;
 			RegionAttachment *region = _attachmentLoader->newRegionAttachment(skin, placeholder, name, path, sequence);
-			if (!region) break;
+			if (!region) {
+				delete sequence;
+				break;
+			}
 			region->_path = path;
 			region->setX(x * scale);
 			region->setY(y * scale);
@@ -806,7 +864,10 @@ Attachment *SkeletonBinary::readAttachment(DataInput &input, SkeletonData &skele
 				break;
 			}
 			MeshAttachment *mesh = _attachmentLoader->newMeshAttachment(skin, placeholder, name, path, sequence);
-			if (!mesh) break;
+			if (!mesh) {
+				delete sequence;
+				break;
+			}
 			mesh->_path = path;
 			Color::rgba8888ToColor(mesh->getColor(), color);
 			mesh->setHullLength(hullLength << 1);
@@ -843,7 +904,10 @@ Attachment *SkeletonBinary::readAttachment(DataInput &input, SkeletonData &skele
 			}
 
 			MeshAttachment *mesh = _attachmentLoader->newMeshAttachment(skin, placeholder, name, path, sequence);
-			if (!mesh) break;
+			if (!mesh) {
+				delete sequence;
+				break;
+			}
 			mesh->_path = path;
 			Color::rgba8888ToColor(mesh->getColor(), color);
 			if (nonessential) {
@@ -1058,6 +1122,13 @@ Attachment *SkeletonBinary::readAttachment(DataInput &input, SkeletonData &skele
 	return attachment;
 }
 
+void SkeletonBinary::invalidStyle(DataInput &input, const char *message, const String &name) {
+	// Sets the error and stops reading: the callers delete the styles when the input overflowed.
+	setError(message, name);
+	input.overflow = true;
+	input.cursor = input.end;
+}
+
 Style *SkeletonBinary::readStyle(DataInput &input) {
 	float scale = _scale;
 	int flags = input.readByte();
@@ -1071,17 +1142,18 @@ Style *SkeletonBinary::readStyle(DataInput &input) {
 			Paint *paint = new (__FILE__, __LINE__) Paint();
 			style->setGradient(paint);
 			int paintFlags = input.readByte();
+			if ((paintFlags & 7) > PaintType_Conic) invalidStyle(input, "Invalid gradient type: ", style->getName());
 			paint->setType((PaintType) (paintFlags & 7));
 			paint->setTile((Tile) ((paintFlags >> 3) & 3));
 			Array<float> stops;
 			readFloatArray(input, input.readInt(true) * 5, 1, stops);
-			paint->setStops(stops);
+			if (!paint->setStops(stops)) invalidStyle(input, "Invalid gradient stops: ", style->getName());
 			paint->setAnchor(input.readInt(true));
 		}
 		if ((paints & 2) != 0) {
 			Paint *paint = new (__FILE__, __LINE__) Paint();
-			style->setTexture(paint);
 			paint->setType(PaintType_Texture);
+			style->setTexture(paint);
 			int paintFlags = input.readByte();
 			paint->setTileX((Tile) (paintFlags & 3));
 			paint->setTileY((Tile) ((paintFlags >> 2) & 3));
@@ -1102,9 +1174,9 @@ Style *SkeletonBinary::readStyle(DataInput &input) {
 		stroke->setWidth(input.readFloat() * scale);
 		stroke->setMiterLimit(input.readFloat());
 		int strokeFlags = input.readByte();
-		stroke->setJoin((Join) (strokeFlags & 7));
-		stroke->setCap((Cap) ((strokeFlags >> 3) & 7));
-		stroke->setAlign((Align) ((strokeFlags >> 6) & 3));
+		stroke->setJoin((Join) readEnum(input, strokeFlags & 7, Join_Round));
+		stroke->setCap((Cap) readEnum(input, (strokeFlags >> 3) & 7, Cap_Arc));
+		stroke->setAlign((Align) readEnum(input, (strokeFlags >> 6) & 3, Align_Outside));
 		stroke->setLocal((flags & 128) != 0);
 		if ((flags & 32) != 0) {
 			Dash *dash = new (__FILE__, __LINE__) Dash();
@@ -1151,7 +1223,11 @@ Style *SkeletonBinary::readStyle(DataInput &input) {
 		taper->setStartEase(input.readFloat());
 		taper->setEndEase(input.readFloat());
 	}
-	if ((useFlags & 32) != 0) style->setBlend((BlendMode) input.readInt(true));
+	if ((useFlags & 32) != 0) {
+		int blend = input.readInt(true);
+		if (blend < 0 || blend >= BlendMode_Hidden || !style->setBlend((BlendMode) blend))
+			invalidStyle(input, "Invalid style blend mode: ", style->getName());
+	}
 	return style;
 }
 
@@ -1164,7 +1240,7 @@ void SkeletonBinary::readContours(DataInput &input, Array<int> &contours) {
 
 Sequence *SkeletonBinary::readSequence(DataInput &input, bool hasPathSuffix) {
 	if (!hasPathSuffix) return new (__FILE__, __LINE__) Sequence(1, false);
-	Sequence *sequence = new (__FILE__, __LINE__) Sequence(input.readInt(true), true);
+	Sequence *sequence = new (__FILE__, __LINE__) Sequence(readCount(input), true);
 	sequence->setStart(input.readInt(true));
 	sequence->setDigits(input.readInt(true));
 	sequence->setSetupIndex(input.readInt(true));
@@ -1173,16 +1249,21 @@ Sequence *SkeletonBinary::readSequence(DataInput &input, bool hasPathSuffix) {
 
 void SkeletonBinary::readVertices(DataInput &input, bool hasWeights, int &length, int &weighted, Array<float> &vertices, Array<int> &bones) {
 	float scale = _scale;
-	int vertexCount = input.readInt(true);
+	int vertexCount = readCount(input);
 	length = vertexCount << 1;
 	weighted = 0;
 	if (!hasWeights) {
 		readFloatArray(input, length, scale, vertices);
 		return;
 	}
-	int weightedCount = vertexCount - input.readInt(true);
+	int unweightedCount = readCount(input);
+	if (unweightedCount > vertexCount) {
+		input.overflow = true;
+		return;
+	}
+	int weightedCount = vertexCount - unweightedCount;
 	weighted = weightedCount << 1;
-	int unweighted = (vertexCount - weightedCount) << 1, n = input.readInt(true);
+	int unweighted = unweightedCount << 1, n = readCount(input);
 	if (unweighted < 0 || n < weightedCount || input.overflow || (size_t) n > (size_t) (input.end - input.cursor) ||
 		(size_t) unweighted > (size_t) (input.end - input.cursor) / 4) {
 		input.overflow = true;
@@ -1191,16 +1272,28 @@ void SkeletonBinary::readVertices(DataInput &input, bool hasWeights, int &length
 	bones.setSize(n, 0);
 	vertices.setSize(unweighted + (n - weightedCount) * 3, 0);
 	for (int i = 0; i < unweighted; i++) vertices[i] = input.readFloat() * scale;
-	for (int b = 0, w = unweighted; b < n && !input.overflow;) {
+	// Validated so computing world vertices can't read out of bounds: the reference runtime throws when it does.
+	int skeletonBones = (int) input.skeletonData->_bones.size(), parsed = 0;
+	for (int b = 0, w = unweighted; b < n && !input.overflow; parsed++) {
 		int boneCount = input.readInt(true);
+		if (boneCount < 0 || boneCount > n - b - 1 || parsed >= weightedCount || w + boneCount * 3 > (int) vertices.size()) {
+			input.overflow = true;
+			return;
+		}
 		bones[b++] = boneCount;
-		for (int ii = 0; ii < boneCount && b < n && w + 2 < (int) vertices.size(); ii++, w += 3) {
-			bones[b++] = input.readInt(true);
+		for (int ii = 0; ii < boneCount; ii++, w += 3) {
+			int bone = input.readInt(true);
+			if (bone < 0 || bone >= skeletonBones) {
+				input.overflow = true;
+				return;
+			}
+			bones[b++] = bone;
 			vertices[w] = input.readFloat() * scale;
 			vertices[w + 1] = input.readFloat() * scale;
 			vertices[w + 2] = input.readFloat();
 		}
 	}
+	if (parsed != weightedCount) input.overflow = true;
 }
 
 void SkeletonBinary::readFloatArray(DataInput &input, int n, float scale, Array<float> &array) {
@@ -1227,7 +1320,7 @@ void SkeletonBinary::readUnsignedShortArray(DataInput &input, int n, Array<unsig
 
 Animation *SkeletonBinary::readAnimation(DataInput &input, const String &name, SkeletonData &skeletonData, bool nonessential) {
 	Array<Timeline *> timelines;
-	timelines.ensureCapacity(input.readInt(true));
+	timelines.ensureCapacity(readCount(input));
 	if (!readTimelines(input, skeletonData, timelines) || failed() || input.overflow) {
 		ArrayUtils::deleteElements(timelines);
 		if (!failed()) setError("Unexpected end of binary skeleton data.", "");
@@ -1250,9 +1343,10 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 	// Slot timelines.
 	for (int i = 0, n = input.readInt(true); i < n; i++) {
 		int slotIndex = input.readInt(true);
+		if (slotIndex < 0 || slotIndex >= (int) skeletonData._slots.size()) BINARY_ERROR("Slot not found: ", String().append(slotIndex));
 		for (int ii = 0, nn = input.readInt(true); ii < nn; ii++) {
 			if (input.overflow) return false;
-			int timelineType = input.readByte(), frameCount = input.readInt(true);
+			int timelineType = input.readByte(), frameCount = readCount(input);
 			switch (timelineType) {
 				case SLOT_ATTACHMENT: {
 					AttachmentTimeline *timeline = new (__FILE__, __LINE__) AttachmentTimeline(frameCount, slotIndex);
@@ -1264,19 +1358,19 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 					break;
 				}
 				case SLOT_RGBA:
-					readColorTimeline(input, timelines, new (__FILE__, __LINE__) SlotRGBATimeline(frameCount, input.readInt(true), slotIndex), 4);
+					readColorTimeline(input, timelines, new (__FILE__, __LINE__) SlotRGBATimeline(frameCount, readCount(input), slotIndex), 4);
 					break;
 				case SLOT_RGB:
-					readColorTimeline(input, timelines, new (__FILE__, __LINE__) SlotRGBTimeline(frameCount, input.readInt(true), slotIndex), 3);
+					readColorTimeline(input, timelines, new (__FILE__, __LINE__) SlotRGBTimeline(frameCount, readCount(input), slotIndex), 3);
 					break;
 				case SLOT_RGBA2:
-					readColorTimeline(input, timelines, new (__FILE__, __LINE__) SlotRGBA2Timeline(frameCount, input.readInt(true), slotIndex), 7);
+					readColorTimeline(input, timelines, new (__FILE__, __LINE__) SlotRGBA2Timeline(frameCount, readCount(input), slotIndex), 7);
 					break;
 				case SLOT_RGB2:
-					readColorTimeline(input, timelines, new (__FILE__, __LINE__) SlotRGB2Timeline(frameCount, input.readInt(true), slotIndex), 6);
+					readColorTimeline(input, timelines, new (__FILE__, __LINE__) SlotRGB2Timeline(frameCount, readCount(input), slotIndex), 6);
 					break;
 				case SLOT_ALPHA:
-					readColorTimeline(input, timelines, new (__FILE__, __LINE__) SlotAlphaTimeline(frameCount, input.readInt(true), slotIndex), 1);
+					readColorTimeline(input, timelines, new (__FILE__, __LINE__) SlotAlphaTimeline(frameCount, readCount(input), slotIndex), 1);
 					break;
 				default:
 					BINARY_ERROR("Invalid slot timeline type: ", String().append(timelineType));
@@ -1287,27 +1381,28 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 	// Group timelines.
 	for (int i = 0, n = input.readInt(true); i < n; i++) {
 		int groupIndex = input.readInt(true);
+		if (groupIndex < 0 || groupIndex >= (int) skeletonData._groups.size()) BINARY_ERROR("Group not found: ", String().append(groupIndex));
 		for (int ii = 0, nn = input.readInt(true); ii < nn; ii++) {
 			if (input.overflow) return false;
-			int timelineType = input.readByte(), frameCount = input.readInt(true);
+			int timelineType = input.readByte(), frameCount = readCount(input);
 			switch (timelineType) {
 				case GROUP_RGBA:
-					readColorTimeline(input, timelines, new (__FILE__, __LINE__) GroupRGBATimeline(frameCount, input.readInt(true), groupIndex), 4);
+					readColorTimeline(input, timelines, new (__FILE__, __LINE__) GroupRGBATimeline(frameCount, readCount(input), groupIndex), 4);
 					break;
 				case GROUP_RGB:
-					readColorTimeline(input, timelines, new (__FILE__, __LINE__) GroupRGBTimeline(frameCount, input.readInt(true), groupIndex), 3);
+					readColorTimeline(input, timelines, new (__FILE__, __LINE__) GroupRGBTimeline(frameCount, readCount(input), groupIndex), 3);
 					break;
 				case GROUP_RGBA2:
-					readColorTimeline(input, timelines, new (__FILE__, __LINE__) GroupRGBA2Timeline(frameCount, input.readInt(true), groupIndex), 7);
+					readColorTimeline(input, timelines, new (__FILE__, __LINE__) GroupRGBA2Timeline(frameCount, readCount(input), groupIndex), 7);
 					break;
 				case GROUP_RGB2:
-					readColorTimeline(input, timelines, new (__FILE__, __LINE__) GroupRGB2Timeline(frameCount, input.readInt(true), groupIndex), 6);
+					readColorTimeline(input, timelines, new (__FILE__, __LINE__) GroupRGB2Timeline(frameCount, readCount(input), groupIndex), 6);
 					break;
 				case GROUP_ALPHA:
-					readColorTimeline(input, timelines, new (__FILE__, __LINE__) GroupAlphaTimeline(frameCount, input.readInt(true), groupIndex), 1);
+					readColorTimeline(input, timelines, new (__FILE__, __LINE__) GroupAlphaTimeline(frameCount, readCount(input), groupIndex), 1);
 					break;
 				case GROUP_CLIP:
-					readTimeline(input, timelines, new (__FILE__, __LINE__) GroupClipTimeline(frameCount, input.readInt(true), groupIndex), 2, 1);
+					readTimeline(input, timelines, new (__FILE__, __LINE__) GroupClipTimeline(frameCount, readCount(input), groupIndex), 2, 1);
 					break;
 				default:
 					BINARY_ERROR("Invalid group timeline type: ", String().append(timelineType));
@@ -1318,19 +1413,20 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 	// Bone timelines.
 	for (int i = 0, boneCount = input.readInt(true); i < boneCount; i++) {
 		int boneIndex = input.readInt(true);
+		if (boneIndex < 0 || boneIndex >= (int) skeletonData._bones.size()) BINARY_ERROR("Bone not found: ", String().append(boneIndex));
 		for (int ii = 0, nn = input.readInt(true); ii < nn; ii++) {
 			if (input.overflow) return false;
-			int type = input.readByte(), frameCount = input.readInt(true);
+			int type = input.readByte(), frameCount = readCount(input);
 			if (type == BONE_INHERIT) {
 				InheritTimeline *timeline = new (__FILE__, __LINE__) InheritTimeline(frameCount, boneIndex);
 				timelines.add(timeline);
 				for (int frame = 0; frame < frameCount; frame++) {
 					float time = input.readFloat();
-					timeline->setFrame(frame, time, (Inherit) input.readByte());
+					timeline->setFrame(frame, time, (Inherit) readEnum(input, input.readByte(), Inherit_NoScaleOrReflection));
 				}
 				continue;
 			}
-			int bezierCount = input.readInt(true);
+			int bezierCount = readCount(input);
 			switch (type) {
 				case BONE_ROTATE:
 					readTimeline(input, timelines, new (__FILE__, __LINE__) RotateTimeline(frameCount, bezierCount, boneIndex), 1, 1);
@@ -1371,12 +1467,16 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 	// IK constraint timelines.
 	for (int i = 0, n = input.readInt(true); i < n; i++) {
 		if (input.overflow) return false;
-		int index = input.readInt(true), frameCount = input.readInt(true), frameLast = frameCount - 1;
-		IkConstraintTimeline *timeline = new (__FILE__, __LINE__) IkConstraintTimeline(frameCount, input.readInt(true), index);
+		int index = input.readInt(true), frameCount = readCount(input), frameLast = frameCount - 1;
+		if (index < 0 || index >= (int) skeletonData._constraints.size() ||
+			!skeletonData._constraints[index]->getRTTI().instanceOf(IkConstraintData::rtti))
+			BINARY_ERROR("IK constraint not found: ", String().append(index));
+		IkConstraintTimeline *timeline = new (__FILE__, __LINE__) IkConstraintTimeline(frameCount, readCount(input), index);
 		timelines.add(timeline);
 		int flags = input.read();
 		float time = input.readFloat(), mix = (flags & 1) != 0 ? ((flags & 2) != 0 ? input.readFloat() : 1) : 0;
 		float softness = (flags & 4) != 0 ? input.readFloat() * scale : 0;
+		if (frameCount == 0) return false;// Java throws for curve timelines without frames.
 		for (int frame = 0, bezier = 0;; frame++) {
 			timeline->setFrame(frame, time, mix, softness, (flags & 8) != 0 ? 1 : -1, (flags & 16) != 0, (flags & 32) != 0);
 			if (frame == frameLast || input.overflow) break;
@@ -1398,12 +1498,12 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 	// Transform constraint timelines.
 	for (int i = 0, n = input.readInt(true); i < n; i++) {
 		if (input.overflow) return false;
-		int index = input.readInt(true), frameCount = input.readInt(true);
+		int index = input.readInt(true), frameCount = readCount(input);
 		if (index < 0 || index >= (int) skeletonData._constraints.size() ||
 			!skeletonData._constraints[index]->getRTTI().instanceOf(TransformConstraintData::rtti))
 			BINARY_ERROR("Transform constraint not found: ", String().append(index));
 		TransformConstraintData *data = static_cast<TransformConstraintData *>(skeletonData._constraints[index]);
-		readTimeline(input, timelines, new (__FILE__, __LINE__) TransformConstraintTimeline(frameCount, input.readInt(true), index), 8, 1,
+		readTimeline(input, timelines, new (__FILE__, __LINE__) TransformConstraintTimeline(frameCount, readCount(input), index), 8, 1,
 					 data->mapped());
 	}
 
@@ -1416,7 +1516,7 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 		PathConstraintData *data = static_cast<PathConstraintData *>(skeletonData._constraints[index]);
 		for (int ii = 0, nn = input.readInt(true); ii < nn; ii++) {
 			if (input.overflow) return false;
-			int type = input.readByte(), frameCount = input.readInt(true), bezierCount = input.readInt(true);
+			int type = input.readByte(), frameCount = readCount(input), bezierCount = readCount(input);
 			switch (type) {
 				case PATH_POSITION:
 					readTimeline(input, timelines, new (__FILE__, __LINE__) PathConstraintPositionTimeline(frameCount, bezierCount, index), 1,
@@ -1438,16 +1538,20 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 	// Physics timelines.
 	for (int i = 0, n = input.readInt(true); i < n; i++) {
 		int index = input.readInt(true) - 1;
+		if (index != -1 &&
+			(index < 0 || index >= (int) skeletonData._constraints.size() ||
+			 !skeletonData._constraints[index]->getRTTI().instanceOf(PhysicsConstraintData::rtti)))
+			BINARY_ERROR("Physics constraint not found: ", String().append(index));
 		for (int ii = 0, nn = input.readInt(true); ii < nn; ii++) {
 			if (input.overflow) return false;
-			int type = input.readByte(), frameCount = input.readInt(true);
+			int type = input.readByte(), frameCount = readCount(input);
 			if (type == PHYSICS_RESET) {
 				PhysicsConstraintResetTimeline *timeline = new (__FILE__, __LINE__) PhysicsConstraintResetTimeline(frameCount, index);
 				timelines.add(timeline);
 				for (int frame = 0; frame < frameCount; frame++) timeline->setFrame(frame, input.readFloat());
 				continue;
 			}
-			int bezierCount = input.readInt(true);
+			int bezierCount = readCount(input);
 			CurveTimeline1 *timeline;
 			switch (type) {
 				case PHYSICS_INERTIA:
@@ -1481,9 +1585,11 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 	// Slider timelines.
 	for (int i = 0, n = input.readInt(true); i < n; i++) {
 		int index = input.readInt(true);
+		if (index < 0 || index >= (int) skeletonData._constraints.size() || !skeletonData._constraints[index]->getRTTI().instanceOf(SliderData::rtti))
+			BINARY_ERROR("Slider not found: ", String().append(index));
 		for (int ii = 0, nn = input.readInt(true); ii < nn; ii++) {
 			if (input.overflow) return false;
-			int type = input.readByte(), frameCount = input.readInt(true), bezierCount = input.readInt(true);
+			int type = input.readByte(), frameCount = readCount(input), bezierCount = readCount(input);
 			CurveTimeline1 *timeline;
 			switch (type) {
 				case SLIDER_TIME:
@@ -1508,7 +1614,7 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 		RangeConstraintData *data = static_cast<RangeConstraintData *>(skeletonData._constraints[index]);
 		for (int ii = 0, nn = input.readInt(true); ii < nn; ii++) {
 			if (input.overflow) return false;
-			int type = input.readByte(), frameCount = input.readInt(true), bezierCount = input.readInt(true);
+			int type = input.readByte(), frameCount = readCount(input), bezierCount = readCount(input);
 			switch (type) {
 				case RANGE_MIX:
 					readTimeline(input, timelines, new (__FILE__, __LINE__) RangeConstraintMixTimeline(frameCount, bezierCount, index), 1, 1);
@@ -1536,11 +1642,12 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 		Skin *skin = skeletonData._skins[skinIndex];
 		for (int ii = 0, nn = input.readInt(true); ii < nn; ii++) {
 			int slotIndex = input.readInt(true);
+			if (slotIndex < 0 || slotIndex >= (int) skeletonData._slots.size()) BINARY_ERROR("Slot not found: ", String().append(slotIndex));
 			for (int iii = 0, nnn = input.readInt(true); iii < nnn; iii++) {
 				if (input.overflow) return false;
 				const char *attachmentName = input.readStringRef();
 				Attachment *attachment = skin->getAttachment(slotIndex, String(attachmentName));
-				int timelineType = input.readByte(), frameCount = input.readInt(true), frameLast = frameCount - 1;
+				int timelineType = input.readByte(), frameCount = readCount(input), frameLast = frameCount - 1;
 				if (!attachment) {// Declined by the attachment loader.
 					skipAttachmentTimeline(input, timelineType, frameCount);
 					continue;
@@ -1556,11 +1663,12 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 						bool unweighted = split == deformLength;
 
 						DeformTimeline *timeline = new (__FILE__, __LINE__)
-							DeformTimeline(frameCount, input.readInt(true), slotIndex, *vertexAttachment);
+							DeformTimeline(frameCount, readCount(input), slotIndex, *vertexAttachment);
 						timelines.add(timeline);
 
 						float time = input.readFloat();
 						Array<float> deform;
+						if (frameCount == 0) return false;// Java throws for curve timelines without frames.
 						for (int frame = 0, bezier = 0;; frame++) {
 							int end = input.readInt(true);
 							if (end == 0) {
@@ -1603,7 +1711,7 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 							BINARY_ERROR("Scissor timeline attachment is not a scissor: ", attachmentName);
 						readTimeline(input, timelines,
 									 new (__FILE__, __LINE__)
-										 ScissorTimeline(frameCount, input.readInt(true), slotIndex, *static_cast<ScissorAttachment *>(attachment)),
+										 ScissorTimeline(frameCount, readCount(input), slotIndex, *static_cast<ScissorAttachment *>(attachment)),
 									 2, scale);
 						break;
 					}
@@ -1614,7 +1722,8 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 							float time = input.readFloat();
 							int modeAndIndex = input.readInt();
 							float delay = input.readFloat();
-							timeline->setFrame(frame, time, (SequenceMode) (modeAndIndex & 0xf), modeAndIndex >> 4, delay);
+							timeline->setFrame(frame, time, (SequenceMode) readEnum(input, modeAndIndex & 0xf, SequenceMode_pingpongReverse),
+											   modeAndIndex >> 4, delay);
 						}
 						break;
 					}
@@ -1625,16 +1734,22 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 						int styleFlags = input.readByte();
 						int offset = input.readInt(true);
 						float valueScale = (styleFlags & STYLE_SCALED) != 0 ? scale : 1;
+						// The timelines write the shape's style block at the offset: validate it like SkeletonJson's styleOffset.
+						int blockSize = (int) shape->getSetupBlock().size();
+						if ((styleFlags & 7) != STYLE_ARRAY) {
+							int n = (styleFlags & 7) == STYLE_COLOR ? 4 : 1;
+							if (offset < 0 || offset > blockSize - n) BINARY_ERROR("Invalid style timeline offset: ", attachmentName);
+						}
 						switch (styleFlags & 7) {
 							case STYLE_VALUE:
 								readTimeline(input, timelines,
-											 new (__FILE__, __LINE__) StyleTimeline1(frameCount, input.readInt(true), slotIndex, *shape, offset), 1,
+											 new (__FILE__, __LINE__) StyleTimeline1(frameCount, readCount(input), slotIndex, *shape, offset), 1,
 											 valueScale);
 								break;
 							case STYLE_COLOR:
 								readColorTimeline(input, timelines,
 												  new (__FILE__, __LINE__)
-													  StyleColorTimeline(frameCount, input.readInt(true), slotIndex, *shape, offset),
+													  StyleColorTimeline(frameCount, readCount(input), slotIndex, *shape, offset),
 												  4);
 								break;
 							case STYLE_BOOL: {
@@ -1648,11 +1763,14 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 							}
 							case STYLE_ARRAY: {
 								int count = input.readInt(true), scaled = (styleFlags & STYLE_SCALED) != 0 ? input.readInt(true) : 0;
+								if (count < 0 || offset < 0 || offset > blockSize - count)
+									BINARY_ERROR("Invalid style timeline offset: ", attachmentName);
 								StyleArrayTimeline *timeline = new (__FILE__, __LINE__)
-									StyleArrayTimeline(frameCount, input.readInt(true), slotIndex, *shape, offset, count);
+									StyleArrayTimeline(frameCount, readCount(input), slotIndex, *shape, offset, count);
 								timelines.add(timeline);
 								float time = input.readFloat();
 								Array<float> values;
+								if (frameCount == 0) return false;// Java throws for curve timelines without frames.
 								for (int frame = 0, bezier = 0;; frame++) {
 									readFloatArray(input, count, 1, values);
 									for (int v = 0; v < scaled && v < count; v++) values[v] *= scale;
@@ -1679,7 +1797,8 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 									float time = input.readFloat();
 									int modeAndIndex = input.readInt();
 									float delay = input.readFloat();
-									timeline->setFrame(frame, time, (SequenceMode) (modeAndIndex & 0xf), modeAndIndex >> 4, delay);
+									timeline->setFrame(frame, time, (SequenceMode) readEnum(input, modeAndIndex & 0xf, SequenceMode_pingpongReverse),
+													   modeAndIndex >> 4, delay);
 								}
 								break;
 							}
@@ -1697,7 +1816,7 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 
 	// Draw order timeline.
 	int slotCount = (int) skeletonData._slots.size();
-	int drawOrderCount = input.readInt(true);
+	int drawOrderCount = readCount(input);
 	if (drawOrderCount > 0) {
 		DrawOrderTimeline *timeline = new (__FILE__, __LINE__) DrawOrderTimeline(drawOrderCount);
 		timelines.add(timeline);
@@ -1713,10 +1832,15 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 	int folderCount = input.readInt(true);
 	for (int i = 0; i < folderCount; i++) {
 		if (input.overflow) return false;
-		int folderSlotCount = input.readInt(true);
+		int folderSlotCount = readCount(input);
 		Array<int> folderSlots;
-		for (int ii = 0; ii < folderSlotCount && !input.overflow; ii++) folderSlots.add(input.readInt(true));
-		int keyCount = input.readInt(true);
+		for (int ii = 0; ii < folderSlotCount && !input.overflow; ii++) {
+			int folderSlot = input.readInt(true);
+			if (folderSlot < 0 || folderSlot >= slotCount || folderSlots.contains(folderSlot))
+				BINARY_ERROR("Invalid draw order folder slot: ", String().append(folderSlot));
+			folderSlots.add(folderSlot);
+		}
+		int keyCount = readCount(input);
 		DrawOrderFolderTimeline *timeline = new (__FILE__, __LINE__) DrawOrderFolderTimeline(keyCount, folderSlots, slotCount);
 		timelines.add(timeline);
 		for (int ii = 0; ii < keyCount && !input.overflow; ii++) {
@@ -1728,7 +1852,7 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 	}
 
 	// Event timeline.
-	int eventCount = input.readInt(true);
+	int eventCount = readCount(input);
 	if (eventCount > 0) {
 		EventTimeline *timeline = new (__FILE__, __LINE__) EventTimeline(eventCount);
 		timelines.add(timeline);
@@ -1746,7 +1870,7 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 				event->_stringValue.own(stringValue);
 			else
 				event->_stringValue = eventData->_setupPose._stringValue;
-			if (eventData->_audioPath.length() > 0) {
+			if (eventData->_hasAudioPath) {
 				event->_volume = input.readFloat();
 				event->_balance = input.readFloat();
 			}
@@ -1826,6 +1950,10 @@ void SkeletonBinary::skipCurves(DataInput &input, int frameCount, int valueBytes
 
 void SkeletonBinary::readColorTimeline(DataInput &input, Array<Timeline *> &timelines, CurveTimeline *timeline, int n) {
 	timelines.add(timeline);
+	if (timeline->getFrameCount() == 0) {// Java throws for curve timelines without frames.
+		input.overflow = true;
+		return;
+	}
 	float *frames = timeline->getFrames().buffer();
 	int entries = n + 1;
 	frames[0] = input.readFloat();
@@ -1851,6 +1979,10 @@ void SkeletonBinary::readColorTimeline(DataInput &input, Array<Timeline *> &time
 /// @param mapped A bit for each value that is read. Other values are 0 and have no curve.
 void SkeletonBinary::readTimeline(DataInput &input, Array<Timeline *> &timelines, CurveTimeline *timeline, int n, float scale, int mapped) {
 	timelines.add(timeline);
+	if (timeline->getFrameCount() == 0) {// Java throws for curve timelines without frames.
+		input.overflow = true;
+		return;
+	}
 	float *frames = timeline->getFrames().buffer();
 	int entries = n + 1;
 	frames[0] = input.readFloat();
@@ -1883,6 +2015,10 @@ void SkeletonBinary::readTimeline(DataInput &input, Array<Timeline *> &timelines
 /// Reads a timeline with a scale for each value.
 void SkeletonBinary::readTimeline(DataInput &input, Array<Timeline *> &timelines, CurveTimeline *timeline, Array<float> &scales) {
 	timelines.add(timeline);
+	if (timeline->getFrameCount() == 0) {// Java throws for curve timelines without frames.
+		input.overflow = true;
+		return;
+	}
 	float *frames = timeline->getFrames().buffer();
 	int n = (int) scales.size(), entries = n + 1;
 	frames[0] = input.readFloat();
@@ -1931,6 +2067,12 @@ VertexSource *SkeletonBinary::readVertexSource(DataInput &input, SkeletonData &s
 	vertices[0] = input.readInt(true);
 	vertices[1] = input.readInt(true);
 	vertices[2] = input.readInt(true);
+	for (int i = 0, count = (int) source->getAttachment().getWorldVerticesLength() >> 1; i < 3; i++) {
+		if (vertices[i] < 0 || vertices[i] >= count) {
+			delete source;
+			BINARY_ERROR("Invalid vertex source vertex: ", name);
+		}
+	}
 	float weight1 = input.readFloat();
 	float weight2 = input.readFloat();
 	source->setWeights(weight1, weight2);
@@ -1943,7 +2085,12 @@ VertexSource *SkeletonBinary::readVertexSource(DataInput &input, SkeletonData &s
 
 BoneData *SkeletonBinary::readOptionalBone(DataInput &input, Array<BoneData *> &bones) {
 	int index = input.readInt(true);
-	if (index <= 0 || index > (int) bones.size()) return NULL;
+	if (index == 0) return NULL;
+	if (index < 0 || index > (int) bones.size()) {// Invalid data: the reference runtime throws.
+		input.overflow = true;
+		input.cursor = input.end;
+		return NULL;
+	}
 	return bones[index - 1];
 }
 
@@ -1976,6 +2123,11 @@ Array<int> *SkeletonBinary::readDrawOrder(DataInput &input, int slotCount) {
 			delete drawOrder;
 			return NULL;
 		}
+		if ((*drawOrder)[index] != -1) {// Two slots moved to the same index.
+			input.overflow = true;
+			delete drawOrder;
+			return NULL;
+		}
 		(*drawOrder)[index] = originalIndex++;
 	}
 	// Collect remaining unchanged items.
@@ -1988,6 +2140,12 @@ Array<int> *SkeletonBinary::readDrawOrder(DataInput &input, int slotCount) {
 
 void SkeletonBinary::setBezier(DataInput &input, CurveTimeline *timeline, int bezier, int frame, int value, float time1, float time2, float value1,
 							   float value2, float scale) {
+	if ((size_t) bezier >= (timeline->getCurves().size() - timeline->getFrameCount()) / CurveTimeline::BEZIER_SIZE) {
+		// More beziers than the timeline was created with.
+		input.overflow = true;
+		input.cursor = input.end;
+		return;
+	}
 	float cx1 = input.readFloat();
 	float cy1 = input.readFloat() * scale;
 	float cx2 = input.readFloat();

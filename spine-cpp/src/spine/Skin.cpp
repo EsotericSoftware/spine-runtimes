@@ -64,7 +64,6 @@ static void disposeAttachment(Attachment *attachment) {
 }
 
 Skin::Skin(const String &name) : _name(name), _shift(28), _color(0.99607843f, 0.61960787f, 0.30980393f, 1) {
-	assert(!_name.isEmpty());
 	_table.setSize(16, NULL);
 }
 

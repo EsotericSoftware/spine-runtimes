@@ -133,10 +133,12 @@ bool Style::hasBlend() {
 	return _hasBlend;
 }
 
-void Style::setBlend(BlendMode blend) {
+bool Style::setBlend(BlendMode blend) {
+	if (blend == BlendMode_Hidden) return false;
 	_blend = blend;
 	_hasBlend = true;
 	if (_attachment != NULL) _attachment->updateStyleFlags();
+	return true;
 }
 
 void Style::clearBlend() {
@@ -149,18 +151,22 @@ Paint *Style::getGradient() {
 	return _gradient;
 }
 
-void Style::setGradient(Paint *gradient) {
+bool Style::setGradient(Paint *gradient) {
+	if (gradient != NULL && gradient->getType() == PaintType_Texture) return false;
 	if (_gradient != gradient) delete _gradient;
 	_gradient = gradient;
+	return true;
 }
 
 Paint *Style::getTexture() {
 	return _texture;
 }
 
-void Style::setTexture(Paint *texture) {
+bool Style::setTexture(Paint *texture) {
+	if (texture != NULL && texture->getType() != PaintType_Texture) return false;
 	if (_texture != texture) delete _texture;
 	_texture = texture;
+	return true;
 }
 
 Feather *Style::getFeather() {

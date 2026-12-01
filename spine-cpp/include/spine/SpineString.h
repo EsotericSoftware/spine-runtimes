@@ -148,7 +148,9 @@ namespace spine {
 		}
 
 		String &append(const char *chars) {
+			if (!chars) return *this;
 			size_t len = strlen(chars);
+			if (len == 0) return *this;
 			size_t thisLen = _length;
 			_length = _length + len;
 			bool same = chars == _buffer;
@@ -159,6 +161,7 @@ namespace spine {
 
 		String &append(const String &other) {
 			size_t len = other.length();
+			if (len == 0) return *this;
 			size_t thisLen = _length;
 			_length = _length + len;
 			bool same = other._buffer == _buffer;

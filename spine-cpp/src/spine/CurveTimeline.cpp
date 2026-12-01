@@ -39,7 +39,7 @@ RTTI_IMPL(CurveTimeline, Timeline)
 
 CurveTimeline::CurveTimeline(size_t frameCount, size_t frameEntries, size_t bezierCount) : Timeline(frameCount, frameEntries) {
 	_curves.setSize(frameCount + bezierCount * BEZIER_SIZE, 0);
-	_curves[frameCount - 1] = STEPPED;
+	if (frameCount > 0) _curves[frameCount - 1] = STEPPED;
 }
 
 CurveTimeline::~CurveTimeline() {

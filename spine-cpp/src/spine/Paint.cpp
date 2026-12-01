@@ -85,8 +85,10 @@ Array<float> &Paint::getStops() {
 	return _stops;
 }
 
-void Paint::setStops(Array<float> &stops) {
+bool Paint::setStops(Array<float> &stops) {
+	if (stops.size() % 5 != 0 || stops.size() > GRADIENT_STOPS * 5) return false;
 	_stops.clearAndAddAll(stops);
+	return true;
 }
 
 int Paint::getAnchor() {

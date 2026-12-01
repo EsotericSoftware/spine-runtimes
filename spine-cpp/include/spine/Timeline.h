@@ -100,6 +100,13 @@ namespace spine {
 		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
 						  bool constrained, int lastFrame) = 0;
 
+		/// Applies the timeline without a frame hint (lastFrame 0), like the 4.3 API. Derived classes hide this overload, so call it
+		/// through a Timeline pointer or reference.
+		int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
+				  bool constrained) {
+			return apply(skeleton, lastTime, time, events, alpha, from, add, mixOut, constrained, 0);
+		}
+
 		/// True if this timeline supports being applied additively.
 		bool getAdditive() {
 			return _additive;

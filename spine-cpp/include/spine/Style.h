@@ -76,20 +76,25 @@ namespace spine {
 
 		/// False if the slot's blend mode is used.
 		bool hasBlend();
-		void setBlend(BlendMode blend);
+		/// Returns false and changes nothing for BlendMode_Hidden, which is for slots only (the reference runtime throws).
+		bool setBlend(BlendMode blend);
 		void clearBlend();
 
 		/// The linear, radial, focal radial, or conic paint multiplied with the color and texture, or NULL. Owned by the style.
 		Paint *getGradient();
 
-		/// Changes the style block layout: call ShapeAttachment::updateStyleBlock() after.
-		void setGradient(Paint *gradient);
+		/// Changes the style block layout: call ShapeAttachment::updateStyleBlock() after. Takes ownership of the paint, except for
+		/// a texture paint, which is rejected: returns false, changes nothing and the caller keeps ownership (the reference runtime
+		/// throws).
+		bool setGradient(Paint *gradient);
 
 		/// The texture paint multiplied with the color and gradient, or NULL. Owned by the style.
 		Paint *getTexture();
 
-		/// Changes the style block layout: call ShapeAttachment::updateStyleBlock() after.
-		void setTexture(Paint *texture);
+		/// Changes the style block layout: call ShapeAttachment::updateStyleBlock() after. Takes ownership of the paint, except for
+		/// a paint that isn't a texture paint, which is rejected: returns false, changes nothing and the caller keeps ownership (the
+		/// reference runtime throws).
+		bool setTexture(Paint *texture);
 
 		/// The feather blur, or NULL for crisp edges. Owned by the style.
 		Feather *getFeather();

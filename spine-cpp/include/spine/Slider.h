@@ -63,7 +63,7 @@ namespace spine {
 	public:
 		Slider(SliderData &data, Skeleton &skeleton);
 
-		Slider &copy(Skeleton &skeleton);
+		virtual Slider &copy(Skeleton &skeleton) override;
 
 		virtual void apply(Skeleton &skeleton, Physics physics) override;
 

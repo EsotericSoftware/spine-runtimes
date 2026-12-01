@@ -41,7 +41,6 @@ using namespace spine;
 RTTI_IMPL_NOPARENT(Attachment)
 
 Attachment::Attachment(const String &name) : _name(name), _id(getNextID()), _hasGroups(false), _timelineAttachment(this), _refCount(0) {
-	assert(_name.length() > 0);
 }
 
 Attachment::~Attachment() {
@@ -90,8 +89,7 @@ void Attachment::setTimelineSlots(Array<int> &timelineSlots) {
 }
 
 Array<float> &Attachment::getSetupBlock() {
-	static Array<float> empty;
-	return empty;
+	return _noSetupBlock;
 }
 
 bool Attachment::hasSetupBlock() {

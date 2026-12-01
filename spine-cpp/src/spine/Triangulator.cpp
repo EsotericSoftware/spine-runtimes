@@ -229,10 +229,14 @@ Array<Array<float> *> &Triangulator::decompose(Array<float> &verticesArray, Arra
 	for (int i = (int) convexPolygons.size() - 1; i >= 0; --i) {
 		polygon = convexPolygonsItems[i];
 		if (polygon->size() == 0) {
-			convexPolygons.removeAt(i);
+			// Unordered removal like the reference runtime's unordered arrays: the last element takes the removed one's place.
+			size_t last = convexPolygons.size() - 1;
+			convexPolygons[i] = convexPolygons[last];
+			convexPolygons.removeAt(last);
 			_polygonPool.free(polygon);
 			polygonIndices = convexPolygonsIndices[i];
-			convexPolygonsIndices.removeAt(i);
+			convexPolygonsIndices[i] = convexPolygonsIndices[last];
+			convexPolygonsIndices.removeAt(last);
 			_polygonIndicesPool.free(polygonIndices);
 		} else {
 			polygon->add((*polygon)[0]);

@@ -138,8 +138,10 @@ void ShapeAttachment::modified() {
 			deriveDistinctBones();
 		}
 		_derivedVersion = _version;
-	} else
+	} else {
+		copySourceGeometry();
 		_derivedVersion = _sourceShape->_version;
+	}
 	updateStyleBounds();
 }
 
@@ -194,6 +196,12 @@ ShapeAttachment *ShapeAttachment::getSourceShape() {
 
 void ShapeAttachment::setSourceShape(ShapeAttachment *sourceShape) {
 	_sourceShape = sourceShape;
+	copySourceGeometry();
+}
+
+void ShapeAttachment::copySourceGeometry() {
+	// The reference runtime shares the source's arrays. They are copied here, so modified() copies them again.
+	ShapeAttachment *sourceShape = _sourceShape;
 	if (sourceShape != NULL) {
 		setBones(sourceShape->_bones);
 		setVertices(sourceShape->_vertices);
@@ -336,7 +344,9 @@ void ShapeAttachment::deriveDistinctBones() {
 }
 
 ShapeAttachment *ShapeAttachment::derived() {
-	// The reference runtime throws if modified() was not called after changing the geometry.
+	// The reference runtime throws if modified() was not called after the source shape changed: this syncs instead, so the local
+	// geometry copied from the source always matches the source's derived data.
+	if (_sourceShape != NULL && _derivedVersion != _sourceShape->_version) modified();
 	return _sourceShape != NULL ? _sourceShape : this;
 }
 

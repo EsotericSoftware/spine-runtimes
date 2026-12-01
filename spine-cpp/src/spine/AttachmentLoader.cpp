@@ -49,6 +49,24 @@ AttachmentLoader::AttachmentLoader() {
 AttachmentLoader::~AttachmentLoader() {
 }
 
+const String &AttachmentLoader::getError() const {
+	return _error;
+}
+
+void AttachmentLoader::setError(const String &error) {
+	_error = error;
+}
+
+void AttachmentLoader::clearError() {
+	_error = "";
+}
+
+AttachmentLoaderBase::AttachmentLoaderBase() {
+}
+
+AttachmentLoaderNull::AttachmentLoaderNull() {
+}
+
 RegionAttachment *AttachmentLoaderBase::newRegionAttachment(Skin &skin, const String &placeholder, const String &name, const String &path,
 															Sequence *sequence) {
 	SP_UNUSED(skin);
@@ -95,7 +113,7 @@ RegionAttachment *AttachmentLoaderNull::newRegionAttachment(Skin &skin, const St
 	SP_UNUSED(placeholder);
 	SP_UNUSED(name);
 	SP_UNUSED(path);
-	delete sequence;
+	SP_UNUSED(sequence);
 	return NULL;
 }
 
@@ -105,7 +123,7 @@ MeshAttachment *AttachmentLoaderNull::newMeshAttachment(Skin &skin, const String
 	SP_UNUSED(placeholder);
 	SP_UNUSED(name);
 	SP_UNUSED(path);
-	delete sequence;
+	SP_UNUSED(sequence);
 	return NULL;
 }
 
