@@ -131,15 +131,18 @@ func _test_insertion_ownership():
 	sprite.update_mode = SpineConstant.UpdateMode_Manual
 	sprite.process_mode = Node.PROCESS_MODE_INHERIT
 
-	var bone := sprite.get_skeleton().find_bone("root")
-	bone.set_active(false)
+	# A skin required bone is inactive when the skin doesn't contain it.
+	var bone_data := sprite.get_skeleton().find_bone("root").get_data()
+	bone_data.set_skin_required(true)
+	sprite.get_skeleton().update_active()
 	sprite.pixel_size = 1
 	_assert_clear("inactive-bone inserted geometry stays hidden", await _render_image(false))
 	var unrelated := Node.new()
 	root.add_child(unrelated)
 	_assert_clear("unrelated mutation does not reveal inactive-bone geometry", await _render_image(false))
 	unrelated.free()
-	bone.set_active(true)
+	bone_data.set_skin_required(false)
+	sprite.get_skeleton().update_active()
 	sprite.pixel_size = 1
 
 	var retained := _quad(_solid_material(yellow))

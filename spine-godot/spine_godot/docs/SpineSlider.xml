@@ -82,7 +82,7 @@
 			<return type="void" />
 			<param index="0" name="v" type="bool" />
 			<description>
-				Sets whether this slider is active.
+				Has no effect and prints a warning. Whether an item is active is determined by the skin: see [method SpineBoneData.is_skin_required] and [method SpineConstraintData.is_skin_required]. Set the skin, or change [method SpineBoneData.set_skin_required] and call [method SpineSkeleton.update_active].
 			</description>
 		</method>
 	</methods>

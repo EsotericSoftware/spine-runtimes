@@ -152,7 +152,9 @@ bool SpineBone::is_active() {
 }
 void SpineBone::set_active(bool v) {
 	SPINE_CHECK(get_spine_object(), )
-	get_spine_object()->setActive(v);
+	(void) v;
+	// Activity is determined by the skin, see SpineSkeleton::update_active().
+	WARN_PRINT("set_active() has no effect. Set the skin and call SpineSkeleton.update_active() instead.");
 }
 
 Transform2D SpineBone::get_transform() {

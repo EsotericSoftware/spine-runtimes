@@ -304,6 +304,12 @@
 				Increments the skeleton's time and updates physics constraints.
 			</description>
 		</method>
+		<method name="update_active">
+			<return type="void" />
+			<description>
+				Determines which bones and constraints are active. Call it after changing which bones or constraints require a skin. Setting the skin calls it automatically.
+			</description>
+		</method>
 		<method name="update_world_transform">
 			<return type="void" />
 			<argument index="0" name="physics" type="int" enum="SpineConstant.Physics" />

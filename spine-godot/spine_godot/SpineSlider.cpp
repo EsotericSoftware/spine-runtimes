@@ -90,12 +90,7 @@ Ref<SpineSlot> SpineSlider::get_slot() {
 
 void SpineSlider::set_slot(Ref<SpineSlot> v) {
 	SPINE_CHECK(get_spine_object(), )
-	spine::Slot *slot = v.is_valid() ? v->get_spine_object() : nullptr;
-	if (slot && !get_spine_object()->getData().getVertexSource()) {
-		ERR_PRINT("The slider data has no vertex source.");
-		return;
-	}
-	get_spine_object()->setSlot(slot);
+	get_spine_object()->setSlot(v.is_valid() ? v->get_spine_object() : nullptr);
 }
 
 Ref<SpineBone> SpineSlider::get_relative() {
@@ -135,5 +130,7 @@ bool SpineSlider::is_active() {
 
 void SpineSlider::set_active(bool v) {
 	SPINE_CHECK(get_spine_object(), )
-	static_cast<spine::PosedActive *>(get_spine_object())->setActive(v);
+	(void) v;
+	// Activity is determined by the skin, see SpineSkeleton::update_active().
+	WARN_PRINT("set_active() has no effect. Set the skin and call SpineSkeleton.update_active() instead.");
 }

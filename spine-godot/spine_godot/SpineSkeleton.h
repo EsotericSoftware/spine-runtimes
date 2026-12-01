@@ -97,6 +97,8 @@ public:
 
 	void update_world_transform(SpineConstant::Physics physics);
 
+	void update_active();
+
 	void set_to_setup_pose();
 
 	void set_bones_to_setup_pose();

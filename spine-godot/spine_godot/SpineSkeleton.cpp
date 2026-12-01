@@ -46,6 +46,7 @@
 
 void SpineSkeleton::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("update_world_transform", "physics"), &SpineSkeleton::update_world_transform);
+	ClassDB::bind_method(D_METHOD("update_active"), &SpineSkeleton::update_active);
 	ClassDB::bind_method(D_METHOD("set_to_setup_pose"), &SpineSkeleton::set_to_setup_pose);
 	ClassDB::bind_method(D_METHOD("set_bones_to_setup_pose"), &SpineSkeleton::set_bones_to_setup_pose);
 	ClassDB::bind_method(D_METHOD("set_slots_to_setup_pose"), &SpineSkeleton::set_slots_to_setup_pose);
@@ -116,6 +117,11 @@ void SpineSkeleton::clear_spine_controller() {
 Ref<SpineSkeletonDataResource> SpineSkeleton::get_skeleton_data_res() const {
 	if (!controller) return nullptr;
 	return controller->get_skeleton_data_res();
+}
+
+void SpineSkeleton::update_active() {
+	SPINE_CHECK(skeleton, )
+	skeleton->updateActive();
 }
 
 void SpineSkeleton::update_world_transform(SpineConstant::Physics physics) {
@@ -256,9 +262,7 @@ Rect2 SpineSkeleton::get_bounds() {
 	SPINE_CHECK(skeleton, Rect2(0, 0, 0, 0))
 	float x, y, w, h;
 	spine::SkeletonClipping clipper;
-	skeleton->getBounds(x, y, w, h, bounds_vertex_buffer, &clipper);
-	// Without any visible region or mesh vertices the bounds are inverted (negative size).
-	if (!(w >= 0 && h >= 0)) return Rect2(0, 0, 0, 0);
+	if (!skeleton->getBounds(x, y, w, h, bounds_vertex_buffer, &clipper)) return Rect2(0, 0, 0, 0);
 	return Rect2(x, y, w, h);
 }
 

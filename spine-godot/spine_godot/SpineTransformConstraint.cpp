@@ -93,9 +93,7 @@ Ref<SpineBone> SpineTransformConstraint::get_source() {
 
 void SpineTransformConstraint::set_source(Ref<SpineBone> v) {
 	SPINE_CHECK(get_spine_object(), )
-	if (v.is_valid() && v->get_spine_object()) {
-		get_spine_object()->setSource(v->get_spine_object());
-	}
+	get_spine_object()->setSource(v.is_valid() ? v->get_spine_object() : nullptr);
 }
 
 Ref<SpineSlot> SpineTransformConstraint::get_source_slot() {
@@ -109,16 +107,7 @@ Ref<SpineSlot> SpineTransformConstraint::get_source_slot() {
 
 void SpineTransformConstraint::set_source_slot(Ref<SpineSlot> v) {
 	SPINE_CHECK(get_spine_object(), )
-	spine::Slot *slot = v.is_valid() ? v->get_spine_object() : nullptr;
-	if (slot && !get_spine_object()->getData().getVertexSource()) {
-		ERR_PRINT("The transform constraint data has no vertex source.");
-		return;
-	}
-	if (!slot && !get_spine_object()->getSource()) {
-		ERR_PRINT("A transform constraint without a source bone requires a source slot.");
-		return;
-	}
-	get_spine_object()->setSourceSlot(slot);
+	get_spine_object()->setSourceSlot(v.is_valid() ? v->get_spine_object() : nullptr);
 }
 
 Ref<SpineBone> SpineTransformConstraint::get_relative_source() {
@@ -172,5 +161,7 @@ bool SpineTransformConstraint::is_active() {
 
 void SpineTransformConstraint::set_active(bool v) {
 	SPINE_CHECK(get_spine_object(), )
-	static_cast<spine::PosedActive *>(get_spine_object())->setActive(v);
+	(void) v;
+	// Activity is determined by the skin, see SpineSkeleton::update_active().
+	WARN_PRINT("set_active() has no effect. Set the skin and call SpineSkeleton.update_active() instead.");
 }
