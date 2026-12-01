@@ -38,12 +38,22 @@ import com.badlogic.gdx.backends.headless.HeadlessApplicationConfiguration;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Array;
+import com.badlogic.gdx.utils.FloatArray;
 
+import com.esotericsoftware.spine.attachments.Attachment;
 import com.esotericsoftware.spine.attachments.AttachmentLoader;
 import com.esotericsoftware.spine.attachments.AttachmentLoader.AttachmentLoaderBase;
 import com.esotericsoftware.spine.attachments.AttachmentLoaderAtlas;
+import com.esotericsoftware.spine.attachments.PointAttachment;
+import com.esotericsoftware.spine.attachments.RegionAttachment;
+import com.esotericsoftware.spine.attachments.ScissorAttachment;
+import com.esotericsoftware.spine.attachments.VertexAttachment;
+import com.esotericsoftware.spine.utils.JsonWriter;
+import com.esotericsoftware.spine.utils.SkeletonClipper;
 import com.esotericsoftware.spine.utils.SkeletonSerializer;
+import com.esotericsoftware.spine.vector.ShapeAttachment;
 
 public class HeadlessTest implements ApplicationListener {
 	private String skeletonPath;
@@ -230,8 +240,77 @@ public class HeadlessTest implements ApplicationListener {
 			out.append("\n=== ").append(label).append(" ANIMATION STATE ===\n");
 			out.append(serializer.serializeAnimationState(state)).append('\n');
 		}
+		out.append("\n=== ").append(label).append(" DERIVED ===\n");
+		out.append(serializeDerived(skeleton)).append('\n');
 		System.out.print(out);
 		out.setLength(0);
+	}
+
+	private static void writeFloats (JsonWriter json, float[] values, int count) {
+		json.writeArrayStart();
+		for (int i = 0; i < count; i++)
+			json.writeValue(values[i]);
+		json.writeArrayEnd();
+	}
+
+	/** Values computed from the pose that the serializer doesn't see because they come from methods with parameters: world
+	 * vertices of every slot's applied attachment, shape world bounds, scissor rectangles, point transforms, and the skeleton
+	 * bounds with and without clipping. */
+	private static String serializeDerived (Skeleton skeleton) {
+		JsonWriter json = new JsonWriter();
+		json.writeObjectStart();
+		json.writeName("slots");
+		json.writeArrayStart();
+		FloatArray scratch = new FloatArray();
+		float[] bounds = new float[4];
+		for (Slot slot : skeleton.getSlots()) {
+			Attachment attachment = slot.getAppliedPose().getAttachment();
+			json.writeObjectStart();
+			json.writeName("slot");
+			json.writeValue(slot.getData().getName());
+			json.writeName("attachment");
+			json.writeValue(attachment == null ? null : attachment.getName());
+			if (attachment instanceof VertexAttachment vertexAttachment) {
+				int length = vertexAttachment.getWorldVerticesLength();
+				float[] vertices = new float[length];
+				vertexAttachment.computeWorldVertices(skeleton, slot, 0, length, vertices, 0);
+				json.writeName("vertices");
+				writeFloats(json, vertices, length);
+				if (attachment instanceof ShapeAttachment shape) {
+					json.writeName("worldBounds");
+					if (shape.getWorldBounds(skeleton, slot, bounds, scratch))
+						writeFloats(json, bounds, 4);
+					else
+						json.writeNull();
+				}
+			} else if (attachment instanceof RegionAttachment region) {
+				float[] vertices = new float[8];
+				region.computeWorldVertices(slot, region.getOffsets(slot.getAppliedPose()), vertices, 0);
+				json.writeName("vertices");
+				writeFloats(json, vertices, 8);
+			} else if (attachment instanceof ScissorAttachment scissor) {
+				scissor.computeWorldRectangle(skeleton, slot, bounds, 0);
+				json.writeName("rectangle");
+				writeFloats(json, bounds, 4);
+			} else if (attachment instanceof PointAttachment point) {
+				BonePose bone = slot.getBone().getAppliedPose();
+				Vector2 position = point.computeWorldPosition(bone, new Vector2());
+				json.writeName("point");
+				writeFloats(json, new float[] {position.x, position.y, point.computeWorldRotation(bone)}, 3);
+			}
+			json.writeObjectEnd();
+		}
+		json.writeArrayEnd();
+		Vector2 offset = new Vector2(), size = new Vector2();
+		skeleton.getBounds(offset, size, scratch);
+		json.writeName("bounds");
+		writeFloats(json, new float[] {offset.x, offset.y, size.x, size.y}, 4);
+		skeleton.getBounds(offset, size, scratch, new SkeletonClipper());
+		json.writeName("clippedBounds");
+		writeFloats(json, new float[] {offset.x, offset.y, size.x, size.y}, 4);
+		json.writeObjectEnd();
+		json.close();
+		return json.getString();
 	}
 
 	/** Snapshots for the Java vs. other runtime comparison (tests/compare-all.sh). Must match the other runtimes' HeadlessTest

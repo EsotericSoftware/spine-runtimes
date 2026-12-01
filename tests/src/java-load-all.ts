@@ -9,6 +9,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const SPINE_ROOT = resolve(__dirname, '../..');
 const EXAMPLES_DIR = join(SPINE_ROOT, 'examples');
+const FIXTURES_DIR = join(SPINE_ROOT, 'tests', 'fixtures');
 const JAVA_DIR = join(SPINE_ROOT, 'spine-libgdx');
 const OUTPUT_DIR = join(SPINE_ROOT, 'tests', 'output', 'java-load-all');
 const ECLIPSE_METADATA = [
@@ -138,7 +139,18 @@ function discoverExports (): ExportFile[] {
 			});
 		}
 	}
+	for (const path of discoverFixtures()) exports.push({ path, pairKey: join(dirname(path), basename(path, extname(path))) });
 	return exports.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/** Every *.json and *.skel under tests/fixtures: atlas-less 5.0 feature fixtures, loaded with the regionless '-' mode. */
+function discoverFixtures (dir = FIXTURES_DIR): string[] {
+	if (!existsSync(dir)) return [];
+	return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+		const path = join(dir, entry.name);
+		if (entry.isDirectory()) return discoverFixtures(path);
+		return entry.name.endsWith('.json') || entry.name.endsWith('.skel') ? [path] : [];
+	});
 }
 
 function parseSuccessfulOutput (output: string): { skeletonData: string; animationsApplied: number; animationSteps: number } {
@@ -155,7 +167,7 @@ function parseSuccessfulOutput (output: string): { skeletonData: string; animati
 }
 
 function safeOutputName (file: string): string {
-	return relative(EXAMPLES_DIR, file).replaceAll('/', '__').replace(/\.(json|skel)$/, '');
+	return relative(file.startsWith(EXAMPLES_DIR) ? EXAMPLES_DIR : SPINE_ROOT, file).replaceAll('/', '__').replace(/\.(json|skel)$/, '');
 }
 
 function runFile (jar: string, file: ExportFile): FileResult {

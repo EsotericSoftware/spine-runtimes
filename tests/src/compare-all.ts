@@ -4,7 +4,9 @@
 //
 // Both HeadlessTests run in --compare mode, which prints the SkeletonData serialization, a setup pose Skeleton snapshot, and for
 // every animation Skeleton + AnimationState snapshots at the start, middle and one step past the end of the animation, and while
-// mixing to the next animation with a third animation layered on track 1 (see HeadlessTest.java compareSnapshots). Sections are
+// mixing to the next animation with a third animation layered on track 1 (see HeadlessTest.java compareSnapshots). Each snapshot
+// also has a DERIVED section: world vertices, shape world bounds, scissor rectangles, point transforms and skeleton bounds with
+// and without clipping (see HeadlessTest.java serializeDerived). Sections are
 // compared byte for byte (no float tolerance): the outputs are streamed and hashed per section. Files with differing sections are
 // run a second time to dump only the differing sections (tests/output/compare-all/<file>/) and list the differing JSON paths.
 //
@@ -24,6 +26,7 @@ import { fileURLToPath } from 'url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SPINE_ROOT = resolve(__dirname, '../..');
 const EXAMPLES_DIR = join(SPINE_ROOT, 'examples');
+const FIXTURES_DIR = join(SPINE_ROOT, 'tests', 'fixtures');
 const JAVA_DIR = join(SPINE_ROOT, 'spine-libgdx');
 const CPP_DIR = join(SPINE_ROOT, 'spine-cpp');
 const TESTS_OUTPUT_DIR = join(SPINE_ROOT, 'tests', 'output');
@@ -150,7 +153,18 @@ function discoverExports (): ExportFile[] {
 			exports.push({ path, atlasPath: chooseAtlas(path, atlasPaths) });
 		}
 	}
+	for (const path of discoverFixtures()) exports.push({ path });
 	return exports.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/** Every *.json and *.skel under tests/fixtures: atlas-less 5.0 feature fixtures, loaded with the regionless '-' mode. */
+function discoverFixtures (dir = FIXTURES_DIR): string[] {
+	if (!existsSync(dir)) return [];
+	return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+		const path = join(dir, entry.name);
+		if (entry.isDirectory()) return discoverFixtures(path);
+		return entry.name.endsWith('.json') || entry.name.endsWith('.skel') ? [path] : [];
+	});
 }
 
 const HEADER_START = Buffer.from('\n=== ');
@@ -326,10 +340,11 @@ async function compareFile (jar: string, cppBinary: string, file: ExportFile): P
 		if (!pass) failedSections.push(name);
 		if (name === 'SKELETON DATA')
 			result.data = pass ? 'pass' : 'fail';
-		else if (name === 'SETUP SKELETON')
-			result.setup = pass ? 'pass' : 'fail';
+		else if (name === 'SETUP SKELETON' || name === 'SETUP DERIVED') {
+			if (result.setup !== 'fail') result.setup = pass ? 'pass' : 'fail';
+		}
 		else {
-			const match = /^ANIMATION (\d+) (\w+) (SKELETON|ANIMATION STATE)$/.exec(name);
+			const match = /^ANIMATION (\d+) (\w+) (SKELETON|ANIMATION STATE|DERIVED)$/.exec(name);
 			if (!match) {
 				errors.push(`Unexpected section: ${name}`);
 				continue;

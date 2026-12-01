@@ -149,6 +149,81 @@ static int applyAnimationForLoadCheck(SkeletonData &skeletonData, Animation &ani
 
 static bool printSnapshots = true;
 
+static void writeFloats(JsonWriter &json, const float *values, int count) {
+	json.writeArrayStart();
+	for (int i = 0; i < count; i++) json.writeValue(values[i]);
+	json.writeArrayEnd();
+}
+
+/// Must match HeadlessTest.java's serializeDerived: values computed from the pose by methods with parameters.
+static String serializeDerived(Skeleton &skeleton) {
+	JsonWriter json;
+	json.writeObjectStart();
+	json.writeName("slots");
+	json.writeArrayStart();
+	Array<float> scratch, vertices;
+	float bounds[4];
+	Array<Slot *> &slots = skeleton.getSlots();
+	for (size_t i = 0; i < slots.size(); i++) {
+		Slot &slot = *slots[i];
+		Attachment *attachment = slot.getAppliedPose().getAttachment();
+		json.writeObjectStart();
+		json.writeName("slot");
+		json.writeValue(slot.getData().getName());
+		json.writeName("attachment");
+		if (attachment)
+			json.writeValue(attachment->getName());
+		else
+			json.writeNull();
+		if (attachment && attachment->getRTTI().instanceOf(VertexAttachment::rtti)) {
+			VertexAttachment *vertexAttachment = static_cast<VertexAttachment *>(attachment);
+			int length = (int) vertexAttachment->getWorldVerticesLength();
+			vertices.setSize(length, 0);
+			vertexAttachment->computeWorldVertices(skeleton, slot, 0, length, vertices.buffer(), 0);
+			json.writeName("vertices");
+			writeFloats(json, vertices.buffer(), length);
+			if (attachment->getRTTI().instanceOf(ShapeAttachment::rtti)) {
+				json.writeName("worldBounds");
+				if (static_cast<ShapeAttachment *>(attachment)->getWorldBounds(skeleton, slot, bounds, scratch))
+					writeFloats(json, bounds, 4);
+				else
+					json.writeNull();
+			}
+		} else if (attachment && attachment->getRTTI().instanceOf(RegionAttachment::rtti)) {
+			RegionAttachment *region = static_cast<RegionAttachment *>(attachment);
+			float world[8];
+			region->computeWorldVertices(slot, region->getOffsets(slot.getAppliedPose()).buffer(), world, 0);
+			json.writeName("vertices");
+			writeFloats(json, world, 8);
+		} else if (attachment && attachment->getRTTI().instanceOf(ScissorAttachment::rtti)) {
+			static_cast<ScissorAttachment *>(attachment)->computeWorldRectangle(skeleton, slot, bounds, 0);
+			json.writeName("rectangle");
+			writeFloats(json, bounds, 4);
+		} else if (attachment && attachment->getRTTI().instanceOf(PointAttachment::rtti)) {
+			PointAttachment *point = static_cast<PointAttachment *>(attachment);
+			BonePose &bone = slot.getBone().getAppliedPose();
+			float values[3];
+			point->computeWorldPosition(bone, values[0], values[1]);
+			values[2] = point->computeWorldRotation(bone);
+			json.writeName("point");
+			writeFloats(json, values, 3);
+		}
+		json.writeObjectEnd();
+	}
+	json.writeArrayEnd();
+	float values[4];
+	skeleton.getBounds(values[0], values[1], values[2], values[3], scratch, NULL);
+	json.writeName("bounds");
+	writeFloats(json, values, 4);
+	SkeletonClipping clipper;
+	skeleton.getBounds(values[0], values[1], values[2], values[3], scratch, &clipper);
+	json.writeName("clippedBounds");
+	writeFloats(json, values, 4);
+	json.writeObjectEnd();
+	json.close();
+	return json.getString();
+}
+
 static void printCompareSnapshot(Skeleton &skeleton, AnimationState *state, const String &label) {
 	if (!printSnapshots) return;
 	SkeletonSerializer serializer;
@@ -162,6 +237,10 @@ static void printCompareSnapshot(Skeleton &skeleton, AnimationState *state, cons
 		fwrite(json.buffer(), 1, json.length(), stdout);
 		printf("\n");
 	}
+	printf("\n=== %s DERIVED ===\n", label.buffer());
+	String derived = serializeDerived(skeleton);
+	fwrite(derived.buffer(), 1, derived.length(), stdout);
+	printf("\n");
 }
 
 /// Snapshots for the Java vs. C++ comparison (tests/compare-all.sh). Must match HeadlessTest.java's compareSnapshots exactly.
