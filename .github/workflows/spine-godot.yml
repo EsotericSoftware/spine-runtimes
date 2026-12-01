@@ -42,7 +42,8 @@ jobs:
           retention-days: 1
 
   godot-editor-linux:
-    runs-on: ubuntu-latest
+    # Godot 3.6's bundled embree fails to link with the ubuntu-24.04 toolchain.
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v3
         with:
