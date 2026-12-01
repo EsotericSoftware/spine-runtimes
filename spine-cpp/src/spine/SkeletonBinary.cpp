@@ -269,6 +269,7 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 		skeletonData->_fps = input.readFloat();
 		skeletonData->_imagesPath.own(input.readString());
 		skeletonData->_audioPath.own(input.readString());
+		input.skip(2);// Editor only: images and audio enabled.
 	}
 
 	int n;

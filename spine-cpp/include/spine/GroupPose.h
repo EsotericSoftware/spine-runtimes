@@ -60,7 +60,8 @@ namespace spine {
 		bool hasDarkColor();
 		void setHasDarkColor(bool hasDarkColor);
 
-		/// How much of the clip to hide, like progress: 0 shows everything, 1 hides everything.
+		/// How much of the clip to hide: 0 shows everything, 1 hides everything. Default 0.5, which with softness 1 leaves coverage
+		/// unchanged.
 		float getClipThreshold();
 		void setClipThreshold(float clipThreshold);
 

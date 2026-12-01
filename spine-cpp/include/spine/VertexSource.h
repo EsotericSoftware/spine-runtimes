@@ -67,7 +67,7 @@ namespace spine {
 		/// The slot whose attachment provides the vertices.
 		SlotData &getSlot();
 
-		/// The attachment providing the vertices. Linked meshes and shapes of it also provide them. Call update() after changing.
+		/// The attachment providing the vertices. Call update() after changing.
 		VertexAttachment &getAttachment();
 		void setAttachment(VertexAttachment &attachment);
 

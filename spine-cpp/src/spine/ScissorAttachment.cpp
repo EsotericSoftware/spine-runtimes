@@ -39,7 +39,7 @@ using namespace spine;
 
 RTTI_IMPL(ScissorAttachment, Attachment)
 
-ScissorAttachment::ScissorAttachment(const String &name) : Attachment(name), _endSlot(NULL), _x(0), _y(0), _color(0.8784f, 0.6118f, 0.1647f, 1) {
+ScissorAttachment::ScissorAttachment(const String &name) : Attachment(name), _endSlot(NULL), _x(0), _y(0), _color(0.8785f, 0.6118f, 0.1648f, 1) {
 	_setupBlock.setSize(2, 0);
 }
 

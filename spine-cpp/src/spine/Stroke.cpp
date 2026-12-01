@@ -375,7 +375,7 @@ void Stroke::setTaperEnd(float length, float width, float ease) {
 }
 
 float Stroke::reach(float width, Join join, float miterLimit) {
-	float miter = MathUtil::max(MathUtil::abs(miterLimit), 1.0f);// Curves can overshoot it negative: the stroker uses its magnitude.
+	float miter = MathUtil::max(miterLimit, 1.0f);// Timeline curves can take it under 1, where it draws as 1.
 	if (join == Join_Miter || join == Join_MiterClip) return width * miter;
 	if (join == Join_Arc) return width * MathUtil::sqrt(1 + miter * miter);
 	return width;

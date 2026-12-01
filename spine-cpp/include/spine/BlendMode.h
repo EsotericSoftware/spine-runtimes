@@ -35,6 +35,12 @@
 #include <string.h>
 
 namespace spine {
+	/// Determines how images are blended with existing pixels when drawn. Modes other than normal preserve the destination alpha,
+	/// so never change coverage, eg when rendering to a transparent target. Darken and lighten need min and max blending, else they
+	/// blend as normal. Linear burn needs the shader to invert its output.
+	///
+	/// Hidden is for slots only: the slot's attachment isn't drawn, but can still be a group's clip source. Its other attachments,
+	/// such as clipping and scissor, still apply.
 	enum BlendMode {
 		BlendMode_Normal = 0,
 		BlendMode_Additive,
@@ -44,6 +50,7 @@ namespace spine {
 		BlendMode_Lighten,
 		BlendMode_Subtract,
 		BlendMode_Exclusion,
+		BlendMode_LinearBurn,
 		BlendMode_Hidden
 	};
 
@@ -64,6 +71,8 @@ namespace spine {
 			return BlendMode_Subtract;
 		else if (strcmp(value, "exclusion") == 0)
 			return BlendMode_Exclusion;
+		else if (strcmp(value, "linearBurn") == 0)
+			return BlendMode_LinearBurn;
 		else if (strcmp(value, "hidden") == 0)
 			return BlendMode_Hidden;
 		else

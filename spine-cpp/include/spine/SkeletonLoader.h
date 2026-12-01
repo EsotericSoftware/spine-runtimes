@@ -51,13 +51,19 @@ namespace spine {
 
 		AttachmentLoader &getAttachmentLoader();
 
-		/// Returns false when the version is incompatible. Development builds export 0.0. or 9.9.
-		static bool checkVersion(const String &version);
+		/// When true (the default), loading data exported by a Spine version whose format differs from this runtime's fails. When
+		/// false, any version is loaded, which may fail or load incorrectly.
+		bool getVersionCheck() const;
+		void setVersionCheck(bool versionCheck);
 
 	protected:
+		/// Returns false when the version check is enabled and the data was exported by a Spine version whose format differs.
+		bool checkVersion(const String &version) const;
+
 		AttachmentLoader *_attachmentLoader;
 		float _scale;
 		bool _ownsLoader;
+		bool _versionCheck;
 	};
 }
 

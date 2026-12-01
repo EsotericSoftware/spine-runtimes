@@ -38,11 +38,12 @@
 
 using namespace spine;
 
-SkeletonLoader::SkeletonLoader(Atlas &atlas) : _attachmentLoader(new(__FILE__, __LINE__) AttachmentLoaderAtlas(atlas)), _scale(1), _ownsLoader(true) {
+SkeletonLoader::SkeletonLoader(Atlas &atlas)
+	: _attachmentLoader(new(__FILE__, __LINE__) AttachmentLoaderAtlas(atlas)), _scale(1), _ownsLoader(true), _versionCheck(true) {
 }
 
 SkeletonLoader::SkeletonLoader(AttachmentLoader &attachmentLoader, bool ownsLoader)
-	: _attachmentLoader(&attachmentLoader), _scale(1), _ownsLoader(ownsLoader) {
+	: _attachmentLoader(&attachmentLoader), _scale(1), _ownsLoader(ownsLoader), _versionCheck(true) {
 }
 
 SkeletonLoader::~SkeletonLoader() {
@@ -62,6 +63,14 @@ AttachmentLoader &SkeletonLoader::getAttachmentLoader() {
 	return *_attachmentLoader;
 }
 
-bool SkeletonLoader::checkVersion(const String &version) {
-	return version.isEmpty() || version.startsWith("5.0.") || version.startsWith("0.0.") || version.startsWith("9.9.");
+bool SkeletonLoader::getVersionCheck() const {
+	return _versionCheck;
+}
+
+void SkeletonLoader::setVersionCheck(bool versionCheck) {
+	_versionCheck = versionCheck;
+}
+
+bool SkeletonLoader::checkVersion(const String &version) const {
+	return !_versionCheck || version.isEmpty() || version.startsWith("5.0.");
 }

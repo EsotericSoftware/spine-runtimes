@@ -54,7 +54,8 @@ namespace spine {
 		explicit ScissorAttachment(const String &name);
 		virtual ~ScissorAttachment();
 
-		/// Computes the world rectangle for the slot's pose as the bottom left and top right corners in skeleton axes.
+		/// Computes the world rectangle for the slot's pose. The slot's attachment must be this attachment.
+		/// @param rectangle Receives the corners x1, y1, x2, y2 at the offset. A negative skeleton scale gives x1 > x2 or y1 > y2.
 		void computeWorldRectangle(Skeleton &skeleton, Slot &slot, float *rectangle, int offset);
 
 		/// Clipping is performed between the scissor's slot and the end slot. If NULL, clipping is done until the end of the
