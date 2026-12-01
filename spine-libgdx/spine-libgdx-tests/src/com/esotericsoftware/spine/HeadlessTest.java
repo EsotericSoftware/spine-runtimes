@@ -473,7 +473,7 @@ public class HeadlessTest implements ApplicationListener {
 		config.updatesPerSecond = 60;
 		String animationName = offset == 0 && args.length >= offset + 3 ? args[offset + 2] : null;
 		String animationName2 = offset == 0 && args.length >= offset + 4 ? args[offset + 3] : null;
-		new HeadlessApplication(
-			new HeadlessTest(args[offset], args[offset + 1], animationName, animationName2, loadCheck, compare), config);
+		new HeadlessApplication(new HeadlessTest(args[offset], args[offset + 1], animationName, animationName2, loadCheck, compare),
+			config);
 	}
 }

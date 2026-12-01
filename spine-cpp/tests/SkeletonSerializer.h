@@ -3658,6 +3658,8 @@ namespace spine {
 							return "subtract";
 						case BlendMode_Exclusion:
 							return "exclusion";
+						case BlendMode_LinearBurn:
+							return "linearBurn";
 						case BlendMode_Hidden:
 							return "hidden";
 						default:
@@ -5878,6 +5880,8 @@ namespace spine {
 						return "subtract";
 					case BlendMode_Exclusion:
 						return "exclusion";
+					case BlendMode_LinearBurn:
+						return "linearBurn";
 					case BlendMode_Hidden:
 						return "hidden";
 					default:
@@ -6092,6 +6096,8 @@ namespace spine {
 							return "subtract";
 						case BlendMode_Exclusion:
 							return "exclusion";
+						case BlendMode_LinearBurn:
+							return "linearBurn";
 						case BlendMode_Hidden:
 							return "hidden";
 						default:
