@@ -92,6 +92,8 @@ void SSpineWidget::SetData(USpineWidget *Widget) {
 		skeleton->updateWorldTransform(Physics_None);
 		float x, y, w, h;
 		skeleton->getBounds(x, y, w, h);
+		// Without any visible region or mesh vertices the bounds are inverted (negative size).
+		if (!(w >= 0 && h >= 0)) x = y = w = h = 0;
 		boundsMin.X = x;
 		boundsMin.Y = y;
 		boundsSize.X = w;
@@ -214,8 +216,9 @@ void SSpineWidget::Flush(int32 LayerId, FSlateWindowElementList &OutDrawElements
 	SSpineWidget *self = (SSpineWidget *) this;
 
 	const FVector2D widgetSize = AllottedGeometry.GetLocalSize();
-	const FVector2D sizeScale = widgetSize / FVector2D(boundsSize.X, boundsSize.Y);
-	const float setupScale = sizeScale.GetMin();
+	// Empty setup pose bounds can't be fit to the widget, draw unscaled.
+	const bool hasBounds = boundsSize.X > 0 && boundsSize.Y > 0;
+	const float setupScale = hasBounds ? (widgetSize / FVector2D(boundsSize.X, boundsSize.Y)).GetMin() : 1.0f;
 
 	for (int i = 0; i < Vertices.Num(); i++) {
 		Vertices[i] = (Vertices[i] + FVector(-boundsMin.X - boundsSize.X / 2, boundsMin.Y + boundsSize.Y / 2, 0)) * setupScale +
@@ -301,6 +304,11 @@ void SSpineWidget::UpdateMesh(int32 LayerId, FSlateWindowElementList &OutDrawEle
 
 		Attachment *attachment = slotPose.getAttachment();
 		if (!attachment) {
+			clipper.clipEnd(*slot);
+			continue;
+		}
+		// Hidden slots aren't drawn, but their clipping attachments still clip.
+		if (slot->getData().getBlendMode() == BlendMode_Hidden && !attachment->getRTTI().isExactly(ClippingAttachment::rtti)) {
 			clipper.clipEnd(*slot);
 			continue;
 		}

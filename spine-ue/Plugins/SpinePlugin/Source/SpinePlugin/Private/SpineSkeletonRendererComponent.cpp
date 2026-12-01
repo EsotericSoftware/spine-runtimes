@@ -211,6 +211,11 @@ void USpineSkeletonRendererComponent::UpdateMesh(USpineSkeletonComponent *compon
 			clipper.clipEnd(*slot);
 			continue;
 		}
+		// Hidden slots aren't drawn, but their clipping attachments still clip.
+		if (slot->getData().getBlendMode() == BlendMode_Hidden && !attachment->getRTTI().isExactly(ClippingAttachment::rtti)) {
+			clipper.clipEnd(*slot);
+			continue;
+		}
 		if (!attachment->getRTTI().isExactly(RegionAttachment::rtti) && !attachment->getRTTI().isExactly(MeshAttachment::rtti) &&
 			!attachment->getRTTI().isExactly(ClippingAttachment::rtti)) {
 			clipper.clipEnd(*slot);

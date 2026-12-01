@@ -125,36 +125,6 @@ void USpineSkeletonDataAsset::BeginDestroy() {
 	Super::BeginDestroy();
 }
 
-class SP_API NullAttachmentLoader : public AttachmentLoader {
-public:
-	virtual RegionAttachment *newRegionAttachment(Skin &skin, const String &placeholder, const String &name, const String &path, Sequence *sequence) {
-		return new (__FILE__, __LINE__) RegionAttachment(name, sequence);
-	}
-
-	virtual MeshAttachment *newMeshAttachment(Skin &skin, const String &placeholder, const String &name, const String &path, Sequence *sequence) {
-		return new (__FILE__, __LINE__) MeshAttachment(name, sequence);
-	}
-
-	virtual BoundingBoxAttachment *newBoundingBoxAttachment(Skin &skin, const String &placeholder, const String &name) {
-		return new (__FILE__, __LINE__) BoundingBoxAttachment(name);
-	}
-
-	virtual PathAttachment *newPathAttachment(Skin &skin, const String &placeholder, const String &name) {
-		return new (__FILE__, __LINE__) PathAttachment(name);
-	}
-
-	virtual PointAttachment *newPointAttachment(Skin &skin, const String &placeholder, const String &name) {
-		return new (__FILE__, __LINE__) PointAttachment(name);
-	}
-
-	virtual ClippingAttachment *newClippingAttachment(Skin &skin, const String &placeholder, const String &name) {
-		return new (__FILE__, __LINE__) ClippingAttachment(name);
-	}
-
-	virtual void configureAttachment(Attachment *attachment) {
-	}
-};
-
 void USpineSkeletonDataAsset::SetRawData(TArray<uint8> &Data) {
 #if WITH_EDITORONLY_DATA
 	FString error;
@@ -250,7 +220,8 @@ bool USpineSkeletonDataAsset::LoadInfo(const TArray<uint8> &Data, TArray<FString
 		Error = FString::Printf(TEXT("Couldn't load empty skeleton data: %s"), *skeletonDataFileName.ToString());
 		return false;
 	}
-	NullAttachmentLoader loader;
+	// Creates attachments without resolving atlas regions, only names are read.
+	AttachmentLoaderBase loader;
 	SkeletonData *skeletonData = nullptr;
 	if (isJsonFile(skeletonDataFileName)) {
 		TArray<uint8> terminatedData = Data;
