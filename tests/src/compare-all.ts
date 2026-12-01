@@ -19,7 +19,9 @@
 // The C++ side runs from a release build with SPINE_STRICT_MATH (tests/output/cpp-build-release). Unless --no-sanitize is given,
 // a debug build with address and undefined behavior sanitizers (tests/output/cpp-build-sanitize) then runs the same steps for
 // every file and variant in --apply-only mode (no printing, but DERIVED is computed), and loads truncated and byte-flipped
-// variants of every file (--malformed), which must fail with an error or load and be usable, never crash.
+// variants of every file (--malformed), which must fail with an error or load and be usable, never crash. A sanitizer build of
+// spine-c (tests/output/spine-c-build-sanitize) loads, poses, animates and renders every file through the generated C API
+// (spine-c/tests/smoke-test.c).
 //
 // Usage: compare-all.sh [--no-build] [--no-sanitize] [--filter <substring>] [--jobs <n>]
 
@@ -40,6 +42,8 @@ const TESTS_OUTPUT_DIR = join(SPINE_ROOT, 'tests', 'output');
 const OUTPUT_DIR = join(TESTS_OUTPUT_DIR, 'compare-all');
 const CPP_RELEASE_DIR = join(TESTS_OUTPUT_DIR, 'cpp-build-release');
 const CPP_SANITIZE_DIR = join(TESTS_OUTPUT_DIR, 'cpp-build-sanitize');
+const SPINE_C_DIR = join(SPINE_ROOT, 'spine-c');
+const SPINE_C_SANITIZE_DIR = join(TESTS_OUTPUT_DIR, 'spine-c-build-sanitize');
 const ECLIPSE_METADATA = [
 	'spine-libgdx/spine-libgdx/.classpath',
 	'spine-libgdx/spine-libgdx/.project',
@@ -84,6 +88,7 @@ interface FileResult {
 	animations: AnimationResult[];
 	sanitize?: 'pass' | 'fail';
 	malformed?: string;
+	spineC?: string;
 	error?: string;
 	differences: string[];
 }
@@ -121,6 +126,12 @@ function buildJava (): void {
 	} finally {
 		restoreEclipseMetadata();
 	}
+}
+
+function buildSpineC (buildDir: string): void {
+	execFileSync('cmake', ['-S', SPINE_C_DIR, '-B', buildDir, '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Debug', '-DSPINE_SANITIZE=ON'],
+		{ stdio: ['ignore', 'ignore', 'inherit'] });
+	execFileSync('cmake', ['--build', buildDir, '--target', 'smoke-test'], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 function buildCpp (buildDir: string, buildType: string, sanitize: boolean): void {
@@ -427,6 +438,18 @@ async function sanitizeCheck (sanitizeBinary: string, file: ExportFile, result: 
 	}
 }
 
+/** Loads, poses, animates and renders the file through the generated spine-c API (spine-c/tests/smoke-test.c), under the
+ * sanitizers. */
+async function spineCCheck (smokeTest: string, file: ExportFile, result: FileResult): Promise<void> {
+	const output = await run(smokeTest, [file.path, file.atlasPath || '-'], new Set(), SANITIZER_ENV);
+	const failed = sanitizerFailed(output);
+	result.spineC = failed ? 'fail' : 'pass';
+	if (failed) {
+		result.status = 'fail';
+		result.error = `${result.error ? `${result.error}\n` : ''}spine-c smoke test exited with ${output.status}:\n${output.stderr.trim()}`;
+	}
+}
+
 /** Loads truncated and byte-flipped variants of the file under the sanitizers: each must fail with an error or load and be
  * usable, never crash (HeadlessTest.cpp malformedCheck). */
 async function malformedCheck (sanitizeBinary: string, file: ExportFile, result: FileResult): Promise<void> {
@@ -453,13 +476,14 @@ async function runParallel<T> (items: T[], jobs: number, task: (item: T, index: 
 function printTable (results: FileResult[]): void {
 	const sanitized = results.some(result => result.sanitize);
 	const malformed = results.some(result => result.malformed);
-	console.log(`| file | variant | data | setup/skins | animations (pass/total) |${sanitized ? ' sanitize |' : ''}${malformed ? ' malformed |' : ''} status | failing animations |`);
-	console.log(`|---|---|---|---|---:|${sanitized ? '---|' : ''}${malformed ? '---|' : ''}---|---|`);
+	const spineC = results.some(result => result.spineC);
+	console.log(`| file | variant | data | setup/skins | animations (pass/total) |${sanitized ? ' sanitize |' : ''}${malformed ? ' malformed |' : ''}${spineC ? ' spine-c |' : ''} status | failing animations |`);
+	console.log(`|---|---|---|---|---:|${sanitized ? '---|' : ''}${malformed ? '---|' : ''}${spineC ? '---|' : ''}---|---|`);
 	for (const result of results) {
 		const passed = result.animations.filter(animation => animation.status === 'pass').length;
 		const failing = result.animations.filter(animation => animation.status === 'fail')
 			.map(animation => `${animation.name} (${animation.failedSections.join(', ')})`).join('; ');
-		console.log(`| ${result.file} | ${result.variant} | ${result.data} | ${result.setup} | ${passed}/${result.animations.length} |${sanitized ? ` ${result.sanitize ?? '-'} |` : ''}${malformed ? ` ${result.malformed ?? '-'} |` : ''} ${result.status} | ${failing || (result.error ? 'error' : '')} |`);
+		console.log(`| ${result.file} | ${result.variant} | ${result.data} | ${result.setup} | ${passed}/${result.animations.length} |${sanitized ? ` ${result.sanitize ?? '-'} |` : ''}${malformed ? ` ${result.malformed ?? '-'} |` : ''}${spineC ? ` ${result.spineC ?? '-'} |` : ''} ${result.status} | ${failing || (result.error ? 'error' : '')} |`);
 	}
 	const filesPassed = results.filter(result => result.status === 'pass').length;
 	const animations = results.flatMap(result => result.animations);
@@ -489,6 +513,8 @@ async function main (): Promise<void> {
 		if (sanitize) {
 			process.stderr.write('Building C++ headless test (debug, sanitizers)...\n');
 			buildCpp(CPP_SANITIZE_DIR, 'Debug', true);
+			process.stderr.write('Building spine-c smoke test (debug, sanitizers)...\n');
+			buildSpineC(SPINE_C_SANITIZE_DIR);
 		}
 	}
 	const jar = newestJar();
@@ -504,7 +530,10 @@ async function main (): Promise<void> {
 		const result = await compareFile(jar, cppBinary, file, variant);
 		if (sanitize) {
 			await sanitizeCheck(sanitizeBinary, file, result);
-			if (variant === 'default') await malformedCheck(sanitizeBinary, file, result);
+			if (variant === 'default') {
+				await malformedCheck(sanitizeBinary, file, result);
+				await spineCCheck(join(SPINE_C_SANITIZE_DIR, 'smoke-test'), file, result);
+			}
 		}
 		results[index] = result;
 		const passed = result.animations.filter(animation => animation.status === 'pass').length;
