@@ -64,8 +64,9 @@ int main() {
 
 	Bone::setYDown(true);
 
-	const char *atlasPath = "../spine-ue/Content/GettingStarted/Assets/mix-and-match/mix-and-match.atlas";
-	const char *skeletonPath = "../spine-ue/Content/GettingStarted/Assets/mix-and-match/mix-and-match-pro.skel";
+	// Run from the spine-glfw directory. The spine-ue copy of mix-and-match is a 4.3 export.
+	const char *atlasPath = "../examples/mix-and-match/export/mix-and-match.atlas";
+	const char *skeletonPath = "../examples/mix-and-match/export/mix-and-match-pro.skel";
 
 	{
 		GlTextureLoader textureLoader;

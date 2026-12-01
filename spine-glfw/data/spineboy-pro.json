@@ -1,7 +1,7 @@
 {
 "skeleton": {
-	"hash": "l97mPzsJdLA",
-	"spine": "9.9.99",
+	"hash": "2q/OsYGMkeo",
+	"spine": "5.0.00-beta",
 	"x": -188.6338,
 	"y": -7.939564,
 	"width": 418.4499,
@@ -542,8 +542,7 @@
 					"type": "clipping",
 					"end": "head-bb",
 					"vertexCount": 3,
-					"vertices": [ 18.89, -228.46, 1471.52, 140.96, 34.01, 930.06 ],
-					"color": "ce3a3aff"
+					"vertices": [ 18.89, -228.46, 1471.52, 140.96, 34.01, 930.06 ]
 				}
 			},
 			"crosshair": {

@@ -54,7 +54,7 @@ typedef struct {
 } blend_mode_t;
 
 /// The 4 supported blend modes SPINE_BLEND_MODE_NORMAL, SPINE_BLEND_MODE_ADDITIVE, SPINE_BLEND_MODE_MULTIPLY,
-/// and SPINE_BLEND_MODE_SCREEN, expressed as OpenGL blend functions.
+/// and SPINE_BLEND_MODE_SCREEN, expressed as OpenGL blend functions. Other blend modes are drawn as normal.
 blend_mode_t blend_modes[] = {{(unsigned int) GL_SRC_ALPHA, (unsigned int) GL_ONE, (unsigned int) GL_ONE_MINUS_SRC_ALPHA, (unsigned int) GL_ONE},
 							  {(unsigned int) GL_SRC_ALPHA, (unsigned int) GL_ONE, (unsigned int) GL_ONE, (unsigned int) GL_ONE},
 							  {(unsigned int) GL_DST_COLOR, (unsigned int) GL_DST_COLOR, (unsigned int) GL_ONE_MINUS_SRC_ALPHA,
@@ -353,7 +353,13 @@ void renderer_draw(renderer_t *renderer, Skeleton *skeleton, bool premultipliedA
 		uint16_t *indices = command->indices;
 		mesh_update(renderer->mesh, renderer->vertex_buffer, num_command_vertices, indices, num_command_indices);
 
-		blend_mode_t blend_mode = blend_modes[command->blendMode];
+		// Only normal, additive, multiply and screen have OpenGL blend functions here: the 5.0 modes (darken, lighten, subtract,
+		// exclusion, linear burn) need blend equations or shaders and are drawn as normal. Hidden slots are not drawn.
+		if (command->blendMode == BlendMode_Hidden) {
+			command = command->next;
+			continue;
+		}
+		blend_mode_t blend_mode = blend_modes[command->blendMode <= BlendMode_Screen ? command->blendMode : BlendMode_Normal];
 		glBlendFuncSeparate(premultipliedAlpha ? (GLenum) blend_mode.source_color_pma : (GLenum) blend_mode.source_color,
 							(GLenum) blend_mode.dest_color, (GLenum) blend_mode.source_alpha, (GLenum) blend_mode.dest_color);
 

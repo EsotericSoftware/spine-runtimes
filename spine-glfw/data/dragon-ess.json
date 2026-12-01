@@ -1,13 +1,13 @@
 {
 "skeleton": {
-	"hash": "Oeh4e9I04mQ",
-	"spine": "9.9.99",
+	"hash": "5z/Vs75yh3A",
+	"spine": "5.0.00-beta",
 	"x": -366.3119,
 	"y": -327.8105,
 	"width": 660.3925,
 	"height": 643,
 	"images": "./images/",
-	"audio": "././"
+	"audio": null
 },
 "bones": [
 	{ "name": "root", "y": -176.12004 },
