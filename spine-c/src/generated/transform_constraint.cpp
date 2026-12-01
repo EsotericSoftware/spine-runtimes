@@ -52,14 +52,9 @@ spine_transform_constraint spine_transform_constraint_copy(spine_transform_const
 	return (spine_transform_constraint) &_self->copy(*((Skeleton *) skeleton));
 }
 
-void spine_transform_constraint_update(spine_transform_constraint self, spine_skeleton skeleton, spine_physics physics) {
+void spine_transform_constraint_apply(spine_transform_constraint self, spine_skeleton skeleton, spine_physics physics) {
 	TransformConstraint *_self = (TransformConstraint *) self;
-	_self->update(*((Skeleton *) skeleton), (Physics) physics);
-}
-
-void spine_transform_constraint_sort(spine_transform_constraint self, spine_skeleton skeleton) {
-	TransformConstraint *_self = (TransformConstraint *) self;
-	_self->sort(*((Skeleton *) skeleton));
+	_self->apply(*((Skeleton *) skeleton), (Physics) physics);
 }
 
 bool spine_transform_constraint_is_source_active(spine_transform_constraint self) {
@@ -67,24 +62,64 @@ bool spine_transform_constraint_is_source_active(spine_transform_constraint self
 	return _self->isSourceActive();
 }
 
-spine_array_bone_pose spine_transform_constraint_get_bones(spine_transform_constraint self) {
+spine_array_bone spine_transform_constraint_get_bones(spine_transform_constraint self) {
 	TransformConstraint *_self = (TransformConstraint *) self;
-	return (spine_array_bone_pose) &_self->getBones();
+	return (spine_array_bone) &_self->getBones();
 }
 
-spine_bone spine_transform_constraint_get_source(spine_transform_constraint self) {
+/*@null*/ spine_bone spine_transform_constraint_get_source(spine_transform_constraint self) {
 	TransformConstraint *_self = (TransformConstraint *) self;
-	return (spine_bone) &_self->getSource();
+	return (spine_bone) _self->getSource();
 }
 
-void spine_transform_constraint_set_source(spine_transform_constraint self, spine_bone source) {
+void spine_transform_constraint_set_source(spine_transform_constraint self, /*@null*/ spine_bone source) {
 	TransformConstraint *_self = (TransformConstraint *) self;
-	_self->setSource(*((Bone *) source));
+	_self->setSource((Bone *) source);
+}
+
+/*@null*/ spine_slot spine_transform_constraint_get_source_slot(spine_transform_constraint self) {
+	TransformConstraint *_self = (TransformConstraint *) self;
+	return (spine_slot) _self->getSourceSlot();
+}
+
+void spine_transform_constraint_set_source_slot(spine_transform_constraint self, /*@null*/ spine_slot sourceSlot) {
+	TransformConstraint *_self = (TransformConstraint *) self;
+	_self->setSourceSlot((Slot *) sourceSlot);
+}
+
+/*@null*/ spine_bone spine_transform_constraint_get_relative_source(spine_transform_constraint self) {
+	TransformConstraint *_self = (TransformConstraint *) self;
+	return (spine_bone) _self->getRelativeSource();
+}
+
+void spine_transform_constraint_set_relative_source(spine_transform_constraint self, /*@null*/ spine_bone relativeSource) {
+	TransformConstraint *_self = (TransformConstraint *) self;
+	_self->setRelativeSource((Bone *) relativeSource);
+}
+
+/*@null*/ spine_bone spine_transform_constraint_get_relative_target(spine_transform_constraint self) {
+	TransformConstraint *_self = (TransformConstraint *) self;
+	return (spine_bone) _self->getRelativeTarget();
+}
+
+void spine_transform_constraint_set_relative_target(spine_transform_constraint self, /*@null*/ spine_bone relativeTarget) {
+	TransformConstraint *_self = (TransformConstraint *) self;
+	_self->setRelativeTarget((Bone *) relativeTarget);
 }
 
 spine_transform_constraint_data spine_transform_constraint_get_data(spine_transform_constraint self) {
 	TransformConstraint *_self = (TransformConstraint *) self;
 	return (spine_transform_constraint_data) &_self->getData();
+}
+
+bool spine_transform_constraint_is_active(spine_transform_constraint self) {
+	TransformConstraint *_self = (TransformConstraint *) self;
+	return _self->isActive();
+}
+
+void spine_transform_constraint_setup_pose(spine_transform_constraint self) {
+	TransformConstraint *_self = (TransformConstraint *) self;
+	_self->setupPose();
 }
 
 spine_transform_constraint_pose spine_transform_constraint_get_pose(spine_transform_constraint self) {
@@ -97,29 +132,19 @@ spine_transform_constraint_pose spine_transform_constraint_get_applied_pose(spin
 	return (spine_transform_constraint_pose) &_self->getAppliedPose();
 }
 
-void spine_transform_constraint_reset_constrained(spine_transform_constraint self) {
+spine_transform_constraint_pose spine_transform_constraint_constrain(spine_transform_constraint self, spine_skeleton skeleton) {
 	TransformConstraint *_self = (TransformConstraint *) self;
-	_self->resetConstrained();
+	return (spine_transform_constraint_pose) &_self->constrain(*((Skeleton *) skeleton));
 }
 
-void spine_transform_constraint_constrained(spine_transform_constraint self) {
+void spine_transform_constraint_reset_constrained(spine_transform_constraint self, spine_skeleton skeleton) {
 	TransformConstraint *_self = (TransformConstraint *) self;
-	_self->constrained();
+	_self->resetConstrained(*((Skeleton *) skeleton));
 }
 
-bool spine_transform_constraint_is_pose_equal_to_applied(spine_transform_constraint self) {
+void spine_transform_constraint_unconstrained(spine_transform_constraint self) {
 	TransformConstraint *_self = (TransformConstraint *) self;
-	return _self->isPoseEqualToApplied();
-}
-
-bool spine_transform_constraint_is_active(spine_transform_constraint self) {
-	TransformConstraint *_self = (TransformConstraint *) self;
-	return _self->isActive();
-}
-
-void spine_transform_constraint_set_active(spine_transform_constraint self, bool active) {
-	TransformConstraint *_self = (TransformConstraint *) self;
-	_self->setActive(active);
+	_self->unconstrained();
 }
 
 spine_rtti spine_transform_constraint_rtti(void) {

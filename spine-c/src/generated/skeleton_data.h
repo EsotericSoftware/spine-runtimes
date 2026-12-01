@@ -57,6 +57,13 @@ SPINE_C_API /*@null*/ spine_bone_data spine_skeleton_data_find_bone(spine_skelet
  */
 SPINE_C_API /*@null*/ spine_slot_data spine_skeleton_data_find_slot(spine_skeleton_data self, const char *slotName);
 /**
+ * Finds a group by comparing each group's name. It is more efficient to cache
+ * the results of this method than to call it multiple times.
+ *
+ * @return May be NULL.
+ */
+SPINE_C_API /*@null*/ spine_group_data spine_skeleton_data_find_group(spine_skeleton_data self, const char *groupName);
+/**
  *
  * @return May be NULL.
  */
@@ -90,6 +97,10 @@ SPINE_C_API spine_array_bone_data spine_skeleton_data_get_bones(spine_skeleton_d
  * The skeleton's slots in the setup pose draw order.
  */
 SPINE_C_API spine_array_slot_data spine_skeleton_data_get_slots(spine_skeleton_data self);
+/**
+ * The skeleton's groups.
+ */
+SPINE_C_API spine_array_group_data spine_skeleton_data_get_groups(spine_skeleton_data self);
 /**
  * All skins, including the default skin.
  */

@@ -52,6 +52,11 @@ void spine_skeleton_data_dispose(spine_skeleton_data self) {
 	return (spine_slot_data) _self->findSlot(String(slotName));
 }
 
+/*@null*/ spine_group_data spine_skeleton_data_find_group(spine_skeleton_data self, const char *groupName) {
+	SkeletonData *_self = (SkeletonData *) self;
+	return (spine_group_data) _self->findGroup(String(groupName));
+}
+
 /*@null*/ spine_skin spine_skeleton_data_find_skin(spine_skeleton_data self, const char *skinName) {
 	SkeletonData *_self = (SkeletonData *) self;
 	return (spine_skin) _self->findSkin(String(skinName));
@@ -90,6 +95,11 @@ spine_array_bone_data spine_skeleton_data_get_bones(spine_skeleton_data self) {
 spine_array_slot_data spine_skeleton_data_get_slots(spine_skeleton_data self) {
 	SkeletonData *_self = (SkeletonData *) self;
 	return (spine_array_slot_data) &_self->getSlots();
+}
+
+spine_array_group_data spine_skeleton_data_get_groups(spine_skeleton_data self) {
+	SkeletonData *_self = (SkeletonData *) self;
+	return (spine_array_group_data) &_self->getGroups();
 }
 
 spine_array_skin spine_skeleton_data_get_skins(spine_skeleton_data self) {

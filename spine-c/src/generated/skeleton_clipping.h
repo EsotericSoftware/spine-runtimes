@@ -44,18 +44,76 @@ SPINE_C_API spine_skeleton_clipping spine_skeleton_clipping_create(void);
 
 SPINE_C_API void spine_skeleton_clipping_dispose(spine_skeleton_clipping self);
 
+/**
+ * Starts clipping with the clipping attachment's world vertices, if clipping is
+ * not already active.
+ *
+ * @return The number of convex polygons the clip is decomposed into, 0 if clipping did not start. Unlike the reference runtime, which prepares the clip lazily on first use, this prepares (and for concave clips triangulates and decomposes) the clip immediately to return the count.
+ */
 SPINE_C_API size_t spine_skeleton_clipping_clip_start(spine_skeleton_clipping self, spine_skeleton skeleton, spine_slot slot,
 													  /*@null*/ spine_clipping_attachment clip);
+/**
+ * Starts clipping with precomputed clip polygon world vertices, x,y pairs. The
+ * clip is prepared lazily. Named clipStart in the reference runtime: a distinct
+ * name keeps the C API's clip_start function name for the overload above.
+ */
+SPINE_C_API void spine_skeleton_clipping_clip_start_vertices(spine_skeleton_clipping self, /*@null*/ spine_clipping_attachment clip,
+															 /*@null*/ float *vertices, int offset, int count);
 SPINE_C_API void spine_skeleton_clipping_clip_end_1(spine_skeleton_clipping self, spine_slot slot);
 SPINE_C_API void spine_skeleton_clipping_clip_end_2(spine_skeleton_clipping self);
+SPINE_C_API bool spine_skeleton_clipping_is_clipping(spine_skeleton_clipping self);
+/**
+ * The active clipping attachment, or NULL.
+ */
+SPINE_C_API /*@null*/ spine_clipping_attachment spine_skeleton_clipping_get_clip_attachment(spine_skeleton_clipping self);
+/**
+ * Incremented each time clipping starts.
+ */
+SPINE_C_API int spine_skeleton_clipping_get_version(spine_skeleton_clipping self);
+/**
+ * Inverse set when clipping started.
+ */
+SPINE_C_API bool spine_skeleton_clipping_get_inverse(spine_skeleton_clipping self);
+/**
+ * The world space clip polygon, made convex for non-convex inverse clips.
+ */
+SPINE_C_API spine_array_float spine_skeleton_clipping_get_polygon(spine_skeleton_clipping self);
+/**
+ * Triangulates getPolygon(), once per clip. The returned array is reused.
+ */
+SPINE_C_API spine_array_int spine_skeleton_clipping_triangulate(spine_skeleton_clipping self);
+/**
+ * Classifies x,y vertices against the active clip by their bounds: visible when
+ * no triangle needs clipping, hidden when clipping removes them all, else
+ * partial. Requires isClipping().
+ */
+SPINE_C_API spine_clipping_visibility spine_skeleton_clipping_visibility(spine_skeleton_clipping self, /*@null*/ float *vertices, int offset,
+																		 int vertexCount);
+/**
+ * Conservative maximum vertices the clipTriangles methods can output per source
+ * triangle for the active clip. Requires isClipping().
+ */
+SPINE_C_API int spine_skeleton_clipping_max_clipped_vertices(spine_skeleton_clipping self);
+/**
+ * Clips x,y positions into getClippedVertices() and getClippedTriangles().
+ * Triangles are uint16: output over 65,536 vertices (maxClippedVertices() per
+ * triangle) wraps them.
+ *
+ * @return False when no triangle crossed or was hidden by the clip, so the source can be drawn unchanged.
+ */
 SPINE_C_API bool spine_skeleton_clipping_clip_triangles_1(spine_skeleton_clipping self, /*@null*/ float *vertices,
 														  /*@null*/ unsigned short *triangles, size_t trianglesLength);
+/**
+ * Clips positions with the given stride and UVs into getClippedVertices(),
+ * getClippedUVs() and getClippedTriangles(). Unclipped triangles are copied.
+ *
+ * @return False when no triangle crossed or was hidden by the clip, so the source can be drawn unchanged.
+ */
 SPINE_C_API bool spine_skeleton_clipping_clip_triangles_2(spine_skeleton_clipping self, /*@null*/ float *vertices,
 														  /*@null*/ unsigned short *triangles, size_t trianglesLength, /*@null*/ float *uvs,
 														  size_t stride);
 SPINE_C_API bool spine_skeleton_clipping_clip_triangles_3(spine_skeleton_clipping self, spine_array_float vertices,
 														  spine_array_unsigned_short triangles, spine_array_float uvs, size_t stride);
-SPINE_C_API bool spine_skeleton_clipping_is_clipping(spine_skeleton_clipping self);
 SPINE_C_API spine_array_float spine_skeleton_clipping_get_clipped_vertices(spine_skeleton_clipping self);
 SPINE_C_API spine_array_unsigned_short spine_skeleton_clipping_get_clipped_triangles(spine_skeleton_clipping self);
 SPINE_C_API spine_array_float spine_skeleton_clipping_get_clipped_u_vs(spine_skeleton_clipping self);

@@ -48,11 +48,6 @@ int spine_slot_timeline_get_slot_index(spine_slot_timeline self) {
 	return _self->getSlotIndex();
 }
 
-void spine_slot_timeline_set_slot_index(spine_slot_timeline self, int inValue) {
-	SlotTimeline *_self = (SlotTimeline *) self;
-	_self->setSlotIndex(inValue);
-}
-
 spine_rtti spine_slot_timeline_rtti(void) {
 	return (spine_rtti) &SlotTimeline::rtti;
 }

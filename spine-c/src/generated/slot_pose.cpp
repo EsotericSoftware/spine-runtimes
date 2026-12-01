@@ -91,3 +91,33 @@ spine_array_float spine_slot_pose_get_deform(spine_slot_pose self) {
 	SlotPose *_self = (SlotPose *) self;
 	return (spine_array_float) &_self->getDeform();
 }
+
+spine_array_float spine_slot_pose_writable_deform(spine_slot_pose self, bool copy) {
+	SlotPose *_self = (SlotPose *) self;
+	return (spine_array_float) &_self->writableDeform(copy);
+}
+
+spine_array_float spine_slot_pose_get_block(spine_slot_pose self) {
+	SlotPose *_self = (SlotPose *) self;
+	return (spine_array_float) &_self->getBlock();
+}
+
+bool spine_slot_pose_has_block(spine_slot_pose self) {
+	SlotPose *_self = (SlotPose *) self;
+	return _self->hasBlock();
+}
+
+void spine_slot_pose_set_block_value(spine_slot_pose self, int offset, float value) {
+	SlotPose *_self = (SlotPose *) self;
+	_self->setBlockValue(offset, value);
+}
+
+spine_array_float spine_slot_pose_writable_block(spine_slot_pose self) {
+	SlotPose *_self = (SlotPose *) self;
+	return (spine_array_float) &_self->writableBlock();
+}
+
+void spine_slot_pose_setup_pose_block(spine_slot_pose self) {
+	SlotPose *_self = (SlotPose *) self;
+	_self->setupPoseBlock();
+}

@@ -47,26 +47,6 @@ void spine_skin_set_attachment(spine_skin self, size_t slotIndex, const char *pl
 	_self->setAttachment(slotIndex, String(placeholder), (Attachment *) attachment);
 }
 
-/*@null*/ spine_attachment spine_skin_get_attachment(spine_skin self, size_t slotIndex, const char *placeholder) {
-	Skin *_self = (Skin *) self;
-	return (spine_attachment) _self->getAttachment(slotIndex, String(placeholder));
-}
-
-void spine_skin_remove_attachment(spine_skin self, size_t slotIndex, const char *placeholder) {
-	Skin *_self = (Skin *) self;
-	_self->removeAttachment(slotIndex, String(placeholder));
-}
-
-void spine_skin_find_attachments_for_slot(spine_skin self, size_t slotIndex, spine_array_attachment attachments) {
-	Skin *_self = (Skin *) self;
-	_self->findAttachmentsForSlot(slotIndex, *((Array<Attachment *> *) attachments));
-}
-
-const char *spine_skin_get_name(spine_skin self) {
-	Skin *_self = (Skin *) self;
-	return _self->getName().buffer();
-}
-
 void spine_skin_add_skin(spine_skin self, spine_skin other) {
 	Skin *_self = (Skin *) self;
 	_self->addSkin(*((Skin *) other));
@@ -77,6 +57,36 @@ void spine_skin_copy_skin(spine_skin self, spine_skin other) {
 	_self->copySkin(*((Skin *) other));
 }
 
+/*@null*/ spine_attachment spine_skin_get_attachment(spine_skin self, size_t slotIndex, const char *placeholder) {
+	Skin *_self = (Skin *) self;
+	return (spine_attachment) _self->getAttachment(slotIndex, String(placeholder));
+}
+
+void spine_skin_remove_attachment(spine_skin self, size_t slotIndex, const char *placeholder) {
+	Skin *_self = (Skin *) self;
+	_self->removeAttachment(slotIndex, String(placeholder));
+}
+
+spine_array_skin_entry spine_skin_get_attachments_1(spine_skin self) {
+	Skin *_self = (Skin *) self;
+	return (spine_array_skin_entry) &_self->getAttachments();
+}
+
+void spine_skin_get_attachments_2(spine_skin self, size_t slotIndex, spine_array_skin_entry attachments) {
+	Skin *_self = (Skin *) self;
+	_self->getAttachments(slotIndex, *((Array<SkinEntry *> *) attachments));
+}
+
+void spine_skin_find_attachments_for_slot(spine_skin self, size_t slotIndex, spine_array_attachment attachments) {
+	Skin *_self = (Skin *) self;
+	_self->findAttachmentsForSlot(slotIndex, *((Array<Attachment *> *) attachments));
+}
+
+void spine_skin_clear(spine_skin self) {
+	Skin *_self = (Skin *) self;
+	_self->clear();
+}
+
 spine_array_bone_data spine_skin_get_bones(spine_skin self) {
 	Skin *_self = (Skin *) self;
 	return (spine_array_bone_data) &_self->getBones();
@@ -85,6 +95,11 @@ spine_array_bone_data spine_skin_get_bones(spine_skin self) {
 spine_array_constraint_data spine_skin_get_constraints(spine_skin self) {
 	Skin *_self = (Skin *) self;
 	return (spine_array_constraint_data) &_self->getConstraints();
+}
+
+const char *spine_skin_get_name(spine_skin self) {
+	Skin *_self = (Skin *) self;
+	return _self->getName().buffer();
 }
 
 spine_color spine_skin_get_color(spine_skin self) {

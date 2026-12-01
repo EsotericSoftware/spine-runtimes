@@ -52,14 +52,9 @@ spine_path_constraint spine_path_constraint_copy(spine_path_constraint self, spi
 	return (spine_path_constraint) &_self->copy(*((Skeleton *) skeleton));
 }
 
-void spine_path_constraint_update(spine_path_constraint self, spine_skeleton skeleton, spine_physics physics) {
+void spine_path_constraint_apply(spine_path_constraint self, spine_skeleton skeleton, spine_physics physics) {
 	PathConstraint *_self = (PathConstraint *) self;
-	_self->update(*((Skeleton *) skeleton), (Physics) physics);
-}
-
-void spine_path_constraint_sort(spine_path_constraint self, spine_skeleton skeleton) {
-	PathConstraint *_self = (PathConstraint *) self;
-	_self->sort(*((Skeleton *) skeleton));
+	_self->apply(*((Skeleton *) skeleton), (Physics) physics);
 }
 
 bool spine_path_constraint_is_source_active(spine_path_constraint self) {
@@ -67,9 +62,9 @@ bool spine_path_constraint_is_source_active(spine_path_constraint self) {
 	return _self->isSourceActive();
 }
 
-spine_array_bone_pose spine_path_constraint_get_bones(spine_path_constraint self) {
+spine_array_bone spine_path_constraint_get_bones(spine_path_constraint self) {
 	PathConstraint *_self = (PathConstraint *) self;
-	return (spine_array_bone_pose) &_self->getBones();
+	return (spine_array_bone) &_self->getBones();
 }
 
 spine_slot spine_path_constraint_get_slot(spine_path_constraint self) {
@@ -87,6 +82,16 @@ spine_path_constraint_data spine_path_constraint_get_data(spine_path_constraint 
 	return (spine_path_constraint_data) &_self->getData();
 }
 
+bool spine_path_constraint_is_active(spine_path_constraint self) {
+	PathConstraint *_self = (PathConstraint *) self;
+	return _self->isActive();
+}
+
+void spine_path_constraint_setup_pose(spine_path_constraint self) {
+	PathConstraint *_self = (PathConstraint *) self;
+	_self->setupPose();
+}
+
 spine_path_constraint_pose spine_path_constraint_get_pose(spine_path_constraint self) {
 	PathConstraint *_self = (PathConstraint *) self;
 	return (spine_path_constraint_pose) &_self->getPose();
@@ -97,29 +102,19 @@ spine_path_constraint_pose spine_path_constraint_get_applied_pose(spine_path_con
 	return (spine_path_constraint_pose) &_self->getAppliedPose();
 }
 
-void spine_path_constraint_reset_constrained(spine_path_constraint self) {
+spine_path_constraint_pose spine_path_constraint_constrain(spine_path_constraint self, spine_skeleton skeleton) {
 	PathConstraint *_self = (PathConstraint *) self;
-	_self->resetConstrained();
+	return (spine_path_constraint_pose) &_self->constrain(*((Skeleton *) skeleton));
 }
 
-void spine_path_constraint_constrained(spine_path_constraint self) {
+void spine_path_constraint_reset_constrained(spine_path_constraint self, spine_skeleton skeleton) {
 	PathConstraint *_self = (PathConstraint *) self;
-	_self->constrained();
+	_self->resetConstrained(*((Skeleton *) skeleton));
 }
 
-bool spine_path_constraint_is_pose_equal_to_applied(spine_path_constraint self) {
+void spine_path_constraint_unconstrained(spine_path_constraint self) {
 	PathConstraint *_self = (PathConstraint *) self;
-	return _self->isPoseEqualToApplied();
-}
-
-bool spine_path_constraint_is_active(spine_path_constraint self) {
-	PathConstraint *_self = (PathConstraint *) self;
-	return _self->isActive();
-}
-
-void spine_path_constraint_set_active(spine_path_constraint self, bool active) {
-	PathConstraint *_self = (PathConstraint *) self;
-	_self->setActive(active);
+	_self->unconstrained();
 }
 
 spine_rtti spine_path_constraint_rtti(void) {

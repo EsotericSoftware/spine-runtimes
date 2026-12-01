@@ -97,9 +97,34 @@ spine_attachment spine_point_attachment_copy(spine_point_attachment self) {
 	return (spine_attachment) &_self->copy();
 }
 
+spine_array_group_data spine_point_attachment_get_groups(spine_point_attachment self) {
+	PointAttachment *_self = (PointAttachment *) self;
+	return (spine_array_group_data) &_self->getGroups();
+}
+
+bool spine_point_attachment_has_groups(spine_point_attachment self) {
+	PointAttachment *_self = (PointAttachment *) self;
+	return _self->hasGroups();
+}
+
+void spine_point_attachment_set_groups(spine_point_attachment self, spine_array_group_data groups) {
+	PointAttachment *_self = (PointAttachment *) self;
+	_self->setGroups(*((Array<GroupData *> *) groups));
+}
+
+void spine_point_attachment_clear_groups(spine_point_attachment self) {
+	PointAttachment *_self = (PointAttachment *) self;
+	_self->clearGroups();
+}
+
 const char *spine_point_attachment_get_name(spine_point_attachment self) {
 	PointAttachment *_self = (PointAttachment *) self;
 	return _self->getName().buffer();
+}
+
+int spine_point_attachment_get_id(spine_point_attachment self) {
+	PointAttachment *_self = (PointAttachment *) self;
+	return _self->getId();
 }
 
 /*@null*/ spine_attachment spine_point_attachment_get_timeline_attachment(spine_point_attachment self) {
@@ -125,6 +150,16 @@ void spine_point_attachment_set_timeline_slots(spine_point_attachment self, spin
 bool spine_point_attachment_is_timeline_active(spine_point_attachment self, spine_array_slot slots, int slotIndex, bool appliedPose) {
 	PointAttachment *_self = (PointAttachment *) self;
 	return _self->isTimelineActive(*((Array<Slot *> *) slots), slotIndex, appliedPose);
+}
+
+spine_array_float spine_point_attachment_get_setup_block(spine_point_attachment self) {
+	PointAttachment *_self = (PointAttachment *) self;
+	return (spine_array_float) &_self->getSetupBlock();
+}
+
+bool spine_point_attachment_has_setup_block(spine_point_attachment self) {
+	PointAttachment *_self = (PointAttachment *) self;
+	return _self->hasSetupBlock();
 }
 
 int spine_point_attachment_get_ref_count(spine_point_attachment self) {

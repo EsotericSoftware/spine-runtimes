@@ -52,10 +52,10 @@ float spine_to_scale_y_mix(spine_to_scale_y self, spine_transform_constraint_pos
 	return _self->mix(*((TransformConstraintPose *) pose));
 }
 
-void spine_to_scale_y_apply(spine_to_scale_y self, spine_skeleton skeleton, spine_transform_constraint_pose pose, spine_bone_pose bone, float value,
-							bool local, bool additive) {
+void spine_to_scale_y_apply(spine_to_scale_y self, spine_skeleton skeleton, spine_bone_pose bone, float value, float mix, bool local, bool relative,
+							bool additive) {
 	ToScaleY *_self = (ToScaleY *) self;
-	_self->apply(*((Skeleton *) skeleton), *((TransformConstraintPose *) pose), *((BonePose *) bone), value, local, additive);
+	_self->apply(*((Skeleton *) skeleton), *((BonePose *) bone), value, mix, local, relative, additive);
 }
 
 spine_rtti spine_to_scale_y_rtti(void) {

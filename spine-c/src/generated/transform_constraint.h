@@ -47,52 +47,67 @@ SPINE_C_API void spine_transform_constraint_dispose(spine_transform_constraint s
 SPINE_C_API spine_rtti spine_transform_constraint_get_rtti(spine_transform_constraint self);
 SPINE_C_API spine_transform_constraint spine_transform_constraint_copy(spine_transform_constraint self, spine_skeleton skeleton);
 /**
- * Applies the constraint to the constrained bones.
+ * Applies the constraint to the constrained bones. Applies the constraint to
+ * the constrained bones.
  */
-SPINE_C_API void spine_transform_constraint_update(spine_transform_constraint self, spine_skeleton skeleton, spine_physics physics);
-SPINE_C_API void spine_transform_constraint_sort(spine_transform_constraint self, spine_skeleton skeleton);
+SPINE_C_API void spine_transform_constraint_apply(spine_transform_constraint self, spine_skeleton skeleton, spine_physics physics);
 SPINE_C_API bool spine_transform_constraint_is_source_active(spine_transform_constraint self);
 /**
  * The bones that will be modified by this transform constraint.
  */
-SPINE_C_API spine_array_bone_pose spine_transform_constraint_get_bones(spine_transform_constraint self);
+SPINE_C_API spine_array_bone spine_transform_constraint_get_bones(spine_transform_constraint self);
 /**
- * The bone whose world transform will be matched by the constrained bones.
+ * The bone whose world transform will be copied to the constrained bones, or
+ * NULL when the TransformConstraintData::getVertexSource() is used.
  */
-SPINE_C_API spine_bone spine_transform_constraint_get_source(spine_transform_constraint self);
-SPINE_C_API void spine_transform_constraint_set_source(spine_transform_constraint self, spine_bone source);
+SPINE_C_API /*@null*/ spine_bone spine_transform_constraint_get_source(spine_transform_constraint self);
+SPINE_C_API void spine_transform_constraint_set_source(spine_transform_constraint self, /*@null*/ spine_bone source);
+/**
+ * The slot of the TransformConstraintData::getVertexSource() vertex source,
+ * else NULL.
+ */
+SPINE_C_API /*@null*/ spine_slot spine_transform_constraint_get_source_slot(spine_transform_constraint self);
+SPINE_C_API void spine_transform_constraint_set_source_slot(spine_transform_constraint self, /*@null*/ spine_slot sourceSlot);
+/**
+ * When set, the source bone is read relative to this bone.
+ */
+SPINE_C_API /*@null*/ spine_bone spine_transform_constraint_get_relative_source(spine_transform_constraint self);
+SPINE_C_API void spine_transform_constraint_set_relative_source(spine_transform_constraint self, /*@null*/ spine_bone relativeSource);
+/**
+ * When set, the constrained bones are set relative to this bone.
+ */
+SPINE_C_API /*@null*/ spine_bone spine_transform_constraint_get_relative_target(spine_transform_constraint self);
+SPINE_C_API void spine_transform_constraint_set_relative_target(spine_transform_constraint self, /*@null*/ spine_bone relativeTarget);
 SPINE_C_API spine_transform_constraint_data spine_transform_constraint_get_data(spine_transform_constraint self);
+SPINE_C_API bool spine_transform_constraint_is_active(spine_transform_constraint self);
+SPINE_C_API void spine_transform_constraint_setup_pose(spine_transform_constraint self);
 /**
  * The unconstrained pose for this object, set by animations and application
  * code.
  */
 SPINE_C_API spine_transform_constraint_pose spine_transform_constraint_get_pose(spine_transform_constraint self);
 /**
- * The pose to use for rendering. If no constraints modify this pose, this is
- * the same as getPose(). Otherwise it is a copy of getPose() modified by
- * constraints.
+ * The pose to use for rendering. If no constraints modified this pose during
+ * the last Skeleton::updateWorldTransform(Physics), this is the same as
+ * getPose(). Otherwise it is a copy of getPose() modified by constraints. Which
+ * pose is applied can change each time the world transform is updated, so the
+ * applied pose should not be kept across updates.
  */
 SPINE_C_API spine_transform_constraint_pose spine_transform_constraint_get_applied_pose(spine_transform_constraint self);
 /**
- * Sets the constrained pose to the unconstrained pose, as a starting point for
- * constraints to be applied.
+ * Returns the constrained pose for a constraint to modify. The first time this
+ * is called after Skeleton::updateWorldTransform(Physics), the unconstrained
+ * pose is copied to the constrained pose, which becomes the applied pose.
  */
-SPINE_C_API void spine_transform_constraint_reset_constrained(spine_transform_constraint self);
+SPINE_C_API spine_transform_constraint_pose spine_transform_constraint_constrain(spine_transform_constraint self, spine_skeleton skeleton);
 /**
- * Sets the applied pose to the constrained pose, in anticipation of the applied
- * pose being modified by constraints.
+ * Copies the unconstrained pose to the constrained pose.
  */
-SPINE_C_API void spine_transform_constraint_constrained(spine_transform_constraint self);
-SPINE_C_API bool spine_transform_constraint_is_pose_equal_to_applied(spine_transform_constraint self);
+SPINE_C_API void spine_transform_constraint_reset_constrained(spine_transform_constraint self, spine_skeleton skeleton);
 /**
- * Returns false when this won't be updated by
- * Skeleton::updateWorldTransform(Physics) because a skin is required and the
- * active skin does not contain this item. See Skin::getBones(),
- * Skin::getConstraints(), PosedData::getSkinRequired(), and
- * Skeleton::updateCache().
+ * Sets the applied pose to the unconstrained pose.
  */
-SPINE_C_API bool spine_transform_constraint_is_active(spine_transform_constraint self);
-SPINE_C_API void spine_transform_constraint_set_active(spine_transform_constraint self, bool active);
+SPINE_C_API void spine_transform_constraint_unconstrained(spine_transform_constraint self);
 SPINE_C_API spine_rtti spine_transform_constraint_rtti(void);
 
 #ifdef __cplusplus

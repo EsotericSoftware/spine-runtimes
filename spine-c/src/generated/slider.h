@@ -46,47 +46,54 @@ SPINE_C_API void spine_slider_dispose(spine_slider self);
 
 SPINE_C_API spine_rtti spine_slider_get_rtti(spine_slider self);
 SPINE_C_API spine_slider spine_slider_copy(spine_slider self, spine_skeleton skeleton);
-SPINE_C_API void spine_slider_update(spine_slider self, spine_skeleton skeleton, spine_physics physics);
-SPINE_C_API void spine_slider_sort(spine_slider self, spine_skeleton skeleton);
+SPINE_C_API void spine_slider_apply(spine_slider self, spine_skeleton skeleton, spine_physics physics);
 SPINE_C_API bool spine_slider_is_source_active(spine_slider self);
 /**
  * When set, the bone's transform property is used to set the slider's
  * SliderPose::getTime().
  */
-SPINE_C_API spine_bone spine_slider_get_bone(spine_slider self);
-SPINE_C_API void spine_slider_set_bone(spine_slider self, spine_bone bone);
+SPINE_C_API /*@null*/ spine_bone spine_slider_get_bone(spine_slider self);
+SPINE_C_API void spine_slider_set_bone(spine_slider self, /*@null*/ spine_bone bone);
+/**
+ * The slot of the SliderData::getVertexSource() vertex source, else NULL.
+ */
+SPINE_C_API /*@null*/ spine_slot spine_slider_get_slot(spine_slider self);
+SPINE_C_API void spine_slider_set_slot(spine_slider self, /*@null*/ spine_slot slot);
+/**
+ * When set, the bone is read relative to this bone.
+ */
+SPINE_C_API /*@null*/ spine_bone spine_slider_get_relative(spine_slider self);
+SPINE_C_API void spine_slider_set_relative(spine_slider self, /*@null*/ spine_bone relative);
 SPINE_C_API spine_slider_data spine_slider_get_data(spine_slider self);
+SPINE_C_API bool spine_slider_is_active(spine_slider self);
+SPINE_C_API void spine_slider_setup_pose(spine_slider self);
 /**
  * The unconstrained pose for this object, set by animations and application
  * code.
  */
 SPINE_C_API spine_slider_pose spine_slider_get_pose(spine_slider self);
 /**
- * The pose to use for rendering. If no constraints modify this pose, this is
- * the same as getPose(). Otherwise it is a copy of getPose() modified by
- * constraints.
+ * The pose to use for rendering. If no constraints modified this pose during
+ * the last Skeleton::updateWorldTransform(Physics), this is the same as
+ * getPose(). Otherwise it is a copy of getPose() modified by constraints. Which
+ * pose is applied can change each time the world transform is updated, so the
+ * applied pose should not be kept across updates.
  */
 SPINE_C_API spine_slider_pose spine_slider_get_applied_pose(spine_slider self);
 /**
- * Sets the constrained pose to the unconstrained pose, as a starting point for
- * constraints to be applied.
+ * Returns the constrained pose for a constraint to modify. The first time this
+ * is called after Skeleton::updateWorldTransform(Physics), the unconstrained
+ * pose is copied to the constrained pose, which becomes the applied pose.
  */
-SPINE_C_API void spine_slider_reset_constrained(spine_slider self);
+SPINE_C_API spine_slider_pose spine_slider_constrain(spine_slider self, spine_skeleton skeleton);
 /**
- * Sets the applied pose to the constrained pose, in anticipation of the applied
- * pose being modified by constraints.
+ * Copies the unconstrained pose to the constrained pose.
  */
-SPINE_C_API void spine_slider_constrained(spine_slider self);
-SPINE_C_API bool spine_slider_is_pose_equal_to_applied(spine_slider self);
+SPINE_C_API void spine_slider_reset_constrained(spine_slider self, spine_skeleton skeleton);
 /**
- * Returns false when this won't be updated by
- * Skeleton::updateWorldTransform(Physics) because a skin is required and the
- * active skin does not contain this item. See Skin::getBones(),
- * Skin::getConstraints(), PosedData::getSkinRequired(), and
- * Skeleton::updateCache().
+ * Sets the applied pose to the unconstrained pose.
  */
-SPINE_C_API bool spine_slider_is_active(spine_slider self);
-SPINE_C_API void spine_slider_set_active(spine_slider self, bool active);
+SPINE_C_API void spine_slider_unconstrained(spine_slider self);
 SPINE_C_API spine_rtti spine_slider_rtti(void);
 
 #ifdef __cplusplus

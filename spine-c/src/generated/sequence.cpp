@@ -66,6 +66,11 @@ int spine_sequence_resolve_index(spine_sequence self, spine_slot_pose pose) {
 	return _self->resolveIndex(*((SlotPose *) pose));
 }
 
+int spine_sequence_index_at(spine_sequence self, float time, spine_sequence_mode mode, int index, float beforeTime, float delay) {
+	Sequence *_self = (Sequence *) self;
+	return _self->indexAt(time, (SequenceMode) mode, index, beforeTime, delay);
+}
+
 /*@null*/ spine_texture_region spine_sequence_get_region(spine_sequence self, int index) {
 	Sequence *_self = (Sequence *) self;
 	return (spine_texture_region) _self->getRegion(index);

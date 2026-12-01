@@ -48,37 +48,43 @@ void spine_curve_timeline1_set_frame(spine_curve_timeline1 self, size_t frame, f
 	_self->setFrame(frame, time, value);
 }
 
-float spine_curve_timeline1_get_curve_value(spine_curve_timeline1 self, float time) {
+int spine_curve_timeline1_frame(spine_curve_timeline1 self, float time, int lastFrame) {
+	CurveTimeline1 *_self = (CurveTimeline1 *) self;
+	return _self->frame(time, lastFrame);
+}
+
+float spine_curve_timeline1_get_curve_value_1(spine_curve_timeline1 self, float time) {
 	CurveTimeline1 *_self = (CurveTimeline1 *) self;
 	return _self->getCurveValue(time);
 }
 
-float spine_curve_timeline1_get_relative_value(spine_curve_timeline1 self, float time, float alpha, spine_mix_from from, bool add, float current,
-											   float setup) {
+float spine_curve_timeline1_get_curve_value_2(spine_curve_timeline1 self, float time, int frame) {
 	CurveTimeline1 *_self = (CurveTimeline1 *) self;
-	return _self->getRelativeValue(time, alpha, (MixFrom) from, add, current, setup);
+	return _self->getCurveValue(time, frame);
 }
 
-float spine_curve_timeline1_get_absolute_value_1(spine_curve_timeline1 self, float time, float alpha, spine_mix_from from, bool add, float current,
-												 float setup) {
+float spine_curve_timeline1_get_relative_value(spine_curve_timeline1 self, float time, int frame, float alpha, spine_mix_from from, bool add,
+											   float current, float setup) {
 	CurveTimeline1 *_self = (CurveTimeline1 *) self;
-	return _self->getAbsoluteValue(time, alpha, (MixFrom) from, add, current, setup);
+	return _self->getRelativeValue(time, frame, alpha, (MixFrom) from, add, current, setup);
 }
 
-float spine_curve_timeline1_get_absolute_value_2(spine_curve_timeline1 self, float time, float alpha, spine_mix_from from, bool add, float current,
-												 float setup, float value) {
+float spine_curve_timeline1_get_absolute_value_1(spine_curve_timeline1 self, float time, int frame, float alpha, spine_mix_from from, bool add,
+												 float current, float setup) {
 	CurveTimeline1 *_self = (CurveTimeline1 *) self;
-	return _self->getAbsoluteValue(time, alpha, (MixFrom) from, add, current, setup, value);
+	return _self->getAbsoluteValue(time, frame, alpha, (MixFrom) from, add, current, setup);
 }
 
-float spine_curve_timeline1_get_scale_value(spine_curve_timeline1 self, float time, float alpha, spine_mix_from from, bool add, bool out,
-											float current, float setup) {
+float spine_curve_timeline1_get_absolute_value_2(spine_curve_timeline1 self, float time, int frame, float alpha, spine_mix_from from, bool add,
+												 float current, float setup, float value) {
 	CurveTimeline1 *_self = (CurveTimeline1 *) self;
-	return _self->getScaleValue(time, alpha, (MixFrom) from, add, out, current, setup);
+	return _self->getAbsoluteValue(time, frame, alpha, (MixFrom) from, add, current, setup, value);
 }
 
-float spine_curve_timeline1_before_first_key(spine_mix_from from, float alpha, float current, float setup) {
-	return CurveTimeline1::beforeFirstKey((MixFrom) from, alpha, current, setup);
+float spine_curve_timeline1_get_scale_value(spine_curve_timeline1 self, float time, int frame, float alpha, spine_mix_from from, bool add,
+											bool mixOut, float current, float setup) {
+	CurveTimeline1 *_self = (CurveTimeline1 *) self;
+	return _self->getScaleValue(time, frame, alpha, (MixFrom) from, add, mixOut, current, setup);
 }
 
 void spine_curve_timeline1_set_linear(spine_curve_timeline1 self, size_t frame) {
@@ -91,15 +97,25 @@ void spine_curve_timeline1_set_stepped(spine_curve_timeline1 self, size_t frame)
 	_self->setStepped(frame);
 }
 
+int spine_curve_timeline1_get_curve_type(spine_curve_timeline1 self, size_t frame) {
+	CurveTimeline1 *_self = (CurveTimeline1 *) self;
+	return _self->getCurveType(frame);
+}
+
+void spine_curve_timeline1_shrink(spine_curve_timeline1 self, size_t bezierCount) {
+	CurveTimeline1 *_self = (CurveTimeline1 *) self;
+	_self->shrink(bezierCount);
+}
+
 void spine_curve_timeline1_set_bezier(spine_curve_timeline1 self, size_t bezier, size_t frame, float value, float time1, float value1, float cx1,
 									  float cy1, float cx2, float cy2, float time2, float value2) {
 	CurveTimeline1 *_self = (CurveTimeline1 *) self;
 	_self->setBezier(bezier, frame, value, time1, value1, cx1, cy1, cx2, cy2, time2, value2);
 }
 
-float spine_curve_timeline1_get_bezier_value(spine_curve_timeline1 self, float time, size_t frame, size_t valueOffset, size_t i) {
+float spine_curve_timeline1_get_bezier_value(spine_curve_timeline1 self, float time, size_t frameIndex, size_t valueOffset, size_t i) {
 	CurveTimeline1 *_self = (CurveTimeline1 *) self;
-	return _self->getBezierValue(time, frame, valueOffset, i);
+	return _self->getBezierValue(time, frameIndex, valueOffset, i);
 }
 
 spine_array_float spine_curve_timeline1_get_curves(spine_curve_timeline1 self) {
@@ -107,10 +123,11 @@ spine_array_float spine_curve_timeline1_get_curves(spine_curve_timeline1 self) {
 	return (spine_array_float) &_self->getCurves();
 }
 
-void spine_curve_timeline1_apply(spine_curve_timeline1 self, spine_skeleton skeleton, float lastTime, float time, /*@null*/ spine_array_event events,
-								 float alpha, spine_mix_from from, bool add, bool out, bool appliedPose) {
+int spine_curve_timeline1_apply(spine_curve_timeline1 self, spine_skeleton skeleton, float lastTime, float time, /*@null*/ spine_array_event events,
+								float alpha, spine_mix_from from, bool add, bool mixOut, bool constrained, int lastFrame) {
 	CurveTimeline1 *_self = (CurveTimeline1 *) self;
-	_self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, out, appliedPose);
+	return _self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, mixOut, constrained,
+						lastFrame);
 }
 
 bool spine_curve_timeline1_get_additive(spine_curve_timeline1 self) {
@@ -146,6 +163,14 @@ float spine_curve_timeline1_get_duration(spine_curve_timeline1 self) {
 spine_array_property_id spine_curve_timeline1_get_property_ids(spine_curve_timeline1 self) {
 	CurveTimeline1 *_self = (CurveTimeline1 *) self;
 	return (spine_array_property_id) &_self->getPropertyIds();
+}
+
+int spine_curve_timeline1_search_1(spine_array_float frames, float time, int last) {
+	return CurveTimeline1::search(*((Array<float> *) frames), time, last);
+}
+
+int spine_curve_timeline1_search_2(spine_array_float frames, float time, int step, int last) {
+	return CurveTimeline1::search(*((Array<float> *) frames), time, step, last);
 }
 
 spine_rtti spine_curve_timeline1_rtti(void) {

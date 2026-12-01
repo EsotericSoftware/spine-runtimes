@@ -51,9 +51,11 @@ method: AtlasRegion::setNames
 method: DeformTimeline::getVertices
 method: DrawOrderTimeline::getDrawOrders
 method: DrawOrderFolderTimeline::getDrawOrders
+method: StyleArrayTimeline::getValues
 
-# Can not emulate AttachmentMap::Entries, as that's stack allocated
-method: Skin::getAttachments
+# Skin entries are created and disposed by Skin only
+method: SkinEntry::SkinEntry
+method: SkinEntry::~SkinEntry
 
 # Method/type name conflicts
 method: Bone::pose

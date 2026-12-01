@@ -52,14 +52,9 @@ spine_slider spine_slider_copy(spine_slider self, spine_skeleton skeleton) {
 	return (spine_slider) &_self->copy(*((Skeleton *) skeleton));
 }
 
-void spine_slider_update(spine_slider self, spine_skeleton skeleton, spine_physics physics) {
+void spine_slider_apply(spine_slider self, spine_skeleton skeleton, spine_physics physics) {
 	Slider *_self = (Slider *) self;
-	_self->update(*((Skeleton *) skeleton), (Physics) physics);
-}
-
-void spine_slider_sort(spine_slider self, spine_skeleton skeleton) {
-	Slider *_self = (Slider *) self;
-	_self->sort(*((Skeleton *) skeleton));
+	_self->apply(*((Skeleton *) skeleton), (Physics) physics);
 }
 
 bool spine_slider_is_source_active(spine_slider self) {
@@ -67,19 +62,49 @@ bool spine_slider_is_source_active(spine_slider self) {
 	return _self->isSourceActive();
 }
 
-spine_bone spine_slider_get_bone(spine_slider self) {
+/*@null*/ spine_bone spine_slider_get_bone(spine_slider self) {
 	Slider *_self = (Slider *) self;
-	return (spine_bone) &_self->getBone();
+	return (spine_bone) _self->getBone();
 }
 
-void spine_slider_set_bone(spine_slider self, spine_bone bone) {
+void spine_slider_set_bone(spine_slider self, /*@null*/ spine_bone bone) {
 	Slider *_self = (Slider *) self;
-	_self->setBone(*((Bone *) bone));
+	_self->setBone((Bone *) bone);
+}
+
+/*@null*/ spine_slot spine_slider_get_slot(spine_slider self) {
+	Slider *_self = (Slider *) self;
+	return (spine_slot) _self->getSlot();
+}
+
+void spine_slider_set_slot(spine_slider self, /*@null*/ spine_slot slot) {
+	Slider *_self = (Slider *) self;
+	_self->setSlot((Slot *) slot);
+}
+
+/*@null*/ spine_bone spine_slider_get_relative(spine_slider self) {
+	Slider *_self = (Slider *) self;
+	return (spine_bone) _self->getRelative();
+}
+
+void spine_slider_set_relative(spine_slider self, /*@null*/ spine_bone relative) {
+	Slider *_self = (Slider *) self;
+	_self->setRelative((Bone *) relative);
 }
 
 spine_slider_data spine_slider_get_data(spine_slider self) {
 	Slider *_self = (Slider *) self;
 	return (spine_slider_data) &_self->getData();
+}
+
+bool spine_slider_is_active(spine_slider self) {
+	Slider *_self = (Slider *) self;
+	return _self->isActive();
+}
+
+void spine_slider_setup_pose(spine_slider self) {
+	Slider *_self = (Slider *) self;
+	_self->setupPose();
 }
 
 spine_slider_pose spine_slider_get_pose(spine_slider self) {
@@ -92,29 +117,19 @@ spine_slider_pose spine_slider_get_applied_pose(spine_slider self) {
 	return (spine_slider_pose) &_self->getAppliedPose();
 }
 
-void spine_slider_reset_constrained(spine_slider self) {
+spine_slider_pose spine_slider_constrain(spine_slider self, spine_skeleton skeleton) {
 	Slider *_self = (Slider *) self;
-	_self->resetConstrained();
+	return (spine_slider_pose) &_self->constrain(*((Skeleton *) skeleton));
 }
 
-void spine_slider_constrained(spine_slider self) {
+void spine_slider_reset_constrained(spine_slider self, spine_skeleton skeleton) {
 	Slider *_self = (Slider *) self;
-	_self->constrained();
+	_self->resetConstrained(*((Skeleton *) skeleton));
 }
 
-bool spine_slider_is_pose_equal_to_applied(spine_slider self) {
+void spine_slider_unconstrained(spine_slider self) {
 	Slider *_self = (Slider *) self;
-	return _self->isPoseEqualToApplied();
-}
-
-bool spine_slider_is_active(spine_slider self) {
-	Slider *_self = (Slider *) self;
-	return _self->isActive();
-}
-
-void spine_slider_set_active(spine_slider self, bool active) {
-	Slider *_self = (Slider *) self;
-	_self->setActive(active);
+	_self->unconstrained();
 }
 
 spine_rtti spine_slider_rtti(void) {

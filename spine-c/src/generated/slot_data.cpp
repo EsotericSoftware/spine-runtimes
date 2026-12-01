@@ -62,6 +62,11 @@ const char *spine_slot_data_get_attachment_name(spine_slot_data self) {
 	return _self->getAttachmentName().buffer();
 }
 
+spine_array_group_data spine_slot_data_get_groups(spine_slot_data self) {
+	SlotData *_self = (SlotData *) self;
+	return (spine_array_group_data) &_self->getGroups();
+}
+
 spine_blend_mode spine_slot_data_get_blend_mode(spine_slot_data self) {
 	SlotData *_self = (SlotData *) self;
 	return (spine_blend_mode) _self->getBlendMode();

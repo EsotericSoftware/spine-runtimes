@@ -45,20 +45,71 @@ SPINE_C_API spine_shear_timeline spine_shear_timeline_create(size_t frameCount, 
 SPINE_C_API void spine_shear_timeline_dispose(spine_shear_timeline self);
 
 SPINE_C_API spine_rtti spine_shear_timeline_get_rtti(spine_shear_timeline self);
-SPINE_C_API void spine_shear_timeline_apply(spine_shear_timeline self, spine_skeleton skeleton, float lastTime, float time,
-											/*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool out,
-											bool appliedPose);
+SPINE_C_API int spine_shear_timeline_apply(spine_shear_timeline self, spine_skeleton skeleton, float lastTime, float time,
+										   /*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool mixOut,
+										   bool constrained, int lastFrame);
 SPINE_C_API int spine_shear_timeline_get_bone_index(spine_shear_timeline self);
-SPINE_C_API void spine_shear_timeline_set_bone_index(spine_shear_timeline self, int inValue);
+/**
+ * Sets the time and values for the specified frame.
+ *
+ * @param frame Between 0 and frameCount, inclusive.
+ * @param time The frame time in seconds.
+ */
 SPINE_C_API void spine_shear_timeline_set_frame(spine_shear_timeline self, size_t frame, float time, float value1, float value2);
+/**
+ * Sets the specified frame to linear interpolation.
+ *
+ * @param frame Between 0 and frameCount - 1, inclusive.
+ */
 SPINE_C_API void spine_shear_timeline_set_linear(spine_shear_timeline self, size_t frame);
+/**
+ * Sets the specified frame to stepped interpolation.
+ *
+ * @param frame Between 0 and frameCount - 1, inclusive.
+ */
 SPINE_C_API void spine_shear_timeline_set_stepped(spine_shear_timeline self, size_t frame);
+/**
+ * Returns the interpolation type for the specified frame.
+ *
+ * @param frame Between 0 and frameCount - 1, inclusive.
+ *
+ * @return LINEAR, STEPPED, or BEZIER + the index of the Bezier segments.
+ */
+SPINE_C_API int spine_shear_timeline_get_curve_type(spine_shear_timeline self, size_t frame);
+/**
+ * Shrinks the storage for Bezier curves, for use when bezierCount (specified in
+ * the constructor) was larger than the actual number of Bezier curves.
+ */
+SPINE_C_API void spine_shear_timeline_shrink(spine_shear_timeline self, size_t bezierCount);
+/**
+ * Stores the segments for the specified Bezier curve. For timelines that modify
+ * multiple values, there may be more than one curve per frame.
+ *
+ * @param bezier The ordinal of this Bezier curve for this timeline, between 0 and bezierCount - 1 (specified in the constructor), inclusive.
+ * @param frame Between 0 and frameCount - 1, inclusive.
+ * @param value The index of the value for the frame this curve is used for.
+ * @param time1 The time for the first key.
+ * @param value1 The value for the first key.
+ * @param cx1 The time for the first Bezier handle.
+ * @param cy1 The value for the first Bezier handle.
+ * @param cx2 The time of the second Bezier handle.
+ * @param cy2 The value for the second Bezier handle.
+ * @param time2 The time for the second key.
+ * @param value2 The value for the second key.
+ */
 SPINE_C_API void spine_shear_timeline_set_bezier(spine_shear_timeline self, size_t bezier, size_t frame, float value, float time1, float value1,
 												 float cx1, float cy1, float cx2, float cy2, float time2, float value2);
-SPINE_C_API float spine_shear_timeline_get_bezier_value(spine_shear_timeline self, float time, size_t frame, size_t valueOffset, size_t i);
+/**
+ * Returns the Bezier interpolated value for the specified time.
+ *
+ * @param frameIndex The index into getFrames() for the values of the frame before time.
+ * @param valueOffset The offset from frameIndex to the value this curve is used for.
+ * @param i The index of the Bezier segments. See getCurveType(int).
+ */
+SPINE_C_API float spine_shear_timeline_get_bezier_value(spine_shear_timeline self, float time, size_t frameIndex, size_t valueOffset, size_t i);
 SPINE_C_API spine_array_float spine_shear_timeline_get_curves(spine_shear_timeline self);
 /**
- * True if this timeline supports additive blending.
+ * True if this timeline supports being applied additively.
  */
 SPINE_C_API bool spine_shear_timeline_get_additive(spine_shear_timeline self);
 /**
@@ -66,11 +117,46 @@ SPINE_C_API bool spine_shear_timeline_get_additive(spine_shear_timeline self);
  * interpolation between frames.
  */
 SPINE_C_API bool spine_shear_timeline_get_instant(spine_shear_timeline self);
+/**
+ * The number of values stored per frame.
+ */
 SPINE_C_API size_t spine_shear_timeline_get_frame_entries(spine_shear_timeline self);
+/**
+ * The number of frames in this timeline.
+ */
 SPINE_C_API size_t spine_shear_timeline_get_frame_count(spine_shear_timeline self);
+/**
+ * The time in seconds and any other values for each frame.
+ */
 SPINE_C_API spine_array_float spine_shear_timeline_get_frames(spine_shear_timeline self);
+/**
+ * The duration of the timeline in seconds, which is usually the highest time of
+ * all frames in the timeline.
+ */
 SPINE_C_API float spine_shear_timeline_get_duration(spine_shear_timeline self);
+/**
+ * Uniquely encodes both the type of this timeline and the skeleton properties
+ * that it affects.
+ */
 SPINE_C_API spine_array_property_id spine_shear_timeline_get_property_ids(spine_shear_timeline self);
+/**
+ * Linear search using a stride of 1.
+ *
+ * @param time Must be >= the first value in frames.
+ * @param last A value previously returned by this method for these frames to resume the search, or 0.
+ *
+ * @return The index of the last value < = time.
+ */
+SPINE_C_API int spine_shear_timeline_search_1(spine_array_float frames, float time, int last);
+/**
+ * Linear search using the specified stride.
+ *
+ * @param time Must be >= the first value in frames.
+ * @param last A value previously returned by this method for these frames to resume the search, or 0.
+ *
+ * @return The index of the last value < = time.
+ */
+SPINE_C_API int spine_shear_timeline_search_2(spine_array_float frames, float time, int step, int last);
 SPINE_C_API spine_rtti spine_shear_timeline_rtti(void);
 
 #ifdef __cplusplus

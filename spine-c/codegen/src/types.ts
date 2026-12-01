@@ -244,6 +244,9 @@ export function isPrimitive(cppType: string): boolean {
  * - Class references: "const Color&" → "spine_color"
  * - Non-const primitive refs: "float&" → "float*" (output parameter)
  */
+/** Names of the C++ enums, set before generating: enum values are passed by value, not as opaque pointers. */
+export const enumTypeNames = new Set<string>();
+
 export function toCTypeName(cppType: string, knownTypeNames: Set<string>): string {
     // Remove extra spaces and normalize
     const normalizedType = cppType.replace(/\s+/g, ' ').trim();
@@ -303,6 +306,11 @@ export function toCTypeName(cppType: string, knownTypeNames: Set<string>): strin
         // Speical case for PropertyId
         if (baseType === 'PropertyId') {
             return 'int64_t *'; // PropertyId is a typedef for int64_t
+        }
+
+        // Pointers to enum values, eg Array<RangeProperty>::buffer()
+        if (enumTypeNames.has(baseType)) {
+            return `spine_${toSnakeCase(baseType)} *`;
         }
 
         // Class pointers become opaque types

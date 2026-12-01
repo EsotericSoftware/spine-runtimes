@@ -47,20 +47,16 @@ spine_rtti spine_shear_timeline_get_rtti(spine_shear_timeline self) {
 	return (spine_rtti) &_self->getRTTI();
 }
 
-void spine_shear_timeline_apply(spine_shear_timeline self, spine_skeleton skeleton, float lastTime, float time, /*@null*/ spine_array_event events,
-								float alpha, spine_mix_from from, bool add, bool out, bool appliedPose) {
+int spine_shear_timeline_apply(spine_shear_timeline self, spine_skeleton skeleton, float lastTime, float time, /*@null*/ spine_array_event events,
+							   float alpha, spine_mix_from from, bool add, bool mixOut, bool constrained, int lastFrame) {
 	ShearTimeline *_self = (ShearTimeline *) self;
-	_self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, out, appliedPose);
+	return _self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, mixOut, constrained,
+						lastFrame);
 }
 
 int spine_shear_timeline_get_bone_index(spine_shear_timeline self) {
 	ShearTimeline *_self = (ShearTimeline *) self;
 	return _self->getBoneIndex();
-}
-
-void spine_shear_timeline_set_bone_index(spine_shear_timeline self, int inValue) {
-	ShearTimeline *_self = (ShearTimeline *) self;
-	_self->setBoneIndex(inValue);
 }
 
 void spine_shear_timeline_set_frame(spine_shear_timeline self, size_t frame, float time, float value1, float value2) {
@@ -78,15 +74,25 @@ void spine_shear_timeline_set_stepped(spine_shear_timeline self, size_t frame) {
 	_self->setStepped(frame);
 }
 
+int spine_shear_timeline_get_curve_type(spine_shear_timeline self, size_t frame) {
+	ShearTimeline *_self = (ShearTimeline *) self;
+	return _self->getCurveType(frame);
+}
+
+void spine_shear_timeline_shrink(spine_shear_timeline self, size_t bezierCount) {
+	ShearTimeline *_self = (ShearTimeline *) self;
+	_self->shrink(bezierCount);
+}
+
 void spine_shear_timeline_set_bezier(spine_shear_timeline self, size_t bezier, size_t frame, float value, float time1, float value1, float cx1,
 									 float cy1, float cx2, float cy2, float time2, float value2) {
 	ShearTimeline *_self = (ShearTimeline *) self;
 	_self->setBezier(bezier, frame, value, time1, value1, cx1, cy1, cx2, cy2, time2, value2);
 }
 
-float spine_shear_timeline_get_bezier_value(spine_shear_timeline self, float time, size_t frame, size_t valueOffset, size_t i) {
+float spine_shear_timeline_get_bezier_value(spine_shear_timeline self, float time, size_t frameIndex, size_t valueOffset, size_t i) {
 	ShearTimeline *_self = (ShearTimeline *) self;
-	return _self->getBezierValue(time, frame, valueOffset, i);
+	return _self->getBezierValue(time, frameIndex, valueOffset, i);
 }
 
 spine_array_float spine_shear_timeline_get_curves(spine_shear_timeline self) {
@@ -127,6 +133,14 @@ float spine_shear_timeline_get_duration(spine_shear_timeline self) {
 spine_array_property_id spine_shear_timeline_get_property_ids(spine_shear_timeline self) {
 	ShearTimeline *_self = (ShearTimeline *) self;
 	return (spine_array_property_id) &_self->getPropertyIds();
+}
+
+int spine_shear_timeline_search_1(spine_array_float frames, float time, int last) {
+	return ShearTimeline::search(*((Array<float> *) frames), time, last);
+}
+
+int spine_shear_timeline_search_2(spine_array_float frames, float time, int step, int last) {
+	return ShearTimeline::search(*((Array<float> *) frames), time, step, last);
 }
 
 spine_rtti spine_shear_timeline_rtti(void) {

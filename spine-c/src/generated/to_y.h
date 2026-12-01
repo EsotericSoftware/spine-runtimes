@@ -46,8 +46,8 @@ SPINE_C_API void spine_to_y_dispose(spine_to_y self);
 
 SPINE_C_API spine_rtti spine_to_y_get_rtti(spine_to_y self);
 SPINE_C_API float spine_to_y_mix(spine_to_y self, spine_transform_constraint_pose pose);
-SPINE_C_API void spine_to_y_apply(spine_to_y self, spine_skeleton skeleton, spine_transform_constraint_pose pose, spine_bone_pose bone, float value,
-								  bool local, bool additive);
+SPINE_C_API void spine_to_y_apply(spine_to_y self, spine_skeleton skeleton, spine_bone_pose bone, float value, float mix, bool local, bool relative,
+								  bool additive);
 SPINE_C_API spine_rtti spine_to_y_rtti(void);
 
 #ifdef __cplusplus

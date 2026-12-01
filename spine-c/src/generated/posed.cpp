@@ -38,17 +38,17 @@ void spine_posed_dispose(spine_posed self) {
 	delete (Posed *) self;
 }
 
-void spine_posed_constrained(spine_posed self) {
+void spine_posed_unconstrained(spine_posed self) {
 	Posed *_self = (Posed *) self;
-	_self->constrained();
+	_self->unconstrained();
 }
 
-void spine_posed_reset_constrained(spine_posed self) {
+void spine_posed_reset_constrained(spine_posed self, spine_skeleton skeleton) {
 	Posed *_self = (Posed *) self;
-	_self->resetConstrained();
+	_self->resetConstrained(*((Skeleton *) skeleton));
 }
 
-bool spine_posed_is_pose_equal_to_applied(spine_posed self) {
+void spine_posed_setup_pose(spine_posed self) {
 	Posed *_self = (Posed *) self;
-	return _self->isPoseEqualToApplied();
+	_self->setupPose();
 }

@@ -34,8 +34,8 @@
 
 using namespace spine;
 
-spine_slider_mix_timeline spine_slider_mix_timeline_create(size_t frameCount, size_t bezierCount, int sliderIndex) {
-	return (spine_slider_mix_timeline) new (__FILE__, __LINE__) SliderMixTimeline(frameCount, bezierCount, sliderIndex);
+spine_slider_mix_timeline spine_slider_mix_timeline_create(size_t frameCount, size_t bezierCount, int constraintIndex) {
+	return (spine_slider_mix_timeline) new (__FILE__, __LINE__) SliderMixTimeline(frameCount, bezierCount, constraintIndex);
 }
 
 void spine_slider_mix_timeline_dispose(spine_slider_mix_timeline self) {
@@ -47,10 +47,12 @@ spine_rtti spine_slider_mix_timeline_get_rtti(spine_slider_mix_timeline self) {
 	return (spine_rtti) &_self->getRTTI();
 }
 
-void spine_slider_mix_timeline_apply(spine_slider_mix_timeline self, spine_skeleton skeleton, float lastTime, float time,
-									 /*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool out, bool appliedPose) {
+int spine_slider_mix_timeline_apply(spine_slider_mix_timeline self, spine_skeleton skeleton, float lastTime, float time,
+									/*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool mixOut, bool constrained,
+									int lastFrame) {
 	SliderMixTimeline *_self = (SliderMixTimeline *) self;
-	_self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, out, appliedPose);
+	return _self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, mixOut, constrained,
+						lastFrame);
 }
 
 int spine_slider_mix_timeline_get_constraint_index(spine_slider_mix_timeline self) {
@@ -58,47 +60,48 @@ int spine_slider_mix_timeline_get_constraint_index(spine_slider_mix_timeline sel
 	return _self->getConstraintIndex();
 }
 
-void spine_slider_mix_timeline_set_constraint_index(spine_slider_mix_timeline self, int inValue) {
-	SliderMixTimeline *_self = (SliderMixTimeline *) self;
-	_self->setConstraintIndex(inValue);
-}
-
 void spine_slider_mix_timeline_set_frame(spine_slider_mix_timeline self, size_t frame, float time, float value) {
 	SliderMixTimeline *_self = (SliderMixTimeline *) self;
 	_self->setFrame(frame, time, value);
 }
 
-float spine_slider_mix_timeline_get_curve_value(spine_slider_mix_timeline self, float time) {
+int spine_slider_mix_timeline_frame(spine_slider_mix_timeline self, float time, int lastFrame) {
+	SliderMixTimeline *_self = (SliderMixTimeline *) self;
+	return _self->frame(time, lastFrame);
+}
+
+float spine_slider_mix_timeline_get_curve_value_1(spine_slider_mix_timeline self, float time) {
 	SliderMixTimeline *_self = (SliderMixTimeline *) self;
 	return _self->getCurveValue(time);
 }
 
-float spine_slider_mix_timeline_get_relative_value(spine_slider_mix_timeline self, float time, float alpha, spine_mix_from from, bool add,
+float spine_slider_mix_timeline_get_curve_value_2(spine_slider_mix_timeline self, float time, int frame) {
+	SliderMixTimeline *_self = (SliderMixTimeline *) self;
+	return _self->getCurveValue(time, frame);
+}
+
+float spine_slider_mix_timeline_get_relative_value(spine_slider_mix_timeline self, float time, int frame, float alpha, spine_mix_from from, bool add,
 												   float current, float setup) {
 	SliderMixTimeline *_self = (SliderMixTimeline *) self;
-	return _self->getRelativeValue(time, alpha, (MixFrom) from, add, current, setup);
+	return _self->getRelativeValue(time, frame, alpha, (MixFrom) from, add, current, setup);
 }
 
-float spine_slider_mix_timeline_get_absolute_value_1(spine_slider_mix_timeline self, float time, float alpha, spine_mix_from from, bool add,
-													 float current, float setup) {
+float spine_slider_mix_timeline_get_absolute_value_1(spine_slider_mix_timeline self, float time, int frame, float alpha, spine_mix_from from,
+													 bool add, float current, float setup) {
 	SliderMixTimeline *_self = (SliderMixTimeline *) self;
-	return _self->getAbsoluteValue(time, alpha, (MixFrom) from, add, current, setup);
+	return _self->getAbsoluteValue(time, frame, alpha, (MixFrom) from, add, current, setup);
 }
 
-float spine_slider_mix_timeline_get_absolute_value_2(spine_slider_mix_timeline self, float time, float alpha, spine_mix_from from, bool add,
-													 float current, float setup, float value) {
+float spine_slider_mix_timeline_get_absolute_value_2(spine_slider_mix_timeline self, float time, int frame, float alpha, spine_mix_from from,
+													 bool add, float current, float setup, float value) {
 	SliderMixTimeline *_self = (SliderMixTimeline *) self;
-	return _self->getAbsoluteValue(time, alpha, (MixFrom) from, add, current, setup, value);
+	return _self->getAbsoluteValue(time, frame, alpha, (MixFrom) from, add, current, setup, value);
 }
 
-float spine_slider_mix_timeline_get_scale_value(spine_slider_mix_timeline self, float time, float alpha, spine_mix_from from, bool add, bool out,
-												float current, float setup) {
+float spine_slider_mix_timeline_get_scale_value(spine_slider_mix_timeline self, float time, int frame, float alpha, spine_mix_from from, bool add,
+												bool mixOut, float current, float setup) {
 	SliderMixTimeline *_self = (SliderMixTimeline *) self;
-	return _self->getScaleValue(time, alpha, (MixFrom) from, add, out, current, setup);
-}
-
-float spine_slider_mix_timeline_before_first_key(spine_mix_from from, float alpha, float current, float setup) {
-	return SliderMixTimeline::beforeFirstKey((MixFrom) from, alpha, current, setup);
+	return _self->getScaleValue(time, frame, alpha, (MixFrom) from, add, mixOut, current, setup);
 }
 
 void spine_slider_mix_timeline_set_linear(spine_slider_mix_timeline self, size_t frame) {
@@ -111,15 +114,25 @@ void spine_slider_mix_timeline_set_stepped(spine_slider_mix_timeline self, size_
 	_self->setStepped(frame);
 }
 
+int spine_slider_mix_timeline_get_curve_type(spine_slider_mix_timeline self, size_t frame) {
+	SliderMixTimeline *_self = (SliderMixTimeline *) self;
+	return _self->getCurveType(frame);
+}
+
+void spine_slider_mix_timeline_shrink(spine_slider_mix_timeline self, size_t bezierCount) {
+	SliderMixTimeline *_self = (SliderMixTimeline *) self;
+	_self->shrink(bezierCount);
+}
+
 void spine_slider_mix_timeline_set_bezier(spine_slider_mix_timeline self, size_t bezier, size_t frame, float value, float time1, float value1,
 										  float cx1, float cy1, float cx2, float cy2, float time2, float value2) {
 	SliderMixTimeline *_self = (SliderMixTimeline *) self;
 	_self->setBezier(bezier, frame, value, time1, value1, cx1, cy1, cx2, cy2, time2, value2);
 }
 
-float spine_slider_mix_timeline_get_bezier_value(spine_slider_mix_timeline self, float time, size_t frame, size_t valueOffset, size_t i) {
+float spine_slider_mix_timeline_get_bezier_value(spine_slider_mix_timeline self, float time, size_t frameIndex, size_t valueOffset, size_t i) {
 	SliderMixTimeline *_self = (SliderMixTimeline *) self;
-	return _self->getBezierValue(time, frame, valueOffset, i);
+	return _self->getBezierValue(time, frameIndex, valueOffset, i);
 }
 
 spine_array_float spine_slider_mix_timeline_get_curves(spine_slider_mix_timeline self) {
@@ -160,6 +173,14 @@ float spine_slider_mix_timeline_get_duration(spine_slider_mix_timeline self) {
 spine_array_property_id spine_slider_mix_timeline_get_property_ids(spine_slider_mix_timeline self) {
 	SliderMixTimeline *_self = (SliderMixTimeline *) self;
 	return (spine_array_property_id) &_self->getPropertyIds();
+}
+
+int spine_slider_mix_timeline_search_1(spine_array_float frames, float time, int last) {
+	return SliderMixTimeline::search(*((Array<float> *) frames), time, last);
+}
+
+int spine_slider_mix_timeline_search_2(spine_array_float frames, float time, int step, int last) {
+	return SliderMixTimeline::search(*((Array<float> *) frames), time, step, last);
 }
 
 spine_rtti spine_slider_mix_timeline_rtti(void) {

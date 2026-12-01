@@ -41,6 +41,10 @@ extern "C" {
 #endif
 
 SPINE_C_API spine_slot spine_slot_create(spine_slot_data data, spine_skeleton skeleton);
+/**
+ * Copy constructor.
+ */
+SPINE_C_API spine_slot spine_slot_create2(spine_slot slot, spine_bone bone, spine_skeleton skeleton);
 
 SPINE_C_API void spine_slot_dispose(spine_slot self);
 
@@ -49,6 +53,7 @@ SPINE_C_API void spine_slot_dispose(spine_slot self);
  */
 SPINE_C_API spine_bone spine_slot_get_bone(spine_slot self);
 SPINE_C_API void spine_slot_setup_pose(spine_slot self);
+SPINE_C_API void spine_slot_reset_constrained(spine_slot self, spine_skeleton skeleton);
 /**
  * The setup pose data. May be shared with multiple instances.
  */
@@ -59,22 +64,23 @@ SPINE_C_API spine_slot_data spine_slot_get_data(spine_slot self);
  */
 SPINE_C_API spine_slot_pose spine_slot_get_pose(spine_slot self);
 /**
- * The pose to use for rendering. If no constraints modify this pose, this is
- * the same as getPose(). Otherwise it is a copy of getPose() modified by
- * constraints.
+ * The pose to use for rendering. If no constraints modified this pose during
+ * the last Skeleton::updateWorldTransform(Physics), this is the same as
+ * getPose(). Otherwise it is a copy of getPose() modified by constraints. Which
+ * pose is applied can change each time the world transform is updated, so the
+ * applied pose should not be kept across updates.
  */
 SPINE_C_API spine_slot_pose spine_slot_get_applied_pose(spine_slot self);
 /**
- * Sets the constrained pose to the unconstrained pose, as a starting point for
- * constraints to be applied.
+ * Returns the constrained pose for a constraint to modify. The first time this
+ * is called after Skeleton::updateWorldTransform(Physics), the unconstrained
+ * pose is copied to the constrained pose, which becomes the applied pose.
  */
-SPINE_C_API void spine_slot_reset_constrained(spine_slot self);
+SPINE_C_API spine_slot_pose spine_slot_constrain(spine_slot self, spine_skeleton skeleton);
 /**
- * Sets the applied pose to the constrained pose, in anticipation of the applied
- * pose being modified by constraints.
+ * Sets the applied pose to the unconstrained pose.
  */
-SPINE_C_API void spine_slot_constrained(spine_slot self);
-SPINE_C_API bool spine_slot_is_pose_equal_to_applied(spine_slot self);
+SPINE_C_API void spine_slot_unconstrained(spine_slot self);
 
 #ifdef __cplusplus
 }

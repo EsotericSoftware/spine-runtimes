@@ -43,7 +43,23 @@ extern "C" {
 SPINE_C_API void spine_attachment_dispose(spine_attachment self);
 
 SPINE_C_API spine_rtti spine_attachment_get_rtti(spine_attachment self);
+/**
+ * Ordered group memberships, outer to inner. Only used if hasGroups() is true,
+ * else the attachment inherits the slot's groups.
+ */
+SPINE_C_API spine_array_group_data spine_attachment_get_groups(spine_attachment self);
+/**
+ * False means the attachment inherits its slot's groups. True with an empty
+ * array means no group memberships.
+ */
+SPINE_C_API bool spine_attachment_has_groups(spine_attachment self);
+SPINE_C_API void spine_attachment_set_groups(spine_attachment self, spine_array_group_data groups);
+SPINE_C_API void spine_attachment_clear_groups(spine_attachment self);
 SPINE_C_API const char *spine_attachment_get_name(spine_attachment self);
+/**
+ * Returns a unique ID for this attachment.
+ */
+SPINE_C_API int spine_attachment_get_id(spine_attachment self);
 SPINE_C_API spine_attachment spine_attachment_copy(spine_attachment self);
 SPINE_C_API /*@null*/ spine_attachment spine_attachment_get_timeline_attachment(spine_attachment self);
 SPINE_C_API void spine_attachment_set_timeline_attachment(spine_attachment self, /*@null*/ spine_attachment attachment);
@@ -57,6 +73,16 @@ SPINE_C_API void spine_attachment_set_timeline_slots(spine_attachment self, spin
  * @param slotIndex The timeline's primary slot index.
  */
 SPINE_C_API bool spine_attachment_is_timeline_active(spine_attachment self, spine_array_slot slots, int slotIndex, bool appliedPose);
+/**
+ * The setup values of the attachment's keyable properties, or an empty array if
+ * the attachment has none.
+ */
+SPINE_C_API spine_array_float spine_attachment_get_setup_block(spine_attachment self);
+/**
+ * False if the attachment has no keyable properties, in which case
+ * getSetupBlock() is empty.
+ */
+SPINE_C_API bool spine_attachment_has_setup_block(spine_attachment self);
 SPINE_C_API int spine_attachment_get_ref_count(spine_attachment self);
 SPINE_C_API void spine_attachment_reference(spine_attachment self);
 SPINE_C_API void spine_attachment_dereference(spine_attachment self);

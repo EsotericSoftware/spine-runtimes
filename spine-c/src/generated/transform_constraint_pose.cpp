@@ -106,3 +106,23 @@ void spine_transform_constraint_pose_set_mix_shear_y(spine_transform_constraint_
 	TransformConstraintPose *_self = (TransformConstraintPose *) self;
 	_self->setMixShearY(mixShearY);
 }
+
+float spine_transform_constraint_pose_get_mix_distance(spine_transform_constraint_pose self) {
+	TransformConstraintPose *_self = (TransformConstraintPose *) self;
+	return _self->getMixDistance();
+}
+
+void spine_transform_constraint_pose_set_mix_distance(spine_transform_constraint_pose self, float mixDistance) {
+	TransformConstraintPose *_self = (TransformConstraintPose *) self;
+	_self->setMixDistance(mixDistance);
+}
+
+float spine_transform_constraint_pose_get_mix_direction(spine_transform_constraint_pose self) {
+	TransformConstraintPose *_self = (TransformConstraintPose *) self;
+	return _self->getMixDirection();
+}
+
+void spine_transform_constraint_pose_set_mix_direction(spine_transform_constraint_pose self, float mixDirection) {
+	TransformConstraintPose *_self = (TransformConstraintPose *) self;
+	_self->setMixDirection(mixDirection);
+}

@@ -53,15 +53,18 @@ SPINE_C_API spine_rtti spine_timeline_get_rtti(spine_timeline self);
  * @param time The time in seconds the skeleton is being posed for. Timelines find the frame before and after this time and interpolate between the frame values.
  * @param events If any events are fired, they are added to this list. Can be NULL to ignore fired events or if no timelines fire events.
  * @param alpha 0 applies setup or current values (depending on from), 1 uses timeline values, and intermediate values interpolate between them. Adjusting alpha over time can mix a timeline in or out.
- * @param from If true, alpha transitions between setup and timeline values, setup values are used before the first frame (current values are not used). If false, alpha transitions between current and timeline values, no change is made before the first frame.
+ * @param from Controls how alpha and add mix from current or setup pose values to timeline values.
  * @param add If true, for timelines that support it, their values are added to the setup or current values (depending on from).
- * @param out True when the animation is mixing out, else it is mixing in. Used by timelines that perform instant transitions.
- * @param appliedPose True to modify getAppliedPose(), else getPose() is modified.
+ * @param mixOut True when the animation is mixing out, else it is mixing in. Used by timelines that perform instant transitions.
+ * @param constrained False to modify the pose, true to modify the applied pose, which first becomes a copy of the pose if it isn't one already.
+ * @param lastFrame The frame index this timeline returned when it was last applied, or 0 (the default, eg for callers of the 4.3 API calling through a Timeline pointer). Makes finding the frame before time more efficient.
+ *
+ * @return The frame index used, to pass as lastFrame the next time this timeline is applied.
  */
-SPINE_C_API void spine_timeline_apply(spine_timeline self, spine_skeleton skeleton, float lastTime, float time, /*@null*/ spine_array_event events,
-									  float alpha, spine_mix_from from, bool add, bool out, bool appliedPose);
+SPINE_C_API int spine_timeline_apply(spine_timeline self, spine_skeleton skeleton, float lastTime, float time, /*@null*/ spine_array_event events,
+									 float alpha, spine_mix_from from, bool add, bool mixOut, bool constrained, int lastFrame);
 /**
- * True if this timeline supports additive blending.
+ * True if this timeline supports being applied additively.
  */
 SPINE_C_API bool spine_timeline_get_additive(spine_timeline self);
 /**
@@ -69,11 +72,46 @@ SPINE_C_API bool spine_timeline_get_additive(spine_timeline self);
  * interpolation between frames.
  */
 SPINE_C_API bool spine_timeline_get_instant(spine_timeline self);
+/**
+ * The number of values stored per frame.
+ */
 SPINE_C_API size_t spine_timeline_get_frame_entries(spine_timeline self);
+/**
+ * The number of frames in this timeline.
+ */
 SPINE_C_API size_t spine_timeline_get_frame_count(spine_timeline self);
+/**
+ * The time in seconds and any other values for each frame.
+ */
 SPINE_C_API spine_array_float spine_timeline_get_frames(spine_timeline self);
+/**
+ * The duration of the timeline in seconds, which is usually the highest time of
+ * all frames in the timeline.
+ */
 SPINE_C_API float spine_timeline_get_duration(spine_timeline self);
+/**
+ * Uniquely encodes both the type of this timeline and the skeleton properties
+ * that it affects.
+ */
 SPINE_C_API spine_array_property_id spine_timeline_get_property_ids(spine_timeline self);
+/**
+ * Linear search using a stride of 1.
+ *
+ * @param time Must be >= the first value in frames.
+ * @param last A value previously returned by this method for these frames to resume the search, or 0.
+ *
+ * @return The index of the last value < = time.
+ */
+SPINE_C_API int spine_timeline_search_1(spine_array_float frames, float time, int last);
+/**
+ * Linear search using the specified stride.
+ *
+ * @param time Must be >= the first value in frames.
+ * @param last A value previously returned by this method for these frames to resume the search, or 0.
+ *
+ * @return The index of the last value < = time.
+ */
+SPINE_C_API int spine_timeline_search_2(spine_array_float frames, float time, int step, int last);
 SPINE_C_API spine_rtti spine_timeline_rtti(void);
 
 #ifdef __cplusplus

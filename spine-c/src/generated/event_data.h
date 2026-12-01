@@ -57,7 +57,16 @@ SPINE_C_API spine_event spine_event_data_get_setup_pose_2(spine_event_data self)
  * Path to an audio file relative to the audio folder as defined in Spine.
  */
 SPINE_C_API const char *spine_event_data_get_audio_path(spine_event_data self);
+/**
+ * Also sets hasAudioPath() to true.
+ */
 SPINE_C_API void spine_event_data_set_audio_path(spine_event_data self, const char *inValue);
+/**
+ * True if the event has an audio path, even an empty one. Events with audio
+ * have a volume and balance.
+ */
+SPINE_C_API bool spine_event_data_has_audio_path(spine_event_data self);
+SPINE_C_API void spine_event_data_set_has_audio_path(spine_event_data self, bool hasAudioPath);
 
 #ifdef __cplusplus
 }

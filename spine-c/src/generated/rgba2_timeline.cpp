@@ -34,10 +34,6 @@
 
 using namespace spine;
 
-spine_rgba2_timeline spine_rgba2_timeline_create(size_t frameCount, size_t bezierCount, int slotIndex) {
-	return (spine_rgba2_timeline) new (__FILE__, __LINE__) RGBA2Timeline(frameCount, bezierCount, slotIndex);
-}
-
 void spine_rgba2_timeline_dispose(spine_rgba2_timeline self) {
 	delete (RGBA2Timeline *) self;
 }
@@ -53,22 +49,6 @@ void spine_rgba2_timeline_set_frame(spine_rgba2_timeline self, int frame, float 
 	_self->setFrame(frame, time, r, g, b, a, r2, g2, b2);
 }
 
-void spine_rgba2_timeline_apply(spine_rgba2_timeline self, spine_skeleton skeleton, float lastTime, float time, /*@null*/ spine_array_event events,
-								float alpha, spine_mix_from from, bool add, bool out, bool appliedPose) {
-	RGBA2Timeline *_self = (RGBA2Timeline *) self;
-	_self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, out, appliedPose);
-}
-
-int spine_rgba2_timeline_get_slot_index(spine_rgba2_timeline self) {
-	RGBA2Timeline *_self = (RGBA2Timeline *) self;
-	return _self->getSlotIndex();
-}
-
-void spine_rgba2_timeline_set_slot_index(spine_rgba2_timeline self, int inValue) {
-	RGBA2Timeline *_self = (RGBA2Timeline *) self;
-	_self->setSlotIndex(inValue);
-}
-
 void spine_rgba2_timeline_set_linear(spine_rgba2_timeline self, size_t frame) {
 	RGBA2Timeline *_self = (RGBA2Timeline *) self;
 	_self->setLinear(frame);
@@ -79,20 +59,37 @@ void spine_rgba2_timeline_set_stepped(spine_rgba2_timeline self, size_t frame) {
 	_self->setStepped(frame);
 }
 
+int spine_rgba2_timeline_get_curve_type(spine_rgba2_timeline self, size_t frame) {
+	RGBA2Timeline *_self = (RGBA2Timeline *) self;
+	return _self->getCurveType(frame);
+}
+
+void spine_rgba2_timeline_shrink(spine_rgba2_timeline self, size_t bezierCount) {
+	RGBA2Timeline *_self = (RGBA2Timeline *) self;
+	_self->shrink(bezierCount);
+}
+
 void spine_rgba2_timeline_set_bezier(spine_rgba2_timeline self, size_t bezier, size_t frame, float value, float time1, float value1, float cx1,
 									 float cy1, float cx2, float cy2, float time2, float value2) {
 	RGBA2Timeline *_self = (RGBA2Timeline *) self;
 	_self->setBezier(bezier, frame, value, time1, value1, cx1, cy1, cx2, cy2, time2, value2);
 }
 
-float spine_rgba2_timeline_get_bezier_value(spine_rgba2_timeline self, float time, size_t frame, size_t valueOffset, size_t i) {
+float spine_rgba2_timeline_get_bezier_value(spine_rgba2_timeline self, float time, size_t frameIndex, size_t valueOffset, size_t i) {
 	RGBA2Timeline *_self = (RGBA2Timeline *) self;
-	return _self->getBezierValue(time, frame, valueOffset, i);
+	return _self->getBezierValue(time, frameIndex, valueOffset, i);
 }
 
 spine_array_float spine_rgba2_timeline_get_curves(spine_rgba2_timeline self) {
 	RGBA2Timeline *_self = (RGBA2Timeline *) self;
 	return (spine_array_float) &_self->getCurves();
+}
+
+int spine_rgba2_timeline_apply(spine_rgba2_timeline self, spine_skeleton skeleton, float lastTime, float time, /*@null*/ spine_array_event events,
+							   float alpha, spine_mix_from from, bool add, bool mixOut, bool constrained, int lastFrame) {
+	RGBA2Timeline *_self = (RGBA2Timeline *) self;
+	return _self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, mixOut, constrained,
+						lastFrame);
 }
 
 bool spine_rgba2_timeline_get_additive(spine_rgba2_timeline self) {
@@ -128,6 +125,14 @@ float spine_rgba2_timeline_get_duration(spine_rgba2_timeline self) {
 spine_array_property_id spine_rgba2_timeline_get_property_ids(spine_rgba2_timeline self) {
 	RGBA2Timeline *_self = (RGBA2Timeline *) self;
 	return (spine_array_property_id) &_self->getPropertyIds();
+}
+
+int spine_rgba2_timeline_search_1(spine_array_float frames, float time, int last) {
+	return RGBA2Timeline::search(*((Array<float> *) frames), time, last);
+}
+
+int spine_rgba2_timeline_search_2(spine_array_float frames, float time, int step, int last) {
+	return RGBA2Timeline::search(*((Array<float> *) frames), time, step, last);
 }
 
 spine_rtti spine_rgba2_timeline_rtti(void) {

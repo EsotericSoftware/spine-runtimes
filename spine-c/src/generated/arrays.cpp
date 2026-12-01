@@ -314,6 +314,76 @@ int spine_array_property_id_index_of(spine_array_property_id array, int64_t inVa
 	return (int64_t *) _array->buffer();
 }
 
+spine_array_range_property spine_array_range_property_create(void) {
+	return (spine_array_range_property) new (__FILE__, __LINE__) Array<RangeProperty>();
+}
+
+spine_array_range_property spine_array_range_property_create_with_capacity(size_t initialCapacity) {
+	return (spine_array_range_property) new (__FILE__, __LINE__) Array<RangeProperty>(initialCapacity);
+}
+void spine_array_range_property_dispose(spine_array_range_property array) {
+	delete (Array<RangeProperty> *) array;
+}
+void spine_array_range_property_clear(spine_array_range_property array) {
+	Array<RangeProperty> *_array = (Array<RangeProperty> *) array;
+	_array->clear();
+}
+
+size_t spine_array_range_property_get_capacity(spine_array_range_property array) {
+	Array<RangeProperty> *_array = (Array<RangeProperty> *) array;
+	return _array->getCapacity();
+}
+
+size_t spine_array_range_property_size(spine_array_range_property array) {
+	Array<RangeProperty> *_array = (Array<RangeProperty> *) array;
+	return _array->size();
+}
+
+spine_array_range_property spine_array_range_property_set_size(spine_array_range_property array, size_t newSize, spine_range_property defaultValue) {
+	Array<RangeProperty> *_array = (Array<RangeProperty> *) array;
+	return (spine_array_range_property) &_array->setSize(newSize, (RangeProperty) defaultValue);
+}
+
+void spine_array_range_property_ensure_capacity(spine_array_range_property array, size_t newCapacity) {
+	Array<RangeProperty> *_array = (Array<RangeProperty> *) array;
+	_array->ensureCapacity(newCapacity);
+}
+
+void spine_array_range_property_add(spine_array_range_property array, spine_range_property inValue) {
+	Array<RangeProperty> *_array = (Array<RangeProperty> *) array;
+	_array->add((RangeProperty) inValue);
+}
+
+void spine_array_range_property_add_all(spine_array_range_property array, spine_array_range_property inValue) {
+	Array<RangeProperty> *_array = (Array<RangeProperty> *) array;
+	_array->addAll(*((const Array<RangeProperty> *) inValue));
+}
+
+void spine_array_range_property_clear_and_add_all(spine_array_range_property array, spine_array_range_property inValue) {
+	Array<RangeProperty> *_array = (Array<RangeProperty> *) array;
+	_array->clearAndAddAll(*((const Array<RangeProperty> *) inValue));
+}
+
+void spine_array_range_property_remove_at(spine_array_range_property array, size_t inIndex) {
+	Array<RangeProperty> *_array = (Array<RangeProperty> *) array;
+	_array->removeAt(inIndex);
+}
+
+bool spine_array_range_property_contains(spine_array_range_property array, spine_range_property inValue) {
+	Array<RangeProperty> *_array = (Array<RangeProperty> *) array;
+	return _array->contains((RangeProperty) inValue);
+}
+
+int spine_array_range_property_index_of(spine_array_range_property array, spine_range_property inValue) {
+	Array<RangeProperty> *_array = (Array<RangeProperty> *) array;
+	return _array->indexOf((RangeProperty) inValue);
+}
+
+/*@null*/ spine_range_property *spine_array_range_property_buffer(spine_array_range_property array) {
+	Array<RangeProperty> *_array = (Array<RangeProperty> *) array;
+	return (spine_range_property *) _array->buffer();
+}
+
 spine_array_animation spine_array_animation_create(void) {
 	return (spine_array_animation) new (__FILE__, __LINE__) Array<Animation *>();
 }
@@ -732,76 +802,6 @@ int spine_array_bone_data_index_of(spine_array_bone_data array, spine_bone_data 
 /*@null*/ spine_bone_data *spine_array_bone_data_buffer(spine_array_bone_data array) {
 	Array<BoneData *> *_array = (Array<BoneData *> *) array;
 	return (spine_bone_data *) _array->buffer();
-}
-
-spine_array_bone_pose spine_array_bone_pose_create(void) {
-	return (spine_array_bone_pose) new (__FILE__, __LINE__) Array<BonePose *>();
-}
-
-spine_array_bone_pose spine_array_bone_pose_create_with_capacity(size_t initialCapacity) {
-	return (spine_array_bone_pose) new (__FILE__, __LINE__) Array<BonePose *>(initialCapacity);
-}
-void spine_array_bone_pose_dispose(spine_array_bone_pose array) {
-	delete (Array<BonePose *> *) array;
-}
-void spine_array_bone_pose_clear(spine_array_bone_pose array) {
-	Array<BonePose *> *_array = (Array<BonePose *> *) array;
-	_array->clear();
-}
-
-size_t spine_array_bone_pose_get_capacity(spine_array_bone_pose array) {
-	Array<BonePose *> *_array = (Array<BonePose *> *) array;
-	return _array->getCapacity();
-}
-
-size_t spine_array_bone_pose_size(spine_array_bone_pose array) {
-	Array<BonePose *> *_array = (Array<BonePose *> *) array;
-	return _array->size();
-}
-
-spine_array_bone_pose spine_array_bone_pose_set_size(spine_array_bone_pose array, size_t newSize, spine_bone_pose defaultValue) {
-	Array<BonePose *> *_array = (Array<BonePose *> *) array;
-	return (spine_array_bone_pose) &_array->setSize(newSize, (BonePose *) defaultValue);
-}
-
-void spine_array_bone_pose_ensure_capacity(spine_array_bone_pose array, size_t newCapacity) {
-	Array<BonePose *> *_array = (Array<BonePose *> *) array;
-	_array->ensureCapacity(newCapacity);
-}
-
-void spine_array_bone_pose_add(spine_array_bone_pose array, spine_bone_pose inValue) {
-	Array<BonePose *> *_array = (Array<BonePose *> *) array;
-	_array->add((BonePose *) inValue);
-}
-
-void spine_array_bone_pose_add_all(spine_array_bone_pose array, spine_array_bone_pose inValue) {
-	Array<BonePose *> *_array = (Array<BonePose *> *) array;
-	_array->addAll(*((const Array<BonePose *> *) inValue));
-}
-
-void spine_array_bone_pose_clear_and_add_all(spine_array_bone_pose array, spine_array_bone_pose inValue) {
-	Array<BonePose *> *_array = (Array<BonePose *> *) array;
-	_array->clearAndAddAll(*((const Array<BonePose *> *) inValue));
-}
-
-void spine_array_bone_pose_remove_at(spine_array_bone_pose array, size_t inIndex) {
-	Array<BonePose *> *_array = (Array<BonePose *> *) array;
-	_array->removeAt(inIndex);
-}
-
-bool spine_array_bone_pose_contains(spine_array_bone_pose array, spine_bone_pose inValue) {
-	Array<BonePose *> *_array = (Array<BonePose *> *) array;
-	return _array->contains((BonePose *) inValue);
-}
-
-int spine_array_bone_pose_index_of(spine_array_bone_pose array, spine_bone_pose inValue) {
-	Array<BonePose *> *_array = (Array<BonePose *> *) array;
-	return _array->indexOf((BonePose *) inValue);
-}
-
-/*@null*/ spine_bone_pose *spine_array_bone_pose_buffer(spine_array_bone_pose array) {
-	Array<BonePose *> *_array = (Array<BonePose *> *) array;
-	return (spine_bone_pose *) _array->buffer();
 }
 
 spine_array_bounding_box_attachment spine_array_bounding_box_attachment_create(void) {
@@ -1226,6 +1226,146 @@ int spine_array_from_property_index_of(spine_array_from_property array, spine_fr
 	return (spine_from_property *) _array->buffer();
 }
 
+spine_array_group spine_array_group_create(void) {
+	return (spine_array_group) new (__FILE__, __LINE__) Array<Group *>();
+}
+
+spine_array_group spine_array_group_create_with_capacity(size_t initialCapacity) {
+	return (spine_array_group) new (__FILE__, __LINE__) Array<Group *>(initialCapacity);
+}
+void spine_array_group_dispose(spine_array_group array) {
+	delete (Array<Group *> *) array;
+}
+void spine_array_group_clear(spine_array_group array) {
+	Array<Group *> *_array = (Array<Group *> *) array;
+	_array->clear();
+}
+
+size_t spine_array_group_get_capacity(spine_array_group array) {
+	Array<Group *> *_array = (Array<Group *> *) array;
+	return _array->getCapacity();
+}
+
+size_t spine_array_group_size(spine_array_group array) {
+	Array<Group *> *_array = (Array<Group *> *) array;
+	return _array->size();
+}
+
+spine_array_group spine_array_group_set_size(spine_array_group array, size_t newSize, spine_group defaultValue) {
+	Array<Group *> *_array = (Array<Group *> *) array;
+	return (spine_array_group) &_array->setSize(newSize, (Group *) defaultValue);
+}
+
+void spine_array_group_ensure_capacity(spine_array_group array, size_t newCapacity) {
+	Array<Group *> *_array = (Array<Group *> *) array;
+	_array->ensureCapacity(newCapacity);
+}
+
+void spine_array_group_add(spine_array_group array, spine_group inValue) {
+	Array<Group *> *_array = (Array<Group *> *) array;
+	_array->add((Group *) inValue);
+}
+
+void spine_array_group_add_all(spine_array_group array, spine_array_group inValue) {
+	Array<Group *> *_array = (Array<Group *> *) array;
+	_array->addAll(*((const Array<Group *> *) inValue));
+}
+
+void spine_array_group_clear_and_add_all(spine_array_group array, spine_array_group inValue) {
+	Array<Group *> *_array = (Array<Group *> *) array;
+	_array->clearAndAddAll(*((const Array<Group *> *) inValue));
+}
+
+void spine_array_group_remove_at(spine_array_group array, size_t inIndex) {
+	Array<Group *> *_array = (Array<Group *> *) array;
+	_array->removeAt(inIndex);
+}
+
+bool spine_array_group_contains(spine_array_group array, spine_group inValue) {
+	Array<Group *> *_array = (Array<Group *> *) array;
+	return _array->contains((Group *) inValue);
+}
+
+int spine_array_group_index_of(spine_array_group array, spine_group inValue) {
+	Array<Group *> *_array = (Array<Group *> *) array;
+	return _array->indexOf((Group *) inValue);
+}
+
+/*@null*/ spine_group *spine_array_group_buffer(spine_array_group array) {
+	Array<Group *> *_array = (Array<Group *> *) array;
+	return (spine_group *) _array->buffer();
+}
+
+spine_array_group_data spine_array_group_data_create(void) {
+	return (spine_array_group_data) new (__FILE__, __LINE__) Array<GroupData *>();
+}
+
+spine_array_group_data spine_array_group_data_create_with_capacity(size_t initialCapacity) {
+	return (spine_array_group_data) new (__FILE__, __LINE__) Array<GroupData *>(initialCapacity);
+}
+void spine_array_group_data_dispose(spine_array_group_data array) {
+	delete (Array<GroupData *> *) array;
+}
+void spine_array_group_data_clear(spine_array_group_data array) {
+	Array<GroupData *> *_array = (Array<GroupData *> *) array;
+	_array->clear();
+}
+
+size_t spine_array_group_data_get_capacity(spine_array_group_data array) {
+	Array<GroupData *> *_array = (Array<GroupData *> *) array;
+	return _array->getCapacity();
+}
+
+size_t spine_array_group_data_size(spine_array_group_data array) {
+	Array<GroupData *> *_array = (Array<GroupData *> *) array;
+	return _array->size();
+}
+
+spine_array_group_data spine_array_group_data_set_size(spine_array_group_data array, size_t newSize, spine_group_data defaultValue) {
+	Array<GroupData *> *_array = (Array<GroupData *> *) array;
+	return (spine_array_group_data) &_array->setSize(newSize, (GroupData *) defaultValue);
+}
+
+void spine_array_group_data_ensure_capacity(spine_array_group_data array, size_t newCapacity) {
+	Array<GroupData *> *_array = (Array<GroupData *> *) array;
+	_array->ensureCapacity(newCapacity);
+}
+
+void spine_array_group_data_add(spine_array_group_data array, spine_group_data inValue) {
+	Array<GroupData *> *_array = (Array<GroupData *> *) array;
+	_array->add((GroupData *) inValue);
+}
+
+void spine_array_group_data_add_all(spine_array_group_data array, spine_array_group_data inValue) {
+	Array<GroupData *> *_array = (Array<GroupData *> *) array;
+	_array->addAll(*((const Array<GroupData *> *) inValue));
+}
+
+void spine_array_group_data_clear_and_add_all(spine_array_group_data array, spine_array_group_data inValue) {
+	Array<GroupData *> *_array = (Array<GroupData *> *) array;
+	_array->clearAndAddAll(*((const Array<GroupData *> *) inValue));
+}
+
+void spine_array_group_data_remove_at(spine_array_group_data array, size_t inIndex) {
+	Array<GroupData *> *_array = (Array<GroupData *> *) array;
+	_array->removeAt(inIndex);
+}
+
+bool spine_array_group_data_contains(spine_array_group_data array, spine_group_data inValue) {
+	Array<GroupData *> *_array = (Array<GroupData *> *) array;
+	return _array->contains((GroupData *) inValue);
+}
+
+int spine_array_group_data_index_of(spine_array_group_data array, spine_group_data inValue) {
+	Array<GroupData *> *_array = (Array<GroupData *> *) array;
+	return _array->indexOf((GroupData *) inValue);
+}
+
+/*@null*/ spine_group_data *spine_array_group_data_buffer(spine_array_group_data array) {
+	Array<GroupData *> *_array = (Array<GroupData *> *) array;
+	return (spine_group_data *) _array->buffer();
+}
+
 spine_array_physics_constraint spine_array_physics_constraint_create(void) {
 	return (spine_array_physics_constraint) new (__FILE__, __LINE__) Array<PhysicsConstraint *>();
 }
@@ -1437,6 +1577,76 @@ int spine_array_skin_index_of(spine_array_skin array, spine_skin inValue) {
 	return (spine_skin *) _array->buffer();
 }
 
+spine_array_skin_entry spine_array_skin_entry_create(void) {
+	return (spine_array_skin_entry) new (__FILE__, __LINE__) Array<SkinEntry *>();
+}
+
+spine_array_skin_entry spine_array_skin_entry_create_with_capacity(size_t initialCapacity) {
+	return (spine_array_skin_entry) new (__FILE__, __LINE__) Array<SkinEntry *>(initialCapacity);
+}
+void spine_array_skin_entry_dispose(spine_array_skin_entry array) {
+	delete (Array<SkinEntry *> *) array;
+}
+void spine_array_skin_entry_clear(spine_array_skin_entry array) {
+	Array<SkinEntry *> *_array = (Array<SkinEntry *> *) array;
+	_array->clear();
+}
+
+size_t spine_array_skin_entry_get_capacity(spine_array_skin_entry array) {
+	Array<SkinEntry *> *_array = (Array<SkinEntry *> *) array;
+	return _array->getCapacity();
+}
+
+size_t spine_array_skin_entry_size(spine_array_skin_entry array) {
+	Array<SkinEntry *> *_array = (Array<SkinEntry *> *) array;
+	return _array->size();
+}
+
+spine_array_skin_entry spine_array_skin_entry_set_size(spine_array_skin_entry array, size_t newSize, spine_skin_entry defaultValue) {
+	Array<SkinEntry *> *_array = (Array<SkinEntry *> *) array;
+	return (spine_array_skin_entry) &_array->setSize(newSize, (SkinEntry *) defaultValue);
+}
+
+void spine_array_skin_entry_ensure_capacity(spine_array_skin_entry array, size_t newCapacity) {
+	Array<SkinEntry *> *_array = (Array<SkinEntry *> *) array;
+	_array->ensureCapacity(newCapacity);
+}
+
+void spine_array_skin_entry_add(spine_array_skin_entry array, spine_skin_entry inValue) {
+	Array<SkinEntry *> *_array = (Array<SkinEntry *> *) array;
+	_array->add((SkinEntry *) inValue);
+}
+
+void spine_array_skin_entry_add_all(spine_array_skin_entry array, spine_array_skin_entry inValue) {
+	Array<SkinEntry *> *_array = (Array<SkinEntry *> *) array;
+	_array->addAll(*((const Array<SkinEntry *> *) inValue));
+}
+
+void spine_array_skin_entry_clear_and_add_all(spine_array_skin_entry array, spine_array_skin_entry inValue) {
+	Array<SkinEntry *> *_array = (Array<SkinEntry *> *) array;
+	_array->clearAndAddAll(*((const Array<SkinEntry *> *) inValue));
+}
+
+void spine_array_skin_entry_remove_at(spine_array_skin_entry array, size_t inIndex) {
+	Array<SkinEntry *> *_array = (Array<SkinEntry *> *) array;
+	_array->removeAt(inIndex);
+}
+
+bool spine_array_skin_entry_contains(spine_array_skin_entry array, spine_skin_entry inValue) {
+	Array<SkinEntry *> *_array = (Array<SkinEntry *> *) array;
+	return _array->contains((SkinEntry *) inValue);
+}
+
+int spine_array_skin_entry_index_of(spine_array_skin_entry array, spine_skin_entry inValue) {
+	Array<SkinEntry *> *_array = (Array<SkinEntry *> *) array;
+	return _array->indexOf((SkinEntry *) inValue);
+}
+
+/*@null*/ spine_skin_entry *spine_array_skin_entry_buffer(spine_array_skin_entry array) {
+	Array<SkinEntry *> *_array = (Array<SkinEntry *> *) array;
+	return (spine_skin_entry *) _array->buffer();
+}
+
 spine_array_slot spine_array_slot_create(void) {
 	return (spine_array_slot) new (__FILE__, __LINE__) Array<Slot *>();
 }
@@ -1575,6 +1785,76 @@ int spine_array_slot_data_index_of(spine_array_slot_data array, spine_slot_data 
 /*@null*/ spine_slot_data *spine_array_slot_data_buffer(spine_array_slot_data array) {
 	Array<SlotData *> *_array = (Array<SlotData *> *) array;
 	return (spine_slot_data *) _array->buffer();
+}
+
+spine_array_style spine_array_style_create(void) {
+	return (spine_array_style) new (__FILE__, __LINE__) Array<Style *>();
+}
+
+spine_array_style spine_array_style_create_with_capacity(size_t initialCapacity) {
+	return (spine_array_style) new (__FILE__, __LINE__) Array<Style *>(initialCapacity);
+}
+void spine_array_style_dispose(spine_array_style array) {
+	delete (Array<Style *> *) array;
+}
+void spine_array_style_clear(spine_array_style array) {
+	Array<Style *> *_array = (Array<Style *> *) array;
+	_array->clear();
+}
+
+size_t spine_array_style_get_capacity(spine_array_style array) {
+	Array<Style *> *_array = (Array<Style *> *) array;
+	return _array->getCapacity();
+}
+
+size_t spine_array_style_size(spine_array_style array) {
+	Array<Style *> *_array = (Array<Style *> *) array;
+	return _array->size();
+}
+
+spine_array_style spine_array_style_set_size(spine_array_style array, size_t newSize, spine_style defaultValue) {
+	Array<Style *> *_array = (Array<Style *> *) array;
+	return (spine_array_style) &_array->setSize(newSize, (Style *) defaultValue);
+}
+
+void spine_array_style_ensure_capacity(spine_array_style array, size_t newCapacity) {
+	Array<Style *> *_array = (Array<Style *> *) array;
+	_array->ensureCapacity(newCapacity);
+}
+
+void spine_array_style_add(spine_array_style array, spine_style inValue) {
+	Array<Style *> *_array = (Array<Style *> *) array;
+	_array->add((Style *) inValue);
+}
+
+void spine_array_style_add_all(spine_array_style array, spine_array_style inValue) {
+	Array<Style *> *_array = (Array<Style *> *) array;
+	_array->addAll(*((const Array<Style *> *) inValue));
+}
+
+void spine_array_style_clear_and_add_all(spine_array_style array, spine_array_style inValue) {
+	Array<Style *> *_array = (Array<Style *> *) array;
+	_array->clearAndAddAll(*((const Array<Style *> *) inValue));
+}
+
+void spine_array_style_remove_at(spine_array_style array, size_t inIndex) {
+	Array<Style *> *_array = (Array<Style *> *) array;
+	_array->removeAt(inIndex);
+}
+
+bool spine_array_style_contains(spine_array_style array, spine_style inValue) {
+	Array<Style *> *_array = (Array<Style *> *) array;
+	return _array->contains((Style *) inValue);
+}
+
+int spine_array_style_index_of(spine_array_style array, spine_style inValue) {
+	Array<Style *> *_array = (Array<Style *> *) array;
+	return _array->indexOf((Style *) inValue);
+}
+
+/*@null*/ spine_style *spine_array_style_buffer(spine_array_style array) {
+	Array<Style *> *_array = (Array<Style *> *) array;
+	return (spine_style *) _array->buffer();
 }
 
 spine_array_texture_region spine_array_texture_region_create(void) {
@@ -1855,74 +2135,4 @@ int spine_array_track_entry_index_of(spine_array_track_entry array, spine_track_
 /*@null*/ spine_track_entry *spine_array_track_entry_buffer(spine_array_track_entry array) {
 	Array<TrackEntry *> *_array = (Array<TrackEntry *> *) array;
 	return (spine_track_entry *) _array->buffer();
-}
-
-spine_array_update spine_array_update_create(void) {
-	return (spine_array_update) new (__FILE__, __LINE__) Array<Update *>();
-}
-
-spine_array_update spine_array_update_create_with_capacity(size_t initialCapacity) {
-	return (spine_array_update) new (__FILE__, __LINE__) Array<Update *>(initialCapacity);
-}
-void spine_array_update_dispose(spine_array_update array) {
-	delete (Array<Update *> *) array;
-}
-void spine_array_update_clear(spine_array_update array) {
-	Array<Update *> *_array = (Array<Update *> *) array;
-	_array->clear();
-}
-
-size_t spine_array_update_get_capacity(spine_array_update array) {
-	Array<Update *> *_array = (Array<Update *> *) array;
-	return _array->getCapacity();
-}
-
-size_t spine_array_update_size(spine_array_update array) {
-	Array<Update *> *_array = (Array<Update *> *) array;
-	return _array->size();
-}
-
-spine_array_update spine_array_update_set_size(spine_array_update array, size_t newSize, spine_update defaultValue) {
-	Array<Update *> *_array = (Array<Update *> *) array;
-	return (spine_array_update) &_array->setSize(newSize, (Update *) defaultValue);
-}
-
-void spine_array_update_ensure_capacity(spine_array_update array, size_t newCapacity) {
-	Array<Update *> *_array = (Array<Update *> *) array;
-	_array->ensureCapacity(newCapacity);
-}
-
-void spine_array_update_add(spine_array_update array, spine_update inValue) {
-	Array<Update *> *_array = (Array<Update *> *) array;
-	_array->add((Update *) inValue);
-}
-
-void spine_array_update_add_all(spine_array_update array, spine_array_update inValue) {
-	Array<Update *> *_array = (Array<Update *> *) array;
-	_array->addAll(*((const Array<Update *> *) inValue));
-}
-
-void spine_array_update_clear_and_add_all(spine_array_update array, spine_array_update inValue) {
-	Array<Update *> *_array = (Array<Update *> *) array;
-	_array->clearAndAddAll(*((const Array<Update *> *) inValue));
-}
-
-void spine_array_update_remove_at(spine_array_update array, size_t inIndex) {
-	Array<Update *> *_array = (Array<Update *> *) array;
-	_array->removeAt(inIndex);
-}
-
-bool spine_array_update_contains(spine_array_update array, spine_update inValue) {
-	Array<Update *> *_array = (Array<Update *> *) array;
-	return _array->contains((Update *) inValue);
-}
-
-int spine_array_update_index_of(spine_array_update array, spine_update inValue) {
-	Array<Update *> *_array = (Array<Update *> *) array;
-	return _array->indexOf((Update *) inValue);
-}
-
-/*@null*/ spine_update *spine_array_update_buffer(spine_array_update array) {
-	Array<Update *> *_array = (Array<Update *> *) array;
-	return (spine_update *) _array->buffer();
 }

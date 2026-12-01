@@ -47,10 +47,9 @@ spine_rtti spine_ik_constraint_timeline_get_rtti(spine_ik_constraint_timeline se
 	return (spine_rtti) &_self->getRTTI();
 }
 
-void spine_ik_constraint_timeline_apply(spine_ik_constraint_timeline self, spine_skeleton skeleton, float lastTime, float time,
-										/*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool out, bool appliedPose) {
+int spine_ik_constraint_timeline_get_constraint_index(spine_ik_constraint_timeline self) {
 	IkConstraintTimeline *_self = (IkConstraintTimeline *) self;
-	_self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, out, appliedPose);
+	return _self->getConstraintIndex();
 }
 
 void spine_ik_constraint_timeline_set_frame(spine_ik_constraint_timeline self, int frame, float time, float mix, float softness, int bendDirection,
@@ -59,14 +58,12 @@ void spine_ik_constraint_timeline_set_frame(spine_ik_constraint_timeline self, i
 	_self->setFrame(frame, time, mix, softness, bendDirection, compress, stretch);
 }
 
-int spine_ik_constraint_timeline_get_constraint_index(spine_ik_constraint_timeline self) {
+int spine_ik_constraint_timeline_apply(spine_ik_constraint_timeline self, spine_skeleton skeleton, float lastTime, float time,
+									   /*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool mixOut, bool constrained,
+									   int lastFrame) {
 	IkConstraintTimeline *_self = (IkConstraintTimeline *) self;
-	return _self->getConstraintIndex();
-}
-
-void spine_ik_constraint_timeline_set_constraint_index(spine_ik_constraint_timeline self, int inValue) {
-	IkConstraintTimeline *_self = (IkConstraintTimeline *) self;
-	_self->setConstraintIndex(inValue);
+	return _self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, mixOut, constrained,
+						lastFrame);
 }
 
 void spine_ik_constraint_timeline_set_linear(spine_ik_constraint_timeline self, size_t frame) {
@@ -79,15 +76,25 @@ void spine_ik_constraint_timeline_set_stepped(spine_ik_constraint_timeline self,
 	_self->setStepped(frame);
 }
 
+int spine_ik_constraint_timeline_get_curve_type(spine_ik_constraint_timeline self, size_t frame) {
+	IkConstraintTimeline *_self = (IkConstraintTimeline *) self;
+	return _self->getCurveType(frame);
+}
+
+void spine_ik_constraint_timeline_shrink(spine_ik_constraint_timeline self, size_t bezierCount) {
+	IkConstraintTimeline *_self = (IkConstraintTimeline *) self;
+	_self->shrink(bezierCount);
+}
+
 void spine_ik_constraint_timeline_set_bezier(spine_ik_constraint_timeline self, size_t bezier, size_t frame, float value, float time1, float value1,
 											 float cx1, float cy1, float cx2, float cy2, float time2, float value2) {
 	IkConstraintTimeline *_self = (IkConstraintTimeline *) self;
 	_self->setBezier(bezier, frame, value, time1, value1, cx1, cy1, cx2, cy2, time2, value2);
 }
 
-float spine_ik_constraint_timeline_get_bezier_value(spine_ik_constraint_timeline self, float time, size_t frame, size_t valueOffset, size_t i) {
+float spine_ik_constraint_timeline_get_bezier_value(spine_ik_constraint_timeline self, float time, size_t frameIndex, size_t valueOffset, size_t i) {
 	IkConstraintTimeline *_self = (IkConstraintTimeline *) self;
-	return _self->getBezierValue(time, frame, valueOffset, i);
+	return _self->getBezierValue(time, frameIndex, valueOffset, i);
 }
 
 spine_array_float spine_ik_constraint_timeline_get_curves(spine_ik_constraint_timeline self) {
@@ -128,6 +135,14 @@ float spine_ik_constraint_timeline_get_duration(spine_ik_constraint_timeline sel
 spine_array_property_id spine_ik_constraint_timeline_get_property_ids(spine_ik_constraint_timeline self) {
 	IkConstraintTimeline *_self = (IkConstraintTimeline *) self;
 	return (spine_array_property_id) &_self->getPropertyIds();
+}
+
+int spine_ik_constraint_timeline_search_1(spine_array_float frames, float time, int last) {
+	return IkConstraintTimeline::search(*((Array<float> *) frames), time, last);
+}
+
+int spine_ik_constraint_timeline_search_2(spine_array_float frames, float time, int step, int last) {
+	return IkConstraintTimeline::search(*((Array<float> *) frames), time, step, last);
 }
 
 spine_rtti spine_ik_constraint_timeline_rtti(void) {

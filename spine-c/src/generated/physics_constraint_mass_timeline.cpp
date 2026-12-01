@@ -34,10 +34,8 @@
 
 using namespace spine;
 
-spine_physics_constraint_mass_timeline spine_physics_constraint_mass_timeline_create(size_t frameCount, size_t bezierCount,
-																					 int physicsConstraintIndex) {
-	return (spine_physics_constraint_mass_timeline) new (__FILE__, __LINE__)
-		PhysicsConstraintMassTimeline(frameCount, bezierCount, physicsConstraintIndex);
+spine_physics_constraint_mass_timeline spine_physics_constraint_mass_timeline_create(size_t frameCount, size_t bezierCount, int constraintIndex) {
+	return (spine_physics_constraint_mass_timeline) new (__FILE__, __LINE__) PhysicsConstraintMassTimeline(frameCount, bezierCount, constraintIndex);
 }
 
 void spine_physics_constraint_mass_timeline_dispose(spine_physics_constraint_mass_timeline self) {
@@ -49,11 +47,12 @@ spine_rtti spine_physics_constraint_mass_timeline_get_rtti(spine_physics_constra
 	return (spine_rtti) &_self->getRTTI();
 }
 
-void spine_physics_constraint_mass_timeline_apply(spine_physics_constraint_mass_timeline self, spine_skeleton skeleton, float lastTime, float time,
-												  /*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool out,
-												  bool appliedPose) {
+int spine_physics_constraint_mass_timeline_apply(spine_physics_constraint_mass_timeline self, spine_skeleton skeleton, float lastTime, float time,
+												 /*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool mixOut,
+												 bool constrained, int lastFrame) {
 	PhysicsConstraintMassTimeline *_self = (PhysicsConstraintMassTimeline *) self;
-	_self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, out, appliedPose);
+	return _self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, mixOut, constrained,
+						lastFrame);
 }
 
 int spine_physics_constraint_mass_timeline_get_constraint_index(spine_physics_constraint_mass_timeline self) {
@@ -61,47 +60,48 @@ int spine_physics_constraint_mass_timeline_get_constraint_index(spine_physics_co
 	return _self->getConstraintIndex();
 }
 
-void spine_physics_constraint_mass_timeline_set_constraint_index(spine_physics_constraint_mass_timeline self, int inValue) {
-	PhysicsConstraintMassTimeline *_self = (PhysicsConstraintMassTimeline *) self;
-	_self->setConstraintIndex(inValue);
-}
-
 void spine_physics_constraint_mass_timeline_set_frame(spine_physics_constraint_mass_timeline self, size_t frame, float time, float value) {
 	PhysicsConstraintMassTimeline *_self = (PhysicsConstraintMassTimeline *) self;
 	_self->setFrame(frame, time, value);
 }
 
-float spine_physics_constraint_mass_timeline_get_curve_value(spine_physics_constraint_mass_timeline self, float time) {
+int spine_physics_constraint_mass_timeline_frame(spine_physics_constraint_mass_timeline self, float time, int lastFrame) {
+	PhysicsConstraintMassTimeline *_self = (PhysicsConstraintMassTimeline *) self;
+	return _self->frame(time, lastFrame);
+}
+
+float spine_physics_constraint_mass_timeline_get_curve_value_1(spine_physics_constraint_mass_timeline self, float time) {
 	PhysicsConstraintMassTimeline *_self = (PhysicsConstraintMassTimeline *) self;
 	return _self->getCurveValue(time);
 }
 
-float spine_physics_constraint_mass_timeline_get_relative_value(spine_physics_constraint_mass_timeline self, float time, float alpha,
+float spine_physics_constraint_mass_timeline_get_curve_value_2(spine_physics_constraint_mass_timeline self, float time, int frame) {
+	PhysicsConstraintMassTimeline *_self = (PhysicsConstraintMassTimeline *) self;
+	return _self->getCurveValue(time, frame);
+}
+
+float spine_physics_constraint_mass_timeline_get_relative_value(spine_physics_constraint_mass_timeline self, float time, int frame, float alpha,
 																spine_mix_from from, bool add, float current, float setup) {
 	PhysicsConstraintMassTimeline *_self = (PhysicsConstraintMassTimeline *) self;
-	return _self->getRelativeValue(time, alpha, (MixFrom) from, add, current, setup);
+	return _self->getRelativeValue(time, frame, alpha, (MixFrom) from, add, current, setup);
 }
 
-float spine_physics_constraint_mass_timeline_get_absolute_value_1(spine_physics_constraint_mass_timeline self, float time, float alpha,
+float spine_physics_constraint_mass_timeline_get_absolute_value_1(spine_physics_constraint_mass_timeline self, float time, int frame, float alpha,
 																  spine_mix_from from, bool add, float current, float setup) {
 	PhysicsConstraintMassTimeline *_self = (PhysicsConstraintMassTimeline *) self;
-	return _self->getAbsoluteValue(time, alpha, (MixFrom) from, add, current, setup);
+	return _self->getAbsoluteValue(time, frame, alpha, (MixFrom) from, add, current, setup);
 }
 
-float spine_physics_constraint_mass_timeline_get_absolute_value_2(spine_physics_constraint_mass_timeline self, float time, float alpha,
+float spine_physics_constraint_mass_timeline_get_absolute_value_2(spine_physics_constraint_mass_timeline self, float time, int frame, float alpha,
 																  spine_mix_from from, bool add, float current, float setup, float value) {
 	PhysicsConstraintMassTimeline *_self = (PhysicsConstraintMassTimeline *) self;
-	return _self->getAbsoluteValue(time, alpha, (MixFrom) from, add, current, setup, value);
+	return _self->getAbsoluteValue(time, frame, alpha, (MixFrom) from, add, current, setup, value);
 }
 
-float spine_physics_constraint_mass_timeline_get_scale_value(spine_physics_constraint_mass_timeline self, float time, float alpha,
-															 spine_mix_from from, bool add, bool out, float current, float setup) {
+float spine_physics_constraint_mass_timeline_get_scale_value(spine_physics_constraint_mass_timeline self, float time, int frame, float alpha,
+															 spine_mix_from from, bool add, bool mixOut, float current, float setup) {
 	PhysicsConstraintMassTimeline *_self = (PhysicsConstraintMassTimeline *) self;
-	return _self->getScaleValue(time, alpha, (MixFrom) from, add, out, current, setup);
-}
-
-float spine_physics_constraint_mass_timeline_before_first_key(spine_mix_from from, float alpha, float current, float setup) {
-	return PhysicsConstraintMassTimeline::beforeFirstKey((MixFrom) from, alpha, current, setup);
+	return _self->getScaleValue(time, frame, alpha, (MixFrom) from, add, mixOut, current, setup);
 }
 
 void spine_physics_constraint_mass_timeline_set_linear(spine_physics_constraint_mass_timeline self, size_t frame) {
@@ -114,6 +114,16 @@ void spine_physics_constraint_mass_timeline_set_stepped(spine_physics_constraint
 	_self->setStepped(frame);
 }
 
+int spine_physics_constraint_mass_timeline_get_curve_type(spine_physics_constraint_mass_timeline self, size_t frame) {
+	PhysicsConstraintMassTimeline *_self = (PhysicsConstraintMassTimeline *) self;
+	return _self->getCurveType(frame);
+}
+
+void spine_physics_constraint_mass_timeline_shrink(spine_physics_constraint_mass_timeline self, size_t bezierCount) {
+	PhysicsConstraintMassTimeline *_self = (PhysicsConstraintMassTimeline *) self;
+	_self->shrink(bezierCount);
+}
+
 void spine_physics_constraint_mass_timeline_set_bezier(spine_physics_constraint_mass_timeline self, size_t bezier, size_t frame, float value,
 													   float time1, float value1, float cx1, float cy1, float cx2, float cy2, float time2,
 													   float value2) {
@@ -121,10 +131,10 @@ void spine_physics_constraint_mass_timeline_set_bezier(spine_physics_constraint_
 	_self->setBezier(bezier, frame, value, time1, value1, cx1, cy1, cx2, cy2, time2, value2);
 }
 
-float spine_physics_constraint_mass_timeline_get_bezier_value(spine_physics_constraint_mass_timeline self, float time, size_t frame,
+float spine_physics_constraint_mass_timeline_get_bezier_value(spine_physics_constraint_mass_timeline self, float time, size_t frameIndex,
 															  size_t valueOffset, size_t i) {
 	PhysicsConstraintMassTimeline *_self = (PhysicsConstraintMassTimeline *) self;
-	return _self->getBezierValue(time, frame, valueOffset, i);
+	return _self->getBezierValue(time, frameIndex, valueOffset, i);
 }
 
 spine_array_float spine_physics_constraint_mass_timeline_get_curves(spine_physics_constraint_mass_timeline self) {
@@ -165,6 +175,14 @@ float spine_physics_constraint_mass_timeline_get_duration(spine_physics_constrai
 spine_array_property_id spine_physics_constraint_mass_timeline_get_property_ids(spine_physics_constraint_mass_timeline self) {
 	PhysicsConstraintMassTimeline *_self = (PhysicsConstraintMassTimeline *) self;
 	return (spine_array_property_id) &_self->getPropertyIds();
+}
+
+int spine_physics_constraint_mass_timeline_search_1(spine_array_float frames, float time, int last) {
+	return PhysicsConstraintMassTimeline::search(*((Array<float> *) frames), time, last);
+}
+
+int spine_physics_constraint_mass_timeline_search_2(spine_array_float frames, float time, int step, int last) {
+	return PhysicsConstraintMassTimeline::search(*((Array<float> *) frames), time, step, last);
 }
 
 spine_rtti spine_physics_constraint_mass_timeline_rtti(void) {

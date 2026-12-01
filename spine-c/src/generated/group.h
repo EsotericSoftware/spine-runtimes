@@ -29,8 +29,8 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-#ifndef SPINE_SPINE_UPDATE_H
-#define SPINE_SPINE_UPDATE_H
+#ifndef SPINE_SPINE_GROUP_H
+#define SPINE_SPINE_GROUP_H
 
 #include "../base.h"
 #include "types.h"
@@ -40,18 +40,54 @@
 extern "C" {
 #endif
 
-SPINE_C_API void spine_update_dispose(spine_update self);
-
-SPINE_C_API spine_rtti spine_update_get_rtti(spine_update self);
+SPINE_C_API spine_group spine_group_create(spine_group_data data);
 /**
- *
- * @param physics Determines how physics and other non-deterministic updates are applied.
+ * Copy constructor.
  */
-SPINE_C_API void spine_update_update(spine_update self, spine_skeleton skeleton, spine_physics physics);
-SPINE_C_API spine_rtti spine_update_rtti(void);
+SPINE_C_API spine_group spine_group_create2(spine_group group);
+
+SPINE_C_API void spine_group_dispose(spine_group self);
+
+SPINE_C_API spine_rtti spine_group_get_rtti(spine_group self);
+/**
+ * The setup pose data. May be shared with multiple instances.
+ */
+SPINE_C_API spine_group_data spine_group_get_data(spine_group self);
+/**
+ * The unconstrained pose for this object, set by animations and application
+ * code.
+ */
+SPINE_C_API spine_group_pose spine_group_get_pose(spine_group self);
+/**
+ * The pose to use for rendering. If no constraints modified this pose during
+ * the last Skeleton::updateWorldTransform(Physics), this is the same as
+ * getPose(). Otherwise it is a copy of getPose() modified by constraints. Which
+ * pose is applied can change each time the world transform is updated, so the
+ * applied pose should not be kept across updates.
+ */
+SPINE_C_API spine_group_pose spine_group_get_applied_pose(spine_group self);
+/**
+ * Returns the constrained pose for a constraint to modify. The first time this
+ * is called after Skeleton::updateWorldTransform(Physics), the unconstrained
+ * pose is copied to the constrained pose, which becomes the applied pose.
+ */
+SPINE_C_API spine_group_pose spine_group_constrain(spine_group self, spine_skeleton skeleton);
+/**
+ * Copies the unconstrained pose to the constrained pose.
+ */
+SPINE_C_API void spine_group_reset_constrained(spine_group self, spine_skeleton skeleton);
+/**
+ * Sets the applied pose to the unconstrained pose.
+ */
+SPINE_C_API void spine_group_unconstrained(spine_group self);
+/**
+ * Sets the unconstrained pose to the setup pose.
+ */
+SPINE_C_API void spine_group_setup_pose(spine_group self);
+SPINE_C_API spine_rtti spine_group_rtti(void);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* SPINE_SPINE_UPDATE_H */
+#endif /* SPINE_SPINE_GROUP_H */

@@ -56,3 +56,13 @@ spine_array_slot spine_draw_order_get_applied_pose(spine_draw_order self) {
 	DrawOrder *_self = (DrawOrder *) self;
 	return (spine_array_slot) &_self->getAppliedPose();
 }
+
+void spine_draw_order_unconstrained(spine_draw_order self) {
+	DrawOrder *_self = (DrawOrder *) self;
+	_self->unconstrained();
+}
+
+spine_array_slot spine_draw_order_constrain(spine_draw_order self, bool copy) {
+	DrawOrder *_self = (DrawOrder *) self;
+	return (spine_array_slot) &_self->constrain(copy);
+}

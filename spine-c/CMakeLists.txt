@@ -39,4 +39,8 @@ target_include_directories(spine-c PUBLIC
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     add_executable(headless-test ${CMAKE_CURRENT_SOURCE_DIR}/tests/headless-test.c)
     target_link_libraries(headless-test spine-c)
+
+    # Loads, poses, animates and renders a skeleton through the C API (tests/compare-all.sh runs it for every export and fixture)
+    add_executable(smoke-test ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke-test.c)
+    target_link_libraries(smoke-test spine-c)
 endif()

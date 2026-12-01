@@ -40,13 +40,13 @@ extern "C" {
 #include "base.h"
 #include "generated/atlas.h"
 #include "generated/skeleton_data.h"
+#include "generated/skin_entry.h"
 
 // Custom types for spine-c-new (not generated)
 SPINE_OPAQUE_TYPE(spine_atlas_result)
 SPINE_OPAQUE_TYPE(spine_skeleton_data_result)
 SPINE_OPAQUE_TYPE(spine_skeleton_drawable)
 SPINE_OPAQUE_TYPE(spine_animation_state_events)
-SPINE_OPAQUE_TYPE(spine_skin_entry)
 SPINE_OPAQUE_TYPE(spine_skin_entries)
 SPINE_OPAQUE_TYPE(spine_texture_loader)
 
@@ -97,7 +97,8 @@ SPINE_C_API spine_track_entry spine_animation_state_events_get_track_entry(spine
 SPINE_C_API spine_event spine_animation_state_events_get_event(spine_animation_state_events events, int32_t index);
 SPINE_C_API void spine_animation_state_events_reset(spine_animation_state_events events);
 
-// Skin functions
+// Skin functions. The entries are the skin's SkinEntry objects, also available as spine_skin_get_attachments_1. They are valid
+// until the skin changes; spine_skin_entries_dispose frees only the list.
 SPINE_C_API spine_skin_entries spine_skin_get_entries(spine_skin skin);
 
 // Skin entries functions
@@ -105,10 +106,9 @@ SPINE_C_API void spine_skin_entries_dispose(spine_skin_entries entries);
 SPINE_C_API int32_t spine_skin_entries_get_num_entries(spine_skin_entries entries);
 SPINE_C_API spine_skin_entry spine_skin_entries_get_entry(spine_skin_entries entries, int32_t index);
 
-// Skin entry functions
-SPINE_C_API int32_t spine_skin_entry_get_slot_index(spine_skin_entry entry);
+// Skin entry functions (spine_skin_entry_get_slot_index, _get_placeholder and _get_attachment are generated).
+/// Same as spine_skin_entry_get_placeholder.
 SPINE_C_API const char *spine_skin_entry_get_name(spine_skin_entry entry);
-SPINE_C_API spine_attachment spine_skin_entry_get_attachment(spine_skin_entry entry);
 
 // Skeleton functions
 SPINE_C_API void spine_skeleton_get_bounds(spine_skeleton skeleton, spine_array_float output);

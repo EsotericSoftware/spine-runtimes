@@ -38,6 +38,21 @@ void spine_attachment_loader_dispose(spine_attachment_loader self) {
 	delete (AttachmentLoader *) self;
 }
 
+const char *spine_attachment_loader_get_error(spine_attachment_loader self) {
+	AttachmentLoader *_self = (AttachmentLoader *) self;
+	return _self->getError().buffer();
+}
+
+void spine_attachment_loader_set_error(spine_attachment_loader self, const char *error) {
+	AttachmentLoader *_self = (AttachmentLoader *) self;
+	_self->setError(String(error));
+}
+
+void spine_attachment_loader_clear_error(spine_attachment_loader self) {
+	AttachmentLoader *_self = (AttachmentLoader *) self;
+	_self->clearError();
+}
+
 /*@null*/ spine_region_attachment spine_attachment_loader_new_region_attachment(spine_attachment_loader self, spine_skin skin,
 																				const char *placeholder, const char *name, const char *path,
 																				/*@null*/ spine_sequence sequence) {
@@ -74,4 +89,16 @@ void spine_attachment_loader_dispose(spine_attachment_loader self) {
 																					const char *placeholder, const char *name) {
 	AttachmentLoader *_self = (AttachmentLoader *) self;
 	return (spine_clipping_attachment) _self->newClippingAttachment(*((Skin *) skin), String(placeholder), String(name));
+}
+
+/*@null*/ spine_shape_attachment spine_attachment_loader_new_shape_attachment(spine_attachment_loader self, spine_skin skin, const char *placeholder,
+																			  const char *name, spine_array_style styles) {
+	AttachmentLoader *_self = (AttachmentLoader *) self;
+	return (spine_shape_attachment) _self->newShapeAttachment(*((Skin *) skin), String(placeholder), String(name), *((Array<Style *> *) styles));
+}
+
+/*@null*/ spine_scissor_attachment spine_attachment_loader_new_scissor_attachment(spine_attachment_loader self, spine_skin skin,
+																				  const char *placeholder, const char *name) {
+	AttachmentLoader *_self = (AttachmentLoader *) self;
+	return (spine_scissor_attachment) _self->newScissorAttachment(*((Skin *) skin), String(placeholder), String(name));
 }

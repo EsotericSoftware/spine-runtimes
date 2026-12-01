@@ -47,11 +47,12 @@ spine_rtti spine_physics_constraint_reset_timeline_get_rtti(spine_physics_constr
 	return (spine_rtti) &_self->getRTTI();
 }
 
-void spine_physics_constraint_reset_timeline_apply(spine_physics_constraint_reset_timeline self, spine_skeleton skeleton, float lastTime, float time,
-												   /*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool out,
-												   bool appliedPose) {
+int spine_physics_constraint_reset_timeline_apply(spine_physics_constraint_reset_timeline self, spine_skeleton skeleton, float lastTime, float time,
+												  /*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool mixOut,
+												  bool constrained, int lastFrame) {
 	PhysicsConstraintResetTimeline *_self = (PhysicsConstraintResetTimeline *) self;
-	_self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, out, appliedPose);
+	return _self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, mixOut, constrained,
+						lastFrame);
 }
 
 int spine_physics_constraint_reset_timeline_get_frame_count(spine_physics_constraint_reset_timeline self) {
@@ -62,11 +63,6 @@ int spine_physics_constraint_reset_timeline_get_frame_count(spine_physics_constr
 int spine_physics_constraint_reset_timeline_get_constraint_index(spine_physics_constraint_reset_timeline self) {
 	PhysicsConstraintResetTimeline *_self = (PhysicsConstraintResetTimeline *) self;
 	return _self->getConstraintIndex();
-}
-
-void spine_physics_constraint_reset_timeline_set_constraint_index(spine_physics_constraint_reset_timeline self, int inValue) {
-	PhysicsConstraintResetTimeline *_self = (PhysicsConstraintResetTimeline *) self;
-	_self->setConstraintIndex(inValue);
 }
 
 void spine_physics_constraint_reset_timeline_set_frame(spine_physics_constraint_reset_timeline self, int frame, float time) {
@@ -102,6 +98,14 @@ float spine_physics_constraint_reset_timeline_get_duration(spine_physics_constra
 spine_array_property_id spine_physics_constraint_reset_timeline_get_property_ids(spine_physics_constraint_reset_timeline self) {
 	PhysicsConstraintResetTimeline *_self = (PhysicsConstraintResetTimeline *) self;
 	return (spine_array_property_id) &_self->getPropertyIds();
+}
+
+int spine_physics_constraint_reset_timeline_search_1(spine_array_float frames, float time, int last) {
+	return PhysicsConstraintResetTimeline::search(*((Array<float> *) frames), time, last);
+}
+
+int spine_physics_constraint_reset_timeline_search_2(spine_array_float frames, float time, int step, int last) {
+	return PhysicsConstraintResetTimeline::search(*((Array<float> *) frames), time, step, last);
 }
 
 spine_rtti spine_physics_constraint_reset_timeline_rtti(void) {

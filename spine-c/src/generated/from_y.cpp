@@ -47,9 +47,15 @@ spine_rtti spine_from_y_get_rtti(spine_from_y self) {
 	return (spine_rtti) &_self->getRTTI();
 }
 
-float spine_from_y_value(spine_from_y self, spine_skeleton skeleton, spine_bone_pose source, bool local, /*@null*/ float *offsets) {
+float spine_from_y_value(spine_from_y self, spine_skeleton skeleton, spine_bone_pose source, bool local, bool relative,
+						 /*@null*/ spine_bone_pose origin, /*@null*/ float *offsets) {
 	FromY *_self = (FromY *) self;
-	return _self->value(*((Skeleton *) skeleton), *((BonePose *) source), local, offsets);
+	return _self->value(*((Skeleton *) skeleton), *((BonePose *) source), local, relative, (BonePose *) origin, offsets);
+}
+
+bool spine_from_y_wrap(spine_from_y self, bool local) {
+	FromY *_self = (FromY *) self;
+	return _self->wrap(local);
 }
 
 spine_rtti spine_from_y_rtti(void) {

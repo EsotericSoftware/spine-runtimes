@@ -43,6 +43,16 @@ extern "C" {
 SPINE_C_API void spine_attachment_loader_dispose(spine_attachment_loader self);
 
 /**
+ * The error set by the last failed new*() call, or empty. The skeleton loaders
+ * clear it before loading.
+ */
+SPINE_C_API const char *spine_attachment_loader_get_error(spine_attachment_loader self);
+/**
+ * Sets the error to fail loading when a new*() method returns NULL.
+ */
+SPINE_C_API void spine_attachment_loader_set_error(spine_attachment_loader self, const char *error);
+SPINE_C_API void spine_attachment_loader_clear_error(spine_attachment_loader self);
+/**
  *
  * @return May be NULL to not load any attachment.
  */
@@ -72,6 +82,21 @@ SPINE_C_API /*@null*/ spine_point_attachment spine_attachment_loader_new_point_a
 																						  const char *placeholder, const char *name);
 SPINE_C_API /*@null*/ spine_clipping_attachment spine_attachment_loader_new_clipping_attachment(spine_attachment_loader self, spine_skin skin,
 																								const char *placeholder, const char *name);
+/**
+ *
+ * @param styles The Sequence regions for each texture Paint may be resolved. Ownership of the styles passes to the returned shape, else the caller deletes them.
+ *
+ * @return May be NULL to not load the attachment. In that case NULL should also be returned for linked shapes.
+ */
+SPINE_C_API /*@null*/ spine_shape_attachment spine_attachment_loader_new_shape_attachment(spine_attachment_loader self, spine_skin skin,
+																						  const char *placeholder, const char *name,
+																						  spine_array_style styles);
+/**
+ *
+ * @return May be NULL to not load the attachment.
+ */
+SPINE_C_API /*@null*/ spine_scissor_attachment spine_attachment_loader_new_scissor_attachment(spine_attachment_loader self, spine_skin skin,
+																							  const char *placeholder, const char *name);
 
 #ifdef __cplusplus
 }

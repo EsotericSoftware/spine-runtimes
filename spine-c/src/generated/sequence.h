@@ -68,6 +68,14 @@ SPINE_C_API spine_array_texture_region spine_sequence_get_regions(spine_sequence
  */
 SPINE_C_API int spine_sequence_resolve_index(spine_sequence self, spine_slot_pose pose);
 /**
+ * Returns the regions index to display for the specified time and mode.
+ *
+ * @param index The index at beforeTime.
+ * @param beforeTime The time of the frame that set the index.
+ * @param delay The time between regions.
+ */
+SPINE_C_API int spine_sequence_index_at(spine_sequence self, float time, spine_sequence_mode mode, int index, float beforeTime, float delay);
+/**
  * Returns the texture region from getRegions() for the specified index.
  */
 SPINE_C_API /*@null*/ spine_texture_region spine_sequence_get_region(spine_sequence self, int index);

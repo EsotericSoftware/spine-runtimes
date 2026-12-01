@@ -48,9 +48,9 @@ spine_constraint_data spine_constraint_get_data(spine_constraint self) {
 	return (spine_constraint_data) &_self->getData();
 }
 
-void spine_constraint_sort(spine_constraint self, spine_skeleton skeleton) {
+void spine_constraint_apply(spine_constraint self, spine_skeleton skeleton, spine_physics physics) {
 	Constraint *_self = (Constraint *) self;
-	_self->sort(*((Skeleton *) skeleton));
+	_self->apply(*((Skeleton *) skeleton), (Physics) physics);
 }
 
 bool spine_constraint_is_source_active(spine_constraint self) {
@@ -58,9 +58,19 @@ bool spine_constraint_is_source_active(spine_constraint self) {
 	return _self->isSourceActive();
 }
 
-void spine_constraint_update(spine_constraint self, spine_skeleton skeleton, spine_physics physics) {
+bool spine_constraint_is_active(spine_constraint self) {
 	Constraint *_self = (Constraint *) self;
-	_self->update(*((Skeleton *) skeleton), (Physics) physics);
+	return _self->isActive();
+}
+
+void spine_constraint_setup_pose(spine_constraint self) {
+	Constraint *_self = (Constraint *) self;
+	_self->setupPose();
+}
+
+spine_constraint spine_constraint_copy(spine_constraint self, spine_skeleton skeleton) {
+	Constraint *_self = (Constraint *) self;
+	return (spine_constraint) &_self->copy(*((Skeleton *) skeleton));
 }
 
 spine_rtti spine_constraint_rtti(void) {

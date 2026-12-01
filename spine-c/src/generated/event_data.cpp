@@ -66,3 +66,13 @@ void spine_event_data_set_audio_path(spine_event_data self, const char *inValue)
 	EventData *_self = (EventData *) self;
 	_self->setAudioPath(String(inValue));
 }
+
+bool spine_event_data_has_audio_path(spine_event_data self) {
+	EventData *_self = (EventData *) self;
+	return _self->hasAudioPath();
+}
+
+void spine_event_data_set_has_audio_path(spine_event_data self, bool hasAudioPath) {
+	EventData *_self = (EventData *) self;
+	_self->setHasAudioPath(hasAudioPath);
+}

@@ -52,13 +52,12 @@ SPINE_C_API spine_rtti spine_inherit_timeline_get_rtti(spine_inherit_timeline se
  * @param time The frame time in seconds.
  */
 SPINE_C_API void spine_inherit_timeline_set_frame(spine_inherit_timeline self, int frame, float time, spine_inherit inherit);
-SPINE_C_API void spine_inherit_timeline_apply(spine_inherit_timeline self, spine_skeleton skeleton, float lastTime, float time,
-											  /*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool out,
-											  bool appliedPose);
+SPINE_C_API int spine_inherit_timeline_apply(spine_inherit_timeline self, spine_skeleton skeleton, float lastTime, float time,
+											 /*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool mixOut,
+											 bool constrained, int lastFrame);
 SPINE_C_API int spine_inherit_timeline_get_bone_index(spine_inherit_timeline self);
-SPINE_C_API void spine_inherit_timeline_set_bone_index(spine_inherit_timeline self, int inValue);
 /**
- * True if this timeline supports additive blending.
+ * True if this timeline supports being applied additively.
  */
 SPINE_C_API bool spine_inherit_timeline_get_additive(spine_inherit_timeline self);
 /**
@@ -66,11 +65,46 @@ SPINE_C_API bool spine_inherit_timeline_get_additive(spine_inherit_timeline self
  * interpolation between frames.
  */
 SPINE_C_API bool spine_inherit_timeline_get_instant(spine_inherit_timeline self);
+/**
+ * The number of values stored per frame.
+ */
 SPINE_C_API size_t spine_inherit_timeline_get_frame_entries(spine_inherit_timeline self);
+/**
+ * The number of frames in this timeline.
+ */
 SPINE_C_API size_t spine_inherit_timeline_get_frame_count(spine_inherit_timeline self);
+/**
+ * The time in seconds and any other values for each frame.
+ */
 SPINE_C_API spine_array_float spine_inherit_timeline_get_frames(spine_inherit_timeline self);
+/**
+ * The duration of the timeline in seconds, which is usually the highest time of
+ * all frames in the timeline.
+ */
 SPINE_C_API float spine_inherit_timeline_get_duration(spine_inherit_timeline self);
+/**
+ * Uniquely encodes both the type of this timeline and the skeleton properties
+ * that it affects.
+ */
 SPINE_C_API spine_array_property_id spine_inherit_timeline_get_property_ids(spine_inherit_timeline self);
+/**
+ * Linear search using a stride of 1.
+ *
+ * @param time Must be >= the first value in frames.
+ * @param last A value previously returned by this method for these frames to resume the search, or 0.
+ *
+ * @return The index of the last value < = time.
+ */
+SPINE_C_API int spine_inherit_timeline_search_1(spine_array_float frames, float time, int last);
+/**
+ * Linear search using the specified stride.
+ *
+ * @param time Must be >= the first value in frames.
+ * @param last A value previously returned by this method for these frames to resume the search, or 0.
+ *
+ * @return The index of the last value < = time.
+ */
+SPINE_C_API int spine_inherit_timeline_search_2(spine_array_float frames, float time, int step, int last);
 SPINE_C_API spine_rtti spine_inherit_timeline_rtti(void);
 
 #ifdef __cplusplus

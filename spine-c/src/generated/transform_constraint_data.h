@@ -51,10 +51,31 @@ SPINE_C_API spine_constraint spine_transform_constraint_data_create_method(spine
  */
 SPINE_C_API spine_array_bone_data spine_transform_constraint_data_get_bones(spine_transform_constraint_data self);
 /**
- * The bone whose world transform will be copied to the constrained bones.
+ * The bone whose world transform will be copied to the constrained bones, or
+ * NULL when the getVertexSource() is used.
  */
-SPINE_C_API spine_bone_data spine_transform_constraint_data_get_source(spine_transform_constraint_data self);
-SPINE_C_API void spine_transform_constraint_data_set_source(spine_transform_constraint_data self, spine_bone_data source);
+SPINE_C_API /*@null*/ spine_bone_data spine_transform_constraint_data_get_source(spine_transform_constraint_data self);
+SPINE_C_API void spine_transform_constraint_data_set_source(spine_transform_constraint_data self, /*@null*/ spine_bone_data source);
+/**
+ * When set, the world transform is read from vertices instead of the source
+ * bone. Owned by this data.
+ */
+SPINE_C_API /*@null*/ spine_vertex_source spine_transform_constraint_data_get_vertex_source(spine_transform_constraint_data self);
+SPINE_C_API void spine_transform_constraint_data_set_vertex_source(spine_transform_constraint_data self, /*@null*/ spine_vertex_source vertexSource);
+/**
+ * When set, the source bone is read relative to this bone, see
+ * getLocalSource(). Otherwise distance and direction are relative to the source
+ * bone's parent or the skeleton origin.
+ */
+SPINE_C_API /*@null*/ spine_bone_data spine_transform_constraint_data_get_relative_source(spine_transform_constraint_data self);
+SPINE_C_API void spine_transform_constraint_data_set_relative_source(spine_transform_constraint_data self, /*@null*/ spine_bone_data relativeSource);
+/**
+ * When set, the constrained bones are set relative to this bone, see
+ * getLocalTarget(). Otherwise distance and direction are relative to each
+ * constrained bone's parent or the skeleton origin.
+ */
+SPINE_C_API /*@null*/ spine_bone_data spine_transform_constraint_data_get_relative_target(spine_transform_constraint_data self);
+SPINE_C_API void spine_transform_constraint_data_set_relative_target(spine_transform_constraint_data self, /*@null*/ spine_bone_data relativeTarget);
 /**
  * An offset added to the constrained bone rotation.
  */
@@ -103,15 +124,48 @@ SPINE_C_API void spine_transform_constraint_data_set_local_target(spine_transfor
 SPINE_C_API bool spine_transform_constraint_data_get_additive(spine_transform_constraint_data self);
 SPINE_C_API void spine_transform_constraint_data_set_additive(spine_transform_constraint_data self, bool additive);
 /**
- * Prevents constrained bones from exceeding the ranged defined by offset and
- * max.
+ * Prevents constrained bones from exceeding the range defined by
+ * ToProperty::_offset and ToProperty::_max.
  */
 SPINE_C_API bool spine_transform_constraint_data_get_clamp(spine_transform_constraint_data self);
 SPINE_C_API void spine_transform_constraint_data_set_clamp(spine_transform_constraint_data self, bool clamp);
 /**
+ * When clamped, a percentage (0-1) of half of each property's range, the
+ * distance from the limits where the value slows.
+ */
+SPINE_C_API float spine_transform_constraint_data_get_softness(spine_transform_constraint_data self);
+SPINE_C_API void spine_transform_constraint_data_set_softness(spine_transform_constraint_data self, float softness);
+/**
  * The mapping of transform properties to other transform properties.
  */
 SPINE_C_API spine_array_from_property spine_transform_constraint_data_get_properties(spine_transform_constraint_data self);
+/**
+ * Returns the angle wrapped to within 180 degrees of the center.
+ */
+SPINE_C_API float spine_transform_constraint_data_wrap(float degrees, float center);
+/**
+ * Sets out to the bone's world transform relative to another bone, so world
+ * FromProperty values and ToProperty values are relative to it.
+ */
+SPINE_C_API void spine_transform_constraint_data_relative(spine_skeleton skeleton, spine_bone_pose bone, spine_bone_pose relative, bool local,
+														  float offsetX, float offsetY, spine_bone_pose out);
+/**
+ * Sets the bone's world transform from a pose relative to another bone, the
+ * inverse of relative().
+ */
+SPINE_C_API void spine_transform_constraint_data_world(spine_skeleton skeleton, spine_bone_pose pose, spine_bone_pose relative, bool local,
+													   spine_bone_pose bone);
+/**
+ * Returns the distance or direction of the source bone from the origin.
+ */
+SPINE_C_API float spine_transform_constraint_data_polar_1(spine_skeleton skeleton, spine_bone_pose source, bool local, bool relative,
+														  /*@null*/ spine_bone_pose origin, /*@null*/ float *offsets, bool distance);
+/**
+ * Sets the distance or direction of the bone from the origin.
+ */
+SPINE_C_API void spine_transform_constraint_data_polar_2(spine_skeleton skeleton, spine_bone_pose bone, float value, bool local, bool relative,
+														 bool additive, float mix, bool distance);
+SPINE_C_API int spine_transform_constraint_data_mapped(spine_transform_constraint_data self);
 /**
  * Resolve ambiguity by forwarding to PosedData's implementation
  */

@@ -52,20 +52,16 @@ void spine_inherit_timeline_set_frame(spine_inherit_timeline self, int frame, fl
 	_self->setFrame(frame, time, (Inherit) inherit);
 }
 
-void spine_inherit_timeline_apply(spine_inherit_timeline self, spine_skeleton skeleton, float lastTime, float time,
-								  /*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool out, bool appliedPose) {
+int spine_inherit_timeline_apply(spine_inherit_timeline self, spine_skeleton skeleton, float lastTime, float time, /*@null*/ spine_array_event events,
+								 float alpha, spine_mix_from from, bool add, bool mixOut, bool constrained, int lastFrame) {
 	InheritTimeline *_self = (InheritTimeline *) self;
-	_self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, out, appliedPose);
+	return _self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, mixOut, constrained,
+						lastFrame);
 }
 
 int spine_inherit_timeline_get_bone_index(spine_inherit_timeline self) {
 	InheritTimeline *_self = (InheritTimeline *) self;
 	return _self->getBoneIndex();
-}
-
-void spine_inherit_timeline_set_bone_index(spine_inherit_timeline self, int inValue) {
-	InheritTimeline *_self = (InheritTimeline *) self;
-	_self->setBoneIndex(inValue);
 }
 
 bool spine_inherit_timeline_get_additive(spine_inherit_timeline self) {
@@ -101,6 +97,14 @@ float spine_inherit_timeline_get_duration(spine_inherit_timeline self) {
 spine_array_property_id spine_inherit_timeline_get_property_ids(spine_inherit_timeline self) {
 	InheritTimeline *_self = (InheritTimeline *) self;
 	return (spine_array_property_id) &_self->getPropertyIds();
+}
+
+int spine_inherit_timeline_search_1(spine_array_float frames, float time, int last) {
+	return InheritTimeline::search(*((Array<float> *) frames), time, last);
+}
+
+int spine_inherit_timeline_search_2(spine_array_float frames, float time, int step, int last) {
+	return InheritTimeline::search(*((Array<float> *) frames), time, step, last);
 }
 
 spine_rtti spine_inherit_timeline_rtti(void) {

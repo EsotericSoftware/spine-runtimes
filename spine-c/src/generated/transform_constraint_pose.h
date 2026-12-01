@@ -81,6 +81,18 @@ SPINE_C_API void spine_transform_constraint_pose_set_mix_scale_y(spine_transform
  */
 SPINE_C_API float spine_transform_constraint_pose_get_mix_shear_y(spine_transform_constraint_pose self);
 SPINE_C_API void spine_transform_constraint_pose_set_mix_shear_y(spine_transform_constraint_pose self, float mixShearY);
+/**
+ * A percentage (unbounded) that controls the mix between the constrained and
+ * unconstrained distance.
+ */
+SPINE_C_API float spine_transform_constraint_pose_get_mix_distance(spine_transform_constraint_pose self);
+SPINE_C_API void spine_transform_constraint_pose_set_mix_distance(spine_transform_constraint_pose self, float mixDistance);
+/**
+ * A percentage (unbounded) that controls the mix between the constrained and
+ * unconstrained direction.
+ */
+SPINE_C_API float spine_transform_constraint_pose_get_mix_direction(spine_transform_constraint_pose self);
+SPINE_C_API void spine_transform_constraint_pose_set_mix_direction(spine_transform_constraint_pose self, float mixDirection);
 
 #ifdef __cplusplus
 }

@@ -44,12 +44,32 @@ SPINE_C_API void spine_constraint_dispose(spine_constraint self);
 
 SPINE_C_API spine_rtti spine_constraint_get_rtti(spine_constraint self);
 SPINE_C_API spine_constraint_data spine_constraint_get_data(spine_constraint self);
-SPINE_C_API void spine_constraint_sort(spine_constraint self, spine_skeleton skeleton);
+/**
+ * Applies the constraint.
+ *
+ * @param physics Determines how physics and other non-deterministic updates are applied.
+ */
+SPINE_C_API void spine_constraint_apply(spine_constraint self, spine_skeleton skeleton, spine_physics physics);
+/**
+ * Returns false when a bone or slot the constraint reads is inactive, in which
+ * case the constraint isn't applied.
+ */
 SPINE_C_API bool spine_constraint_is_source_active(spine_constraint self);
 /**
- * Inherited from Update
+ * Returns false when this constraint won't be updated by
+ * Skeleton::updateWorldTransform(Physics) because a skin is required and the
+ * active skin does not contain this item.
  */
-SPINE_C_API void spine_constraint_update(spine_constraint self, spine_skeleton skeleton, spine_physics physics);
+SPINE_C_API bool spine_constraint_is_active(spine_constraint self);
+/**
+ * Sets the unconstrained pose to the setup pose.
+ */
+SPINE_C_API void spine_constraint_setup_pose(spine_constraint self);
+/**
+ * Returns a copy of this constraint for the specified skeleton, which must be a
+ * copy of this constraint's skeleton.
+ */
+SPINE_C_API spine_constraint spine_constraint_copy(spine_constraint self, spine_skeleton skeleton);
 SPINE_C_API spine_rtti spine_constraint_rtti(void);
 
 #ifdef __cplusplus

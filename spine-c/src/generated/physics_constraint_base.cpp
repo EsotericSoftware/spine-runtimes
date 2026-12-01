@@ -43,6 +43,16 @@ spine_physics_constraint_data spine_physics_constraint_base_get_data(spine_physi
 	return (spine_physics_constraint_data) &_self->getData();
 }
 
+bool spine_physics_constraint_base_is_active(spine_physics_constraint_base self) {
+	PhysicsConstraintBase *_self = (PhysicsConstraintBase *) self;
+	return _self->isActive();
+}
+
+void spine_physics_constraint_base_setup_pose(spine_physics_constraint_base self) {
+	PhysicsConstraintBase *_self = (PhysicsConstraintBase *) self;
+	_self->setupPose();
+}
+
 spine_physics_constraint_pose spine_physics_constraint_base_get_pose(spine_physics_constraint_base self) {
 	PhysicsConstraintBase *_self = (PhysicsConstraintBase *) self;
 	return (spine_physics_constraint_pose) &_self->getPose();
@@ -53,29 +63,19 @@ spine_physics_constraint_pose spine_physics_constraint_base_get_applied_pose(spi
 	return (spine_physics_constraint_pose) &_self->getAppliedPose();
 }
 
-void spine_physics_constraint_base_reset_constrained(spine_physics_constraint_base self) {
+spine_physics_constraint_pose spine_physics_constraint_base_constrain(spine_physics_constraint_base self, spine_skeleton skeleton) {
 	PhysicsConstraintBase *_self = (PhysicsConstraintBase *) self;
-	_self->resetConstrained();
+	return (spine_physics_constraint_pose) &_self->constrain(*((Skeleton *) skeleton));
 }
 
-void spine_physics_constraint_base_constrained(spine_physics_constraint_base self) {
+void spine_physics_constraint_base_reset_constrained(spine_physics_constraint_base self, spine_skeleton skeleton) {
 	PhysicsConstraintBase *_self = (PhysicsConstraintBase *) self;
-	_self->constrained();
+	_self->resetConstrained(*((Skeleton *) skeleton));
 }
 
-bool spine_physics_constraint_base_is_pose_equal_to_applied(spine_physics_constraint_base self) {
+void spine_physics_constraint_base_unconstrained(spine_physics_constraint_base self) {
 	PhysicsConstraintBase *_self = (PhysicsConstraintBase *) self;
-	return _self->isPoseEqualToApplied();
-}
-
-bool spine_physics_constraint_base_is_active(spine_physics_constraint_base self) {
-	PhysicsConstraintBase *_self = (PhysicsConstraintBase *) self;
-	return _self->isActive();
-}
-
-void spine_physics_constraint_base_set_active(spine_physics_constraint_base self, bool active) {
-	PhysicsConstraintBase *_self = (PhysicsConstraintBase *) self;
-	_self->setActive(active);
+	_self->unconstrained();
 }
 
 spine_rtti spine_physics_constraint_base_get_rtti(spine_physics_constraint_base self) {
@@ -83,9 +83,9 @@ spine_rtti spine_physics_constraint_base_get_rtti(spine_physics_constraint_base 
 	return (spine_rtti) &_self->getRTTI();
 }
 
-void spine_physics_constraint_base_sort(spine_physics_constraint_base self, spine_skeleton skeleton) {
+void spine_physics_constraint_base_apply(spine_physics_constraint_base self, spine_skeleton skeleton, spine_physics physics) {
 	PhysicsConstraintBase *_self = (PhysicsConstraintBase *) self;
-	_self->sort(*((Skeleton *) skeleton));
+	_self->apply(*((Skeleton *) skeleton), (Physics) physics);
 }
 
 bool spine_physics_constraint_base_is_source_active(spine_physics_constraint_base self) {
@@ -93,9 +93,9 @@ bool spine_physics_constraint_base_is_source_active(spine_physics_constraint_bas
 	return _self->isSourceActive();
 }
 
-void spine_physics_constraint_base_update(spine_physics_constraint_base self, spine_skeleton skeleton, spine_physics physics) {
+spine_constraint spine_physics_constraint_base_copy(spine_physics_constraint_base self, spine_skeleton skeleton) {
 	PhysicsConstraintBase *_self = (PhysicsConstraintBase *) self;
-	_self->update(*((Skeleton *) skeleton), (Physics) physics);
+	return (spine_constraint) &_self->copy(*((Skeleton *) skeleton));
 }
 
 spine_rtti spine_physics_constraint_base_rtti(void) {

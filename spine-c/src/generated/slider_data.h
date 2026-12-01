@@ -74,8 +74,16 @@ SPINE_C_API /*@null*/ spine_bone_data spine_slider_data_get_bone(spine_slider_da
 SPINE_C_API void spine_slider_data_set_bone(spine_slider_data self, /*@null*/ spine_bone_data bone);
 /**
  * When a bone is set, the specified transform property is used to set the
- * slider's SliderPose::getTime().
+ * slider's SliderPose::getTime(). When set, the world transform read from the
+ * vertices is used to set the slider's time. Owned by this data.
  */
+SPINE_C_API /*@null*/ spine_vertex_source spine_slider_data_get_vertex_source(spine_slider_data self);
+SPINE_C_API void spine_slider_data_set_vertex_source(spine_slider_data self, /*@null*/ spine_vertex_source vertexSource);
+/**
+ * When a bone is set, the bone is read relative to this bone.
+ */
+SPINE_C_API /*@null*/ spine_bone_data spine_slider_data_get_relative(spine_slider_data self);
+SPINE_C_API void spine_slider_data_set_relative(spine_slider_data self, /*@null*/ spine_bone_data relative);
 SPINE_C_API /*@null*/ spine_from_property spine_slider_data_get_property(spine_slider_data self);
 SPINE_C_API void spine_slider_data_set_property(spine_slider_data self, /*@null*/ spine_from_property property);
 /**
@@ -97,8 +105,12 @@ SPINE_C_API float spine_slider_data_get_max(spine_slider_data self);
 SPINE_C_API void spine_slider_data_set_max(spine_slider_data self, float max);
 /**
  * When true and a bone is set, the bone's local transform property is read
- * instead of its world transform.
+ * instead of its world transform. When a bone is set and not looping, a
+ * percentage (0-1) of half of the time range from the offset to the max where
+ * the time slows.
  */
+SPINE_C_API float spine_slider_data_get_softness(spine_slider_data self);
+SPINE_C_API void spine_slider_data_set_softness(spine_slider_data self, float softness);
 SPINE_C_API bool spine_slider_data_get_local(spine_slider_data self);
 SPINE_C_API void spine_slider_data_set_local(spine_slider_data self, bool local);
 /**

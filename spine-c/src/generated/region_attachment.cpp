@@ -170,9 +170,34 @@ void spine_region_attachment_compute_u_vs(/*@null*/ spine_texture_region region,
 								 *((Array<float> *) uvs));
 }
 
+spine_array_group_data spine_region_attachment_get_groups(spine_region_attachment self) {
+	RegionAttachment *_self = (RegionAttachment *) self;
+	return (spine_array_group_data) &_self->getGroups();
+}
+
+bool spine_region_attachment_has_groups(spine_region_attachment self) {
+	RegionAttachment *_self = (RegionAttachment *) self;
+	return _self->hasGroups();
+}
+
+void spine_region_attachment_set_groups(spine_region_attachment self, spine_array_group_data groups) {
+	RegionAttachment *_self = (RegionAttachment *) self;
+	_self->setGroups(*((Array<GroupData *> *) groups));
+}
+
+void spine_region_attachment_clear_groups(spine_region_attachment self) {
+	RegionAttachment *_self = (RegionAttachment *) self;
+	_self->clearGroups();
+}
+
 const char *spine_region_attachment_get_name(spine_region_attachment self) {
 	RegionAttachment *_self = (RegionAttachment *) self;
 	return _self->getName().buffer();
+}
+
+int spine_region_attachment_get_id(spine_region_attachment self) {
+	RegionAttachment *_self = (RegionAttachment *) self;
+	return _self->getId();
 }
 
 /*@null*/ spine_attachment spine_region_attachment_get_timeline_attachment(spine_region_attachment self) {
@@ -198,6 +223,16 @@ void spine_region_attachment_set_timeline_slots(spine_region_attachment self, sp
 bool spine_region_attachment_is_timeline_active(spine_region_attachment self, spine_array_slot slots, int slotIndex, bool appliedPose) {
 	RegionAttachment *_self = (RegionAttachment *) self;
 	return _self->isTimelineActive(*((Array<Slot *> *) slots), slotIndex, appliedPose);
+}
+
+spine_array_float spine_region_attachment_get_setup_block(spine_region_attachment self) {
+	RegionAttachment *_self = (RegionAttachment *) self;
+	return (spine_array_float) &_self->getSetupBlock();
+}
+
+bool spine_region_attachment_has_setup_block(spine_region_attachment self) {
+	RegionAttachment *_self = (RegionAttachment *) self;
+	return _self->hasSetupBlock();
 }
 
 int spine_region_attachment_get_ref_count(spine_region_attachment self) {

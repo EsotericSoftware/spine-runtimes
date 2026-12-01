@@ -42,9 +42,18 @@ extern "C" {
 
 SPINE_C_API void spine_posed_dispose(spine_posed self);
 
-SPINE_C_API void spine_posed_constrained(spine_posed self);
-SPINE_C_API void spine_posed_reset_constrained(spine_posed self);
-SPINE_C_API bool spine_posed_is_pose_equal_to_applied(spine_posed self);
+/**
+ * Sets the applied pose to the unconstrained pose.
+ */
+SPINE_C_API void spine_posed_unconstrained(spine_posed self);
+/**
+ * Copies the unconstrained pose to the constrained pose.
+ */
+SPINE_C_API void spine_posed_reset_constrained(spine_posed self, spine_skeleton skeleton);
+/**
+ * Sets the unconstrained pose to the setup pose.
+ */
+SPINE_C_API void spine_posed_setup_pose(spine_posed self);
 
 #ifdef __cplusplus
 }

@@ -53,7 +53,37 @@ void spine_mesh_attachment_compute_world_vertices_1(spine_mesh_attachment self, 
 	_self->computeWorldVertices(*((Skeleton *) skeleton), *((Slot *) slot), start, count, worldVertices, offset, stride);
 }
 
-void spine_mesh_attachment_compute_world_vertices_2(spine_mesh_attachment self, spine_skeleton skeleton, spine_slot slot, size_t start, size_t count,
+void spine_mesh_attachment_compute_world_vertices_2(spine_mesh_attachment self, spine_skeleton skeleton, spine_slot slot,
+													/*@null*/ float *worldVertices, int offset) {
+	MeshAttachment *_self = (MeshAttachment *) self;
+	_self->computeWorldVertices(*((Skeleton *) skeleton), *((Slot *) slot), worldVertices, offset);
+}
+
+void spine_mesh_attachment_compute_world_vertices_3(spine_mesh_attachment self, spine_skeleton skeleton, spine_slot slot,
+													spine_array_float worldVertices, int offset) {
+	MeshAttachment *_self = (MeshAttachment *) self;
+	_self->computeWorldVertices(*((Skeleton *) skeleton), *((Slot *) slot), *((Array<float> *) worldVertices), offset);
+}
+
+void spine_mesh_attachment_compute_world_vertices_4(spine_mesh_attachment self, spine_skeleton skeleton, spine_slot slot, int start, int count,
+													/*@null*/ float *worldVertices, int offset) {
+	MeshAttachment *_self = (MeshAttachment *) self;
+	_self->computeWorldVertices(*((Skeleton *) skeleton), *((Slot *) slot), start, count, worldVertices, offset);
+}
+
+void spine_mesh_attachment_compute_world_vertices_5(spine_mesh_attachment self, spine_skeleton skeleton, spine_slot slot, int start, int count,
+													spine_array_float worldVertices, int offset) {
+	MeshAttachment *_self = (MeshAttachment *) self;
+	_self->computeWorldVertices(*((Skeleton *) skeleton), *((Slot *) slot), start, count, *((Array<float> *) worldVertices), offset);
+}
+
+void spine_mesh_attachment_compute_world_vertices_6(spine_mesh_attachment self, spine_array_bone skeletonBones, spine_slot slot, int start, int count,
+													/*@null*/ float *worldVertices, int offset) {
+	MeshAttachment *_self = (MeshAttachment *) self;
+	_self->computeWorldVertices(*((Array<Bone *> *) skeletonBones), *((Slot *) slot), start, count, worldVertices, offset);
+}
+
+void spine_mesh_attachment_compute_world_vertices_7(spine_mesh_attachment self, spine_skeleton skeleton, spine_slot slot, size_t start, size_t count,
 													spine_array_float worldVertices, size_t offset, size_t stride) {
 	MeshAttachment *_self = (MeshAttachment *) self;
 	_self->computeWorldVertices(*((Skeleton *) skeleton), *((Slot *) slot), start, count, *((Array<float> *) worldVertices), offset, stride);
@@ -168,9 +198,10 @@ void spine_mesh_attachment_compute_u_vs(/*@null*/ spine_texture_region region, s
 	MeshAttachment::computeUVs((TextureRegion *) region, *((Array<float> *) regionUVs), *((Array<float> *) uvs));
 }
 
-int spine_mesh_attachment_get_id(spine_mesh_attachment self) {
+void spine_mesh_attachment_compute_weighted_vertices(spine_mesh_attachment self, spine_array_bone skeletonBones, int bonesOffset, int verticesOffset,
+													 int count, /*@null*/ float *worldVertices, int offset) {
 	MeshAttachment *_self = (MeshAttachment *) self;
-	return _self->getId();
+	_self->computeWeightedVertices(*((Array<Bone *> *) skeletonBones), bonesOffset, verticesOffset, count, worldVertices, offset);
 }
 
 spine_array_int spine_mesh_attachment_get_bones(spine_mesh_attachment self) {
@@ -198,9 +229,64 @@ size_t spine_mesh_attachment_get_world_vertices_length(spine_mesh_attachment sel
 	return _self->getWorldVerticesLength();
 }
 
-void spine_mesh_attachment_set_world_vertices_length(spine_mesh_attachment self, size_t inValue) {
+void spine_mesh_attachment_set_world_vertices_length(spine_mesh_attachment self, size_t value) {
 	MeshAttachment *_self = (MeshAttachment *) self;
-	_self->setWorldVerticesLength(inValue);
+	_self->setWorldVerticesLength(value);
+}
+
+size_t spine_mesh_attachment_get_weighted_vertex_count(spine_mesh_attachment self) {
+	MeshAttachment *_self = (MeshAttachment *) self;
+	return _self->getWeightedVertexCount();
+}
+
+void spine_mesh_attachment_set_weighted_vertex_count(spine_mesh_attachment self, size_t value) {
+	MeshAttachment *_self = (MeshAttachment *) self;
+	_self->setWeightedVertexCount(value);
+}
+
+size_t spine_mesh_attachment_get_unweighted_vertex_count(spine_mesh_attachment self) {
+	MeshAttachment *_self = (MeshAttachment *) self;
+	return _self->getUnweightedVertexCount();
+}
+
+size_t spine_mesh_attachment_get_deform_length(spine_mesh_attachment self) {
+	MeshAttachment *_self = (MeshAttachment *) self;
+	return _self->getDeformLength();
+}
+
+void spine_mesh_attachment_copy_to(spine_mesh_attachment self, spine_vertex_attachment other) {
+	MeshAttachment *_self = (MeshAttachment *) self;
+	_self->copyTo(*((VertexAttachment *) other));
+}
+
+spine_array_group_data spine_mesh_attachment_get_groups(spine_mesh_attachment self) {
+	MeshAttachment *_self = (MeshAttachment *) self;
+	return (spine_array_group_data) &_self->getGroups();
+}
+
+bool spine_mesh_attachment_has_groups(spine_mesh_attachment self) {
+	MeshAttachment *_self = (MeshAttachment *) self;
+	return _self->hasGroups();
+}
+
+void spine_mesh_attachment_set_groups(spine_mesh_attachment self, spine_array_group_data groups) {
+	MeshAttachment *_self = (MeshAttachment *) self;
+	_self->setGroups(*((Array<GroupData *> *) groups));
+}
+
+void spine_mesh_attachment_clear_groups(spine_mesh_attachment self) {
+	MeshAttachment *_self = (MeshAttachment *) self;
+	_self->clearGroups();
+}
+
+const char *spine_mesh_attachment_get_name(spine_mesh_attachment self) {
+	MeshAttachment *_self = (MeshAttachment *) self;
+	return _self->getName().buffer();
+}
+
+int spine_mesh_attachment_get_id(spine_mesh_attachment self) {
+	MeshAttachment *_self = (MeshAttachment *) self;
+	return _self->getId();
 }
 
 /*@null*/ spine_attachment spine_mesh_attachment_get_timeline_attachment(spine_mesh_attachment self) {
@@ -211,16 +297,6 @@ void spine_mesh_attachment_set_world_vertices_length(spine_mesh_attachment self,
 void spine_mesh_attachment_set_timeline_attachment(spine_mesh_attachment self, /*@null*/ spine_attachment attachment) {
 	MeshAttachment *_self = (MeshAttachment *) self;
 	_self->setTimelineAttachment((Attachment *) attachment);
-}
-
-void spine_mesh_attachment_copy_to(spine_mesh_attachment self, spine_vertex_attachment other) {
-	MeshAttachment *_self = (MeshAttachment *) self;
-	_self->copyTo(*((VertexAttachment *) other));
-}
-
-const char *spine_mesh_attachment_get_name(spine_mesh_attachment self) {
-	MeshAttachment *_self = (MeshAttachment *) self;
-	return _self->getName().buffer();
 }
 
 spine_array_int spine_mesh_attachment_get_timeline_slots(spine_mesh_attachment self) {
@@ -236,6 +312,16 @@ void spine_mesh_attachment_set_timeline_slots(spine_mesh_attachment self, spine_
 bool spine_mesh_attachment_is_timeline_active(spine_mesh_attachment self, spine_array_slot slots, int slotIndex, bool appliedPose) {
 	MeshAttachment *_self = (MeshAttachment *) self;
 	return _self->isTimelineActive(*((Array<Slot *> *) slots), slotIndex, appliedPose);
+}
+
+spine_array_float spine_mesh_attachment_get_setup_block(spine_mesh_attachment self) {
+	MeshAttachment *_self = (MeshAttachment *) self;
+	return (spine_array_float) &_self->getSetupBlock();
+}
+
+bool spine_mesh_attachment_has_setup_block(spine_mesh_attachment self) {
+	MeshAttachment *_self = (MeshAttachment *) self;
+	return _self->hasSetupBlock();
 }
 
 int spine_mesh_attachment_get_ref_count(spine_mesh_attachment self) {

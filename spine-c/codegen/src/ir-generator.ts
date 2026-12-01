@@ -33,7 +33,7 @@ import { scanArraySpecializations } from './array-scanner';
 import type { CClassOrStruct, CEnum, CEnumValue, CMethod, CParameter } from './c-types';
 import { isFieldExcluded, isFieldGetterExcluded, isFieldSetterExcluded } from './exclusions';
 import type { ArraySpecialization, Exclusion } from './types';
-import { type ClassOrStruct, type Constructor, checkTypeSupport, type Enum, type Field, isPrimitive, isNullable, type Method, type Parameter, type Type, toCFunctionName, toCTypeName, toSnakeCase } from './types';
+import { type ClassOrStruct, type Constructor, checkTypeSupport, type Enum, enumTypeNames, type Field, isPrimitive, isNullable, type Method, type Parameter, type Type, toCFunctionName, toCTypeName, toSnakeCase } from './types';
 
 /**
  * Checks if a type inherits from SpineObject (directly or indirectly)
@@ -653,6 +653,12 @@ function convertArgumentToCpp(cppType: string, cParamName: string, isOutput: boo
         // Handle String& and const String& in reference context
         if (baseType === 'String' || baseType === 'const String') {
             return `String(${cParamName})`;
+        }
+
+        // Enum references (eg const RangeProperty & of Array<RangeProperty>) are passed by value
+        const enumType = baseType.replace(/^const\s+/, '');
+        if (enumTypeNames.has(enumType)) {
+            return `(${enumType})${cParamName}`;
         }
 
         // Class references need to dereference the pointer

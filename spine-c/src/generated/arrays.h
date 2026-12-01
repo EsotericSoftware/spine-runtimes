@@ -43,29 +43,32 @@ SPINE_OPAQUE_TYPE(spine_array_float)
 SPINE_OPAQUE_TYPE(spine_array_int)
 SPINE_OPAQUE_TYPE(spine_array_unsigned_short)
 SPINE_OPAQUE_TYPE(spine_array_property_id)
+SPINE_OPAQUE_TYPE(spine_array_range_property)
 SPINE_OPAQUE_TYPE(spine_array_animation)
 SPINE_OPAQUE_TYPE(spine_array_atlas_page)
 SPINE_OPAQUE_TYPE(spine_array_atlas_region)
 SPINE_OPAQUE_TYPE(spine_array_attachment)
 SPINE_OPAQUE_TYPE(spine_array_bone)
 SPINE_OPAQUE_TYPE(spine_array_bone_data)
-SPINE_OPAQUE_TYPE(spine_array_bone_pose)
 SPINE_OPAQUE_TYPE(spine_array_bounding_box_attachment)
 SPINE_OPAQUE_TYPE(spine_array_constraint)
 SPINE_OPAQUE_TYPE(spine_array_constraint_data)
 SPINE_OPAQUE_TYPE(spine_array_event)
 SPINE_OPAQUE_TYPE(spine_array_event_data)
 SPINE_OPAQUE_TYPE(spine_array_from_property)
+SPINE_OPAQUE_TYPE(spine_array_group)
+SPINE_OPAQUE_TYPE(spine_array_group_data)
 SPINE_OPAQUE_TYPE(spine_array_physics_constraint)
 SPINE_OPAQUE_TYPE(spine_array_polygon)
 SPINE_OPAQUE_TYPE(spine_array_skin)
+SPINE_OPAQUE_TYPE(spine_array_skin_entry)
 SPINE_OPAQUE_TYPE(spine_array_slot)
 SPINE_OPAQUE_TYPE(spine_array_slot_data)
+SPINE_OPAQUE_TYPE(spine_array_style)
 SPINE_OPAQUE_TYPE(spine_array_texture_region)
 SPINE_OPAQUE_TYPE(spine_array_timeline)
 SPINE_OPAQUE_TYPE(spine_array_to_property)
 SPINE_OPAQUE_TYPE(spine_array_track_entry)
-SPINE_OPAQUE_TYPE(spine_array_update)
 
 SPINE_C_API spine_array_float spine_array_float_create(void);
 
@@ -179,6 +182,35 @@ SPINE_C_API bool spine_array_property_id_contains(spine_array_property_id array,
 SPINE_C_API int spine_array_property_id_index_of(spine_array_property_id array, int64_t inValue);
 
 SPINE_C_API /*@null*/ int64_t *spine_array_property_id_buffer(spine_array_property_id array);
+
+SPINE_C_API spine_array_range_property spine_array_range_property_create(void);
+
+SPINE_C_API spine_array_range_property spine_array_range_property_create_with_capacity(size_t initialCapacity);
+SPINE_C_API void spine_array_range_property_dispose(spine_array_range_property array);
+SPINE_C_API void spine_array_range_property_clear(spine_array_range_property array);
+
+SPINE_C_API size_t spine_array_range_property_get_capacity(spine_array_range_property array);
+
+SPINE_C_API size_t spine_array_range_property_size(spine_array_range_property array);
+
+SPINE_C_API spine_array_range_property spine_array_range_property_set_size(spine_array_range_property array, size_t newSize,
+																		   spine_range_property defaultValue);
+
+SPINE_C_API void spine_array_range_property_ensure_capacity(spine_array_range_property array, size_t newCapacity);
+
+SPINE_C_API void spine_array_range_property_add(spine_array_range_property array, spine_range_property inValue);
+
+SPINE_C_API void spine_array_range_property_add_all(spine_array_range_property array, spine_array_range_property inValue);
+
+SPINE_C_API void spine_array_range_property_clear_and_add_all(spine_array_range_property array, spine_array_range_property inValue);
+
+SPINE_C_API void spine_array_range_property_remove_at(spine_array_range_property array, size_t inIndex);
+
+SPINE_C_API bool spine_array_range_property_contains(spine_array_range_property array, spine_range_property inValue);
+
+SPINE_C_API int spine_array_range_property_index_of(spine_array_range_property array, spine_range_property inValue);
+
+SPINE_C_API /*@null*/ spine_range_property *spine_array_range_property_buffer(spine_array_range_property array);
 
 SPINE_C_API spine_array_animation spine_array_animation_create(void);
 
@@ -348,34 +380,6 @@ SPINE_C_API bool spine_array_bone_data_contains(spine_array_bone_data array, spi
 SPINE_C_API int spine_array_bone_data_index_of(spine_array_bone_data array, spine_bone_data inValue);
 
 SPINE_C_API /*@null*/ spine_bone_data *spine_array_bone_data_buffer(spine_array_bone_data array);
-
-SPINE_C_API spine_array_bone_pose spine_array_bone_pose_create(void);
-
-SPINE_C_API spine_array_bone_pose spine_array_bone_pose_create_with_capacity(size_t initialCapacity);
-SPINE_C_API void spine_array_bone_pose_dispose(spine_array_bone_pose array);
-SPINE_C_API void spine_array_bone_pose_clear(spine_array_bone_pose array);
-
-SPINE_C_API size_t spine_array_bone_pose_get_capacity(spine_array_bone_pose array);
-
-SPINE_C_API size_t spine_array_bone_pose_size(spine_array_bone_pose array);
-
-SPINE_C_API spine_array_bone_pose spine_array_bone_pose_set_size(spine_array_bone_pose array, size_t newSize, spine_bone_pose defaultValue);
-
-SPINE_C_API void spine_array_bone_pose_ensure_capacity(spine_array_bone_pose array, size_t newCapacity);
-
-SPINE_C_API void spine_array_bone_pose_add(spine_array_bone_pose array, spine_bone_pose inValue);
-
-SPINE_C_API void spine_array_bone_pose_add_all(spine_array_bone_pose array, spine_array_bone_pose inValue);
-
-SPINE_C_API void spine_array_bone_pose_clear_and_add_all(spine_array_bone_pose array, spine_array_bone_pose inValue);
-
-SPINE_C_API void spine_array_bone_pose_remove_at(spine_array_bone_pose array, size_t inIndex);
-
-SPINE_C_API bool spine_array_bone_pose_contains(spine_array_bone_pose array, spine_bone_pose inValue);
-
-SPINE_C_API int spine_array_bone_pose_index_of(spine_array_bone_pose array, spine_bone_pose inValue);
-
-SPINE_C_API /*@null*/ spine_bone_pose *spine_array_bone_pose_buffer(spine_array_bone_pose array);
 
 SPINE_C_API spine_array_bounding_box_attachment spine_array_bounding_box_attachment_create(void);
 
@@ -550,6 +554,62 @@ SPINE_C_API int spine_array_from_property_index_of(spine_array_from_property arr
 
 SPINE_C_API /*@null*/ spine_from_property *spine_array_from_property_buffer(spine_array_from_property array);
 
+SPINE_C_API spine_array_group spine_array_group_create(void);
+
+SPINE_C_API spine_array_group spine_array_group_create_with_capacity(size_t initialCapacity);
+SPINE_C_API void spine_array_group_dispose(spine_array_group array);
+SPINE_C_API void spine_array_group_clear(spine_array_group array);
+
+SPINE_C_API size_t spine_array_group_get_capacity(spine_array_group array);
+
+SPINE_C_API size_t spine_array_group_size(spine_array_group array);
+
+SPINE_C_API spine_array_group spine_array_group_set_size(spine_array_group array, size_t newSize, spine_group defaultValue);
+
+SPINE_C_API void spine_array_group_ensure_capacity(spine_array_group array, size_t newCapacity);
+
+SPINE_C_API void spine_array_group_add(spine_array_group array, spine_group inValue);
+
+SPINE_C_API void spine_array_group_add_all(spine_array_group array, spine_array_group inValue);
+
+SPINE_C_API void spine_array_group_clear_and_add_all(spine_array_group array, spine_array_group inValue);
+
+SPINE_C_API void spine_array_group_remove_at(spine_array_group array, size_t inIndex);
+
+SPINE_C_API bool spine_array_group_contains(spine_array_group array, spine_group inValue);
+
+SPINE_C_API int spine_array_group_index_of(spine_array_group array, spine_group inValue);
+
+SPINE_C_API /*@null*/ spine_group *spine_array_group_buffer(spine_array_group array);
+
+SPINE_C_API spine_array_group_data spine_array_group_data_create(void);
+
+SPINE_C_API spine_array_group_data spine_array_group_data_create_with_capacity(size_t initialCapacity);
+SPINE_C_API void spine_array_group_data_dispose(spine_array_group_data array);
+SPINE_C_API void spine_array_group_data_clear(spine_array_group_data array);
+
+SPINE_C_API size_t spine_array_group_data_get_capacity(spine_array_group_data array);
+
+SPINE_C_API size_t spine_array_group_data_size(spine_array_group_data array);
+
+SPINE_C_API spine_array_group_data spine_array_group_data_set_size(spine_array_group_data array, size_t newSize, spine_group_data defaultValue);
+
+SPINE_C_API void spine_array_group_data_ensure_capacity(spine_array_group_data array, size_t newCapacity);
+
+SPINE_C_API void spine_array_group_data_add(spine_array_group_data array, spine_group_data inValue);
+
+SPINE_C_API void spine_array_group_data_add_all(spine_array_group_data array, spine_array_group_data inValue);
+
+SPINE_C_API void spine_array_group_data_clear_and_add_all(spine_array_group_data array, spine_array_group_data inValue);
+
+SPINE_C_API void spine_array_group_data_remove_at(spine_array_group_data array, size_t inIndex);
+
+SPINE_C_API bool spine_array_group_data_contains(spine_array_group_data array, spine_group_data inValue);
+
+SPINE_C_API int spine_array_group_data_index_of(spine_array_group_data array, spine_group_data inValue);
+
+SPINE_C_API /*@null*/ spine_group_data *spine_array_group_data_buffer(spine_array_group_data array);
+
 SPINE_C_API spine_array_physics_constraint spine_array_physics_constraint_create(void);
 
 SPINE_C_API spine_array_physics_constraint spine_array_physics_constraint_create_with_capacity(size_t initialCapacity);
@@ -635,6 +695,34 @@ SPINE_C_API int spine_array_skin_index_of(spine_array_skin array, spine_skin inV
 
 SPINE_C_API /*@null*/ spine_skin *spine_array_skin_buffer(spine_array_skin array);
 
+SPINE_C_API spine_array_skin_entry spine_array_skin_entry_create(void);
+
+SPINE_C_API spine_array_skin_entry spine_array_skin_entry_create_with_capacity(size_t initialCapacity);
+SPINE_C_API void spine_array_skin_entry_dispose(spine_array_skin_entry array);
+SPINE_C_API void spine_array_skin_entry_clear(spine_array_skin_entry array);
+
+SPINE_C_API size_t spine_array_skin_entry_get_capacity(spine_array_skin_entry array);
+
+SPINE_C_API size_t spine_array_skin_entry_size(spine_array_skin_entry array);
+
+SPINE_C_API spine_array_skin_entry spine_array_skin_entry_set_size(spine_array_skin_entry array, size_t newSize, spine_skin_entry defaultValue);
+
+SPINE_C_API void spine_array_skin_entry_ensure_capacity(spine_array_skin_entry array, size_t newCapacity);
+
+SPINE_C_API void spine_array_skin_entry_add(spine_array_skin_entry array, spine_skin_entry inValue);
+
+SPINE_C_API void spine_array_skin_entry_add_all(spine_array_skin_entry array, spine_array_skin_entry inValue);
+
+SPINE_C_API void spine_array_skin_entry_clear_and_add_all(spine_array_skin_entry array, spine_array_skin_entry inValue);
+
+SPINE_C_API void spine_array_skin_entry_remove_at(spine_array_skin_entry array, size_t inIndex);
+
+SPINE_C_API bool spine_array_skin_entry_contains(spine_array_skin_entry array, spine_skin_entry inValue);
+
+SPINE_C_API int spine_array_skin_entry_index_of(spine_array_skin_entry array, spine_skin_entry inValue);
+
+SPINE_C_API /*@null*/ spine_skin_entry *spine_array_skin_entry_buffer(spine_array_skin_entry array);
+
 SPINE_C_API spine_array_slot spine_array_slot_create(void);
 
 SPINE_C_API spine_array_slot spine_array_slot_create_with_capacity(size_t initialCapacity);
@@ -690,6 +778,34 @@ SPINE_C_API bool spine_array_slot_data_contains(spine_array_slot_data array, spi
 SPINE_C_API int spine_array_slot_data_index_of(spine_array_slot_data array, spine_slot_data inValue);
 
 SPINE_C_API /*@null*/ spine_slot_data *spine_array_slot_data_buffer(spine_array_slot_data array);
+
+SPINE_C_API spine_array_style spine_array_style_create(void);
+
+SPINE_C_API spine_array_style spine_array_style_create_with_capacity(size_t initialCapacity);
+SPINE_C_API void spine_array_style_dispose(spine_array_style array);
+SPINE_C_API void spine_array_style_clear(spine_array_style array);
+
+SPINE_C_API size_t spine_array_style_get_capacity(spine_array_style array);
+
+SPINE_C_API size_t spine_array_style_size(spine_array_style array);
+
+SPINE_C_API spine_array_style spine_array_style_set_size(spine_array_style array, size_t newSize, spine_style defaultValue);
+
+SPINE_C_API void spine_array_style_ensure_capacity(spine_array_style array, size_t newCapacity);
+
+SPINE_C_API void spine_array_style_add(spine_array_style array, spine_style inValue);
+
+SPINE_C_API void spine_array_style_add_all(spine_array_style array, spine_array_style inValue);
+
+SPINE_C_API void spine_array_style_clear_and_add_all(spine_array_style array, spine_array_style inValue);
+
+SPINE_C_API void spine_array_style_remove_at(spine_array_style array, size_t inIndex);
+
+SPINE_C_API bool spine_array_style_contains(spine_array_style array, spine_style inValue);
+
+SPINE_C_API int spine_array_style_index_of(spine_array_style array, spine_style inValue);
+
+SPINE_C_API /*@null*/ spine_style *spine_array_style_buffer(spine_array_style array);
 
 SPINE_C_API spine_array_texture_region spine_array_texture_region_create(void);
 
@@ -803,34 +919,6 @@ SPINE_C_API bool spine_array_track_entry_contains(spine_array_track_entry array,
 SPINE_C_API int spine_array_track_entry_index_of(spine_array_track_entry array, spine_track_entry inValue);
 
 SPINE_C_API /*@null*/ spine_track_entry *spine_array_track_entry_buffer(spine_array_track_entry array);
-
-SPINE_C_API spine_array_update spine_array_update_create(void);
-
-SPINE_C_API spine_array_update spine_array_update_create_with_capacity(size_t initialCapacity);
-SPINE_C_API void spine_array_update_dispose(spine_array_update array);
-SPINE_C_API void spine_array_update_clear(spine_array_update array);
-
-SPINE_C_API size_t spine_array_update_get_capacity(spine_array_update array);
-
-SPINE_C_API size_t spine_array_update_size(spine_array_update array);
-
-SPINE_C_API spine_array_update spine_array_update_set_size(spine_array_update array, size_t newSize, spine_update defaultValue);
-
-SPINE_C_API void spine_array_update_ensure_capacity(spine_array_update array, size_t newCapacity);
-
-SPINE_C_API void spine_array_update_add(spine_array_update array, spine_update inValue);
-
-SPINE_C_API void spine_array_update_add_all(spine_array_update array, spine_array_update inValue);
-
-SPINE_C_API void spine_array_update_clear_and_add_all(spine_array_update array, spine_array_update inValue);
-
-SPINE_C_API void spine_array_update_remove_at(spine_array_update array, size_t inIndex);
-
-SPINE_C_API bool spine_array_update_contains(spine_array_update array, spine_update inValue);
-
-SPINE_C_API int spine_array_update_index_of(spine_array_update array, spine_update inValue);
-
-SPINE_C_API /*@null*/ spine_update *spine_array_update_buffer(spine_array_update array);
 
 #ifdef __cplusplus
 }

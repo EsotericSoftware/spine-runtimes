@@ -48,11 +48,6 @@ int spine_bone_timeline_get_bone_index(spine_bone_timeline self) {
 	return _self->getBoneIndex();
 }
 
-void spine_bone_timeline_set_bone_index(spine_bone_timeline self, int inValue) {
-	BoneTimeline *_self = (BoneTimeline *) self;
-	_self->setBoneIndex(inValue);
-}
-
 spine_rtti spine_bone_timeline_rtti(void) {
 	return (spine_rtti) &BoneTimeline::rtti;
 }

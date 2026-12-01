@@ -57,12 +57,32 @@ void spine_skeleton_binary_dispose(spine_skeleton_binary self) {
 	return (spine_skeleton_data) _self->readSkeletonDataFile(String(path));
 }
 
+const char *spine_skeleton_binary_get_error(spine_skeleton_binary self) {
+	SkeletonBinary *_self = (SkeletonBinary *) self;
+	return _self->getError().buffer();
+}
+
+float spine_skeleton_binary_get_scale(spine_skeleton_binary self) {
+	SkeletonBinary *_self = (SkeletonBinary *) self;
+	return _self->getScale();
+}
+
 void spine_skeleton_binary_set_scale(spine_skeleton_binary self, float scale) {
 	SkeletonBinary *_self = (SkeletonBinary *) self;
 	_self->setScale(scale);
 }
 
-const char *spine_skeleton_binary_get_error(spine_skeleton_binary self) {
+spine_attachment_loader spine_skeleton_binary_get_attachment_loader(spine_skeleton_binary self) {
 	SkeletonBinary *_self = (SkeletonBinary *) self;
-	return _self->getError().buffer();
+	return (spine_attachment_loader) &_self->getAttachmentLoader();
+}
+
+bool spine_skeleton_binary_get_version_check(spine_skeleton_binary self) {
+	SkeletonBinary *_self = (SkeletonBinary *) self;
+	return _self->getVersionCheck();
+}
+
+void spine_skeleton_binary_set_version_check(spine_skeleton_binary self, bool versionCheck) {
+	SkeletonBinary *_self = (SkeletonBinary *) self;
+	_self->setVersionCheck(versionCheck);
 }

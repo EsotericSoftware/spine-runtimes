@@ -41,19 +41,24 @@ extern "C" {
 #endif
 
 SPINE_C_API spine_skeleton spine_skeleton_create(spine_skeleton_data skeletonData);
+/**
+ * Copies the skeleton's bones, groups, slots, draw order and constraints with
+ * their current poses, and its skin, color, position, scale, time, wind and
+ * gravity.
+ */
+SPINE_C_API spine_skeleton spine_skeleton_create2(spine_skeleton skeleton);
 
 SPINE_C_API void spine_skeleton_dispose(spine_skeleton self);
 
 /**
  * Caches information about bones and constraints. Must be called if the active
  * skin is modified or if bones, constraints, or weighted path attachments are
- * added or removed.
+ * added or removed. Determines which bones and constraints are active. Must be
+ * called if the skin is modified or if bones or constraints are added or
+ * removed. Deferred until the next updateWorldTransform() when called while
+ * constraints are applied.
  */
-SPINE_C_API void spine_skeleton_update_cache(spine_skeleton self);
-SPINE_C_API void spine_skeleton_print_update_cache(spine_skeleton self);
-SPINE_C_API void spine_skeleton_constrained(spine_skeleton self, spine_posed object);
-SPINE_C_API void spine_skeleton_sort_bone(spine_skeleton self, /*@null*/ spine_bone bone);
-SPINE_C_API void spine_skeleton_sort_reset(spine_array_bone bones);
+SPINE_C_API void spine_skeleton_update_active(spine_skeleton self);
 /**
  * Updates the world transform for each bone and applies all constraints.
  *
@@ -71,9 +76,23 @@ SPINE_C_API void spine_skeleton_setup_pose(spine_skeleton self);
  */
 SPINE_C_API void spine_skeleton_setup_pose_bones(spine_skeleton self);
 SPINE_C_API void spine_skeleton_setup_pose_slots(spine_skeleton self);
+/**
+ * Sets the groups to their setup pose values.
+ */
+SPINE_C_API void spine_skeleton_setup_pose_groups(spine_skeleton self);
+/**
+ * The skeleton's groups.
+ */
+SPINE_C_API spine_array_group spine_skeleton_get_groups(spine_skeleton self);
+/**
+ * Finds a group by comparing each group's name. It is more efficient to cache
+ * the results of this method than to call it multiple times.
+ *
+ * @return May be NULL.
+ */
+SPINE_C_API /*@null*/ spine_group spine_skeleton_find_group(spine_skeleton self, const char *groupName);
 SPINE_C_API spine_skeleton_data spine_skeleton_get_data(spine_skeleton self);
 SPINE_C_API spine_array_bone spine_skeleton_get_bones(spine_skeleton self);
-SPINE_C_API spine_array_update spine_skeleton_get_update_cache(spine_skeleton self);
 SPINE_C_API /*@null*/ spine_bone spine_skeleton_get_root_bone(spine_skeleton self);
 /**
  *
@@ -160,8 +179,11 @@ SPINE_C_API spine_array_physics_constraint spine_skeleton_get_physics_constraint
  */
 SPINE_C_API void spine_skeleton_get_bounds_1(spine_skeleton self, float *outX, float *outY, float *outWidth, float *outHeight);
 /**
- * Returns the axis aligned bounding box (AABB) of the region and mesh
- * attachments for the applied pose.
+ * Returns the axis aligned bounding box (AABB) of the region, mesh, and shape
+ * attachments for the applied pose, except those of slots with
+ * BlendMode_Hidden. When nothing is bounded, like the reference runtime the
+ * result starts from the int limits: x and y are 2147483648 and width and
+ * height -4294967296.
  *
  * @param outX The horizontal distance between the skeleton origin and the left side of the AABB.
  * @param outY The vertical distance between the skeleton origin and the bottom side of the AABB.

@@ -56,12 +56,32 @@ void spine_skeleton_json_dispose(spine_skeleton_json self) {
 	return (spine_skeleton_data) _self->readSkeletonData(json);
 }
 
+const char *spine_skeleton_json_get_error(spine_skeleton_json self) {
+	SkeletonJson *_self = (SkeletonJson *) self;
+	return _self->getError().buffer();
+}
+
+float spine_skeleton_json_get_scale(spine_skeleton_json self) {
+	SkeletonJson *_self = (SkeletonJson *) self;
+	return _self->getScale();
+}
+
 void spine_skeleton_json_set_scale(spine_skeleton_json self, float scale) {
 	SkeletonJson *_self = (SkeletonJson *) self;
 	_self->setScale(scale);
 }
 
-const char *spine_skeleton_json_get_error(spine_skeleton_json self) {
+spine_attachment_loader spine_skeleton_json_get_attachment_loader(spine_skeleton_json self) {
 	SkeletonJson *_self = (SkeletonJson *) self;
-	return _self->getError().buffer();
+	return (spine_attachment_loader) &_self->getAttachmentLoader();
+}
+
+bool spine_skeleton_json_get_version_check(spine_skeleton_json self) {
+	SkeletonJson *_self = (SkeletonJson *) self;
+	return _self->getVersionCheck();
+}
+
+void spine_skeleton_json_set_version_check(spine_skeleton_json self, bool versionCheck) {
+	SkeletonJson *_self = (SkeletonJson *) self;
+	_self->setVersionCheck(versionCheck);
 }

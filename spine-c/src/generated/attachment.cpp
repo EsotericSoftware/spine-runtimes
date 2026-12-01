@@ -43,9 +43,34 @@ spine_rtti spine_attachment_get_rtti(spine_attachment self) {
 	return (spine_rtti) &_self->getRTTI();
 }
 
+spine_array_group_data spine_attachment_get_groups(spine_attachment self) {
+	Attachment *_self = (Attachment *) self;
+	return (spine_array_group_data) &_self->getGroups();
+}
+
+bool spine_attachment_has_groups(spine_attachment self) {
+	Attachment *_self = (Attachment *) self;
+	return _self->hasGroups();
+}
+
+void spine_attachment_set_groups(spine_attachment self, spine_array_group_data groups) {
+	Attachment *_self = (Attachment *) self;
+	_self->setGroups(*((Array<GroupData *> *) groups));
+}
+
+void spine_attachment_clear_groups(spine_attachment self) {
+	Attachment *_self = (Attachment *) self;
+	_self->clearGroups();
+}
+
 const char *spine_attachment_get_name(spine_attachment self) {
 	Attachment *_self = (Attachment *) self;
 	return _self->getName().buffer();
+}
+
+int spine_attachment_get_id(spine_attachment self) {
+	Attachment *_self = (Attachment *) self;
+	return _self->getId();
 }
 
 spine_attachment spine_attachment_copy(spine_attachment self) {
@@ -76,6 +101,16 @@ void spine_attachment_set_timeline_slots(spine_attachment self, spine_array_int 
 bool spine_attachment_is_timeline_active(spine_attachment self, spine_array_slot slots, int slotIndex, bool appliedPose) {
 	Attachment *_self = (Attachment *) self;
 	return _self->isTimelineActive(*((Array<Slot *> *) slots), slotIndex, appliedPose);
+}
+
+spine_array_float spine_attachment_get_setup_block(spine_attachment self) {
+	Attachment *_self = (Attachment *) self;
+	return (spine_array_float) &_self->getSetupBlock();
+}
+
+bool spine_attachment_has_setup_block(spine_attachment self) {
+	Attachment *_self = (Attachment *) self;
+	return _self->hasSetupBlock();
 }
 
 int spine_attachment_get_ref_count(spine_attachment self) {

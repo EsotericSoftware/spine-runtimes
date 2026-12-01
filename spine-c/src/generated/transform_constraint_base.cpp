@@ -43,6 +43,16 @@ spine_transform_constraint_data spine_transform_constraint_base_get_data(spine_t
 	return (spine_transform_constraint_data) &_self->getData();
 }
 
+bool spine_transform_constraint_base_is_active(spine_transform_constraint_base self) {
+	TransformConstraintBase *_self = (TransformConstraintBase *) self;
+	return _self->isActive();
+}
+
+void spine_transform_constraint_base_setup_pose(spine_transform_constraint_base self) {
+	TransformConstraintBase *_self = (TransformConstraintBase *) self;
+	_self->setupPose();
+}
+
 spine_transform_constraint_pose spine_transform_constraint_base_get_pose(spine_transform_constraint_base self) {
 	TransformConstraintBase *_self = (TransformConstraintBase *) self;
 	return (spine_transform_constraint_pose) &_self->getPose();
@@ -53,29 +63,19 @@ spine_transform_constraint_pose spine_transform_constraint_base_get_applied_pose
 	return (spine_transform_constraint_pose) &_self->getAppliedPose();
 }
 
-void spine_transform_constraint_base_reset_constrained(spine_transform_constraint_base self) {
+spine_transform_constraint_pose spine_transform_constraint_base_constrain(spine_transform_constraint_base self, spine_skeleton skeleton) {
 	TransformConstraintBase *_self = (TransformConstraintBase *) self;
-	_self->resetConstrained();
+	return (spine_transform_constraint_pose) &_self->constrain(*((Skeleton *) skeleton));
 }
 
-void spine_transform_constraint_base_constrained(spine_transform_constraint_base self) {
+void spine_transform_constraint_base_reset_constrained(spine_transform_constraint_base self, spine_skeleton skeleton) {
 	TransformConstraintBase *_self = (TransformConstraintBase *) self;
-	_self->constrained();
+	_self->resetConstrained(*((Skeleton *) skeleton));
 }
 
-bool spine_transform_constraint_base_is_pose_equal_to_applied(spine_transform_constraint_base self) {
+void spine_transform_constraint_base_unconstrained(spine_transform_constraint_base self) {
 	TransformConstraintBase *_self = (TransformConstraintBase *) self;
-	return _self->isPoseEqualToApplied();
-}
-
-bool spine_transform_constraint_base_is_active(spine_transform_constraint_base self) {
-	TransformConstraintBase *_self = (TransformConstraintBase *) self;
-	return _self->isActive();
-}
-
-void spine_transform_constraint_base_set_active(spine_transform_constraint_base self, bool active) {
-	TransformConstraintBase *_self = (TransformConstraintBase *) self;
-	_self->setActive(active);
+	_self->unconstrained();
 }
 
 spine_rtti spine_transform_constraint_base_get_rtti(spine_transform_constraint_base self) {
@@ -83,9 +83,9 @@ spine_rtti spine_transform_constraint_base_get_rtti(spine_transform_constraint_b
 	return (spine_rtti) &_self->getRTTI();
 }
 
-void spine_transform_constraint_base_sort(spine_transform_constraint_base self, spine_skeleton skeleton) {
+void spine_transform_constraint_base_apply(spine_transform_constraint_base self, spine_skeleton skeleton, spine_physics physics) {
 	TransformConstraintBase *_self = (TransformConstraintBase *) self;
-	_self->sort(*((Skeleton *) skeleton));
+	_self->apply(*((Skeleton *) skeleton), (Physics) physics);
 }
 
 bool spine_transform_constraint_base_is_source_active(spine_transform_constraint_base self) {
@@ -93,9 +93,9 @@ bool spine_transform_constraint_base_is_source_active(spine_transform_constraint
 	return _self->isSourceActive();
 }
 
-void spine_transform_constraint_base_update(spine_transform_constraint_base self, spine_skeleton skeleton, spine_physics physics) {
+spine_constraint spine_transform_constraint_base_copy(spine_transform_constraint_base self, spine_skeleton skeleton) {
 	TransformConstraintBase *_self = (TransformConstraintBase *) self;
-	_self->update(*((Skeleton *) skeleton), (Physics) physics);
+	return (spine_constraint) &_self->copy(*((Skeleton *) skeleton));
 }
 
 spine_rtti spine_transform_constraint_base_rtti(void) {

@@ -82,36 +82,72 @@ spine_color spine_path_attachment_get_color(spine_path_attachment self) {
 	return (spine_color) &_self->getColor();
 }
 
+void spine_path_attachment_set_bones(spine_path_attachment self, spine_array_int bones) {
+	PathAttachment *_self = (PathAttachment *) self;
+	_self->setBones(*((Array<int> *) bones));
+}
+
+spine_array_int spine_path_attachment_get_influence_bones(spine_path_attachment self) {
+	PathAttachment *_self = (PathAttachment *) self;
+	return (spine_array_int) &_self->getInfluenceBones();
+}
+
 spine_attachment spine_path_attachment_copy(spine_path_attachment self) {
 	PathAttachment *_self = (PathAttachment *) self;
 	return (spine_attachment) &_self->copy();
 }
 
-void spine_path_attachment_compute_world_vertices_1(spine_path_attachment self, spine_skeleton skeleton, spine_slot slot, size_t start, size_t count,
+void spine_path_attachment_compute_world_vertices_1(spine_path_attachment self, spine_skeleton skeleton, spine_slot slot,
+													/*@null*/ float *worldVertices, int offset) {
+	PathAttachment *_self = (PathAttachment *) self;
+	_self->computeWorldVertices(*((Skeleton *) skeleton), *((Slot *) slot), worldVertices, offset);
+}
+
+void spine_path_attachment_compute_world_vertices_2(spine_path_attachment self, spine_skeleton skeleton, spine_slot slot,
+													spine_array_float worldVertices, int offset) {
+	PathAttachment *_self = (PathAttachment *) self;
+	_self->computeWorldVertices(*((Skeleton *) skeleton), *((Slot *) slot), *((Array<float> *) worldVertices), offset);
+}
+
+void spine_path_attachment_compute_world_vertices_3(spine_path_attachment self, spine_skeleton skeleton, spine_slot slot, int start, int count,
+													/*@null*/ float *worldVertices, int offset) {
+	PathAttachment *_self = (PathAttachment *) self;
+	_self->computeWorldVertices(*((Skeleton *) skeleton), *((Slot *) slot), start, count, worldVertices, offset);
+}
+
+void spine_path_attachment_compute_world_vertices_4(spine_path_attachment self, spine_skeleton skeleton, spine_slot slot, int start, int count,
+													spine_array_float worldVertices, int offset) {
+	PathAttachment *_self = (PathAttachment *) self;
+	_self->computeWorldVertices(*((Skeleton *) skeleton), *((Slot *) slot), start, count, *((Array<float> *) worldVertices), offset);
+}
+
+void spine_path_attachment_compute_world_vertices_5(spine_path_attachment self, spine_array_bone skeletonBones, spine_slot slot, int start, int count,
+													/*@null*/ float *worldVertices, int offset) {
+	PathAttachment *_self = (PathAttachment *) self;
+	_self->computeWorldVertices(*((Array<Bone *> *) skeletonBones), *((Slot *) slot), start, count, worldVertices, offset);
+}
+
+void spine_path_attachment_compute_world_vertices_6(spine_path_attachment self, spine_skeleton skeleton, spine_slot slot, size_t start, size_t count,
 													/*@null*/ float *worldVertices, size_t offset, size_t stride) {
 	PathAttachment *_self = (PathAttachment *) self;
 	_self->computeWorldVertices(*((Skeleton *) skeleton), *((Slot *) slot), start, count, worldVertices, offset, stride);
 }
 
-void spine_path_attachment_compute_world_vertices_2(spine_path_attachment self, spine_skeleton skeleton, spine_slot slot, size_t start, size_t count,
+void spine_path_attachment_compute_world_vertices_7(spine_path_attachment self, spine_skeleton skeleton, spine_slot slot, size_t start, size_t count,
 													spine_array_float worldVertices, size_t offset, size_t stride) {
 	PathAttachment *_self = (PathAttachment *) self;
 	_self->computeWorldVertices(*((Skeleton *) skeleton), *((Slot *) slot), start, count, *((Array<float> *) worldVertices), offset, stride);
 }
 
-int spine_path_attachment_get_id(spine_path_attachment self) {
+void spine_path_attachment_compute_weighted_vertices(spine_path_attachment self, spine_array_bone skeletonBones, int bonesOffset, int verticesOffset,
+													 int count, /*@null*/ float *worldVertices, int offset) {
 	PathAttachment *_self = (PathAttachment *) self;
-	return _self->getId();
+	_self->computeWeightedVertices(*((Array<Bone *> *) skeletonBones), bonesOffset, verticesOffset, count, worldVertices, offset);
 }
 
 spine_array_int spine_path_attachment_get_bones(spine_path_attachment self) {
 	PathAttachment *_self = (PathAttachment *) self;
 	return (spine_array_int) &_self->getBones();
-}
-
-void spine_path_attachment_set_bones(spine_path_attachment self, spine_array_int bones) {
-	PathAttachment *_self = (PathAttachment *) self;
-	_self->setBones(*((Array<int> *) bones));
 }
 
 spine_array_float spine_path_attachment_get_vertices(spine_path_attachment self) {
@@ -129,9 +165,64 @@ size_t spine_path_attachment_get_world_vertices_length(spine_path_attachment sel
 	return _self->getWorldVerticesLength();
 }
 
-void spine_path_attachment_set_world_vertices_length(spine_path_attachment self, size_t inValue) {
+void spine_path_attachment_set_world_vertices_length(spine_path_attachment self, size_t value) {
 	PathAttachment *_self = (PathAttachment *) self;
-	_self->setWorldVerticesLength(inValue);
+	_self->setWorldVerticesLength(value);
+}
+
+size_t spine_path_attachment_get_weighted_vertex_count(spine_path_attachment self) {
+	PathAttachment *_self = (PathAttachment *) self;
+	return _self->getWeightedVertexCount();
+}
+
+void spine_path_attachment_set_weighted_vertex_count(spine_path_attachment self, size_t value) {
+	PathAttachment *_self = (PathAttachment *) self;
+	_self->setWeightedVertexCount(value);
+}
+
+size_t spine_path_attachment_get_unweighted_vertex_count(spine_path_attachment self) {
+	PathAttachment *_self = (PathAttachment *) self;
+	return _self->getUnweightedVertexCount();
+}
+
+size_t spine_path_attachment_get_deform_length(spine_path_attachment self) {
+	PathAttachment *_self = (PathAttachment *) self;
+	return _self->getDeformLength();
+}
+
+void spine_path_attachment_copy_to(spine_path_attachment self, spine_vertex_attachment other) {
+	PathAttachment *_self = (PathAttachment *) self;
+	_self->copyTo(*((VertexAttachment *) other));
+}
+
+spine_array_group_data spine_path_attachment_get_groups(spine_path_attachment self) {
+	PathAttachment *_self = (PathAttachment *) self;
+	return (spine_array_group_data) &_self->getGroups();
+}
+
+bool spine_path_attachment_has_groups(spine_path_attachment self) {
+	PathAttachment *_self = (PathAttachment *) self;
+	return _self->hasGroups();
+}
+
+void spine_path_attachment_set_groups(spine_path_attachment self, spine_array_group_data groups) {
+	PathAttachment *_self = (PathAttachment *) self;
+	_self->setGroups(*((Array<GroupData *> *) groups));
+}
+
+void spine_path_attachment_clear_groups(spine_path_attachment self) {
+	PathAttachment *_self = (PathAttachment *) self;
+	_self->clearGroups();
+}
+
+const char *spine_path_attachment_get_name(spine_path_attachment self) {
+	PathAttachment *_self = (PathAttachment *) self;
+	return _self->getName().buffer();
+}
+
+int spine_path_attachment_get_id(spine_path_attachment self) {
+	PathAttachment *_self = (PathAttachment *) self;
+	return _self->getId();
 }
 
 /*@null*/ spine_attachment spine_path_attachment_get_timeline_attachment(spine_path_attachment self) {
@@ -142,16 +233,6 @@ void spine_path_attachment_set_world_vertices_length(spine_path_attachment self,
 void spine_path_attachment_set_timeline_attachment(spine_path_attachment self, /*@null*/ spine_attachment attachment) {
 	PathAttachment *_self = (PathAttachment *) self;
 	_self->setTimelineAttachment((Attachment *) attachment);
-}
-
-void spine_path_attachment_copy_to(spine_path_attachment self, spine_vertex_attachment other) {
-	PathAttachment *_self = (PathAttachment *) self;
-	_self->copyTo(*((VertexAttachment *) other));
-}
-
-const char *spine_path_attachment_get_name(spine_path_attachment self) {
-	PathAttachment *_self = (PathAttachment *) self;
-	return _self->getName().buffer();
 }
 
 spine_array_int spine_path_attachment_get_timeline_slots(spine_path_attachment self) {
@@ -167,6 +248,16 @@ void spine_path_attachment_set_timeline_slots(spine_path_attachment self, spine_
 bool spine_path_attachment_is_timeline_active(spine_path_attachment self, spine_array_slot slots, int slotIndex, bool appliedPose) {
 	PathAttachment *_self = (PathAttachment *) self;
 	return _self->isTimelineActive(*((Array<Slot *> *) slots), slotIndex, appliedPose);
+}
+
+spine_array_float spine_path_attachment_get_setup_block(spine_path_attachment self) {
+	PathAttachment *_self = (PathAttachment *) self;
+	return (spine_array_float) &_self->getSetupBlock();
+}
+
+bool spine_path_attachment_has_setup_block(spine_path_attachment self) {
+	PathAttachment *_self = (PathAttachment *) self;
+	return _self->hasSetupBlock();
 }
 
 int spine_path_attachment_get_ref_count(spine_path_attachment self) {

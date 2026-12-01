@@ -41,35 +41,86 @@ extern "C" {
 #endif
 
 SPINE_C_API spine_transform_constraint_timeline spine_transform_constraint_timeline_create(size_t frameCount, size_t bezierCount,
-																						   int transformConstraintIndex);
+																						   int constraintIndex);
 
 SPINE_C_API void spine_transform_constraint_timeline_dispose(spine_transform_constraint_timeline self);
 
 SPINE_C_API spine_rtti spine_transform_constraint_timeline_get_rtti(spine_transform_constraint_timeline self);
-SPINE_C_API void spine_transform_constraint_timeline_apply(spine_transform_constraint_timeline self, spine_skeleton skeleton, float lastTime,
-														   float time, /*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add,
-														   bool out, bool appliedPose);
+SPINE_C_API int spine_transform_constraint_timeline_get_constraint_index(spine_transform_constraint_timeline self);
 /**
- * Sets the time, rotate mix, translate mix, scale mix, and shear mix for the
- * specified frame.
+ * SETFRAMEChanges TransformConstraintPose::getMixRotate(),
+ * TransformConstraintPose::getMixX(), TransformConstraintPose::getMixY(),
+ * TransformConstraintPose::getMixScaleX(),
+ * TransformConstraintPose::getMixScaleY(),
+ * TransformConstraintPose::getMixShearY(),
+ * TransformConstraintPose::getMixDistance(), and
+ * TransformConstraintPose::getMixDirection().
  *
  * @param frame Between 0 and frameCount, inclusive.
  * @param time The frame time in seconds.
  */
 SPINE_C_API void spine_transform_constraint_timeline_set_frame(spine_transform_constraint_timeline self, int frame, float time, float mixRotate,
-															   float mixX, float mixY, float mixScaleX, float mixScaleY, float mixShearY);
-SPINE_C_API int spine_transform_constraint_timeline_get_constraint_index(spine_transform_constraint_timeline self);
-SPINE_C_API void spine_transform_constraint_timeline_set_constraint_index(spine_transform_constraint_timeline self, int inValue);
+															   float mixX, float mixY, float mixScaleX, float mixScaleY, float mixShearY,
+															   float mixDistance, float mixDirection);
+SPINE_C_API int spine_transform_constraint_timeline_apply(spine_transform_constraint_timeline self, spine_skeleton skeleton, float lastTime,
+														  float time, /*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add,
+														  bool mixOut, bool constrained, int lastFrame);
+/**
+ * Sets the specified frame to linear interpolation.
+ *
+ * @param frame Between 0 and frameCount - 1, inclusive.
+ */
 SPINE_C_API void spine_transform_constraint_timeline_set_linear(spine_transform_constraint_timeline self, size_t frame);
+/**
+ * Sets the specified frame to stepped interpolation.
+ *
+ * @param frame Between 0 and frameCount - 1, inclusive.
+ */
 SPINE_C_API void spine_transform_constraint_timeline_set_stepped(spine_transform_constraint_timeline self, size_t frame);
+/**
+ * Returns the interpolation type for the specified frame.
+ *
+ * @param frame Between 0 and frameCount - 1, inclusive.
+ *
+ * @return LINEAR, STEPPED, or BEZIER + the index of the Bezier segments.
+ */
+SPINE_C_API int spine_transform_constraint_timeline_get_curve_type(spine_transform_constraint_timeline self, size_t frame);
+/**
+ * Shrinks the storage for Bezier curves, for use when bezierCount (specified in
+ * the constructor) was larger than the actual number of Bezier curves.
+ */
+SPINE_C_API void spine_transform_constraint_timeline_shrink(spine_transform_constraint_timeline self, size_t bezierCount);
+/**
+ * Stores the segments for the specified Bezier curve. For timelines that modify
+ * multiple values, there may be more than one curve per frame.
+ *
+ * @param bezier The ordinal of this Bezier curve for this timeline, between 0 and bezierCount - 1 (specified in the constructor), inclusive.
+ * @param frame Between 0 and frameCount - 1, inclusive.
+ * @param value The index of the value for the frame this curve is used for.
+ * @param time1 The time for the first key.
+ * @param value1 The value for the first key.
+ * @param cx1 The time for the first Bezier handle.
+ * @param cy1 The value for the first Bezier handle.
+ * @param cx2 The time of the second Bezier handle.
+ * @param cy2 The value for the second Bezier handle.
+ * @param time2 The time for the second key.
+ * @param value2 The value for the second key.
+ */
 SPINE_C_API void spine_transform_constraint_timeline_set_bezier(spine_transform_constraint_timeline self, size_t bezier, size_t frame, float value,
 																float time1, float value1, float cx1, float cy1, float cx2, float cy2, float time2,
 																float value2);
-SPINE_C_API float spine_transform_constraint_timeline_get_bezier_value(spine_transform_constraint_timeline self, float time, size_t frame,
+/**
+ * Returns the Bezier interpolated value for the specified time.
+ *
+ * @param frameIndex The index into getFrames() for the values of the frame before time.
+ * @param valueOffset The offset from frameIndex to the value this curve is used for.
+ * @param i The index of the Bezier segments. See getCurveType(int).
+ */
+SPINE_C_API float spine_transform_constraint_timeline_get_bezier_value(spine_transform_constraint_timeline self, float time, size_t frameIndex,
 																	   size_t valueOffset, size_t i);
 SPINE_C_API spine_array_float spine_transform_constraint_timeline_get_curves(spine_transform_constraint_timeline self);
 /**
- * True if this timeline supports additive blending.
+ * True if this timeline supports being applied additively.
  */
 SPINE_C_API bool spine_transform_constraint_timeline_get_additive(spine_transform_constraint_timeline self);
 /**
@@ -77,11 +128,46 @@ SPINE_C_API bool spine_transform_constraint_timeline_get_additive(spine_transfor
  * interpolation between frames.
  */
 SPINE_C_API bool spine_transform_constraint_timeline_get_instant(spine_transform_constraint_timeline self);
+/**
+ * The number of values stored per frame.
+ */
 SPINE_C_API size_t spine_transform_constraint_timeline_get_frame_entries(spine_transform_constraint_timeline self);
+/**
+ * The number of frames in this timeline.
+ */
 SPINE_C_API size_t spine_transform_constraint_timeline_get_frame_count(spine_transform_constraint_timeline self);
+/**
+ * The time in seconds and any other values for each frame.
+ */
 SPINE_C_API spine_array_float spine_transform_constraint_timeline_get_frames(spine_transform_constraint_timeline self);
+/**
+ * The duration of the timeline in seconds, which is usually the highest time of
+ * all frames in the timeline.
+ */
 SPINE_C_API float spine_transform_constraint_timeline_get_duration(spine_transform_constraint_timeline self);
+/**
+ * Uniquely encodes both the type of this timeline and the skeleton properties
+ * that it affects.
+ */
 SPINE_C_API spine_array_property_id spine_transform_constraint_timeline_get_property_ids(spine_transform_constraint_timeline self);
+/**
+ * Linear search using a stride of 1.
+ *
+ * @param time Must be >= the first value in frames.
+ * @param last A value previously returned by this method for these frames to resume the search, or 0.
+ *
+ * @return The index of the last value < = time.
+ */
+SPINE_C_API int spine_transform_constraint_timeline_search_1(spine_array_float frames, float time, int last);
+/**
+ * Linear search using the specified stride.
+ *
+ * @param time Must be >= the first value in frames.
+ * @param last A value previously returned by this method for these frames to resume the search, or 0.
+ *
+ * @return The index of the last value < = time.
+ */
+SPINE_C_API int spine_transform_constraint_timeline_search_2(spine_array_float frames, float time, int step, int last);
 SPINE_C_API spine_rtti spine_transform_constraint_timeline_rtti(void);
 
 #ifdef __cplusplus

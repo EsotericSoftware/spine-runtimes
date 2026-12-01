@@ -69,9 +69,14 @@ void spine_bone_set_y_down(bool value) {
 	Bone::setYDown(value);
 }
 
-void spine_bone_update(spine_bone self, spine_skeleton skeleton, spine_physics physics) {
+void spine_bone_reset_constrained(spine_bone self, spine_skeleton skeleton) {
 	Bone *_self = (Bone *) self;
-	_self->update(*((Skeleton *) skeleton), (Physics) physics);
+	_self->resetConstrained(*((Skeleton *) skeleton));
+}
+
+spine_bone_pose spine_bone_modify_local(spine_bone self, spine_skeleton skeleton) {
+	Bone *_self = (Bone *) self;
+	return (spine_bone_pose) &_self->modifyLocal(*((Skeleton *) skeleton));
 }
 
 spine_bone_data spine_bone_get_data(spine_bone self) {
@@ -89,29 +94,24 @@ spine_bone_pose spine_bone_get_applied_pose(spine_bone self) {
 	return (spine_bone_pose) &_self->getAppliedPose();
 }
 
-void spine_bone_reset_constrained(spine_bone self) {
+spine_bone_pose spine_bone_constrain(spine_bone self, spine_skeleton skeleton) {
 	Bone *_self = (Bone *) self;
-	_self->resetConstrained();
+	return (spine_bone_pose) &_self->constrain(*((Skeleton *) skeleton));
 }
 
-void spine_bone_constrained(spine_bone self) {
+void spine_bone_unconstrained(spine_bone self) {
 	Bone *_self = (Bone *) self;
-	_self->constrained();
+	_self->unconstrained();
 }
 
-bool spine_bone_is_pose_equal_to_applied(spine_bone self) {
+void spine_bone_setup_pose(spine_bone self) {
 	Bone *_self = (Bone *) self;
-	return _self->isPoseEqualToApplied();
+	_self->setupPose();
 }
 
 bool spine_bone_is_active(spine_bone self) {
 	Bone *_self = (Bone *) self;
 	return _self->isActive();
-}
-
-void spine_bone_set_active(spine_bone self, bool active) {
-	Bone *_self = (Bone *) self;
-	_self->setActive(active);
 }
 
 spine_rtti spine_bone_rtti(void) {

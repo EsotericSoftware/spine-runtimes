@@ -43,6 +43,16 @@ spine_ik_constraint_data spine_ik_constraint_base_get_data(spine_ik_constraint_b
 	return (spine_ik_constraint_data) &_self->getData();
 }
 
+bool spine_ik_constraint_base_is_active(spine_ik_constraint_base self) {
+	IkConstraintBase *_self = (IkConstraintBase *) self;
+	return _self->isActive();
+}
+
+void spine_ik_constraint_base_setup_pose(spine_ik_constraint_base self) {
+	IkConstraintBase *_self = (IkConstraintBase *) self;
+	_self->setupPose();
+}
+
 spine_ik_constraint_pose spine_ik_constraint_base_get_pose(spine_ik_constraint_base self) {
 	IkConstraintBase *_self = (IkConstraintBase *) self;
 	return (spine_ik_constraint_pose) &_self->getPose();
@@ -53,29 +63,19 @@ spine_ik_constraint_pose spine_ik_constraint_base_get_applied_pose(spine_ik_cons
 	return (spine_ik_constraint_pose) &_self->getAppliedPose();
 }
 
-void spine_ik_constraint_base_reset_constrained(spine_ik_constraint_base self) {
+spine_ik_constraint_pose spine_ik_constraint_base_constrain(spine_ik_constraint_base self, spine_skeleton skeleton) {
 	IkConstraintBase *_self = (IkConstraintBase *) self;
-	_self->resetConstrained();
+	return (spine_ik_constraint_pose) &_self->constrain(*((Skeleton *) skeleton));
 }
 
-void spine_ik_constraint_base_constrained(spine_ik_constraint_base self) {
+void spine_ik_constraint_base_reset_constrained(spine_ik_constraint_base self, spine_skeleton skeleton) {
 	IkConstraintBase *_self = (IkConstraintBase *) self;
-	_self->constrained();
+	_self->resetConstrained(*((Skeleton *) skeleton));
 }
 
-bool spine_ik_constraint_base_is_pose_equal_to_applied(spine_ik_constraint_base self) {
+void spine_ik_constraint_base_unconstrained(spine_ik_constraint_base self) {
 	IkConstraintBase *_self = (IkConstraintBase *) self;
-	return _self->isPoseEqualToApplied();
-}
-
-bool spine_ik_constraint_base_is_active(spine_ik_constraint_base self) {
-	IkConstraintBase *_self = (IkConstraintBase *) self;
-	return _self->isActive();
-}
-
-void spine_ik_constraint_base_set_active(spine_ik_constraint_base self, bool active) {
-	IkConstraintBase *_self = (IkConstraintBase *) self;
-	_self->setActive(active);
+	_self->unconstrained();
 }
 
 spine_rtti spine_ik_constraint_base_get_rtti(spine_ik_constraint_base self) {
@@ -83,9 +83,9 @@ spine_rtti spine_ik_constraint_base_get_rtti(spine_ik_constraint_base self) {
 	return (spine_rtti) &_self->getRTTI();
 }
 
-void spine_ik_constraint_base_sort(spine_ik_constraint_base self, spine_skeleton skeleton) {
+void spine_ik_constraint_base_apply(spine_ik_constraint_base self, spine_skeleton skeleton, spine_physics physics) {
 	IkConstraintBase *_self = (IkConstraintBase *) self;
-	_self->sort(*((Skeleton *) skeleton));
+	_self->apply(*((Skeleton *) skeleton), (Physics) physics);
 }
 
 bool spine_ik_constraint_base_is_source_active(spine_ik_constraint_base self) {
@@ -93,9 +93,9 @@ bool spine_ik_constraint_base_is_source_active(spine_ik_constraint_base self) {
 	return _self->isSourceActive();
 }
 
-void spine_ik_constraint_base_update(spine_ik_constraint_base self, spine_skeleton skeleton, spine_physics physics) {
+spine_constraint spine_ik_constraint_base_copy(spine_ik_constraint_base self, spine_skeleton skeleton) {
 	IkConstraintBase *_self = (IkConstraintBase *) self;
-	_self->update(*((Skeleton *) skeleton), (Physics) physics);
+	return (spine_constraint) &_self->copy(*((Skeleton *) skeleton));
 }
 
 spine_rtti spine_ik_constraint_base_rtti(void) {

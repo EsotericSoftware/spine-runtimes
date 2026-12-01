@@ -48,8 +48,17 @@ SPINE_C_API void spine_skeleton_binary_dispose(spine_skeleton_binary self);
 SPINE_C_API /*@null*/ spine_skeleton_data spine_skeleton_binary_read_skeleton_data(spine_skeleton_binary self, /*@null*/ const unsigned char *binary,
 																				   int length);
 SPINE_C_API /*@null*/ spine_skeleton_data spine_skeleton_binary_read_skeleton_data_file(spine_skeleton_binary self, const char *path);
-SPINE_C_API void spine_skeleton_binary_set_scale(spine_skeleton_binary self, float scale);
 SPINE_C_API const char *spine_skeleton_binary_get_error(spine_skeleton_binary self);
+SPINE_C_API float spine_skeleton_binary_get_scale(spine_skeleton_binary self);
+SPINE_C_API void spine_skeleton_binary_set_scale(spine_skeleton_binary self, float scale);
+SPINE_C_API spine_attachment_loader spine_skeleton_binary_get_attachment_loader(spine_skeleton_binary self);
+/**
+ * When true (the default), loading data exported by a Spine version whose
+ * format differs from this runtime's fails. When false, any version is loaded,
+ * which may fail or load incorrectly.
+ */
+SPINE_C_API bool spine_skeleton_binary_get_version_check(spine_skeleton_binary self);
+SPINE_C_API void spine_skeleton_binary_set_version_check(spine_skeleton_binary self, bool versionCheck);
 
 #ifdef __cplusplus
 }

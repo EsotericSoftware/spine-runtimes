@@ -42,14 +42,9 @@ void spine_bone_pose_dispose(spine_bone_pose self) {
 	delete (BonePose *) self;
 }
 
-spine_rtti spine_bone_pose_get_rtti(spine_bone_pose self) {
+void spine_bone_pose_validate_world_transform(spine_bone_pose self, spine_skeleton skeleton) {
 	BonePose *_self = (BonePose *) self;
-	return (spine_rtti) &_self->getRTTI();
-}
-
-void spine_bone_pose_update(spine_bone_pose self, spine_skeleton skeleton, spine_physics physics) {
-	BonePose *_self = (BonePose *) self;
-	_self->update(*((Skeleton *) skeleton), (Physics) physics);
+	_self->validateWorldTransform(*((Skeleton *) skeleton));
 }
 
 void spine_bone_pose_update_world_transform(spine_bone_pose self, spine_skeleton skeleton) {
@@ -72,9 +67,17 @@ void spine_bone_pose_modify_local(spine_bone_pose self, spine_skeleton skeleton)
 	_self->modifyLocal(*((Skeleton *) skeleton));
 }
 
-void spine_bone_pose_modify_world(spine_bone_pose self, spine_skeleton skeleton) {
+void spine_bone_pose_modify_world_1(spine_bone_pose self, spine_skeleton skeleton) {
 	BonePose *_self = (BonePose *) self;
 	_self->modifyWorld(*((Skeleton *) skeleton));
+}
+
+void spine_bone_pose_modify_world_2(spine_skeleton skeleton, spine_array_bone bones, size_t count) {
+	BonePose::modifyWorld(*((Skeleton *) skeleton), *((Array<Bone *> *) bones), count);
+}
+
+void spine_bone_pose_validate_parents(spine_skeleton skeleton, spine_array_bone bones, size_t count) {
+	BonePose::validateParents(*((Skeleton *) skeleton), *((Array<Bone *> *) bones), count);
 }
 
 float spine_bone_pose_get_a(spine_bone_pose self) {
@@ -290,8 +293,4 @@ spine_inherit spine_bone_pose_get_inherit(spine_bone_pose self) {
 void spine_bone_pose_set_inherit(spine_bone_pose self, spine_inherit inherit) {
 	BonePose *_self = (BonePose *) self;
 	_self->setInherit((Inherit) inherit);
-}
-
-spine_rtti spine_bone_pose_rtti(void) {
-	return (spine_rtti) &BonePose::rtti;
 }

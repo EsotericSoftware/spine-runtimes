@@ -45,9 +45,18 @@ SPINE_C_API void spine_from_property_dispose(spine_from_property self);
 SPINE_C_API spine_rtti spine_from_property_get_rtti(spine_from_property self);
 /**
  * Reads this property from the specified bone.
+ *
+ * @param local True to read the local transform, else the world transform.
+ * @param relative True if the source is relative to another bone.
+ * @param origin The source bone's parent, or NULL.
  */
-SPINE_C_API float spine_from_property_value(spine_from_property self, spine_skeleton skeleton, spine_bone_pose source, bool local,
-											/*@null*/ float *offsets);
+SPINE_C_API float spine_from_property_value(spine_from_property self, spine_skeleton skeleton, spine_bone_pose source, bool local, bool relative,
+											/*@null*/ spine_bone_pose origin, /*@null*/ float *offsets);
+/**
+ * When true, the value is an angle that is wrapped to within 180 degrees of the
+ * middle of the mapped range.
+ */
+SPINE_C_API bool spine_from_property_wrap(spine_from_property self, bool local);
 SPINE_C_API spine_rtti spine_from_property_rtti(void);
 SPINE_C_API float spine_from_property_get__offset(spine_from_property self);
 SPINE_C_API void spine_from_property_set__offset(spine_from_property self, float value);

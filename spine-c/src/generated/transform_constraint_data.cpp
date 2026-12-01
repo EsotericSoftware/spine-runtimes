@@ -57,14 +57,44 @@ spine_array_bone_data spine_transform_constraint_data_get_bones(spine_transform_
 	return (spine_array_bone_data) &_self->getBones();
 }
 
-spine_bone_data spine_transform_constraint_data_get_source(spine_transform_constraint_data self) {
+/*@null*/ spine_bone_data spine_transform_constraint_data_get_source(spine_transform_constraint_data self) {
 	TransformConstraintData *_self = (TransformConstraintData *) self;
-	return (spine_bone_data) &_self->getSource();
+	return (spine_bone_data) _self->getSource();
 }
 
-void spine_transform_constraint_data_set_source(spine_transform_constraint_data self, spine_bone_data source) {
+void spine_transform_constraint_data_set_source(spine_transform_constraint_data self, /*@null*/ spine_bone_data source) {
 	TransformConstraintData *_self = (TransformConstraintData *) self;
-	_self->setSource(*((BoneData *) source));
+	_self->setSource((BoneData *) source);
+}
+
+/*@null*/ spine_vertex_source spine_transform_constraint_data_get_vertex_source(spine_transform_constraint_data self) {
+	TransformConstraintData *_self = (TransformConstraintData *) self;
+	return (spine_vertex_source) _self->getVertexSource();
+}
+
+void spine_transform_constraint_data_set_vertex_source(spine_transform_constraint_data self, /*@null*/ spine_vertex_source vertexSource) {
+	TransformConstraintData *_self = (TransformConstraintData *) self;
+	_self->setVertexSource((VertexSource *) vertexSource);
+}
+
+/*@null*/ spine_bone_data spine_transform_constraint_data_get_relative_source(spine_transform_constraint_data self) {
+	TransformConstraintData *_self = (TransformConstraintData *) self;
+	return (spine_bone_data) _self->getRelativeSource();
+}
+
+void spine_transform_constraint_data_set_relative_source(spine_transform_constraint_data self, /*@null*/ spine_bone_data relativeSource) {
+	TransformConstraintData *_self = (TransformConstraintData *) self;
+	_self->setRelativeSource((BoneData *) relativeSource);
+}
+
+/*@null*/ spine_bone_data spine_transform_constraint_data_get_relative_target(spine_transform_constraint_data self) {
+	TransformConstraintData *_self = (TransformConstraintData *) self;
+	return (spine_bone_data) _self->getRelativeTarget();
+}
+
+void spine_transform_constraint_data_set_relative_target(spine_transform_constraint_data self, /*@null*/ spine_bone_data relativeTarget) {
+	TransformConstraintData *_self = (TransformConstraintData *) self;
+	_self->setRelativeTarget((BoneData *) relativeTarget);
 }
 
 float spine_transform_constraint_data_get_offset_rotation(spine_transform_constraint_data self) {
@@ -167,9 +197,49 @@ void spine_transform_constraint_data_set_clamp(spine_transform_constraint_data s
 	_self->setClamp(clamp);
 }
 
+float spine_transform_constraint_data_get_softness(spine_transform_constraint_data self) {
+	TransformConstraintData *_self = (TransformConstraintData *) self;
+	return _self->getSoftness();
+}
+
+void spine_transform_constraint_data_set_softness(spine_transform_constraint_data self, float softness) {
+	TransformConstraintData *_self = (TransformConstraintData *) self;
+	_self->setSoftness(softness);
+}
+
 spine_array_from_property spine_transform_constraint_data_get_properties(spine_transform_constraint_data self) {
 	TransformConstraintData *_self = (TransformConstraintData *) self;
 	return (spine_array_from_property) &_self->getProperties();
+}
+
+float spine_transform_constraint_data_wrap(float degrees, float center) {
+	return TransformConstraintData::wrap(degrees, center);
+}
+
+void spine_transform_constraint_data_relative(spine_skeleton skeleton, spine_bone_pose bone, spine_bone_pose relative, bool local, float offsetX,
+											  float offsetY, spine_bone_pose out) {
+	TransformConstraintData::relative(*((Skeleton *) skeleton), *((BonePose *) bone), *((BonePose *) relative), local, offsetX, offsetY,
+									  *((BonePose *) out));
+}
+
+void spine_transform_constraint_data_world(spine_skeleton skeleton, spine_bone_pose pose, spine_bone_pose relative, bool local,
+										   spine_bone_pose bone) {
+	TransformConstraintData::world(*((Skeleton *) skeleton), *((BonePose *) pose), *((BonePose *) relative), local, *((BonePose *) bone));
+}
+
+float spine_transform_constraint_data_polar_1(spine_skeleton skeleton, spine_bone_pose source, bool local, bool relative,
+											  /*@null*/ spine_bone_pose origin, /*@null*/ float *offsets, bool distance) {
+	return TransformConstraintData::polar(*((Skeleton *) skeleton), *((BonePose *) source), local, relative, (BonePose *) origin, offsets, distance);
+}
+
+void spine_transform_constraint_data_polar_2(spine_skeleton skeleton, spine_bone_pose bone, float value, bool local, bool relative, bool additive,
+											 float mix, bool distance) {
+	TransformConstraintData::polar(*((Skeleton *) skeleton), *((BonePose *) bone), value, local, relative, additive, mix, distance);
+}
+
+int spine_transform_constraint_data_mapped(spine_transform_constraint_data self) {
+	TransformConstraintData *_self = (TransformConstraintData *) self;
+	return _self->mapped();
 }
 
 const char *spine_transform_constraint_data_get_name(spine_transform_constraint_data self) {

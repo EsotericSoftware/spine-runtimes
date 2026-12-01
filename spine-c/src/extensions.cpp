@@ -68,15 +68,8 @@ struct _spine_skeleton_drawable : public SpineObject {
 	SkeletonRenderer *renderer;
 };
 
-struct _spine_skin_entry {
-	int32_t slotIndex;
-	const char *name;
-	spine_attachment attachment;
-};
-
-struct _spine_skin_entries {
-	int32_t numEntries;
-	_spine_skin_entry *entries;
+struct _spine_skin_entries : public SpineObject {
+	Array<SkinEntry *> entries;
 };
 
 // Animation state event tracking
@@ -433,78 +426,31 @@ void spine_animation_state_events_reset(spine_animation_state_events events) {
 
 void spine_skin_entries_dispose(spine_skin_entries entries) {
 	if (!entries) return;
-	_spine_skin_entries *_entries = (_spine_skin_entries *) entries;
-	if (_entries->entries) {
-		for (int i = 0; i < _entries->numEntries; i++) {
-			if (_entries->entries[i].name) {
-				SpineExtension::free(_entries->entries[i].name, __FILE__, __LINE__);
-			}
-		}
-		SpineExtension::free(_entries->entries, __FILE__, __LINE__);
-	}
-	SpineExtension::free(_entries, __FILE__, __LINE__);
+	delete (_spine_skin_entries *) entries;
 }
 
 int32_t spine_skin_entries_get_num_entries(spine_skin_entries entries) {
 	if (!entries) return 0;
-	return ((_spine_skin_entries *) entries)->numEntries;
+	return (int32_t) ((_spine_skin_entries *) entries)->entries.size();
 }
 
 spine_skin_entry spine_skin_entries_get_entry(spine_skin_entries entries, int32_t index) {
 	if (!entries) return nullptr;
 	_spine_skin_entries *_entries = (_spine_skin_entries *) entries;
-	if (index < 0 || index >= _entries->numEntries) return nullptr;
-	return (spine_skin_entry) &_entries->entries[index];
-}
-
-int32_t spine_skin_entry_get_slot_index(spine_skin_entry entry) {
-	if (!entry) return 0;
-	return ((_spine_skin_entry *) entry)->slotIndex;
+	if (index < 0 || index >= (int32_t) _entries->entries.size()) return nullptr;
+	return (spine_skin_entry) _entries->entries[index];
 }
 
 const char *spine_skin_entry_get_name(spine_skin_entry entry) {
 	if (!entry) return nullptr;
-	return ((_spine_skin_entry *) entry)->name;
-}
-
-spine_attachment spine_skin_entry_get_attachment(spine_skin_entry entry) {
-	if (!entry) return nullptr;
-	return ((_spine_skin_entry *) entry)->attachment;
+	return ((SkinEntry *) entry)->getPlaceholder().buffer();
 }
 
 // Skin functions
 spine_skin_entries spine_skin_get_entries(spine_skin skin) {
 	if (!skin) return nullptr;
-
-	Skin *_skin = (Skin *) skin;
-	_spine_skin_entries *result = SpineExtension::calloc<_spine_skin_entries>(1, __FILE__, __LINE__);
-
-	// First pass: count the entries
-	{
-		Skin::AttachmentMap::Entries entries = _skin->getAttachments();
-		int count = 0;
-		while (entries.hasNext()) {
-			entries.next();
-			count++;
-		}
-		result->numEntries = count;
-	}
-
-	// Second pass: populate the entries
-	if (result->numEntries > 0) {
-		result->entries = SpineExtension::calloc<_spine_skin_entry>(result->numEntries, __FILE__, __LINE__);
-
-		Skin::AttachmentMap::Entries entries = _skin->getAttachments();
-		int index = 0;
-		while (entries.hasNext()) {
-			Skin::AttachmentMap::Entry &entry = entries.next();
-			result->entries[index].slotIndex = (int32_t) entry._slotIndex;
-			result->entries[index].name = SpineExtension::strdup(entry._placeholder.buffer(), __FILE__, __LINE__);
-			result->entries[index].attachment = (spine_attachment) entry._attachment;
-			index++;
-		}
-	}
-
+	_spine_skin_entries *result = new (__FILE__, __LINE__) _spine_skin_entries();
+	result->entries.addAll(((Skin *) skin)->getAttachments());
 	return (spine_skin_entries) result;
 }
 

@@ -48,11 +48,6 @@ int spine_constraint_timeline_get_constraint_index(spine_constraint_timeline sel
 	return _self->getConstraintIndex();
 }
 
-void spine_constraint_timeline_set_constraint_index(spine_constraint_timeline self, int inValue) {
-	ConstraintTimeline *_self = (ConstraintTimeline *) self;
-	_self->setConstraintIndex(inValue);
-}
-
 spine_rtti spine_constraint_timeline_rtti(void) {
 	return (spine_rtti) &ConstraintTimeline::rtti;
 }

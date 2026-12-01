@@ -58,6 +58,18 @@ SPINE_C_API spine_array_slot spine_draw_order_get_pose(spine_draw_order self);
  * modified by constraints.
  */
 SPINE_C_API spine_array_slot spine_draw_order_get_applied_pose(spine_draw_order self);
+/**
+ * Sets the applied pose to the unconstrained pose.
+ */
+SPINE_C_API void spine_draw_order_unconstrained(spine_draw_order self);
+/**
+ * Returns the constrained draw order for a constraint to modify. The first time
+ * this is called after Skeleton::updateWorldTransform(Physics), the constrained
+ * draw order becomes the applied pose.
+ *
+ * @param copy True to copy the unconstrained draw order to the constrained draw order, false when all entries will be replaced.
+ */
+SPINE_C_API spine_array_slot spine_draw_order_constrain(spine_draw_order self, bool copy);
 
 #ifdef __cplusplus
 }

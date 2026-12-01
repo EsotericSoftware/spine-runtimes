@@ -44,11 +44,14 @@ SPINE_C_API spine_bone_pose spine_bone_pose_create(void);
 
 SPINE_C_API void spine_bone_pose_dispose(spine_bone_pose self);
 
-SPINE_C_API spine_rtti spine_bone_pose_get_rtti(spine_bone_pose self);
 /**
  * Called by Skeleton::updateCache() to compute the world transform, if needed.
+ * Computes the world transform if it is not current, first computing parent
+ * world transforms as needed. Must be called on the applied pose before reading
+ * world values during Skeleton::updateWorldTransform(Physics), eg by
+ * constraints.
  */
-SPINE_C_API void spine_bone_pose_update(spine_bone_pose self, spine_skeleton skeleton, spine_physics physics);
+SPINE_C_API void spine_bone_pose_validate_world_transform(spine_bone_pose self, spine_skeleton skeleton);
 /**
  * Computes the world transform using the parent bone's world transform and this
  * applied local pose. Child bones are not updated.
@@ -72,8 +75,30 @@ SPINE_C_API void spine_bone_pose_update_local_transform(spine_bone_pose self, sp
  * transform.
  */
 SPINE_C_API void spine_bone_pose_validate_local_transform(spine_bone_pose self, spine_skeleton skeleton);
+/**
+ * Validates the local transform and marks the world transform of this bone and
+ * its descendants as not current. Must be called on the applied pose before
+ * modifying local values during Skeleton::updateWorldTransform(Physics).
+ */
 SPINE_C_API void spine_bone_pose_modify_local(spine_bone_pose self, spine_skeleton skeleton);
-SPINE_C_API void spine_bone_pose_modify_world(spine_bone_pose self, spine_skeleton skeleton);
+/**
+ * Validates the parent world transform, marks the local transform stale and the
+ * world transforms of descendants as not current. Must be called on the applied
+ * pose before modifying world values during
+ * Skeleton::updateWorldTransform(Physics).
+ */
+SPINE_C_API void spine_bone_pose_modify_world_1(spine_bone_pose self, spine_skeleton skeleton);
+/**
+ * modifyWorld(Skeleton & ) for bones that may be descendants of each other, so
+ * a bone's new world transform isn't reset by an ancestor's. Call
+ * validateParents() after the world values were written.
+ */
+SPINE_C_API void spine_bone_pose_modify_world_2(spine_skeleton skeleton, spine_array_bone bones, size_t count);
+/**
+ * Computes stale bones between bones whose world values were written after
+ * modifyWorld(Skeleton & , Array <Bone *> & , size_t).
+ */
+SPINE_C_API void spine_bone_pose_validate_parents(spine_skeleton skeleton, spine_array_bone bones, size_t count);
 /**
  * The world transform [a b][c d] x-axis x component.
  */
@@ -205,7 +230,6 @@ SPINE_C_API void spine_bone_pose_set_shear_y(spine_bone_pose self, float shearY)
  */
 SPINE_C_API spine_inherit spine_bone_pose_get_inherit(spine_bone_pose self);
 SPINE_C_API void spine_bone_pose_set_inherit(spine_bone_pose self, spine_inherit inherit);
-SPINE_C_API spine_rtti spine_bone_pose_rtti(void);
 
 #ifdef __cplusplus
 }

@@ -43,9 +43,15 @@ spine_rtti spine_from_property_get_rtti(spine_from_property self) {
 	return (spine_rtti) &_self->getRTTI();
 }
 
-float spine_from_property_value(spine_from_property self, spine_skeleton skeleton, spine_bone_pose source, bool local, /*@null*/ float *offsets) {
+float spine_from_property_value(spine_from_property self, spine_skeleton skeleton, spine_bone_pose source, bool local, bool relative,
+								/*@null*/ spine_bone_pose origin, /*@null*/ float *offsets) {
 	FromProperty *_self = (FromProperty *) self;
-	return _self->value(*((Skeleton *) skeleton), *((BonePose *) source), local, offsets);
+	return _self->value(*((Skeleton *) skeleton), *((BonePose *) source), local, relative, (BonePose *) origin, offsets);
+}
+
+bool spine_from_property_wrap(spine_from_property self, bool local) {
+	FromProperty *_self = (FromProperty *) self;
+	return _self->wrap(local);
 }
 
 spine_rtti spine_from_property_rtti(void) {

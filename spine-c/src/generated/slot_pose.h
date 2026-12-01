@@ -86,6 +86,37 @@ SPINE_C_API void spine_slot_pose_set_sequence_index(spine_slot_pose self, int se
  * See VertexAttachment::computeWorldVertices() and DeformTimeline.
  */
 SPINE_C_API spine_array_float spine_slot_pose_get_deform(spine_slot_pose self);
+/**
+ *
+ * @param copy False when all values will be replaced, so an aliased deform is not copied.
+ */
+SPINE_C_API spine_array_float spine_slot_pose_writable_deform(spine_slot_pose self, bool copy);
+/**
+ * The values of the attachment's keyable properties for this slot: the
+ * attachment's Attachment::getSetupBlock() until a value is written, then the
+ * slot's own copy. Empty when the attachment has no keyable properties (see
+ * hasBlock()). Don't modify it: use setBlockValue() or writableBlock().
+ */
+SPINE_C_API spine_array_float spine_slot_pose_get_block(spine_slot_pose self);
+/**
+ * False when the slot has no block, ie the attachment has no keyable properties
+ * or there is no attachment.
+ */
+SPINE_C_API bool spine_slot_pose_has_block(spine_slot_pose self);
+/**
+ * Writes a keyable property for this slot (writableBlock()), overriding the
+ * setup value as timelines do.
+ */
+SPINE_C_API void spine_slot_pose_set_block_value(spine_slot_pose self, int offset, float value);
+/**
+ * Ensures the block is the slot's own writable copy, copying setup values on
+ * first use (copy on write).
+ */
+SPINE_C_API spine_array_float spine_slot_pose_writable_block(spine_slot_pose self);
+/**
+ * Sets the block to setup pose values.
+ */
+SPINE_C_API void spine_slot_pose_setup_pose_block(spine_slot_pose self);
 
 #ifdef __cplusplus
 }

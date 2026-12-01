@@ -29,25 +29,35 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-#include "update.h"
+#include "to_direction.h"
 #include <spine/spine.h>
 
 using namespace spine;
 
-void spine_update_dispose(spine_update self) {
-	delete (Update *) self;
+spine_to_direction spine_to_direction_create(void) {
+	return (spine_to_direction) new (__FILE__, __LINE__) ToDirection();
 }
 
-spine_rtti spine_update_get_rtti(spine_update self) {
-	Update *_self = (Update *) self;
+void spine_to_direction_dispose(spine_to_direction self) {
+	delete (ToDirection *) self;
+}
+
+spine_rtti spine_to_direction_get_rtti(spine_to_direction self) {
+	ToDirection *_self = (ToDirection *) self;
 	return (spine_rtti) &_self->getRTTI();
 }
 
-void spine_update_update(spine_update self, spine_skeleton skeleton, spine_physics physics) {
-	Update *_self = (Update *) self;
-	_self->update(*((Skeleton *) skeleton), (Physics) physics);
+float spine_to_direction_mix(spine_to_direction self, spine_transform_constraint_pose pose) {
+	ToDirection *_self = (ToDirection *) self;
+	return _self->mix(*((TransformConstraintPose *) pose));
 }
 
-spine_rtti spine_update_rtti(void) {
-	return (spine_rtti) &Update::rtti;
+void spine_to_direction_apply(spine_to_direction self, spine_skeleton skeleton, spine_bone_pose bone, float value, float mix, bool local,
+							  bool relative, bool additive) {
+	ToDirection *_self = (ToDirection *) self;
+	_self->apply(*((Skeleton *) skeleton), *((BonePose *) bone), value, mix, local, relative, additive);
+}
+
+spine_rtti spine_to_direction_rtti(void) {
+	return (spine_rtti) &ToDirection::rtti;
 }

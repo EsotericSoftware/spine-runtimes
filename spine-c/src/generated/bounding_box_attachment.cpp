@@ -58,22 +58,53 @@ spine_attachment spine_bounding_box_attachment_copy(spine_bounding_box_attachmen
 }
 
 void spine_bounding_box_attachment_compute_world_vertices_1(spine_bounding_box_attachment self, spine_skeleton skeleton, spine_slot slot,
+															/*@null*/ float *worldVertices, int offset) {
+	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
+	_self->computeWorldVertices(*((Skeleton *) skeleton), *((Slot *) slot), worldVertices, offset);
+}
+
+void spine_bounding_box_attachment_compute_world_vertices_2(spine_bounding_box_attachment self, spine_skeleton skeleton, spine_slot slot,
+															spine_array_float worldVertices, int offset) {
+	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
+	_self->computeWorldVertices(*((Skeleton *) skeleton), *((Slot *) slot), *((Array<float> *) worldVertices), offset);
+}
+
+void spine_bounding_box_attachment_compute_world_vertices_3(spine_bounding_box_attachment self, spine_skeleton skeleton, spine_slot slot, int start,
+															int count, /*@null*/ float *worldVertices, int offset) {
+	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
+	_self->computeWorldVertices(*((Skeleton *) skeleton), *((Slot *) slot), start, count, worldVertices, offset);
+}
+
+void spine_bounding_box_attachment_compute_world_vertices_4(spine_bounding_box_attachment self, spine_skeleton skeleton, spine_slot slot, int start,
+															int count, spine_array_float worldVertices, int offset) {
+	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
+	_self->computeWorldVertices(*((Skeleton *) skeleton), *((Slot *) slot), start, count, *((Array<float> *) worldVertices), offset);
+}
+
+void spine_bounding_box_attachment_compute_world_vertices_5(spine_bounding_box_attachment self, spine_array_bone skeletonBones, spine_slot slot,
+															int start, int count, /*@null*/ float *worldVertices, int offset) {
+	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
+	_self->computeWorldVertices(*((Array<Bone *> *) skeletonBones), *((Slot *) slot), start, count, worldVertices, offset);
+}
+
+void spine_bounding_box_attachment_compute_world_vertices_6(spine_bounding_box_attachment self, spine_skeleton skeleton, spine_slot slot,
 															size_t start, size_t count, /*@null*/ float *worldVertices, size_t offset,
 															size_t stride) {
 	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
 	_self->computeWorldVertices(*((Skeleton *) skeleton), *((Slot *) slot), start, count, worldVertices, offset, stride);
 }
 
-void spine_bounding_box_attachment_compute_world_vertices_2(spine_bounding_box_attachment self, spine_skeleton skeleton, spine_slot slot,
+void spine_bounding_box_attachment_compute_world_vertices_7(spine_bounding_box_attachment self, spine_skeleton skeleton, spine_slot slot,
 															size_t start, size_t count, spine_array_float worldVertices, size_t offset,
 															size_t stride) {
 	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
 	_self->computeWorldVertices(*((Skeleton *) skeleton), *((Slot *) slot), start, count, *((Array<float> *) worldVertices), offset, stride);
 }
 
-int spine_bounding_box_attachment_get_id(spine_bounding_box_attachment self) {
+void spine_bounding_box_attachment_compute_weighted_vertices(spine_bounding_box_attachment self, spine_array_bone skeletonBones, int bonesOffset,
+															 int verticesOffset, int count, /*@null*/ float *worldVertices, int offset) {
 	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
-	return _self->getId();
+	_self->computeWeightedVertices(*((Array<Bone *> *) skeletonBones), bonesOffset, verticesOffset, count, worldVertices, offset);
 }
 
 spine_array_int spine_bounding_box_attachment_get_bones(spine_bounding_box_attachment self) {
@@ -101,9 +132,64 @@ size_t spine_bounding_box_attachment_get_world_vertices_length(spine_bounding_bo
 	return _self->getWorldVerticesLength();
 }
 
-void spine_bounding_box_attachment_set_world_vertices_length(spine_bounding_box_attachment self, size_t inValue) {
+void spine_bounding_box_attachment_set_world_vertices_length(spine_bounding_box_attachment self, size_t value) {
 	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
-	_self->setWorldVerticesLength(inValue);
+	_self->setWorldVerticesLength(value);
+}
+
+size_t spine_bounding_box_attachment_get_weighted_vertex_count(spine_bounding_box_attachment self) {
+	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
+	return _self->getWeightedVertexCount();
+}
+
+void spine_bounding_box_attachment_set_weighted_vertex_count(spine_bounding_box_attachment self, size_t value) {
+	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
+	_self->setWeightedVertexCount(value);
+}
+
+size_t spine_bounding_box_attachment_get_unweighted_vertex_count(spine_bounding_box_attachment self) {
+	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
+	return _self->getUnweightedVertexCount();
+}
+
+size_t spine_bounding_box_attachment_get_deform_length(spine_bounding_box_attachment self) {
+	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
+	return _self->getDeformLength();
+}
+
+void spine_bounding_box_attachment_copy_to(spine_bounding_box_attachment self, spine_vertex_attachment other) {
+	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
+	_self->copyTo(*((VertexAttachment *) other));
+}
+
+spine_array_group_data spine_bounding_box_attachment_get_groups(spine_bounding_box_attachment self) {
+	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
+	return (spine_array_group_data) &_self->getGroups();
+}
+
+bool spine_bounding_box_attachment_has_groups(spine_bounding_box_attachment self) {
+	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
+	return _self->hasGroups();
+}
+
+void spine_bounding_box_attachment_set_groups(spine_bounding_box_attachment self, spine_array_group_data groups) {
+	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
+	_self->setGroups(*((Array<GroupData *> *) groups));
+}
+
+void spine_bounding_box_attachment_clear_groups(spine_bounding_box_attachment self) {
+	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
+	_self->clearGroups();
+}
+
+const char *spine_bounding_box_attachment_get_name(spine_bounding_box_attachment self) {
+	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
+	return _self->getName().buffer();
+}
+
+int spine_bounding_box_attachment_get_id(spine_bounding_box_attachment self) {
+	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
+	return _self->getId();
 }
 
 /*@null*/ spine_attachment spine_bounding_box_attachment_get_timeline_attachment(spine_bounding_box_attachment self) {
@@ -114,16 +200,6 @@ void spine_bounding_box_attachment_set_world_vertices_length(spine_bounding_box_
 void spine_bounding_box_attachment_set_timeline_attachment(spine_bounding_box_attachment self, /*@null*/ spine_attachment attachment) {
 	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
 	_self->setTimelineAttachment((Attachment *) attachment);
-}
-
-void spine_bounding_box_attachment_copy_to(spine_bounding_box_attachment self, spine_vertex_attachment other) {
-	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
-	_self->copyTo(*((VertexAttachment *) other));
-}
-
-const char *spine_bounding_box_attachment_get_name(spine_bounding_box_attachment self) {
-	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
-	return _self->getName().buffer();
 }
 
 spine_array_int spine_bounding_box_attachment_get_timeline_slots(spine_bounding_box_attachment self) {
@@ -139,6 +215,16 @@ void spine_bounding_box_attachment_set_timeline_slots(spine_bounding_box_attachm
 bool spine_bounding_box_attachment_is_timeline_active(spine_bounding_box_attachment self, spine_array_slot slots, int slotIndex, bool appliedPose) {
 	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
 	return _self->isTimelineActive(*((Array<Slot *> *) slots), slotIndex, appliedPose);
+}
+
+spine_array_float spine_bounding_box_attachment_get_setup_block(spine_bounding_box_attachment self) {
+	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
+	return (spine_array_float) &_self->getSetupBlock();
+}
+
+bool spine_bounding_box_attachment_has_setup_block(spine_bounding_box_attachment self) {
+	BoundingBoxAttachment *_self = (BoundingBoxAttachment *) self;
+	return _self->hasSetupBlock();
 }
 
 int spine_bounding_box_attachment_get_ref_count(spine_bounding_box_attachment self) {

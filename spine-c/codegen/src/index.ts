@@ -38,7 +38,7 @@ import { isTypeExcluded, loadExclusions } from './exclusions';
 import { generateArrays, generateTypes } from './ir-generator';
 import { extractTypes } from './type-extractor';
 import type { ClassOrStruct, Method } from './types';
-import { toSnakeCase } from './types';
+import { enumTypeNames, toSnakeCase } from './types';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -97,6 +97,8 @@ export async function generate() {
 
     // Check for methods returning objects by value
     checkValueReturns(classes, allExtractedTypes, exclusions);
+
+    for (const type of allExtractedTypes) if (type.kind === 'enum') enumTypeNames.add(type.name);
 
     // Generate C intermediate representation for classes, enums and arrays
     const { cTypes, cEnums } = await generateTypes(types, exclusions, allExtractedTypes);

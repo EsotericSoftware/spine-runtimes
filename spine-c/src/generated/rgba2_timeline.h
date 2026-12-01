@@ -40,32 +40,92 @@
 extern "C" {
 #endif
 
-SPINE_C_API spine_rgba2_timeline spine_rgba2_timeline_create(size_t frameCount, size_t bezierCount, int slotIndex);
-
 SPINE_C_API void spine_rgba2_timeline_dispose(spine_rgba2_timeline self);
 
 SPINE_C_API spine_rtti spine_rgba2_timeline_get_rtti(spine_rgba2_timeline self);
 /**
- * Sets the time, light color, and dark color for the specified frame.
+ * Sets the time and color for the specified frame.
  *
  * @param frame Between 0 and frameCount, inclusive.
  * @param time The frame time in seconds.
  */
 SPINE_C_API void spine_rgba2_timeline_set_frame(spine_rgba2_timeline self, int frame, float time, float r, float g, float b, float a, float r2,
 												float g2, float b2);
-SPINE_C_API void spine_rgba2_timeline_apply(spine_rgba2_timeline self, spine_skeleton skeleton, float lastTime, float time,
-											/*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool out,
-											bool appliedPose);
-SPINE_C_API int spine_rgba2_timeline_get_slot_index(spine_rgba2_timeline self);
-SPINE_C_API void spine_rgba2_timeline_set_slot_index(spine_rgba2_timeline self, int inValue);
+/**
+ * Sets the specified frame to linear interpolation.
+ *
+ * @param frame Between 0 and frameCount - 1, inclusive.
+ */
 SPINE_C_API void spine_rgba2_timeline_set_linear(spine_rgba2_timeline self, size_t frame);
+/**
+ * Sets the specified frame to stepped interpolation.
+ *
+ * @param frame Between 0 and frameCount - 1, inclusive.
+ */
 SPINE_C_API void spine_rgba2_timeline_set_stepped(spine_rgba2_timeline self, size_t frame);
+/**
+ * Returns the interpolation type for the specified frame.
+ *
+ * @param frame Between 0 and frameCount - 1, inclusive.
+ *
+ * @return LINEAR, STEPPED, or BEZIER + the index of the Bezier segments.
+ */
+SPINE_C_API int spine_rgba2_timeline_get_curve_type(spine_rgba2_timeline self, size_t frame);
+/**
+ * Shrinks the storage for Bezier curves, for use when bezierCount (specified in
+ * the constructor) was larger than the actual number of Bezier curves.
+ */
+SPINE_C_API void spine_rgba2_timeline_shrink(spine_rgba2_timeline self, size_t bezierCount);
+/**
+ * Stores the segments for the specified Bezier curve. For timelines that modify
+ * multiple values, there may be more than one curve per frame.
+ *
+ * @param bezier The ordinal of this Bezier curve for this timeline, between 0 and bezierCount - 1 (specified in the constructor), inclusive.
+ * @param frame Between 0 and frameCount - 1, inclusive.
+ * @param value The index of the value for the frame this curve is used for.
+ * @param time1 The time for the first key.
+ * @param value1 The value for the first key.
+ * @param cx1 The time for the first Bezier handle.
+ * @param cy1 The value for the first Bezier handle.
+ * @param cx2 The time of the second Bezier handle.
+ * @param cy2 The value for the second Bezier handle.
+ * @param time2 The time for the second key.
+ * @param value2 The value for the second key.
+ */
 SPINE_C_API void spine_rgba2_timeline_set_bezier(spine_rgba2_timeline self, size_t bezier, size_t frame, float value, float time1, float value1,
 												 float cx1, float cy1, float cx2, float cy2, float time2, float value2);
-SPINE_C_API float spine_rgba2_timeline_get_bezier_value(spine_rgba2_timeline self, float time, size_t frame, size_t valueOffset, size_t i);
+/**
+ * Returns the Bezier interpolated value for the specified time.
+ *
+ * @param frameIndex The index into getFrames() for the values of the frame before time.
+ * @param valueOffset The offset from frameIndex to the value this curve is used for.
+ * @param i The index of the Bezier segments. See getCurveType(int).
+ */
+SPINE_C_API float spine_rgba2_timeline_get_bezier_value(spine_rgba2_timeline self, float time, size_t frameIndex, size_t valueOffset, size_t i);
 SPINE_C_API spine_array_float spine_rgba2_timeline_get_curves(spine_rgba2_timeline self);
 /**
- * True if this timeline supports additive blending.
+ * Applies this timeline to the skeleton.
+ *
+ * See Applying Animations in the Spine Runtimes Guide.
+ *
+ * @param skeleton The skeleton the timeline is applied to. This provides access to the bones, slots, and other skeleton components the timelines may change.
+ * @param lastTime The last time in seconds this timeline was applied. Some timelines trigger only at discrete times, in which case all keys are triggered between lastTime (exclusive) and time (inclusive). Pass -1 the first time a timeline is applied to ensure frame 0 is triggered.
+ * @param time The time in seconds the skeleton is being posed for. Timelines find the frame before and after this time and interpolate between the frame values.
+ * @param events If any events are fired, they are added to this list. Can be NULL to ignore fired events or if no timelines fire events.
+ * @param alpha 0 applies setup or current values (depending on from), 1 uses timeline values, and intermediate values interpolate between them. Adjusting alpha over time can mix a timeline in or out.
+ * @param from Controls how alpha and add mix from current or setup pose values to timeline values.
+ * @param add If true, for timelines that support it, their values are added to the setup or current values (depending on from).
+ * @param mixOut True when the animation is mixing out, else it is mixing in. Used by timelines that perform instant transitions.
+ * @param constrained False to modify the pose, true to modify the applied pose, which first becomes a copy of the pose if it isn't one already.
+ * @param lastFrame The frame index this timeline returned when it was last applied, or 0 (the default, eg for callers of the 4.3 API calling through a Timeline pointer). Makes finding the frame before time more efficient.
+ *
+ * @return The frame index used, to pass as lastFrame the next time this timeline is applied.
+ */
+SPINE_C_API int spine_rgba2_timeline_apply(spine_rgba2_timeline self, spine_skeleton skeleton, float lastTime, float time,
+										   /*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool mixOut,
+										   bool constrained, int lastFrame);
+/**
+ * True if this timeline supports being applied additively.
  */
 SPINE_C_API bool spine_rgba2_timeline_get_additive(spine_rgba2_timeline self);
 /**
@@ -73,11 +133,46 @@ SPINE_C_API bool spine_rgba2_timeline_get_additive(spine_rgba2_timeline self);
  * interpolation between frames.
  */
 SPINE_C_API bool spine_rgba2_timeline_get_instant(spine_rgba2_timeline self);
+/**
+ * The number of values stored per frame.
+ */
 SPINE_C_API size_t spine_rgba2_timeline_get_frame_entries(spine_rgba2_timeline self);
+/**
+ * The number of frames in this timeline.
+ */
 SPINE_C_API size_t spine_rgba2_timeline_get_frame_count(spine_rgba2_timeline self);
+/**
+ * The time in seconds and any other values for each frame.
+ */
 SPINE_C_API spine_array_float spine_rgba2_timeline_get_frames(spine_rgba2_timeline self);
+/**
+ * The duration of the timeline in seconds, which is usually the highest time of
+ * all frames in the timeline.
+ */
 SPINE_C_API float spine_rgba2_timeline_get_duration(spine_rgba2_timeline self);
+/**
+ * Uniquely encodes both the type of this timeline and the skeleton properties
+ * that it affects.
+ */
 SPINE_C_API spine_array_property_id spine_rgba2_timeline_get_property_ids(spine_rgba2_timeline self);
+/**
+ * Linear search using a stride of 1.
+ *
+ * @param time Must be >= the first value in frames.
+ * @param last A value previously returned by this method for these frames to resume the search, or 0.
+ *
+ * @return The index of the last value < = time.
+ */
+SPINE_C_API int spine_rgba2_timeline_search_1(spine_array_float frames, float time, int last);
+/**
+ * Linear search using the specified stride.
+ *
+ * @param time Must be >= the first value in frames.
+ * @param last A value previously returned by this method for these frames to resume the search, or 0.
+ *
+ * @return The index of the last value < = time.
+ */
+SPINE_C_API int spine_rgba2_timeline_search_2(spine_array_float frames, float time, int step, int last);
 SPINE_C_API spine_rtti spine_rgba2_timeline_rtti(void);
 
 #ifdef __cplusplus

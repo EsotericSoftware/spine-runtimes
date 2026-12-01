@@ -45,10 +45,25 @@ SPINE_C_API spine_skeleton_json spine_skeleton_json_create2(spine_attachment_loa
 
 SPINE_C_API void spine_skeleton_json_dispose(spine_skeleton_json self);
 
+/**
+ * Returns NULL on failure, see getError().
+ */
 SPINE_C_API /*@null*/ spine_skeleton_data spine_skeleton_json_read_skeleton_data_file(spine_skeleton_json self, const char *path);
+/**
+ * Returns NULL on failure, see getError().
+ */
 SPINE_C_API /*@null*/ spine_skeleton_data spine_skeleton_json_read_skeleton_data(spine_skeleton_json self, /*@null*/ const char *json);
-SPINE_C_API void spine_skeleton_json_set_scale(spine_skeleton_json self, float scale);
 SPINE_C_API const char *spine_skeleton_json_get_error(spine_skeleton_json self);
+SPINE_C_API float spine_skeleton_json_get_scale(spine_skeleton_json self);
+SPINE_C_API void spine_skeleton_json_set_scale(spine_skeleton_json self, float scale);
+SPINE_C_API spine_attachment_loader spine_skeleton_json_get_attachment_loader(spine_skeleton_json self);
+/**
+ * When true (the default), loading data exported by a Spine version whose
+ * format differs from this runtime's fails. When false, any version is loaded,
+ * which may fail or load incorrectly.
+ */
+SPINE_C_API bool spine_skeleton_json_get_version_check(spine_skeleton_json self);
+SPINE_C_API void spine_skeleton_json_set_version_check(spine_skeleton_json self, bool versionCheck);
 
 #ifdef __cplusplus
 }

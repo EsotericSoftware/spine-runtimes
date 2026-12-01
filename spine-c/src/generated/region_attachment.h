@@ -93,7 +93,23 @@ SPINE_C_API spine_attachment spine_region_attachment_copy(spine_region_attachmen
  */
 SPINE_C_API void spine_region_attachment_compute_u_vs(/*@null*/ spine_texture_region region, float x, float y, float scaleX, float scaleY,
 													  float rotation, float width, float height, spine_array_float offset, spine_array_float uvs);
+/**
+ * Ordered group memberships, outer to inner. Only used if hasGroups() is true,
+ * else the attachment inherits the slot's groups.
+ */
+SPINE_C_API spine_array_group_data spine_region_attachment_get_groups(spine_region_attachment self);
+/**
+ * False means the attachment inherits its slot's groups. True with an empty
+ * array means no group memberships.
+ */
+SPINE_C_API bool spine_region_attachment_has_groups(spine_region_attachment self);
+SPINE_C_API void spine_region_attachment_set_groups(spine_region_attachment self, spine_array_group_data groups);
+SPINE_C_API void spine_region_attachment_clear_groups(spine_region_attachment self);
 SPINE_C_API const char *spine_region_attachment_get_name(spine_region_attachment self);
+/**
+ * Returns a unique ID for this attachment.
+ */
+SPINE_C_API int spine_region_attachment_get_id(spine_region_attachment self);
 SPINE_C_API /*@null*/ spine_attachment spine_region_attachment_get_timeline_attachment(spine_region_attachment self);
 SPINE_C_API void spine_region_attachment_set_timeline_attachment(spine_region_attachment self, /*@null*/ spine_attachment attachment);
 SPINE_C_API spine_array_int spine_region_attachment_get_timeline_slots(spine_region_attachment self);
@@ -106,6 +122,16 @@ SPINE_C_API void spine_region_attachment_set_timeline_slots(spine_region_attachm
  * @param slotIndex The timeline's primary slot index.
  */
 SPINE_C_API bool spine_region_attachment_is_timeline_active(spine_region_attachment self, spine_array_slot slots, int slotIndex, bool appliedPose);
+/**
+ * The setup values of the attachment's keyable properties, or an empty array if
+ * the attachment has none.
+ */
+SPINE_C_API spine_array_float spine_region_attachment_get_setup_block(spine_region_attachment self);
+/**
+ * False if the attachment has no keyable properties, in which case
+ * getSetupBlock() is empty.
+ */
+SPINE_C_API bool spine_region_attachment_has_setup_block(spine_region_attachment self);
 SPINE_C_API int spine_region_attachment_get_ref_count(spine_region_attachment self);
 SPINE_C_API void spine_region_attachment_reference(spine_region_attachment self);
 SPINE_C_API void spine_region_attachment_dereference(spine_region_attachment self);

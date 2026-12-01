@@ -59,7 +59,12 @@ SPINE_C_API void spine_slot_data_set_attachment_name(spine_slot_data self, const
  */
 SPINE_C_API const char *spine_slot_data_get_attachment_name(spine_slot_data self);
 /**
- * The blend mode for drawing the slot's attachment.
+ * Ordered group memberships, outer to inner.
+ */
+SPINE_C_API spine_array_group_data spine_slot_data_get_groups(spine_slot_data self);
+/**
+ * The blend mode for drawing the slot's attachment. BlendMode_Hidden doesn't
+ * draw it, eg for a group's clip source.
  */
 SPINE_C_API spine_blend_mode spine_slot_data_get_blend_mode(spine_slot_data self);
 SPINE_C_API void spine_slot_data_set_blend_mode(spine_slot_data self, spine_blend_mode blendMode);

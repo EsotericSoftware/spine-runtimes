@@ -47,10 +47,11 @@ spine_rtti spine_event_timeline_get_rtti(spine_event_timeline self) {
 	return (spine_rtti) &_self->getRTTI();
 }
 
-void spine_event_timeline_apply(spine_event_timeline self, spine_skeleton skeleton, float lastTime, float time, /*@null*/ spine_array_event events,
-								float alpha, spine_mix_from from, bool add, bool out, bool appliedPose) {
+int spine_event_timeline_apply(spine_event_timeline self, spine_skeleton skeleton, float lastTime, float time, /*@null*/ spine_array_event events,
+							   float alpha, spine_mix_from from, bool add, bool mixOut, bool constrained, int lastFrame) {
 	EventTimeline *_self = (EventTimeline *) self;
-	_self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, out, appliedPose);
+	return _self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, mixOut, constrained,
+						lastFrame);
 }
 
 size_t spine_event_timeline_get_frame_count(spine_event_timeline self) {
@@ -96,6 +97,14 @@ float spine_event_timeline_get_duration(spine_event_timeline self) {
 spine_array_property_id spine_event_timeline_get_property_ids(spine_event_timeline self) {
 	EventTimeline *_self = (EventTimeline *) self;
 	return (spine_array_property_id) &_self->getPropertyIds();
+}
+
+int spine_event_timeline_search_1(spine_array_float frames, float time, int last) {
+	return EventTimeline::search(*((Array<float> *) frames), time, last);
+}
+
+int spine_event_timeline_search_2(spine_array_float frames, float time, int step, int last) {
+	return EventTimeline::search(*((Array<float> *) frames), time, step, last);
 }
 
 spine_rtti spine_event_timeline_rtti(void) {

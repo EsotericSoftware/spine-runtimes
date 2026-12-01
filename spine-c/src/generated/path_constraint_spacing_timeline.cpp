@@ -47,11 +47,12 @@ spine_rtti spine_path_constraint_spacing_timeline_get_rtti(spine_path_constraint
 	return (spine_rtti) &_self->getRTTI();
 }
 
-void spine_path_constraint_spacing_timeline_apply(spine_path_constraint_spacing_timeline self, spine_skeleton skeleton, float lastTime, float time,
-												  /*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool out,
-												  bool appliedPose) {
+int spine_path_constraint_spacing_timeline_apply(spine_path_constraint_spacing_timeline self, spine_skeleton skeleton, float lastTime, float time,
+												 /*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool mixOut,
+												 bool constrained, int lastFrame) {
 	PathConstraintSpacingTimeline *_self = (PathConstraintSpacingTimeline *) self;
-	_self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, out, appliedPose);
+	return _self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, mixOut, constrained,
+						lastFrame);
 }
 
 int spine_path_constraint_spacing_timeline_get_constraint_index(spine_path_constraint_spacing_timeline self) {
@@ -59,47 +60,48 @@ int spine_path_constraint_spacing_timeline_get_constraint_index(spine_path_const
 	return _self->getConstraintIndex();
 }
 
-void spine_path_constraint_spacing_timeline_set_constraint_index(spine_path_constraint_spacing_timeline self, int inValue) {
-	PathConstraintSpacingTimeline *_self = (PathConstraintSpacingTimeline *) self;
-	_self->setConstraintIndex(inValue);
-}
-
 void spine_path_constraint_spacing_timeline_set_frame(spine_path_constraint_spacing_timeline self, size_t frame, float time, float value) {
 	PathConstraintSpacingTimeline *_self = (PathConstraintSpacingTimeline *) self;
 	_self->setFrame(frame, time, value);
 }
 
-float spine_path_constraint_spacing_timeline_get_curve_value(spine_path_constraint_spacing_timeline self, float time) {
+int spine_path_constraint_spacing_timeline_frame(spine_path_constraint_spacing_timeline self, float time, int lastFrame) {
+	PathConstraintSpacingTimeline *_self = (PathConstraintSpacingTimeline *) self;
+	return _self->frame(time, lastFrame);
+}
+
+float spine_path_constraint_spacing_timeline_get_curve_value_1(spine_path_constraint_spacing_timeline self, float time) {
 	PathConstraintSpacingTimeline *_self = (PathConstraintSpacingTimeline *) self;
 	return _self->getCurveValue(time);
 }
 
-float spine_path_constraint_spacing_timeline_get_relative_value(spine_path_constraint_spacing_timeline self, float time, float alpha,
+float spine_path_constraint_spacing_timeline_get_curve_value_2(spine_path_constraint_spacing_timeline self, float time, int frame) {
+	PathConstraintSpacingTimeline *_self = (PathConstraintSpacingTimeline *) self;
+	return _self->getCurveValue(time, frame);
+}
+
+float spine_path_constraint_spacing_timeline_get_relative_value(spine_path_constraint_spacing_timeline self, float time, int frame, float alpha,
 																spine_mix_from from, bool add, float current, float setup) {
 	PathConstraintSpacingTimeline *_self = (PathConstraintSpacingTimeline *) self;
-	return _self->getRelativeValue(time, alpha, (MixFrom) from, add, current, setup);
+	return _self->getRelativeValue(time, frame, alpha, (MixFrom) from, add, current, setup);
 }
 
-float spine_path_constraint_spacing_timeline_get_absolute_value_1(spine_path_constraint_spacing_timeline self, float time, float alpha,
+float spine_path_constraint_spacing_timeline_get_absolute_value_1(spine_path_constraint_spacing_timeline self, float time, int frame, float alpha,
 																  spine_mix_from from, bool add, float current, float setup) {
 	PathConstraintSpacingTimeline *_self = (PathConstraintSpacingTimeline *) self;
-	return _self->getAbsoluteValue(time, alpha, (MixFrom) from, add, current, setup);
+	return _self->getAbsoluteValue(time, frame, alpha, (MixFrom) from, add, current, setup);
 }
 
-float spine_path_constraint_spacing_timeline_get_absolute_value_2(spine_path_constraint_spacing_timeline self, float time, float alpha,
+float spine_path_constraint_spacing_timeline_get_absolute_value_2(spine_path_constraint_spacing_timeline self, float time, int frame, float alpha,
 																  spine_mix_from from, bool add, float current, float setup, float value) {
 	PathConstraintSpacingTimeline *_self = (PathConstraintSpacingTimeline *) self;
-	return _self->getAbsoluteValue(time, alpha, (MixFrom) from, add, current, setup, value);
+	return _self->getAbsoluteValue(time, frame, alpha, (MixFrom) from, add, current, setup, value);
 }
 
-float spine_path_constraint_spacing_timeline_get_scale_value(spine_path_constraint_spacing_timeline self, float time, float alpha,
-															 spine_mix_from from, bool add, bool out, float current, float setup) {
+float spine_path_constraint_spacing_timeline_get_scale_value(spine_path_constraint_spacing_timeline self, float time, int frame, float alpha,
+															 spine_mix_from from, bool add, bool mixOut, float current, float setup) {
 	PathConstraintSpacingTimeline *_self = (PathConstraintSpacingTimeline *) self;
-	return _self->getScaleValue(time, alpha, (MixFrom) from, add, out, current, setup);
-}
-
-float spine_path_constraint_spacing_timeline_before_first_key(spine_mix_from from, float alpha, float current, float setup) {
-	return PathConstraintSpacingTimeline::beforeFirstKey((MixFrom) from, alpha, current, setup);
+	return _self->getScaleValue(time, frame, alpha, (MixFrom) from, add, mixOut, current, setup);
 }
 
 void spine_path_constraint_spacing_timeline_set_linear(spine_path_constraint_spacing_timeline self, size_t frame) {
@@ -112,6 +114,16 @@ void spine_path_constraint_spacing_timeline_set_stepped(spine_path_constraint_sp
 	_self->setStepped(frame);
 }
 
+int spine_path_constraint_spacing_timeline_get_curve_type(spine_path_constraint_spacing_timeline self, size_t frame) {
+	PathConstraintSpacingTimeline *_self = (PathConstraintSpacingTimeline *) self;
+	return _self->getCurveType(frame);
+}
+
+void spine_path_constraint_spacing_timeline_shrink(spine_path_constraint_spacing_timeline self, size_t bezierCount) {
+	PathConstraintSpacingTimeline *_self = (PathConstraintSpacingTimeline *) self;
+	_self->shrink(bezierCount);
+}
+
 void spine_path_constraint_spacing_timeline_set_bezier(spine_path_constraint_spacing_timeline self, size_t bezier, size_t frame, float value,
 													   float time1, float value1, float cx1, float cy1, float cx2, float cy2, float time2,
 													   float value2) {
@@ -119,10 +131,10 @@ void spine_path_constraint_spacing_timeline_set_bezier(spine_path_constraint_spa
 	_self->setBezier(bezier, frame, value, time1, value1, cx1, cy1, cx2, cy2, time2, value2);
 }
 
-float spine_path_constraint_spacing_timeline_get_bezier_value(spine_path_constraint_spacing_timeline self, float time, size_t frame,
+float spine_path_constraint_spacing_timeline_get_bezier_value(spine_path_constraint_spacing_timeline self, float time, size_t frameIndex,
 															  size_t valueOffset, size_t i) {
 	PathConstraintSpacingTimeline *_self = (PathConstraintSpacingTimeline *) self;
-	return _self->getBezierValue(time, frame, valueOffset, i);
+	return _self->getBezierValue(time, frameIndex, valueOffset, i);
 }
 
 spine_array_float spine_path_constraint_spacing_timeline_get_curves(spine_path_constraint_spacing_timeline self) {
@@ -163,6 +175,14 @@ float spine_path_constraint_spacing_timeline_get_duration(spine_path_constraint_
 spine_array_property_id spine_path_constraint_spacing_timeline_get_property_ids(spine_path_constraint_spacing_timeline self) {
 	PathConstraintSpacingTimeline *_self = (PathConstraintSpacingTimeline *) self;
 	return (spine_array_property_id) &_self->getPropertyIds();
+}
+
+int spine_path_constraint_spacing_timeline_search_1(spine_array_float frames, float time, int last) {
+	return PathConstraintSpacingTimeline::search(*((Array<float> *) frames), time, last);
+}
+
+int spine_path_constraint_spacing_timeline_search_2(spine_array_float frames, float time, int step, int last) {
+	return PathConstraintSpacingTimeline::search(*((Array<float> *) frames), time, step, last);
 }
 
 spine_rtti spine_path_constraint_spacing_timeline_rtti(void) {

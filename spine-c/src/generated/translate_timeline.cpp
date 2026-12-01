@@ -47,20 +47,17 @@ spine_rtti spine_translate_timeline_get_rtti(spine_translate_timeline self) {
 	return (spine_rtti) &_self->getRTTI();
 }
 
-void spine_translate_timeline_apply(spine_translate_timeline self, spine_skeleton skeleton, float lastTime, float time,
-									/*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool out, bool appliedPose) {
+int spine_translate_timeline_apply(spine_translate_timeline self, spine_skeleton skeleton, float lastTime, float time,
+								   /*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool mixOut, bool constrained,
+								   int lastFrame) {
 	TranslateTimeline *_self = (TranslateTimeline *) self;
-	_self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, out, appliedPose);
+	return _self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, mixOut, constrained,
+						lastFrame);
 }
 
 int spine_translate_timeline_get_bone_index(spine_translate_timeline self) {
 	TranslateTimeline *_self = (TranslateTimeline *) self;
 	return _self->getBoneIndex();
-}
-
-void spine_translate_timeline_set_bone_index(spine_translate_timeline self, int inValue) {
-	TranslateTimeline *_self = (TranslateTimeline *) self;
-	_self->setBoneIndex(inValue);
 }
 
 void spine_translate_timeline_set_frame(spine_translate_timeline self, size_t frame, float time, float value1, float value2) {
@@ -78,15 +75,25 @@ void spine_translate_timeline_set_stepped(spine_translate_timeline self, size_t 
 	_self->setStepped(frame);
 }
 
+int spine_translate_timeline_get_curve_type(spine_translate_timeline self, size_t frame) {
+	TranslateTimeline *_self = (TranslateTimeline *) self;
+	return _self->getCurveType(frame);
+}
+
+void spine_translate_timeline_shrink(spine_translate_timeline self, size_t bezierCount) {
+	TranslateTimeline *_self = (TranslateTimeline *) self;
+	_self->shrink(bezierCount);
+}
+
 void spine_translate_timeline_set_bezier(spine_translate_timeline self, size_t bezier, size_t frame, float value, float time1, float value1,
 										 float cx1, float cy1, float cx2, float cy2, float time2, float value2) {
 	TranslateTimeline *_self = (TranslateTimeline *) self;
 	_self->setBezier(bezier, frame, value, time1, value1, cx1, cy1, cx2, cy2, time2, value2);
 }
 
-float spine_translate_timeline_get_bezier_value(spine_translate_timeline self, float time, size_t frame, size_t valueOffset, size_t i) {
+float spine_translate_timeline_get_bezier_value(spine_translate_timeline self, float time, size_t frameIndex, size_t valueOffset, size_t i) {
 	TranslateTimeline *_self = (TranslateTimeline *) self;
-	return _self->getBezierValue(time, frame, valueOffset, i);
+	return _self->getBezierValue(time, frameIndex, valueOffset, i);
 }
 
 spine_array_float spine_translate_timeline_get_curves(spine_translate_timeline self) {
@@ -127,6 +134,14 @@ float spine_translate_timeline_get_duration(spine_translate_timeline self) {
 spine_array_property_id spine_translate_timeline_get_property_ids(spine_translate_timeline self) {
 	TranslateTimeline *_self = (TranslateTimeline *) self;
 	return (spine_array_property_id) &_self->getPropertyIds();
+}
+
+int spine_translate_timeline_search_1(spine_array_float frames, float time, int last) {
+	return TranslateTimeline::search(*((Array<float> *) frames), time, last);
+}
+
+int spine_translate_timeline_search_2(spine_array_float frames, float time, int step, int last) {
+	return TranslateTimeline::search(*((Array<float> *) frames), time, step, last);
 }
 
 spine_rtti spine_translate_timeline_rtti(void) {

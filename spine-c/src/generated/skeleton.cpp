@@ -38,32 +38,17 @@ spine_skeleton spine_skeleton_create(spine_skeleton_data skeletonData) {
 	return (spine_skeleton) new (__FILE__, __LINE__) Skeleton(*((SkeletonData *) skeletonData));
 }
 
+spine_skeleton spine_skeleton_create2(spine_skeleton skeleton) {
+	return (spine_skeleton) new (__FILE__, __LINE__) Skeleton(*((Skeleton *) skeleton));
+}
+
 void spine_skeleton_dispose(spine_skeleton self) {
 	delete (Skeleton *) self;
 }
 
-void spine_skeleton_update_cache(spine_skeleton self) {
+void spine_skeleton_update_active(spine_skeleton self) {
 	Skeleton *_self = (Skeleton *) self;
-	_self->updateCache();
-}
-
-void spine_skeleton_print_update_cache(spine_skeleton self) {
-	Skeleton *_self = (Skeleton *) self;
-	_self->printUpdateCache();
-}
-
-void spine_skeleton_constrained(spine_skeleton self, spine_posed object) {
-	Skeleton *_self = (Skeleton *) self;
-	_self->constrained(*((Posed *) object));
-}
-
-void spine_skeleton_sort_bone(spine_skeleton self, /*@null*/ spine_bone bone) {
-	Skeleton *_self = (Skeleton *) self;
-	_self->sortBone((Bone *) bone);
-}
-
-void spine_skeleton_sort_reset(spine_array_bone bones) {
-	Skeleton::sortReset(*((Array<Bone *> *) bones));
+	_self->updateActive();
 }
 
 void spine_skeleton_update_world_transform(spine_skeleton self, spine_physics physics) {
@@ -86,6 +71,21 @@ void spine_skeleton_setup_pose_slots(spine_skeleton self) {
 	_self->setupPoseSlots();
 }
 
+void spine_skeleton_setup_pose_groups(spine_skeleton self) {
+	Skeleton *_self = (Skeleton *) self;
+	_self->setupPoseGroups();
+}
+
+spine_array_group spine_skeleton_get_groups(spine_skeleton self) {
+	Skeleton *_self = (Skeleton *) self;
+	return (spine_array_group) &_self->getGroups();
+}
+
+/*@null*/ spine_group spine_skeleton_find_group(spine_skeleton self, const char *groupName) {
+	Skeleton *_self = (Skeleton *) self;
+	return (spine_group) _self->findGroup(String(groupName));
+}
+
 spine_skeleton_data spine_skeleton_get_data(spine_skeleton self) {
 	Skeleton *_self = (Skeleton *) self;
 	return (spine_skeleton_data) &_self->getData();
@@ -94,11 +94,6 @@ spine_skeleton_data spine_skeleton_get_data(spine_skeleton self) {
 spine_array_bone spine_skeleton_get_bones(spine_skeleton self) {
 	Skeleton *_self = (Skeleton *) self;
 	return (spine_array_bone) &_self->getBones();
-}
-
-spine_array_update spine_skeleton_get_update_cache(spine_skeleton self) {
-	Skeleton *_self = (Skeleton *) self;
-	return (spine_array_update) &_self->getUpdateCache();
 }
 
 /*@null*/ spine_bone spine_skeleton_get_root_bone(spine_skeleton self) {

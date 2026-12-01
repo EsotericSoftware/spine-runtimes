@@ -48,6 +48,12 @@ size_t spine_skeleton_clipping_clip_start(spine_skeleton_clipping self, spine_sk
 	return _self->clipStart(*((Skeleton *) skeleton), *((Slot *) slot), (ClippingAttachment *) clip);
 }
 
+void spine_skeleton_clipping_clip_start_vertices(spine_skeleton_clipping self, /*@null*/ spine_clipping_attachment clip, /*@null*/ float *vertices,
+												 int offset, int count) {
+	SkeletonClipping *_self = (SkeletonClipping *) self;
+	_self->clipStartVertices((ClippingAttachment *) clip, vertices, offset, count);
+}
+
 void spine_skeleton_clipping_clip_end_1(spine_skeleton_clipping self, spine_slot slot) {
 	SkeletonClipping *_self = (SkeletonClipping *) self;
 	_self->clipEnd(*((Slot *) slot));
@@ -56,6 +62,46 @@ void spine_skeleton_clipping_clip_end_1(spine_skeleton_clipping self, spine_slot
 void spine_skeleton_clipping_clip_end_2(spine_skeleton_clipping self) {
 	SkeletonClipping *_self = (SkeletonClipping *) self;
 	_self->clipEnd();
+}
+
+bool spine_skeleton_clipping_is_clipping(spine_skeleton_clipping self) {
+	SkeletonClipping *_self = (SkeletonClipping *) self;
+	return _self->isClipping();
+}
+
+/*@null*/ spine_clipping_attachment spine_skeleton_clipping_get_clip_attachment(spine_skeleton_clipping self) {
+	SkeletonClipping *_self = (SkeletonClipping *) self;
+	return (spine_clipping_attachment) _self->getClipAttachment();
+}
+
+int spine_skeleton_clipping_get_version(spine_skeleton_clipping self) {
+	SkeletonClipping *_self = (SkeletonClipping *) self;
+	return _self->getVersion();
+}
+
+bool spine_skeleton_clipping_get_inverse(spine_skeleton_clipping self) {
+	SkeletonClipping *_self = (SkeletonClipping *) self;
+	return _self->getInverse();
+}
+
+spine_array_float spine_skeleton_clipping_get_polygon(spine_skeleton_clipping self) {
+	SkeletonClipping *_self = (SkeletonClipping *) self;
+	return (spine_array_float) &_self->getPolygon();
+}
+
+spine_array_int spine_skeleton_clipping_triangulate(spine_skeleton_clipping self) {
+	SkeletonClipping *_self = (SkeletonClipping *) self;
+	return (spine_array_int) &_self->triangulate();
+}
+
+spine_clipping_visibility spine_skeleton_clipping_visibility(spine_skeleton_clipping self, /*@null*/ float *vertices, int offset, int vertexCount) {
+	SkeletonClipping *_self = (SkeletonClipping *) self;
+	return (spine_clipping_visibility) _self->visibility(vertices, offset, vertexCount);
+}
+
+int spine_skeleton_clipping_max_clipped_vertices(spine_skeleton_clipping self) {
+	SkeletonClipping *_self = (SkeletonClipping *) self;
+	return _self->maxClippedVertices();
 }
 
 bool spine_skeleton_clipping_clip_triangles_1(spine_skeleton_clipping self, /*@null*/ float *vertices, /*@null*/ unsigned short *triangles,
@@ -74,11 +120,6 @@ bool spine_skeleton_clipping_clip_triangles_3(spine_skeleton_clipping self, spin
 											  spine_array_float uvs, size_t stride) {
 	SkeletonClipping *_self = (SkeletonClipping *) self;
 	return _self->clipTriangles(*((Array<float> *) vertices), *((Array<unsigned short> *) triangles), *((Array<float> *) uvs), stride);
-}
-
-bool spine_skeleton_clipping_is_clipping(spine_skeleton_clipping self) {
-	SkeletonClipping *_self = (SkeletonClipping *) self;
-	return _self->isClipping();
 }
 
 spine_array_float spine_skeleton_clipping_get_clipped_vertices(spine_skeleton_clipping self) {

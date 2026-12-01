@@ -92,6 +92,26 @@ void spine_slider_data_set_bone(spine_slider_data self, /*@null*/ spine_bone_dat
 	_self->setBone((BoneData *) bone);
 }
 
+/*@null*/ spine_vertex_source spine_slider_data_get_vertex_source(spine_slider_data self) {
+	SliderData *_self = (SliderData *) self;
+	return (spine_vertex_source) _self->getVertexSource();
+}
+
+void spine_slider_data_set_vertex_source(spine_slider_data self, /*@null*/ spine_vertex_source vertexSource) {
+	SliderData *_self = (SliderData *) self;
+	_self->setVertexSource((VertexSource *) vertexSource);
+}
+
+/*@null*/ spine_bone_data spine_slider_data_get_relative(spine_slider_data self) {
+	SliderData *_self = (SliderData *) self;
+	return (spine_bone_data) _self->getRelative();
+}
+
+void spine_slider_data_set_relative(spine_slider_data self, /*@null*/ spine_bone_data relative) {
+	SliderData *_self = (SliderData *) self;
+	_self->setRelative((BoneData *) relative);
+}
+
 /*@null*/ spine_from_property spine_slider_data_get_property(spine_slider_data self) {
 	SliderData *_self = (SliderData *) self;
 	return (spine_from_property) _self->getProperty();
@@ -130,6 +150,16 @@ float spine_slider_data_get_max(spine_slider_data self) {
 void spine_slider_data_set_max(spine_slider_data self, float max) {
 	SliderData *_self = (SliderData *) self;
 	_self->setMax(max);
+}
+
+float spine_slider_data_get_softness(spine_slider_data self) {
+	SliderData *_self = (SliderData *) self;
+	return _self->getSoftness();
+}
+
+void spine_slider_data_set_softness(spine_slider_data self, float softness) {
+	SliderData *_self = (SliderData *) self;
+	_self->setSoftness(softness);
 }
 
 bool spine_slider_data_get_local(spine_slider_data self) {

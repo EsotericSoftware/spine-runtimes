@@ -47,11 +47,12 @@ spine_rtti spine_draw_order_folder_timeline_get_rtti(spine_draw_order_folder_tim
 	return (spine_rtti) &_self->getRTTI();
 }
 
-void spine_draw_order_folder_timeline_apply(spine_draw_order_folder_timeline self, spine_skeleton skeleton, float lastTime, float time,
-											/*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool out,
-											bool appliedPose) {
+int spine_draw_order_folder_timeline_apply(spine_draw_order_folder_timeline self, spine_skeleton skeleton, float lastTime, float time,
+										   /*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool mixOut,
+										   bool constrained, int lastFrame) {
 	DrawOrderFolderTimeline *_self = (DrawOrderFolderTimeline *) self;
-	_self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, out, appliedPose);
+	return _self->apply(*((Skeleton *) skeleton), lastTime, time, (Array<Event *> *) events, alpha, (MixFrom) from, add, mixOut, constrained,
+						lastFrame);
 }
 
 size_t spine_draw_order_folder_timeline_get_frame_count(spine_draw_order_folder_timeline self) {
@@ -98,6 +99,14 @@ float spine_draw_order_folder_timeline_get_duration(spine_draw_order_folder_time
 spine_array_property_id spine_draw_order_folder_timeline_get_property_ids(spine_draw_order_folder_timeline self) {
 	DrawOrderFolderTimeline *_self = (DrawOrderFolderTimeline *) self;
 	return (spine_array_property_id) &_self->getPropertyIds();
+}
+
+int spine_draw_order_folder_timeline_search_1(spine_array_float frames, float time, int last) {
+	return DrawOrderFolderTimeline::search(*((Array<float> *) frames), time, last);
+}
+
+int spine_draw_order_folder_timeline_search_2(spine_array_float frames, float time, int step, int last) {
+	return DrawOrderFolderTimeline::search(*((Array<float> *) frames), time, step, last);
 }
 
 spine_rtti spine_draw_order_folder_timeline_rtti(void) {

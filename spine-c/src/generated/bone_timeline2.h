@@ -43,20 +43,71 @@ extern "C" {
 SPINE_C_API void spine_bone_timeline2_dispose(spine_bone_timeline2 self);
 
 SPINE_C_API spine_rtti spine_bone_timeline2_get_rtti(spine_bone_timeline2 self);
-SPINE_C_API void spine_bone_timeline2_apply(spine_bone_timeline2 self, spine_skeleton skeleton, float lastTime, float time,
-											/*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool out,
-											bool appliedPose);
+SPINE_C_API int spine_bone_timeline2_apply(spine_bone_timeline2 self, spine_skeleton skeleton, float lastTime, float time,
+										   /*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool mixOut,
+										   bool constrained, int lastFrame);
 SPINE_C_API int spine_bone_timeline2_get_bone_index(spine_bone_timeline2 self);
-SPINE_C_API void spine_bone_timeline2_set_bone_index(spine_bone_timeline2 self, int inValue);
+/**
+ * Sets the time and values for the specified frame.
+ *
+ * @param frame Between 0 and frameCount, inclusive.
+ * @param time The frame time in seconds.
+ */
 SPINE_C_API void spine_bone_timeline2_set_frame(spine_bone_timeline2 self, size_t frame, float time, float value1, float value2);
+/**
+ * Sets the specified frame to linear interpolation.
+ *
+ * @param frame Between 0 and frameCount - 1, inclusive.
+ */
 SPINE_C_API void spine_bone_timeline2_set_linear(spine_bone_timeline2 self, size_t frame);
+/**
+ * Sets the specified frame to stepped interpolation.
+ *
+ * @param frame Between 0 and frameCount - 1, inclusive.
+ */
 SPINE_C_API void spine_bone_timeline2_set_stepped(spine_bone_timeline2 self, size_t frame);
+/**
+ * Returns the interpolation type for the specified frame.
+ *
+ * @param frame Between 0 and frameCount - 1, inclusive.
+ *
+ * @return LINEAR, STEPPED, or BEZIER + the index of the Bezier segments.
+ */
+SPINE_C_API int spine_bone_timeline2_get_curve_type(spine_bone_timeline2 self, size_t frame);
+/**
+ * Shrinks the storage for Bezier curves, for use when bezierCount (specified in
+ * the constructor) was larger than the actual number of Bezier curves.
+ */
+SPINE_C_API void spine_bone_timeline2_shrink(spine_bone_timeline2 self, size_t bezierCount);
+/**
+ * Stores the segments for the specified Bezier curve. For timelines that modify
+ * multiple values, there may be more than one curve per frame.
+ *
+ * @param bezier The ordinal of this Bezier curve for this timeline, between 0 and bezierCount - 1 (specified in the constructor), inclusive.
+ * @param frame Between 0 and frameCount - 1, inclusive.
+ * @param value The index of the value for the frame this curve is used for.
+ * @param time1 The time for the first key.
+ * @param value1 The value for the first key.
+ * @param cx1 The time for the first Bezier handle.
+ * @param cy1 The value for the first Bezier handle.
+ * @param cx2 The time of the second Bezier handle.
+ * @param cy2 The value for the second Bezier handle.
+ * @param time2 The time for the second key.
+ * @param value2 The value for the second key.
+ */
 SPINE_C_API void spine_bone_timeline2_set_bezier(spine_bone_timeline2 self, size_t bezier, size_t frame, float value, float time1, float value1,
 												 float cx1, float cy1, float cx2, float cy2, float time2, float value2);
-SPINE_C_API float spine_bone_timeline2_get_bezier_value(spine_bone_timeline2 self, float time, size_t frame, size_t valueOffset, size_t i);
+/**
+ * Returns the Bezier interpolated value for the specified time.
+ *
+ * @param frameIndex The index into getFrames() for the values of the frame before time.
+ * @param valueOffset The offset from frameIndex to the value this curve is used for.
+ * @param i The index of the Bezier segments. See getCurveType(int).
+ */
+SPINE_C_API float spine_bone_timeline2_get_bezier_value(spine_bone_timeline2 self, float time, size_t frameIndex, size_t valueOffset, size_t i);
 SPINE_C_API spine_array_float spine_bone_timeline2_get_curves(spine_bone_timeline2 self);
 /**
- * True if this timeline supports additive blending.
+ * True if this timeline supports being applied additively.
  */
 SPINE_C_API bool spine_bone_timeline2_get_additive(spine_bone_timeline2 self);
 /**
@@ -64,11 +115,46 @@ SPINE_C_API bool spine_bone_timeline2_get_additive(spine_bone_timeline2 self);
  * interpolation between frames.
  */
 SPINE_C_API bool spine_bone_timeline2_get_instant(spine_bone_timeline2 self);
+/**
+ * The number of values stored per frame.
+ */
 SPINE_C_API size_t spine_bone_timeline2_get_frame_entries(spine_bone_timeline2 self);
+/**
+ * The number of frames in this timeline.
+ */
 SPINE_C_API size_t spine_bone_timeline2_get_frame_count(spine_bone_timeline2 self);
+/**
+ * The time in seconds and any other values for each frame.
+ */
 SPINE_C_API spine_array_float spine_bone_timeline2_get_frames(spine_bone_timeline2 self);
+/**
+ * The duration of the timeline in seconds, which is usually the highest time of
+ * all frames in the timeline.
+ */
 SPINE_C_API float spine_bone_timeline2_get_duration(spine_bone_timeline2 self);
+/**
+ * Uniquely encodes both the type of this timeline and the skeleton properties
+ * that it affects.
+ */
 SPINE_C_API spine_array_property_id spine_bone_timeline2_get_property_ids(spine_bone_timeline2 self);
+/**
+ * Linear search using a stride of 1.
+ *
+ * @param time Must be >= the first value in frames.
+ * @param last A value previously returned by this method for these frames to resume the search, or 0.
+ *
+ * @return The index of the last value < = time.
+ */
+SPINE_C_API int spine_bone_timeline2_search_1(spine_array_float frames, float time, int last);
+/**
+ * Linear search using the specified stride.
+ *
+ * @param time Must be >= the first value in frames.
+ * @param last A value previously returned by this method for these frames to resume the search, or 0.
+ *
+ * @return The index of the last value < = time.
+ */
+SPINE_C_API int spine_bone_timeline2_search_2(spine_array_float frames, float time, int step, int last);
 SPINE_C_API spine_rtti spine_bone_timeline2_rtti(void);
 
 #ifdef __cplusplus
