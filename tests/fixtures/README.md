@@ -8,5 +8,10 @@ They are small, atlas-less fixtures for 5.0 features the example projects don't 
 luminance, threshold and softness), shapes with styles, paints (gradients, textures) and strokes (dashes, trims, tapers),
 scissor attachments, linked meshes, vertex sources, draw orders, and hold.
 
+`review/` contains two fixtures hand-made by the reviewer of the spine-cpp 5.0 port (5.0.00 JSON, no atlas):
+`clips.json` covers inverse, concave (decomposed), convex-flagged and inverse-concave clipping attachments and a slot outside
+the clip; `vertex-sources-range.json` covers transform and slider constraints with vertex sources (mixed weighted and
+unweighted vertices), range constraints of all kinds with their timelines, and deform.
+
 `tests/java-load-all.sh` and `tests/compare-all.sh` load every `tests/fixtures/**/*.json` and `*.skel` with the regionless
 `-` attachment loader, in addition to the example exports.

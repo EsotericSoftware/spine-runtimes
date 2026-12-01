@@ -76,7 +76,10 @@ function nullCheck (property: Property, accessor: string, typeName: string): str
 		if (getter === 'getBlend()' && (typeName === 'Fill' || typeName === 'Stroke')) return '!obj->hasBlend()';
 		throw new Error(`No C++ null check for nullable enum ${typeName}.${getter}`);
 	}
-	if (property.kind === 'primitive' && property.valueType === 'String') return `${accessor}.isEmpty()`;
+	if (property.kind === 'primitive' && property.valueType === 'String') {
+		if (getter === 'getAudioPath()' && typeName === 'EventData') return '!obj->hasAudioPath()';
+		return `${accessor}.isEmpty()`;
+	}
 	return undefined;
 }
 

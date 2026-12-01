@@ -118,8 +118,27 @@ namespace spine {
 			needsComma = true;
 		}
 
+		/// When true, floats are written as their IEEE 754 bits like Java's Float.floatToIntBits (NaN canonical), so comparisons are
+		/// exact.
+		static bool &rawFloats() {
+			static bool value = false;
+			return value;
+		}
+
 		void writeValue(float value) {
 			writeCommaIfNeeded();
+			if (rawFloats()) {
+				int bits;
+				if (value != value)
+					bits = 0x7fc00000;
+				else
+					memcpy(&bits, &value, 4);
+				char temp[16];
+				snprintf(temp, sizeof(temp), "%d", bits);
+				buffer.append(temp);
+				needsComma = true;
+				return;
+			}
 			char temp[512];
 			formatJavaFloat(value, temp);
 

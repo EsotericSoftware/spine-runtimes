@@ -34,6 +34,9 @@ package com.esotericsoftware.spine.utils;
 import java.util.Locale;
 
 public class JsonWriter {
+	/** When true, floats are written as their IEEE 754 bits (Float.floatToIntBits) so comparisons are exact. */
+	static public boolean rawFloats;
+
 	private final StringBuilder buffer = new StringBuilder();
 	private int depth = 0;
 	private boolean needsComma = false;
@@ -92,6 +95,11 @@ public class JsonWriter {
 
 	public void writeValue (float value) {
 		writeCommaIfNeeded();
+		if (rawFloats) {
+			buffer.append(Float.floatToIntBits(value));
+			needsComma = true;
+			return;
+		}
 		buffer.append(String.format(Locale.US, "%.6f", value).replaceAll("0+$", "").replaceAll("\\.$", ""));
 		needsComma = true;
 	}

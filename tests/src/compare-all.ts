@@ -1,18 +1,25 @@
 #!/usr/bin/env node
 
-// Compares the Java reference runtime (spine-libgdx) against spine-cpp for every examples/<name>/export/*.json and *.skel.
+// Compares the Java reference runtime (spine-libgdx) against spine-cpp for every examples/<name>/export/*.json and *.skel and
+// every tests/fixtures/**/*.json and *.skel.
 //
-// Both HeadlessTests run in --compare mode, which prints the SkeletonData serialization, a setup pose Skeleton snapshot, and for
-// every animation Skeleton + AnimationState snapshots at the start, middle and one step past the end of the animation, and while
-// mixing to the next animation with a third animation layered on track 1 (see HeadlessTest.java compareSnapshots). Each snapshot
-// also has a DERIVED section: world vertices, shape world bounds, scissor rectangles, point transforms and skeleton bounds with
-// and without clipping (see HeadlessTest.java serializeDerived). Sections are
-// compared byte for byte (no float tolerance): the outputs are streamed and hashed per section. Files with differing sections are
-// run a second time to dump only the differing sections (tests/output/compare-all/<file>/) and list the differing JSON paths.
+// Both HeadlessTests run in --compare mode, in two variants (HeadlessTest.java compareSnapshots and compareScaledSnapshots):
+// - default: SkeletonData, the setup pose, and for every animation Skeleton + AnimationState snapshots at the start, middle and
+//   one step past the end (non-looping), and while mixing to the next animation with a third layered on track 1.
+// - scaled: loader scale 0.5 and skeleton scale -1.5, 0.75: the setup pose, every skin (and a copy made with the Skeleton copy
+//   constructor), and every animation looping for 1.5 durations, a copy, then a reversed mix with a delayed alpha 0.6 animation
+//   on track 1.
+// Each snapshot also has a DERIVED section with values from methods that take parameters: world vertices, shape world bounds,
+// scissor rectangles, point transforms, skeleton bounds with and without clipping, and per clipped region/mesh the clipper's
+// visibility, maxClippedVertices and both clipTriangles overloads (positions, and positions + UVs as renderers use).
+// Floats are written as their IEEE 754 bits, so sections are compared bit for bit: the outputs are streamed and hashed per
+// section. Files with differing sections are run a second time to dump only the differing sections
+// (tests/output/compare-all/<file>-<variant>/) and list the differing JSON paths (with the bits decoded as floats).
 //
-// The C++ side runs from a release build (tests/output/cpp-build-release). Unless --no-sanitize is given, a debug build with
-// address and undefined behavior sanitizers (tests/output/cpp-build-sanitize) then runs the same steps for every file in
-// --apply-only mode (no snapshot serialization) as a crash/UB check.
+// The C++ side runs from a release build with SPINE_STRICT_MATH (tests/output/cpp-build-release). Unless --no-sanitize is given,
+// a debug build with address and undefined behavior sanitizers (tests/output/cpp-build-sanitize) then runs the same steps for
+// every file and variant in --apply-only mode (no printing, but DERIVED is computed), and loads truncated and byte-flipped
+// variants of every file (--malformed), which must fail with an error or load and be usable, never crash.
 //
 // Usage: compare-all.sh [--no-build] [--no-sanitize] [--filter <substring>] [--jobs <n>]
 
@@ -64,14 +71,19 @@ interface AnimationResult {
 	failedSections: string[];
 }
 
+type Variant = 'default' | 'scaled';
+const VARIANTS: Variant[] = ['default', 'scaled'];
+
 interface FileResult {
 	file: string;
+	variant: Variant;
 	atlas: string | null;
 	status: 'pass' | 'fail';
 	data: 'pass' | 'fail' | 'not-run';
 	setup: 'pass' | 'fail' | 'not-run';
 	animations: AnimationResult[];
 	sanitize?: 'pass' | 'fail';
+	malformed?: string;
 	error?: string;
 	differences: string[];
 }
@@ -113,7 +125,7 @@ function buildJava (): void {
 
 function buildCpp (buildDir: string, buildType: string, sanitize: boolean): void {
 	execFileSync('cmake', ['-S', CPP_DIR, '-B', buildDir, '-G', 'Ninja', `-DCMAKE_BUILD_TYPE=${buildType}`,
-		`-DSPINE_SANITIZE=${sanitize ? 'ON' : 'OFF'}`], { stdio: ['ignore', 'ignore', 'inherit'] });
+		`-DSPINE_SANITIZE=${sanitize ? 'ON' : 'OFF'}`, '-DSPINE_STRICT_MATH=ON'], { stdio: ['ignore', 'ignore', 'inherit'] });
 	execFileSync('cmake', ['--build', buildDir, '--target', 'headless-test'], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
@@ -252,6 +264,12 @@ function run (command: string, args: string[], keep?: Set<string>, env?: NodeJS.
 	});
 }
 
+function bitsToFloat (bits: number): number {
+	const view = new DataView(new ArrayBuffer(4));
+	view.setInt32(0, bits);
+	return view.getFloat32(0);
+}
+
 /** Lists the first differing JSON paths between the Java and C++ sections. */
 function describeDifferences (javaText: string, cppText: string, limit: number): string[] {
 	let javaValue: any, cppValue: any;
@@ -282,7 +300,11 @@ function describeDifferences (javaText: string, cppText: string, limit: number):
 			return;
 		}
 		const javaJson = JSON.stringify(a), cppJson = JSON.stringify(b);
-		if (javaJson !== cppJson) differences.push(`${path}: java ${javaJson.slice(0, 200)} != cpp ${cppJson.slice(0, 200)}`);
+		if (javaJson !== cppJson) {
+			// Floats are written as their bits: show the float values too.
+			const decode = (value: any) => Number.isInteger(value) ? ` (float ${bitsToFloat(value)})` : '';
+			differences.push(`${path}: java ${javaJson.slice(0, 200)}${decode(a)} != cpp ${cppJson.slice(0, 200)}${decode(b)}`);
+		}
 	}
 	compare(javaValue, cppValue, '$');
 	if (differences.length === 0) differences.push('JSON values are equal but the text differs (whitespace or key order)');
@@ -303,11 +325,12 @@ function safeName (name: string): string {
 	return name.replace(/[^A-Za-z0-9._-]+/g, '_');
 }
 
-async function compareFile (jar: string, cppBinary: string, file: ExportFile): Promise<FileResult> {
+async function compareFile (jar: string, cppBinary: string, file: ExportFile, variant: Variant): Promise<FileResult> {
 	const displayFile = relative(SPINE_ROOT, file.path);
 	const atlasArgument = file.atlasPath || '-';
 	const result: FileResult = {
 		file: displayFile,
+		variant,
 		atlas: file.atlasPath ? relative(SPINE_ROOT, file.atlasPath) : null,
 		status: 'fail',
 		data: 'not-run',
@@ -315,8 +338,8 @@ async function compareFile (jar: string, cppBinary: string, file: ExportFile): P
 		animations: [],
 		differences: []
 	};
-	const javaArgs = ['-cp', jar, 'com.esotericsoftware.spine.HeadlessTest', '--compare', file.path, atlasArgument];
-	const cppArgs = ['--compare', file.path, atlasArgument];
+	const javaArgs = ['-cp', jar, 'com.esotericsoftware.spine.HeadlessTest', '--compare', file.path, atlasArgument, variant];
+	const cppArgs = ['--compare', file.path, atlasArgument, variant];
 	// The SkeletonData section is always kept: it provides the animation names.
 	const keepData = new Set(['SKELETON DATA']);
 	const [java, cpp] = await Promise.all([run('java', javaArgs, keepData), run(cppBinary, cppArgs)]);
@@ -340,7 +363,7 @@ async function compareFile (jar: string, cppBinary: string, file: ExportFile): P
 		if (!pass) failedSections.push(name);
 		if (name === 'SKELETON DATA')
 			result.data = pass ? 'pass' : 'fail';
-		else if (name === 'SETUP SKELETON' || name === 'SETUP DERIVED') {
+		else if (/^(SETUP|SKIN \d+( COPY)?) (SKELETON|DERIVED)$/.test(name)) {
 			if (result.setup !== 'fail') result.setup = pass ? 'pass' : 'fail';
 		}
 		else {
@@ -369,7 +392,7 @@ async function compareFile (jar: string, cppBinary: string, file: ExportFile): P
 	if (failedSections.length > 0) {
 		const keep = new Set(failedSections.slice(0, MAX_DUMPED_SECTIONS));
 		const [javaDump, cppDump] = await Promise.all([run('java', javaArgs, keep), run(cppBinary, cppArgs, keep)]);
-		const dumpDir = join(OUTPUT_DIR, safeName(displayFile.replace(/^examples\//, '')));
+		const dumpDir = join(OUTPUT_DIR, safeName(`${displayFile.replace(/^examples\//, '')}-${variant}`));
 		mkdirSync(dumpDir, { recursive: true });
 		for (const name of keep) {
 			const javaContent = javaDump.sections.find(section => section.name === name)?.content ?? '';
@@ -387,14 +410,32 @@ async function compareFile (jar: string, cppBinary: string, file: ExportFile): P
 	return result;
 }
 
+const SANITIZER_ENV = { ...process.env, UBSAN_OPTIONS: 'halt_on_error=1:print_stacktrace=1', ASAN_OPTIONS: 'abort_on_error=0' };
+
+function sanitizerFailed (output: RunOutput): boolean {
+	return output.status !== 0 || /runtime error|AddressSanitizer|UndefinedBehaviorSanitizer/.test(output.stderr);
+}
+
+/** Runs the variant's compare steps without printing, including the DERIVED computations, under the sanitizers. */
 async function sanitizeCheck (sanitizeBinary: string, file: ExportFile, result: FileResult): Promise<void> {
-	const env = { ...process.env, UBSAN_OPTIONS: 'halt_on_error=1:print_stacktrace=1', ASAN_OPTIONS: 'abort_on_error=0' };
-	const output = await run(sanitizeBinary, ['--apply-only', file.path, file.atlasPath || '-'], new Set(), env);
-	const failed = output.status !== 0 || /runtime error|AddressSanitizer|UndefinedBehaviorSanitizer/.test(output.stderr);
+	const output = await run(sanitizeBinary, ['--apply-only', file.path, file.atlasPath || '-', result.variant], new Set(), SANITIZER_ENV);
+	const failed = sanitizerFailed(output);
 	result.sanitize = failed ? 'fail' : 'pass';
 	if (failed) {
 		result.status = 'fail';
 		result.error = `${result.error ? `${result.error}\n` : ''}Sanitizer check exited with ${output.status}:\n${output.stderr.trim()}`;
+	}
+}
+
+/** Loads truncated and byte-flipped variants of the file under the sanitizers: each must fail with an error or load and be
+ * usable, never crash (HeadlessTest.cpp malformedCheck). */
+async function malformedCheck (sanitizeBinary: string, file: ExportFile, result: FileResult): Promise<void> {
+	const output = await run(sanitizeBinary, ['--malformed', file.path, file.atlasPath || '-'], new Set(), SANITIZER_ENV);
+	const failed = sanitizerFailed(output);
+	result.malformed = failed ? 'fail' : 'pass';
+	if (failed) {
+		result.status = 'fail';
+		result.error = `${result.error ? `${result.error}\n` : ''}Malformed input check exited with ${output.status}:\n${output.stderr.trim()}`;
 	}
 }
 
@@ -411,17 +452,18 @@ async function runParallel<T> (items: T[], jobs: number, task: (item: T, index: 
 
 function printTable (results: FileResult[]): void {
 	const sanitized = results.some(result => result.sanitize);
-	console.log(`| file | data | setup | animations (pass/total) |${sanitized ? ' sanitize |' : ''} status | failing animations |`);
-	console.log(`|---|---|---|---:|${sanitized ? '---|' : ''}---|---|`);
+	const malformed = results.some(result => result.malformed);
+	console.log(`| file | variant | data | setup/skins | animations (pass/total) |${sanitized ? ' sanitize |' : ''}${malformed ? ' malformed |' : ''} status | failing animations |`);
+	console.log(`|---|---|---|---|---:|${sanitized ? '---|' : ''}${malformed ? '---|' : ''}---|---|`);
 	for (const result of results) {
 		const passed = result.animations.filter(animation => animation.status === 'pass').length;
 		const failing = result.animations.filter(animation => animation.status === 'fail')
 			.map(animation => `${animation.name} (${animation.failedSections.join(', ')})`).join('; ');
-		console.log(`| ${result.file} | ${result.data} | ${result.setup} | ${passed}/${result.animations.length} |${sanitized ? ` ${result.sanitize ?? '-'} |` : ''} ${result.status} | ${failing || (result.error ? 'error' : '')} |`);
+		console.log(`| ${result.file} | ${result.variant} | ${result.data} | ${result.setup} | ${passed}/${result.animations.length} |${sanitized ? ` ${result.sanitize ?? '-'} |` : ''}${malformed ? ` ${result.malformed ?? '-'} |` : ''} ${result.status} | ${failing || (result.error ? 'error' : '')} |`);
 	}
 	const filesPassed = results.filter(result => result.status === 'pass').length;
 	const animations = results.flatMap(result => result.animations);
-	console.log(`\n${filesPassed}/${results.length} files pass, ${animations.filter(a => a.status === 'pass').length}/${animations.length} animations pass.`);
+	console.log(`\n${filesPassed}/${results.length} file variants pass, ${animations.filter(a => a.status === 'pass').length}/${animations.length} animation variants pass.`);
 }
 
 async function main (): Promise<void> {
@@ -454,23 +496,27 @@ async function main (): Promise<void> {
 	if (sanitize && !existsSync(sanitizeBinary)) throw new Error(`C++ sanitizer headless test not found: ${sanitizeBinary}; run without --no-build.`);
 
 	const files = discoverExports().filter(file => !filter || relative(SPINE_ROOT, file.path).includes(filter));
-	const results: FileResult[] = new Array(files.length);
+	const tasks = files.flatMap(file => VARIANTS.map(variant => ({ file, variant })));
+	const results: FileResult[] = new Array(tasks.length);
 	let done = 0;
 	const startTime = Date.now();
-	await runParallel(files, jobs, async (file, index) => {
-		const result = await compareFile(jar, cppBinary, file);
-		if (sanitize) await sanitizeCheck(sanitizeBinary, file, result);
+	await runParallel(tasks, jobs, async ({ file, variant }, index) => {
+		const result = await compareFile(jar, cppBinary, file, variant);
+		if (sanitize) {
+			await sanitizeCheck(sanitizeBinary, file, result);
+			if (variant === 'default') await malformedCheck(sanitizeBinary, file, result);
+		}
 		results[index] = result;
 		const passed = result.animations.filter(animation => animation.status === 'pass').length;
-		process.stderr.write(`[${++done}/${files.length}] ${result.file}: ${result.status} (data ${result.data}, ${passed}/${result.animations.length} animations${result.sanitize ? `, sanitize ${result.sanitize}` : ''})\n`);
+		process.stderr.write(`[${++done}/${tasks.length}] ${result.file} (${variant}): ${result.status} (data ${result.data}, ${passed}/${result.animations.length} animations${result.sanitize ? `, sanitize ${result.sanitize}` : ''}${result.malformed ? `, malformed ${result.malformed}` : ''})\n`);
 	});
-	process.stderr.write(`Compared ${files.length} files in ${((Date.now() - startTime) / 1000).toFixed(1)}s.\n`);
+	process.stderr.write(`Compared ${files.length} files (${tasks.length} variants) in ${((Date.now() - startTime) / 1000).toFixed(1)}s.\n`);
 
 	writeFileSync(join(OUTPUT_DIR, 'results.json'), `${JSON.stringify(results, null, 2)}\n`);
 	printTable(results);
 	for (const result of results) {
 		if (result.status === 'pass') continue;
-		console.error(`\nFAIL ${result.file}`);
+		console.error(`\nFAIL ${result.file} (${result.variant})`);
 		if (result.error) console.error(result.error);
 		console.error(result.differences.slice(0, 40).join('\n'));
 	}

@@ -3569,7 +3569,7 @@ namespace spine {
 			writeEvent(obj->getSetupPose());
 
 			_json.writeName("audioPath");
-			if (obj->getAudioPath().isEmpty()) {
+			if (!obj->hasAudioPath()) {
 				_json.writeNull();
 			} else {
 				_json.writeValue(obj->getAudioPath());

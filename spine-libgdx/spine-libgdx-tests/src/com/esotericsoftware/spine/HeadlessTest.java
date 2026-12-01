@@ -41,8 +41,11 @@ import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.FloatArray;
+import com.badlogic.gdx.utils.ShortArray;
 
 import com.esotericsoftware.spine.attachments.Attachment;
+import com.esotericsoftware.spine.attachments.ClippingAttachment;
+import com.esotericsoftware.spine.attachments.MeshAttachment;
 import com.esotericsoftware.spine.attachments.AttachmentLoader;
 import com.esotericsoftware.spine.attachments.AttachmentLoader.AttachmentLoaderBase;
 import com.esotericsoftware.spine.attachments.AttachmentLoaderAtlas;
@@ -136,6 +139,7 @@ public class HeadlessTest implements ApplicationListener {
 	private String animationName2;
 	private boolean loadCheck;
 	private boolean compare;
+	private String compareVariant;
 
 	public HeadlessTest (String skeletonPath, String atlasPath, String animationName, String animationName2) {
 		this(skeletonPath, atlasPath, animationName, animationName2, false);
@@ -153,6 +157,11 @@ public class HeadlessTest implements ApplicationListener {
 		this.animationName2 = animationName2;
 		this.loadCheck = loadCheck;
 		this.compare = compare;
+	}
+
+	public HeadlessTest (String skeletonPath, String atlasPath, boolean compare, String compareVariant) {
+		this(skeletonPath, atlasPath, null, null, false, compare);
+		this.compareVariant = compareVariant;
 	}
 
 	static class MockTexture extends Texture {
@@ -308,9 +317,143 @@ public class HeadlessTest implements ApplicationListener {
 		skeleton.getBounds(offset, size, scratch, new SkeletonClipper());
 		json.writeName("clippedBounds");
 		writeFloats(json, new float[] {offset.x, offset.y, size.x, size.y}, 4);
+		writeClipping(json, skeleton);
 		json.writeObjectEnd();
 		json.close();
 		return json.getString();
+	}
+
+	static private final float[] quadUVs = {1, 1, 0, 1, 0, 0, 1, 0};
+
+	private static void writeShorts (JsonWriter json, short[] values, int count) {
+		json.writeArrayStart();
+		for (int i = 0; i < count; i++)
+			json.writeValue(values[i] & 0xffff);
+		json.writeArrayEnd();
+	}
+
+	/** Clips every region and mesh like a renderer does, in draw order: visibility, maxClippedVertices, the positions only
+	 * clipTriangles and the UV overload renderers use. Regions use fixed UVs, meshes their region UVs. */
+	private static void writeClipping (JsonWriter json, Skeleton skeleton) {
+		SkeletonClipper clipper = new SkeletonClipper();
+		FloatArray clippedVertices = new FloatArray(), clippedUvs = new FloatArray();
+		ShortArray clippedTriangles = new ShortArray();
+		json.writeName("clipping");
+		json.writeArrayStart();
+		for (Slot slot : skeleton.getDrawOrder().getAppliedPose()) {
+			Attachment attachment = slot.getAppliedPose().getAttachment();
+			if (!slot.getBone().isActive() || attachment == null) {
+				clipper.clipEnd(slot);
+				continue;
+			}
+			if (attachment instanceof ClippingAttachment clip) {
+				clipper.clipStart(skeleton, slot, clip);
+				continue;
+			}
+			float[] vertices, uvs;
+			short[] triangles;
+			if (attachment instanceof RegionAttachment region) {
+				vertices = new float[8];
+				region.computeWorldVertices(slot, region.getOffsets(slot.getAppliedPose()), vertices, 0);
+				uvs = quadUVs;
+				triangles = RegionAttachment.QUAD_TRIANGLES;
+			} else if (attachment instanceof MeshAttachment mesh) {
+				vertices = new float[mesh.getWorldVerticesLength()];
+				mesh.computeWorldVertices(skeleton, slot, 0, vertices.length, vertices, 0);
+				uvs = mesh.getRegionUVs();
+				triangles = mesh.getTriangles();
+			} else {
+				clipper.clipEnd(slot);
+				continue;
+			}
+			if (clipper.isClipping()) {
+				json.writeObjectStart();
+				json.writeName("slot");
+				json.writeValue(slot.getData().getName());
+				json.writeName("visibility");
+				json.writeValue(clipper.visibility(vertices, 0, vertices.length >> 1).name());
+				json.writeName("maxClippedVertices");
+				json.writeValue(clipper.maxClippedVertices());
+				json.writeName("clipped");
+				json.writeValue(clipper.clipTriangles(vertices, triangles, triangles.length));
+				json.writeName("vertices");
+				writeFloats(json, clipper.getClippedVertices().items, clipper.getClippedVertices().size);
+				json.writeName("triangles");
+				writeShorts(json, clipper.getClippedTriangles().items, clipper.getClippedTriangles().size);
+				clippedVertices.clear();
+				clippedUvs.clear();
+				clippedTriangles.clear();
+				json.writeName("clippedUVs");
+				json.writeValue(clipper.clipTriangles(vertices, 0, triangles, 0, triangles.length, uvs, 0, clippedVertices,
+					clippedUvs, clippedTriangles));
+				json.writeName("uvVertices");
+				writeFloats(json, clippedVertices.items, clippedVertices.size);
+				json.writeName("uvs");
+				writeFloats(json, clippedUvs.items, clippedUvs.size);
+				json.writeName("uvTriangles");
+				writeShorts(json, clippedTriangles.items, clippedTriangles.size);
+				json.writeObjectEnd();
+			}
+			clipper.clipEnd(slot);
+		}
+		clipper.clipEnd();
+		json.writeArrayEnd();
+	}
+
+	/** The "scaled" compare variant: loader scale 0.5 (see create()), skeleton scale -1.5, 0.75, every skin, looping playback, a
+	 * reversed mix and a delayed alpha 0.6 animation on track 1, and copies made with the Skeleton copy constructor. */
+	private static void compareScaledSnapshots (SkeletonData skeletonData) {
+		final float delta = 1 / 30f;
+		StringBuilder out = new StringBuilder();
+
+		Skeleton skeleton = new Skeleton(skeletonData);
+		skeleton.setScale(-1.5f, 0.75f);
+		skeleton.updateWorldTransform(Physics.update);
+		printCompareSnapshot(out, skeleton, null, "SETUP");
+		Array<Skin> skins = skeletonData.getSkins();
+		for (int i = 0, n = skins.size; i < n; i++) {
+			skeleton.setSkin(skins.get(i));
+			skeleton.setupPose();
+			skeleton.updateWorldTransform(Physics.update);
+			printCompareSnapshot(out, skeleton, null, "SKIN " + i);
+			printCompareSnapshot(out, new Skeleton(skeleton), null, "SKIN " + i + " COPY");
+		}
+
+		Array<Animation> animations = skeletonData.getAnimations();
+		for (int i = 0, n = animations.size; i < n; i++) {
+			Animation animation = animations.get(i);
+			skeleton = new Skeleton(skeletonData);
+			skeleton.setScale(-1.5f, 0.75f);
+			AnimationStateData stateData = new AnimationStateData(skeletonData);
+			stateData.setDefaultMix(0.25f);
+			AnimationState state = new AnimationState(stateData);
+			state.setAnimation(0, animation, true);
+			state.apply(skeleton);
+			skeleton.updateWorldTransform(Physics.update);
+			printCompareSnapshot(out, skeleton, state, "ANIMATION " + i + " START");
+
+			int steps = (int)Math.ceil(animation.getDuration() * 1.5f / delta) + 1, middle = Math.max(1, steps / 2);
+			for (int step = 1; step <= steps; step++) {
+				state.update(delta);
+				skeleton.update(delta);
+				state.apply(skeleton);
+				skeleton.updateWorldTransform(Physics.update);
+				if (step == middle) printCompareSnapshot(out, skeleton, state, "ANIMATION " + i + " MIDDLE");
+			}
+			printCompareSnapshot(out, skeleton, state, "ANIMATION " + i + " END");
+			printCompareSnapshot(out, new Skeleton(skeleton), null, "ANIMATION " + i + " COPY");
+
+			state.setAnimation(0, animations.get((i + 1) % n), false).setReverse(true);
+			state.addAnimation(1, animations.get((i + 2) % n), true, 0.1f).setAlpha(0.6f);
+			for (int step = 0; step < 6; step++) {
+				state.update(delta);
+				skeleton.update(delta);
+				state.apply(skeleton);
+				skeleton.updateWorldTransform(Physics.update);
+			}
+			printCompareSnapshot(out, skeleton, state, "ANIMATION " + i + " MIX");
+		}
+		System.out.flush();
 	}
 
 	/** Snapshots for the Java vs. other runtime comparison (tests/compare-all.sh). Must match the other runtimes' HeadlessTest
@@ -377,11 +520,15 @@ public class HeadlessTest implements ApplicationListener {
 			FileHandle skeletonFile = Gdx.files.absolute(skeletonPath);
 			SkeletonData skeletonData;
 
+			boolean scaled = "scaled".equals(compareVariant);
+			if (compare) JsonWriter.rawFloats = true;
 			if (skeletonPath.endsWith(".json")) {
 				SkeletonJson json = new SkeletonJson(attachmentLoader);
+				if (scaled) json.setScale(0.5f);
 				skeletonData = json.readSkeletonData(skeletonFile);
 			} else {
 				SkeletonBinary binary = new SkeletonBinary(attachmentLoader);
+				if (scaled) binary.setScale(0.5f);
 				skeletonData = binary.readSkeletonData(skeletonFile);
 			}
 
@@ -393,7 +540,10 @@ public class HeadlessTest implements ApplicationListener {
 			System.out.println(serializer.serializeSkeletonData(skeletonData));
 
 			if (compare) {
-				compareSnapshots(skeletonData);
+				if (scaled)
+					compareScaledSnapshots(skeletonData);
+				else
+					compareSnapshots(skeletonData);
 				Gdx.app.exit();
 				return;
 			}
@@ -544,12 +694,17 @@ public class HeadlessTest implements ApplicationListener {
 		int offset = loadCheck || compare ? 1 : 0;
 		if (args.length < offset + 2) {
 			System.err.println(
-				"Usage: HeadlessTest [--load-check|--compare] <skeleton-path> <atlas-path|-> [animation-name] [animation-name-2]");
+				"Usage: HeadlessTest [--load-check|--compare] <skeleton-path> <atlas-path|-> [animation-name] [animation-name-2|default|scaled]");
 			System.exit(1);
 		}
 
 		HeadlessApplicationConfiguration config = new HeadlessApplicationConfiguration();
 		config.updatesPerSecond = 60;
+		if (compare) {
+			// --compare <skeleton> <atlas> [default|scaled]
+			new HeadlessApplication(new HeadlessTest(args[1], args[2], true, args.length > 3 ? args[3] : "default"), config);
+			return;
+		}
 		String animationName = offset == 0 && args.length >= offset + 3 ? args[offset + 2] : null;
 		String animationName2 = offset == 0 && args.length >= offset + 4 ? args[offset + 3] : null;
 		new HeadlessApplication(new HeadlessTest(args[offset], args[offset + 1], animationName, animationName2, loadCheck, compare),

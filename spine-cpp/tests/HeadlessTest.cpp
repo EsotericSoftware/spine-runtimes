@@ -155,6 +155,95 @@ static void writeFloats(JsonWriter &json, const float *values, int count) {
 	json.writeArrayEnd();
 }
 
+static void writeShorts(JsonWriter &json, const unsigned short *values, int count) {
+	json.writeArrayStart();
+	for (int i = 0; i < count; i++) json.writeValue((int) values[i]);
+	json.writeArrayEnd();
+}
+
+static const char *visibilityName(ClippingVisibility visibility) {
+	switch (visibility) {
+		case ClippingVisibility_Visible:
+			return "visible";
+		case ClippingVisibility_Hidden:
+			return "hidden";
+		default:
+			return "partial";
+	}
+}
+
+/// Must match HeadlessTest.java's writeClipping: clips every region and mesh like a renderer does, in draw order.
+static void writeClipping(JsonWriter &json, Skeleton &skeleton) {
+	static float quadUVs[] = {1, 1, 0, 1, 0, 0, 1, 0};
+	static unsigned short quadTriangles[] = {0, 1, 2, 2, 3, 0};
+	SkeletonClipping clipper;
+	Array<float> vertices;
+	json.writeName("clipping");
+	json.writeArrayStart();
+	Array<Slot *> &drawOrder = skeleton.getDrawOrder().getAppliedPose();
+	for (size_t i = 0; i < drawOrder.size(); i++) {
+		Slot &slot = *drawOrder[i];
+		Attachment *attachment = slot.getAppliedPose().getAttachment();
+		if (!slot.getBone().isActive() || !attachment) {
+			clipper.clipEnd(slot);
+			continue;
+		}
+		if (attachment->getRTTI().instanceOf(ClippingAttachment::rtti)) {
+			clipper.clipStart(skeleton, slot, static_cast<ClippingAttachment *>(attachment));
+			continue;
+		}
+		float *uvs;
+		unsigned short *triangles;
+		int trianglesLength;
+		if (attachment->getRTTI().instanceOf(RegionAttachment::rtti)) {
+			RegionAttachment *region = static_cast<RegionAttachment *>(attachment);
+			vertices.setSize(8, 0);
+			region->computeWorldVertices(slot, region->getOffsets(slot.getAppliedPose()).buffer(), vertices.buffer(), 0);
+			uvs = quadUVs;
+			triangles = quadTriangles;
+			trianglesLength = 6;
+		} else if (attachment->getRTTI().instanceOf(MeshAttachment::rtti)) {
+			MeshAttachment *mesh = static_cast<MeshAttachment *>(attachment);
+			int length = (int) mesh->getWorldVerticesLength();
+			vertices.setSize(length, 0);
+			mesh->computeWorldVertices(skeleton, slot, 0, length, vertices.buffer(), 0);
+			uvs = mesh->getRegionUVs().buffer();
+			triangles = mesh->getTriangles().buffer();
+			trianglesLength = (int) mesh->getTriangles().size();
+		} else {
+			clipper.clipEnd(slot);
+			continue;
+		}
+		if (clipper.isClipping()) {
+			json.writeObjectStart();
+			json.writeName("slot");
+			json.writeValue(slot.getData().getName());
+			json.writeName("visibility");
+			json.writeValue(visibilityName(clipper.visibility(vertices.buffer(), 0, (int) vertices.size() >> 1)));
+			json.writeName("maxClippedVertices");
+			json.writeValue(clipper.maxClippedVertices());
+			json.writeName("clipped");
+			json.writeValue(clipper.clipTriangles(vertices.buffer(), triangles, trianglesLength));
+			json.writeName("vertices");
+			writeFloats(json, clipper.getClippedVertices().buffer(), (int) clipper.getClippedVertices().size());
+			json.writeName("triangles");
+			writeShorts(json, clipper.getClippedTriangles().buffer(), (int) clipper.getClippedTriangles().size());
+			json.writeName("clippedUVs");
+			json.writeValue(clipper.clipTriangles(vertices.buffer(), triangles, trianglesLength, uvs, 2));
+			json.writeName("uvVertices");
+			writeFloats(json, clipper.getClippedVertices().buffer(), (int) clipper.getClippedVertices().size());
+			json.writeName("uvs");
+			writeFloats(json, clipper.getClippedUVs().buffer(), (int) clipper.getClippedUVs().size());
+			json.writeName("uvTriangles");
+			writeShorts(json, clipper.getClippedTriangles().buffer(), (int) clipper.getClippedTriangles().size());
+			json.writeObjectEnd();
+		}
+		clipper.clipEnd(slot);
+	}
+	clipper.clipEnd();
+	json.writeArrayEnd();
+}
+
 /// Must match HeadlessTest.java's serializeDerived: values computed from the pose by methods with parameters.
 static String serializeDerived(Skeleton &skeleton) {
 	JsonWriter json;
@@ -219,13 +308,17 @@ static String serializeDerived(Skeleton &skeleton) {
 	skeleton.getBounds(values[0], values[1], values[2], values[3], scratch, &clipper);
 	json.writeName("clippedBounds");
 	writeFloats(json, values, 4);
+	writeClipping(json, skeleton);
 	json.writeObjectEnd();
 	json.close();
 	return json.getString();
 }
 
 static void printCompareSnapshot(Skeleton &skeleton, AnimationState *state, const String &label) {
-	if (!printSnapshots) return;
+	if (!printSnapshots) {
+		serializeDerived(skeleton);// Still exercised by the sanitizer runs (--apply-only).
+		return;
+	}
 	SkeletonSerializer serializer;
 	printf("\n=== %s SKELETON ===\n", label.buffer());
 	String json = serializer.serializeSkeleton(&skeleton);
@@ -289,6 +382,173 @@ static void compareSnapshots(SkeletonData &skeletonData) {
 	fflush(stdout);
 }
 
+
+/// Exercises loaded data like an application would: every skin, every animation at a few times, derived values.
+static void exerciseSkeletonData(SkeletonData &skeletonData) {
+	Skeleton skeleton(skeletonData);
+	skeleton.setupPose();
+	skeleton.updateWorldTransform(Physics_Update);
+	serializeDerived(skeleton);
+	Array<Skin *> &skins = skeletonData.getSkins();
+	for (size_t i = 0; i < skins.size(); i++) {
+		skeleton.setSkin(skins[i]);
+		skeleton.setupPose();
+		skeleton.updateWorldTransform(Physics_Update);
+		serializeDerived(skeleton);
+	}
+	AnimationStateData stateData(skeletonData);
+	stateData.setDefaultMix(0.1f);
+	AnimationState state(stateData);
+	Array<Animation *> &animations = skeletonData.getAnimations();
+	for (size_t i = 0; i < animations.size(); i++) {
+		// Fixed small steps: corrupt durations can be huge, and physics steps through the whole delta.
+		TrackEntry &entry = state.setAnimation(0, *animations[i], false);
+		for (int step = 0; step < 3; step++) {
+			float duration = animations[i]->getDuration();
+			if (step > 0 && duration > 0 && duration < 1e6f) entry.setTrackTime(duration * step / 2 + 0.01f);
+			state.update(1 / 30.0f);
+			skeleton.update(1 / 30.0f);
+			state.apply(skeleton);
+			skeleton.updateWorldTransform(Physics_Update);
+			serializeDerived(skeleton);
+		}
+	}
+}
+
+/// Loads truncated and byte-flipped variants of the file from memory. Each must load with an error, or load and be usable: a
+/// crash or sanitizer error fails the check. Deterministic: the variants depend only on the file contents.
+static int malformedCheck(const char *skeletonPath, AttachmentLoader &attachmentLoader) {
+	FILE *file = fopen(skeletonPath, "rb");
+	if (!file) {
+		fprintf(stderr, "Unable to open: %s\n", skeletonPath);
+		return 1;
+	}
+	fseek(file, 0, SEEK_END);
+	long size = ftell(file);
+	fseek(file, 0, SEEK_SET);
+	unsigned char *original = (unsigned char *) malloc(size + 1);
+	unsigned char *data = (unsigned char *) malloc(size + 1);
+	if (fread(original, 1, size, file) != (size_t) size) {
+		fclose(file);
+		fprintf(stderr, "Unable to read: %s\n", skeletonPath);
+		return 1;
+	}
+	fclose(file);
+	bool json = strstr(skeletonPath, ".json") != nullptr;
+
+	const int truncations = 48, flips = 160;
+	int loaded = 0, failed = 0;
+	unsigned int seed = 2166136261u;
+	for (long i = 0; i < size; i++) seed = (seed ^ original[i]) * 16777619u;
+	for (int variant = 0; variant < truncations + flips; variant++) {
+		long length = size;
+		memcpy(data, original, size);
+		if (variant < truncations)
+			length = variant == truncations - 1 ? size - 1 : size * variant / (truncations - 1);
+		else {
+			// Flip 1 to 3 bytes, favoring the start of the file where the structure is read.
+			int count = 1 + variant % 3;
+			for (int c = 0; c < count; c++) {
+				seed = seed * 1664525u + 1013904223u;
+				long position = (long) ((seed >> 8) % (unsigned int) size);
+				if (variant % 2 == 0) position = position % (size < 4096 ? size : 4096);
+				seed = seed * 1664525u + 1013904223u;
+				data[position] ^= (unsigned char) (1 + (seed >> 24) % 255);
+			}
+		}
+		SkeletonData *skeletonData;
+		if (json) {
+			data[length] = 0;
+			SkeletonJson loader(attachmentLoader, false);
+			skeletonData = loader.readSkeletonData((const char *) data);
+			if (!skeletonData && loader.getError().isEmpty()) {
+				fprintf(stderr, "Variant %d: failed without an error\n", variant);
+				return 1;
+			}
+		} else {
+			SkeletonBinary loader(attachmentLoader, false);
+			skeletonData = loader.readSkeletonData(data, (int) length);
+			if (!skeletonData && loader.getError().isEmpty()) {
+				fprintf(stderr, "Variant %d: failed without an error\n", variant);
+				return 1;
+			}
+		}
+		if (skeletonData) {
+			loaded++;
+			exerciseSkeletonData(*skeletonData);
+			delete skeletonData;
+		} else
+			failed++;
+	}
+	free(original);
+	free(data);
+	printf("{\"variants\":%d,\"loaded\":%d,\"errors\":%d}\n", truncations + flips, loaded, failed);
+	return 0;
+}
+
+/// Must match HeadlessTest.java's compareScaledSnapshots. The loader scale is 0.5 (see main).
+static void compareScaledSnapshots(SkeletonData &skeletonData) {
+	const float delta = 1 / 30.0f;
+	{
+		Skeleton skeleton(skeletonData);
+		skeleton.setScaleX(-1.5f);
+		skeleton.setScaleY(0.75f);
+		skeleton.updateWorldTransform(Physics_Update);
+		printCompareSnapshot(skeleton, nullptr, "SETUP");
+		Array<Skin *> &skins = skeletonData.getSkins();
+		for (size_t i = 0; i < skins.size(); i++) {
+			skeleton.setSkin(skins[i]);
+			skeleton.setupPose();
+			skeleton.updateWorldTransform(Physics_Update);
+			String label = String("SKIN ").append((int) i);
+			printCompareSnapshot(skeleton, nullptr, label);
+			Skeleton copy(skeleton);
+			printCompareSnapshot(copy, nullptr, String(label).append(" COPY"));
+		}
+	}
+
+	Array<Animation *> &animations = skeletonData.getAnimations();
+	for (size_t i = 0, n = animations.size(); i < n; i++) {
+		Animation *animation = animations[i];
+		Skeleton skeleton(skeletonData);
+		skeleton.setScaleX(-1.5f);
+		skeleton.setScaleY(0.75f);
+		AnimationStateData stateData(skeletonData);
+		stateData.setDefaultMix(0.25f);
+		AnimationState state(stateData);
+		state.setAnimation(0, *animation, true);
+		state.apply(skeleton);
+		skeleton.updateWorldTransform(Physics_Update);
+		String prefix = String("ANIMATION ").append((int) i);
+		printCompareSnapshot(skeleton, &state, String(prefix).append(" START"));
+
+		int steps = (int) ceil(animation->getDuration() * 1.5f / delta) + 1, middle = steps / 2 > 1 ? steps / 2 : 1;
+		for (int step = 1; step <= steps; step++) {
+			state.update(delta);
+			skeleton.update(delta);
+			state.apply(skeleton);
+			skeleton.updateWorldTransform(Physics_Update);
+			if (step == middle) printCompareSnapshot(skeleton, &state, String(prefix).append(" MIDDLE"));
+		}
+		printCompareSnapshot(skeleton, &state, String(prefix).append(" END"));
+		{
+			Skeleton copy(skeleton);
+			printCompareSnapshot(copy, nullptr, String(prefix).append(" COPY"));
+		}
+
+		state.setAnimation(0, *animations[(i + 1) % n], false).setReverse(true);
+		state.addAnimation(1, *animations[(i + 2) % n], true, 0.1f).setAlpha(0.6f);
+		for (int step = 0; step < 6; step++) {
+			state.update(delta);
+			skeleton.update(delta);
+			state.apply(skeleton);
+			skeleton.updateWorldTransform(Physics_Update);
+		}
+		printCompareSnapshot(skeleton, &state, String(prefix).append(" MIX"));
+	}
+	fflush(stdout);
+}
+
 static bool testInheritTimelineBoneIndex() {
 	InheritTimeline timeline(1, 123);
 	if (timeline.getBoneIndex() != 123) {
@@ -305,13 +565,14 @@ int main(int argc, char *argv[]) {
 	if (!testInheritTimelineBoneIndex()) return 1;
 
 	bool loadCheck = argc > 1 && strcmp(argv[1], "--load-check") == 0;
+	bool malformed = argc > 1 && strcmp(argv[1], "--malformed") == 0;
 	bool applyOnly = argc > 1 && strcmp(argv[1], "--apply-only") == 0;
 	bool compare = applyOnly || (argc > 1 && strcmp(argv[1], "--compare") == 0);
 	printSnapshots = !applyOnly;
-	int offset = loadCheck || compare ? 1 : 0;
+	int offset = loadCheck || compare || malformed ? 1 : 0;
 	if (argc < offset + 3) {
 		fprintf(stderr,
-				"Usage: HeadlessTest [--load-check|--compare|--apply-only] <skeleton-path> <atlas-path|-> [animation-name] "
+				"Usage: HeadlessTest [--load-check|--compare|--apply-only|--malformed] <skeleton-path> <atlas-path|-> [animation-name] "
 				"[animation-name-2]\n");
 		return 1;
 	}
@@ -320,6 +581,9 @@ int main(int argc, char *argv[]) {
 
 	const char *skeletonPath = argv[offset + 1];
 	const char *atlasPath = argv[offset + 2];
+	// --compare/--apply-only <skeleton> <atlas> [default|scaled]
+	bool scaled = compare && argc > 4 && strcmp(argv[4], "scaled") == 0;
+	if (compare) JsonWriter::rawFloats() = true;
 	const char *animationName = offset == 0 && argc >= 4 ? argv[3] : nullptr;
 	const char *animationName2 = offset == 0 && argc >= 5 ? argv[4] : nullptr;
 
@@ -336,15 +600,24 @@ int main(int argc, char *argv[]) {
 		attachmentLoader = new AttachmentLoaderAtlas(*atlas);
 	}
 
+	if (malformed) {
+		int result = malformedCheck(skeletonPath, *attachmentLoader);
+		delete attachmentLoader;
+		delete atlas;
+		return result;
+	}
+
 	// Load skeleton data
 	SkeletonData *skeletonData = nullptr;
 	String error;
 	if (strstr(skeletonPath, ".json") != nullptr) {
 		SkeletonJson json(*attachmentLoader, true);
+		if (scaled) json.setScale(0.5f);
 		skeletonData = json.readSkeletonDataFile(skeletonPath);
 		error = json.getError();
 	} else {
 		SkeletonBinary binary(*attachmentLoader, true);
+		if (scaled) binary.setScale(0.5f);
 		skeletonData = binary.readSkeletonDataFile(skeletonPath);
 		error = binary.getError();
 	}
@@ -361,7 +634,9 @@ int main(int argc, char *argv[]) {
 		String json = serializer.serializeSkeletonData(skeletonData);
 		fwrite(json.buffer(), 1, json.length(), stdout);
 		printf("\n");
-		if (compare)
+		if (compare && scaled)
+			compareScaledSnapshots(*skeletonData);
+		else if (compare)
 			compareSnapshots(*skeletonData);
 		else {
 			int animationsApplied = 0, animationSteps = 0;

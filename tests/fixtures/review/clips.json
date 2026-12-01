@@ -1,0 +1,21 @@
+{"skeleton":{"spine":"5.0.00"},
+"bones":[{"name":"root"},{"name":"a","parent":"root","x":5,"y":3},{"name":"m","parent":"root","x":-10,"y":8}],
+"slots":[
+ {"name":"c1","bone":"a","attachment":"inv"},{"name":"r1","bone":"m","attachment":"r"},{"name":"me1","bone":"m","attachment":"mesh"},
+ {"name":"c2","bone":"a","attachment":"concave"},{"name":"r2","bone":"m","attachment":"r"},{"name":"me2","bone":"m","attachment":"mesh"},
+ {"name":"c3","bone":"a","attachment":"cvx"},{"name":"r3","bone":"m","attachment":"r"},{"name":"me3","bone":"m","attachment":"mesh"},
+ {"name":"c4","bone":"a","attachment":"invconcave"},{"name":"r4","bone":"m","attachment":"r"},{"name":"me4","bone":"m","attachment":"mesh"},
+ {"name":"far","bone":"m","attachment":"r"}],
+"skins":[{"name":"default","attachments":{
+ "c1":{"inv":{"type":"clipping","end":"me1","inverse":true,"vertexCount":4,"vertices":[-20,-20,20,-20,20,20,-20,20]}},
+ "c2":{"concave":{"type":"clipping","end":"me2","vertexCount":6,"vertices":[-30,-30,30,-30,30,30,0,0,-30,30,-40,0]}},
+ "c3":{"cvx":{"type":"clipping","end":"me3","convex":true,"vertexCount":6,"vertices":[-30,-30,30,-30,30,30,0,0,-30,30,-40,0]}},
+ "c4":{"invconcave":{"type":"clipping","end":"me4","inverse":true,"vertexCount":5,"vertices":[-25,-25,25,-25,0,0,25,25,-25,25]}},
+ "r1":{"r":{"width":30,"height":24,"rotation":15}},"r2":{"r":{"width":30,"height":24,"rotation":15}},"r3":{"r":{"width":30,"height":24,"rotation":15}},"r4":{"r":{"width":30,"height":24,"rotation":15}},
+ "far":{"r":{"x":500,"width":30,"height":24}},
+ "me1":{"mesh":{"type":"mesh","uvs":[0,0,1,0,1,1,0,1,0.5,0.5],"vertices":[-50,-10,50,-10,50,40,-50,40,0,15],"triangles":[0,1,4,1,2,4,2,3,4,3,0,4],"hull":4}},
+ "me2":{"mesh":{"type":"mesh","uvs":[0,0,1,0,1,1,0,1,0.5,0.5],"vertices":[-50,-10,50,-10,50,40,-50,40,0,15],"triangles":[0,1,4,1,2,4,2,3,4,3,0,4],"hull":4}},
+ "me3":{"mesh":{"type":"mesh","uvs":[0,0,1,0,1,1,0,1,0.5,0.5],"vertices":[-5,-5,5,-5,5,5,-5,5,0,0],"triangles":[0,1,4,1,2,4,2,3,4,3,0,4],"hull":4}},
+ "me4":{"mesh":{"type":"mesh","uvs":[0,0,1,0,1,1,0,1,0.5,0.5],"vertices":[-50,-10,50,-10,50,40,-50,40,0,15],"triangles":[0,1,4,1,2,4,2,3,4,3,0,4],"hull":4}}
+}}],
+"animations":{"move":{"bones":{"m":{"translate":[{"x":-60,"y":-30},{"time":1,"x":60,"y":30}],"rotate":[{"value":0},{"time":1,"value":270}]},"a":{"scale":[{"x":1},{"time":1,"x":-1.5,"y":0.7}]}}}}}
