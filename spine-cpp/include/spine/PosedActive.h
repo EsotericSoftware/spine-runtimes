@@ -52,6 +52,9 @@ namespace spine {
 		bool isActive() const {
 			return _active;
 		}
+
+	protected:
+		/// Set by Skeleton::updateActive(). Not public, like the reference runtime.
 		void setActive(bool active) {
 			_active = active;
 		}

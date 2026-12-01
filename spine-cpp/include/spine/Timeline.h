@@ -94,18 +94,11 @@ namespace spine {
 		///           transitions.
 		/// @param constrained False to modify the pose, true to modify the applied pose, which first becomes a copy of the pose if
 		///           it isn't one already.
-		/// @param lastFrame The frame index this timeline returned when it was last applied, or 0. Makes finding the frame before
-		///           time more efficient.
+		/// @param lastFrame The frame index this timeline returned when it was last applied, or 0 (the default, eg for callers of the
+		///           4.3 API calling through a Timeline pointer). Makes finding the frame before time more efficient.
 		/// @return The frame index used, to pass as lastFrame the next time this timeline is applied.
 		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
-						  bool constrained, int lastFrame) = 0;
-
-		/// Applies the timeline without a frame hint (lastFrame 0), like the 4.3 API. Derived classes hide this overload, so call it
-		/// through a Timeline pointer or reference.
-		int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
-				  bool constrained) {
-			return apply(skeleton, lastTime, time, events, alpha, from, add, mixOut, constrained, 0);
-		}
+						  bool constrained, int lastFrame = 0) = 0;
 
 		/// True if this timeline supports being applied additively.
 		bool getAdditive() {
