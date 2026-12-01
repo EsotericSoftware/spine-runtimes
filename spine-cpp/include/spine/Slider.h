@@ -73,7 +73,8 @@ namespace spine {
 		Bone *getBone();
 		void setBone(Bone *bone);
 
-		/// The slot of the SliderData::getVertexSource() vertex source, else NULL.
+		/// The slot of the SliderData::getVertexSource() vertex source, else NULL. Ignored when the data has no vertex source (the
+		/// reference runtime throws when applying), then the bone is used.
 		Slot *getSlot();
 		void setSlot(Slot *slot);
 

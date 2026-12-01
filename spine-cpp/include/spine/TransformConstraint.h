@@ -80,7 +80,8 @@ namespace spine {
 		Bone *getSource();
 		void setSource(Bone *source);
 
-		/// The slot of the TransformConstraintData::getVertexSource() vertex source, else NULL.
+		/// The slot of the TransformConstraintData::getVertexSource() vertex source, else NULL. Ignored when the data has no vertex
+		/// source; with neither a source bone nor a vertex source slot the constraint does nothing (the reference runtime throws).
 		Slot *getSourceSlot();
 		void setSourceSlot(Slot *sourceSlot);
 

@@ -83,7 +83,10 @@ void TransformConstraint::apply(Skeleton &skeleton, Physics physics) {
 	float *offsets = data._offsets;
 	BonePose *source, *origin;
 	Bone *relativeBone = _relativeSource;
-	Slot *sourceSlot = _sourceSlot;
+	// The source slot is only used with a vertex source. Without a source bone or vertex source there is nothing to read: the
+	// reference runtime throws for both when applying, this does nothing.
+	Slot *sourceSlot = data._vertexSource != NULL ? _sourceSlot : NULL;
+	if (sourceSlot == NULL && _source == NULL) return;
 	if (sourceSlot != NULL) {
 		source = &_vertexPose;
 		if (!data._vertexSource->worldTransform(skeleton, *sourceSlot, *source, _vertexWorld)) return;
@@ -164,7 +167,9 @@ void TransformConstraint::apply(Skeleton &skeleton, Physics physics) {
 }
 
 bool TransformConstraint::isSourceActive() {
-	return (_source != NULL ? _source->isActive() : _sourceSlot->getBone().isActive()) && (_relativeSource == NULL || _relativeSource->isActive()) &&
+	Slot *sourceSlot = _data._vertexSource != NULL ? _sourceSlot : NULL;
+	if (_source == NULL && sourceSlot == NULL) return false;// The reference runtime throws.
+	return (_source != NULL ? _source->isActive() : sourceSlot->getBone().isActive()) && (_relativeSource == NULL || _relativeSource->isActive()) &&
 		(_relativeTarget == NULL || _relativeTarget->isActive());
 }
 

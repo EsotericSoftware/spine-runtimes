@@ -379,12 +379,12 @@ Array<PhysicsConstraint *> &Skeleton::getPhysicsConstraints() {
 	return _physics;
 }
 
-void Skeleton::getBounds(float &outX, float &outY, float &outWidth, float &outHeight) {
+bool Skeleton::getBounds(float &outX, float &outY, float &outWidth, float &outHeight) {
 	Array<float> outVertexBuffer;
-	getBounds(outX, outY, outWidth, outHeight, outVertexBuffer, NULL);
+	return getBounds(outX, outY, outWidth, outHeight, outVertexBuffer, NULL);
 }
 
-void Skeleton::getBounds(float &outX, float &outY, float &outWidth, float &outHeight, Array<float> &outVertexBuffer, SkeletonClipping *clipper) {
+bool Skeleton::getBounds(float &outX, float &outY, float &outWidth, float &outHeight, Array<float> &outVertexBuffer, SkeletonClipping *clipper) {
 	static unsigned short quadIndices[] = {0, 1, 2, 2, 3, 0};
 	// Integer limits like the reference runtime, so a skeleton without bounded attachments gives the same values.
 	float minX = (float) INT_MAX, minY = (float) INT_MAX, maxX = (float) INT_MIN, maxY = (float) INT_MIN;
@@ -457,6 +457,7 @@ void Skeleton::getBounds(float &outX, float &outY, float &outWidth, float &outHe
 	outY = minY;
 	outWidth = maxX - minX;
 	outHeight = maxY - minY;
+	return minX <= maxX;
 }
 
 Color &Skeleton::getColor() {

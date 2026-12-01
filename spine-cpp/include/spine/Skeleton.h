@@ -283,7 +283,8 @@ namespace spine {
 		/// @param outY The vertical distance between the skeleton origin and the bottom side of the AABB.
 		/// @param outWidth The width of the AABB
 		/// @param outHeight The height of the AABB.
-		void getBounds(float &outX, float &outY, float &outWidth, float &outHeight);
+		/// @return False if nothing was bounded (see the overload below).
+		bool getBounds(float &outX, float &outY, float &outWidth, float &outHeight);
 
 		/// Returns the axis aligned bounding box (AABB) of the region, mesh, and shape attachments for the applied pose, except those
 		/// of slots with BlendMode_Hidden. When nothing is bounded, like the reference runtime the result starts from the int limits:
@@ -294,7 +295,9 @@ namespace spine {
 		/// @param outHeight The height of the AABB.
 		/// @param outVertexBuffer Reference to hold an array of floats. This method will assign it with new floats as needed.
 		/// @param clipping Pointer to a SkeletonClipping instance or NULL. If a clipper is given, clipping attachments will be taken into account.
-		void getBounds(float &outX, float &outY, float &outWidth, float &outHeight, Array<float> &outVertexBuffer, SkeletonClipping *clipping);
+		/// @return False if nothing was bounded, in which case the outputs are the int limits described above. The reference runtime
+		/// has no return value: compare the size to 0 there.
+		bool getBounds(float &outX, float &outY, float &outWidth, float &outHeight, Array<float> &outVertexBuffer, SkeletonClipping *clipping);
 
 		Color &getColor();
 

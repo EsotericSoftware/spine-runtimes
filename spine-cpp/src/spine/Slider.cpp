@@ -69,7 +69,8 @@ void Slider::apply(Skeleton &skeleton, Physics physics) {
 	if (p->_mix == 0) return;
 
 	Animation *animation = _data._animation;
-	Slot *slot = _slot;
+	// The slot is only used with a vertex source: the reference runtime throws when applying a slot without one.
+	Slot *slot = _data._vertexSource != NULL ? _slot : NULL;
 	if (_bone != NULL || slot != NULL) {
 		Bone *relativeBone = _relative;
 		if (relativeBone != NULL && !relativeBone->isActive()) return;

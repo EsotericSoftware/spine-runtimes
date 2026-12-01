@@ -54,7 +54,9 @@ namespace spine {
 		}
 
 	protected:
-		/// Set by Skeleton::updateActive(). Not public, like the reference runtime.
+		/// Set by Skeleton::updateActive() from the skin, PosedData::getSkinRequired() and the bones' active state. Not public,
+		/// like the reference runtime (spine-libgdx has no setter): set the skeleton's skin and call Skeleton::updateActive()
+		/// instead. A value set directly would be overwritten by the next updateActive().
 		void setActive(bool active) {
 			_active = active;
 		}
