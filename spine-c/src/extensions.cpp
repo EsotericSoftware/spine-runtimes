@@ -219,7 +219,8 @@ spine_skeleton_data_result spine_skeleton_data_load_json(spine_atlas atlas, cons
 
 	SkeletonData *data = json.readSkeletonData(skeletonData);
 	if (!data) {
-		result->error = SpineExtension::strdup("Failed to load skeleton data", __FILE__, __LINE__);
+		result->error = SpineExtension::strdup(json.getError().isEmpty() ? "Failed to load skeleton data" : json.getError().buffer(), __FILE__,
+											   __LINE__);
 		return (spine_skeleton_data_result) result;
 	}
 
@@ -255,7 +256,8 @@ spine_skeleton_data_result spine_skeleton_data_load_binary(spine_atlas atlas, co
 
 	SkeletonData *data = binary.readSkeletonData((const unsigned char *) skeletonData, length);
 	if (!data) {
-		result->error = SpineExtension::strdup("Failed to load skeleton data", __FILE__, __LINE__);
+		result->error = SpineExtension::strdup(binary.getError().isEmpty() ? "Failed to load skeleton data" : binary.getError().buffer(), __FILE__,
+											   __LINE__);
 		return (spine_skeleton_data_result) result;
 	}
 
