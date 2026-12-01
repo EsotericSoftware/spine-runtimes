@@ -176,8 +176,10 @@ SPINE_C_API spine_array_physics_constraint spine_skeleton_get_physics_constraint
  * @param outY The vertical distance between the skeleton origin and the bottom side of the AABB.
  * @param outWidth The width of the AABB
  * @param outHeight The height of the AABB.
+ *
+ * @return False if nothing was bounded (see the overload below).
  */
-SPINE_C_API void spine_skeleton_get_bounds_1(spine_skeleton self, float *outX, float *outY, float *outWidth, float *outHeight);
+SPINE_C_API bool spine_skeleton_get_bounds_1(spine_skeleton self, float *outX, float *outY, float *outWidth, float *outHeight);
 /**
  * Returns the axis aligned bounding box (AABB) of the region, mesh, and shape
  * attachments for the applied pose, except those of slots with
@@ -191,8 +193,10 @@ SPINE_C_API void spine_skeleton_get_bounds_1(spine_skeleton self, float *outX, f
  * @param outHeight The height of the AABB.
  * @param outVertexBuffer Reference to hold an array of floats. This method will assign it with new floats as needed.
  * @param clipping Pointer to a SkeletonClipping instance or NULL. If a clipper is given, clipping attachments will be taken into account.
+ *
+ * @return False if nothing was bounded, in which case the outputs are the int limits described above. The reference runtime has no return value: compare the size to 0 there.
  */
-SPINE_C_API void spine_skeleton_get_bounds_2(spine_skeleton self, float *outX, float *outY, float *outWidth, float *outHeight,
+SPINE_C_API bool spine_skeleton_get_bounds_2(spine_skeleton self, float *outX, float *outY, float *outWidth, float *outHeight,
 											 spine_array_float outVertexBuffer, /*@null*/ spine_skeleton_clipping clipping);
 SPINE_C_API spine_color spine_skeleton_get_color(spine_skeleton self);
 SPINE_C_API void spine_skeleton_set_color_1(spine_skeleton self, spine_color color);

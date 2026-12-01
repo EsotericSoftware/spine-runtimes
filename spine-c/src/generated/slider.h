@@ -56,6 +56,8 @@ SPINE_C_API /*@null*/ spine_bone spine_slider_get_bone(spine_slider self);
 SPINE_C_API void spine_slider_set_bone(spine_slider self, /*@null*/ spine_bone bone);
 /**
  * The slot of the SliderData::getVertexSource() vertex source, else NULL.
+ * Ignored when the data has no vertex source (the reference runtime throws when
+ * applying), then the bone is used.
  */
 SPINE_C_API /*@null*/ spine_slot spine_slider_get_slot(spine_slider self);
 SPINE_C_API void spine_slider_set_slot(spine_slider self, /*@null*/ spine_slot slot);

@@ -396,6 +396,25 @@ static void exerciseSkeletonData(SkeletonData &skeletonData) {
 		skeleton.updateWorldTransform(Physics_Update);
 		serializeDerived(skeleton);
 	}
+	{
+		// Sources the data doesn't support (a slot without a vertex source, no source at all) must be ignored, not crash.
+		Skeleton broken(skeletonData);
+		Slot *slot = broken.getSlots().size() > 0 ? broken.getSlots()[0] : NULL;
+		Array<Constraint *> &constraints = broken.getConstraints();
+		for (size_t i = 0; i < constraints.size(); i++) {
+			if (constraints[i]->getRTTI().instanceOf(TransformConstraint::rtti)) {
+				TransformConstraint *constraint = static_cast<TransformConstraint *>(constraints[i]);
+				constraint->setSource(i % 2 == 0 ? NULL : constraint->getSource());
+				constraint->setSourceSlot(slot);
+			} else if (constraints[i]->getRTTI().instanceOf(Slider::rtti))
+				static_cast<Slider *>(constraints[i])->setSlot(slot);
+		}
+		broken.updateWorldTransform(Physics_Update);
+		float x, y, width, height;
+		Array<float> scratch;
+		broken.getBounds(x, y, width, height, scratch, NULL);
+	}
+
 	AnimationStateData stateData(skeletonData);
 	stateData.setDefaultMix(0.1f);
 	AnimationState state(stateData);

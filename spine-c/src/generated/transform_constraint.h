@@ -64,7 +64,9 @@ SPINE_C_API /*@null*/ spine_bone spine_transform_constraint_get_source(spine_tra
 SPINE_C_API void spine_transform_constraint_set_source(spine_transform_constraint self, /*@null*/ spine_bone source);
 /**
  * The slot of the TransformConstraintData::getVertexSource() vertex source,
- * else NULL.
+ * else NULL. Ignored when the data has no vertex source; with neither a source
+ * bone nor a vertex source slot the constraint does nothing (the reference
+ * runtime throws).
  */
 SPINE_C_API /*@null*/ spine_slot spine_transform_constraint_get_source_slot(spine_transform_constraint self);
 SPINE_C_API void spine_transform_constraint_set_source_slot(spine_transform_constraint self, /*@null*/ spine_slot sourceSlot);
