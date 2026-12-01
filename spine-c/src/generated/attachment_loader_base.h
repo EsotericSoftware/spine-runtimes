@@ -67,7 +67,8 @@ SPINE_C_API /*@null*/ spine_scissor_attachment spine_attachment_loader_base_new_
 																								   const char *placeholder, const char *name);
 /**
  * The error set by the last failed new*() call, or empty. The skeleton loaders
- * clear it before loading.
+ * clear it before each attachment, so only an error set during that
+ * attachment's new*() call (with NULL returned) fails loading.
  */
 SPINE_C_API const char *spine_attachment_loader_base_get_error(spine_attachment_loader_base self);
 /**

@@ -44,7 +44,8 @@ SPINE_C_API void spine_attachment_loader_dispose(spine_attachment_loader self);
 
 /**
  * The error set by the last failed new*() call, or empty. The skeleton loaders
- * clear it before loading.
+ * clear it before each attachment, so only an error set during that
+ * attachment's new*() call (with NULL returned) fails loading.
  */
 SPINE_C_API const char *spine_attachment_loader_get_error(spine_attachment_loader self);
 /**

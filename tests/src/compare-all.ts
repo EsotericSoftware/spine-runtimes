@@ -21,7 +21,9 @@
 // every file and variant in --apply-only mode (no printing, but DERIVED is computed), and loads truncated and byte-flipped
 // variants of every file (--malformed), which must fail with an error or load and be usable, never crash. A sanitizer build of
 // spine-c (tests/output/spine-c-build-sanitize) loads, poses, animates and renders every file through the generated C API
-// (spine-c/tests/smoke-test.c).
+// (spine-c/tests/smoke-test.c). A sanitizer build without SPINE_STRICT_MATH (tests/output/cpp-build-sanitize-float) runs the
+// default variant with the default float math. Every tests/fixtures/malformed file must fail to load with an error (C++ and
+// spine-c, under the sanitizers).
 //
 // Usage: compare-all.sh [--no-build] [--no-sanitize] [--filter <substring>] [--jobs <n>]
 
@@ -36,6 +38,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const SPINE_ROOT = resolve(__dirname, '../..');
 const EXAMPLES_DIR = join(SPINE_ROOT, 'examples');
 const FIXTURES_DIR = join(SPINE_ROOT, 'tests', 'fixtures');
+/** Invalid files that must fail to load with an error: compare-all checks them under the sanitizers, they are not compared. */
+const MALFORMED_FIXTURES_DIR = join(FIXTURES_DIR, 'malformed');
 const JAVA_DIR = join(SPINE_ROOT, 'spine-libgdx');
 const CPP_DIR = join(SPINE_ROOT, 'spine-cpp');
 const TESTS_OUTPUT_DIR = join(SPINE_ROOT, 'tests', 'output');
@@ -44,6 +48,7 @@ const CPP_RELEASE_DIR = join(TESTS_OUTPUT_DIR, 'cpp-build-release');
 const CPP_SANITIZE_DIR = join(TESTS_OUTPUT_DIR, 'cpp-build-sanitize');
 const SPINE_C_DIR = join(SPINE_ROOT, 'spine-c');
 const SPINE_C_SANITIZE_DIR = join(TESTS_OUTPUT_DIR, 'spine-c-build-sanitize');
+const CPP_SANITIZE_FLOAT_DIR = join(TESTS_OUTPUT_DIR, 'cpp-build-sanitize-float');
 const ECLIPSE_METADATA = [
 	'spine-libgdx/spine-libgdx/.classpath',
 	'spine-libgdx/spine-libgdx/.project',
@@ -89,6 +94,7 @@ interface FileResult {
 	sanitize?: 'pass' | 'fail';
 	malformed?: string;
 	spineC?: string;
+	floatMath?: string;
 	error?: string;
 	differences: string[];
 }
@@ -134,9 +140,9 @@ function buildSpineC (buildDir: string): void {
 	execFileSync('cmake', ['--build', buildDir, '--target', 'smoke-test'], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
-function buildCpp (buildDir: string, buildType: string, sanitize: boolean): void {
+function buildCpp (buildDir: string, buildType: string, sanitize: boolean, strictMath = true): void {
 	execFileSync('cmake', ['-S', CPP_DIR, '-B', buildDir, '-G', 'Ninja', `-DCMAKE_BUILD_TYPE=${buildType}`,
-		`-DSPINE_SANITIZE=${sanitize ? 'ON' : 'OFF'}`, '-DSPINE_STRICT_MATH=ON'], { stdio: ['ignore', 'ignore', 'inherit'] });
+		`-DSPINE_SANITIZE=${sanitize ? 'ON' : 'OFF'}`, `-DSPINE_STRICT_MATH=${strictMath ? 'ON' : 'OFF'}`], { stdio: ['ignore', 'ignore', 'inherit'] });
 	execFileSync('cmake', ['--build', buildDir, '--target', 'headless-test'], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
@@ -185,7 +191,7 @@ function discoverFixtures (dir = FIXTURES_DIR): string[] {
 	if (!existsSync(dir)) return [];
 	return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
 		const path = join(dir, entry.name);
-		if (entry.isDirectory()) return discoverFixtures(path);
+		if (entry.isDirectory()) return path === MALFORMED_FIXTURES_DIR ? [] : discoverFixtures(path);
 		return entry.name.endsWith('.json') || entry.name.endsWith('.skel') ? [path] : [];
 	});
 }
@@ -438,6 +444,33 @@ async function sanitizeCheck (sanitizeBinary: string, file: ExportFile, result: 
 	}
 }
 
+/** Runs the default variant's steps with the default float math (no SPINE_STRICT_MATH) under the sanitizers. */
+async function floatMathCheck (binary: string, file: ExportFile, result: FileResult): Promise<void> {
+	const output = await run(binary, ['--apply-only', file.path, file.atlasPath || '-', 'default'], new Set(), SANITIZER_ENV);
+	const failed = sanitizerFailed(output);
+	result.floatMath = failed ? 'fail' : 'pass';
+	if (failed) {
+		result.status = 'fail';
+		result.error = `${result.error ? `${result.error}\n` : ''}Float math sanitizer check exited with ${output.status}:\n${output.stderr.trim()}`;
+	}
+}
+
+/** Every tests/fixtures/malformed file must fail to load with an error, in C++ and through spine-c, under the sanitizers. */
+async function malformedFixturesCheck (sanitizeBinary: string, smokeTest: string): Promise<string[]> {
+	const failures: string[] = [];
+	if (!existsSync(MALFORMED_FIXTURES_DIR)) return failures;
+	for (const name of readdirSync(MALFORMED_FIXTURES_DIR).filter(name => name.endsWith('.json') || name.endsWith('.skel')).sort()) {
+		const path = join(MALFORMED_FIXTURES_DIR, name);
+		for (const [label, command, args] of [['C++', sanitizeBinary, ['--load-check', path, '-']], ['spine-c', smokeTest, [path, '-']]] as [string, string, string[]][]) {
+			const output = await run(command, args, new Set(), SANITIZER_ENV);
+			const crashed = /runtime error|AddressSanitizer|UndefinedBehaviorSanitizer/.test(output.stderr) || output.status === null || output.status > 1;
+			if (crashed || output.status !== 1 || !/Unable to load skeleton|Failed to load skeleton data/.test(output.stderr))
+				failures.push(`${relative(SPINE_ROOT, path)} (${label}): expected a load error, exited with ${output.status}:\n${output.stderr.trim()}`);
+		}
+	}
+	return failures;
+}
+
 /** Loads, poses, animates and renders the file through the generated spine-c API (spine-c/tests/smoke-test.c), under the
  * sanitizers. */
 async function spineCCheck (smokeTest: string, file: ExportFile, result: FileResult): Promise<void> {
@@ -477,13 +510,14 @@ function printTable (results: FileResult[]): void {
 	const sanitized = results.some(result => result.sanitize);
 	const malformed = results.some(result => result.malformed);
 	const spineC = results.some(result => result.spineC);
-	console.log(`| file | variant | data | setup/skins | animations (pass/total) |${sanitized ? ' sanitize |' : ''}${malformed ? ' malformed |' : ''}${spineC ? ' spine-c |' : ''} status | failing animations |`);
-	console.log(`|---|---|---|---|---:|${sanitized ? '---|' : ''}${malformed ? '---|' : ''}${spineC ? '---|' : ''}---|---|`);
+	const floatMath = results.some(result => result.floatMath);
+	console.log(`| file | variant | data | setup/skins | animations (pass/total) |${sanitized ? ' sanitize |' : ''}${malformed ? ' malformed |' : ''}${spineC ? ' spine-c |' : ''}${floatMath ? ' float math |' : ''} status | failing animations |`);
+	console.log(`|---|---|---|---|---:|${sanitized ? '---|' : ''}${malformed ? '---|' : ''}${spineC ? '---|' : ''}${floatMath ? '---|' : ''}---|---|`);
 	for (const result of results) {
 		const passed = result.animations.filter(animation => animation.status === 'pass').length;
 		const failing = result.animations.filter(animation => animation.status === 'fail')
 			.map(animation => `${animation.name} (${animation.failedSections.join(', ')})`).join('; ');
-		console.log(`| ${result.file} | ${result.variant} | ${result.data} | ${result.setup} | ${passed}/${result.animations.length} |${sanitized ? ` ${result.sanitize ?? '-'} |` : ''}${malformed ? ` ${result.malformed ?? '-'} |` : ''}${spineC ? ` ${result.spineC ?? '-'} |` : ''} ${result.status} | ${failing || (result.error ? 'error' : '')} |`);
+		console.log(`| ${result.file} | ${result.variant} | ${result.data} | ${result.setup} | ${passed}/${result.animations.length} |${sanitized ? ` ${result.sanitize ?? '-'} |` : ''}${malformed ? ` ${result.malformed ?? '-'} |` : ''}${spineC ? ` ${result.spineC ?? '-'} |` : ''}${floatMath ? ` ${result.floatMath ?? '-'} |` : ''} ${result.status} | ${failing || (result.error ? 'error' : '')} |`);
 	}
 	const filesPassed = results.filter(result => result.status === 'pass').length;
 	const animations = results.flatMap(result => result.animations);
@@ -515,6 +549,8 @@ async function main (): Promise<void> {
 			buildCpp(CPP_SANITIZE_DIR, 'Debug', true);
 			process.stderr.write('Building spine-c smoke test (debug, sanitizers)...\n');
 			buildSpineC(SPINE_C_SANITIZE_DIR);
+			process.stderr.write('Building C++ headless test (debug, sanitizers, float math)...\n');
+			buildCpp(CPP_SANITIZE_FLOAT_DIR, 'Debug', true, false);
 		}
 	}
 	const jar = newestJar();
@@ -533,12 +569,14 @@ async function main (): Promise<void> {
 			if (variant === 'default') {
 				await malformedCheck(sanitizeBinary, file, result);
 				await spineCCheck(join(SPINE_C_SANITIZE_DIR, 'smoke-test'), file, result);
+				await floatMathCheck(join(CPP_SANITIZE_FLOAT_DIR, 'headless-test'), file, result);
 			}
 		}
 		results[index] = result;
 		const passed = result.animations.filter(animation => animation.status === 'pass').length;
 		process.stderr.write(`[${++done}/${tasks.length}] ${result.file} (${variant}): ${result.status} (data ${result.data}, ${passed}/${result.animations.length} animations${result.sanitize ? `, sanitize ${result.sanitize}` : ''}${result.malformed ? `, malformed ${result.malformed}` : ''})\n`);
 	});
+	const malformedFailures = sanitize && !filter ? await malformedFixturesCheck(sanitizeBinary, join(SPINE_C_SANITIZE_DIR, 'smoke-test')) : [];
 	process.stderr.write(`Compared ${files.length} files (${tasks.length} variants) in ${((Date.now() - startTime) / 1000).toFixed(1)}s.\n`);
 
 	writeFileSync(join(OUTPUT_DIR, 'results.json'), `${JSON.stringify(results, null, 2)}\n`);
@@ -549,7 +587,12 @@ async function main (): Promise<void> {
 		if (result.error) console.error(result.error);
 		console.error(result.differences.slice(0, 40).join('\n'));
 	}
-	if (results.some(result => result.status === 'fail')) process.exitCode = 1;
+	if (sanitize && !filter) {
+		const count = existsSync(MALFORMED_FIXTURES_DIR) ? readdirSync(MALFORMED_FIXTURES_DIR).filter(name => /\.(json|skel)$/.test(name)).length : 0;
+		console.log(`Malformed fixtures: ${count - new Set(malformedFailures.map(f => f.split(' ')[0])).size}/${count} fail to load with an error (C++ and spine-c).`);
+		for (const failure of malformedFailures) console.error(`\nFAIL ${failure}`);
+	}
+	if (results.some(result => result.status === 'fail') || malformedFailures.length > 0) process.exitCode = 1;
 }
 
 main().catch(error => {

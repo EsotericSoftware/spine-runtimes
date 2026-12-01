@@ -10,6 +10,8 @@ const __dirname = dirname(__filename);
 const SPINE_ROOT = resolve(__dirname, '../..');
 const EXAMPLES_DIR = join(SPINE_ROOT, 'examples');
 const FIXTURES_DIR = join(SPINE_ROOT, 'tests', 'fixtures');
+/** Invalid files that must fail to load with an error: compare-all checks them under the sanitizers, they are not compared. */
+const MALFORMED_FIXTURES_DIR = join(FIXTURES_DIR, 'malformed');
 const JAVA_DIR = join(SPINE_ROOT, 'spine-libgdx');
 const OUTPUT_DIR = join(SPINE_ROOT, 'tests', 'output', 'java-load-all');
 const ECLIPSE_METADATA = [
@@ -148,7 +150,7 @@ function discoverFixtures (dir = FIXTURES_DIR): string[] {
 	if (!existsSync(dir)) return [];
 	return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
 		const path = join(dir, entry.name);
-		if (entry.isDirectory()) return discoverFixtures(path);
+		if (entry.isDirectory()) return path === MALFORMED_FIXTURES_DIR ? [] : discoverFixtures(path);
 		return entry.name.endsWith('.json') || entry.name.endsWith('.skel') ? [path] : [];
 	});
 }

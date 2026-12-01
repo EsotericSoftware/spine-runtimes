@@ -455,16 +455,32 @@ static int malformedCheck(const char *skeletonPath, AttachmentLoader &attachment
 	fclose(file);
 	bool json = strstr(skeletonPath, ".json") != nullptr;
 
-	const int truncations = 48, flips = 160;
+	// JSON also gets more flips and targeted escape mutations in strings: \u with 0-3 hex digits, a lone surrogate, and a
+	// backslash at the end of the input.
+	const int truncations = 48, flips = json ? 320 : 160, escapes = json ? 128 : 0;
+	static const char *escapeMutations[] = {"\\u", "\\u1", "\\u12", "\\u12x", "\\ud800\\u", "\\ud800\\u12", "\\", "\\\""};
+	Array<long> quotes;
+	for (long i = 0; json && i < size; i++)
+		if (original[i] == '"') quotes.add(i);
 	int loaded = 0, failed = 0;
 	unsigned int seed = 2166136261u;
 	for (long i = 0; i < size; i++) seed = (seed ^ original[i]) * 16777619u;
-	for (int variant = 0; variant < truncations + flips; variant++) {
+	for (int variant = 0; variant < truncations + flips + escapes; variant++) {
 		long length = size;
 		memcpy(data, original, size);
 		if (variant < truncations)
 			length = variant == truncations - 1 ? size - 1 : size * variant / (truncations - 1);
-		else {
+		else if (variant >= truncations + flips) {
+			if (quotes.size() == 0) continue;
+			seed = seed * 1664525u + 1013904223u;
+			long position = quotes[(seed >> 8) % quotes.size()] + 1;
+			int mutation = (variant - truncations - flips) % (int) (sizeof(escapeMutations) / sizeof(escapeMutations[0]));
+			const char *escape = escapeMutations[mutation];
+			long escapeLength = (long) strlen(escape);
+			if (position + escapeLength > size) continue;
+			memcpy(data + position, escape, escapeLength);
+			if (mutation == 6) length = position + 1;// Backslash at the end of the input.
+		} else {
 			// Flip 1 to 3 bytes, favoring the start of the file where the structure is read.
 			int count = 1 + variant % 3;
 			for (int c = 0; c < count; c++) {
@@ -501,7 +517,7 @@ static int malformedCheck(const char *skeletonPath, AttachmentLoader &attachment
 	}
 	free(original);
 	free(data);
-	printf("{\"variants\":%d,\"loaded\":%d,\"errors\":%d}\n", truncations + flips, loaded, failed);
+	printf("{\"variants\":%d,\"loaded\":%d,\"errors\":%d}\n", truncations + flips + escapes, loaded, failed);
 	return 0;
 }
 

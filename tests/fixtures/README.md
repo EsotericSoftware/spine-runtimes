@@ -13,5 +13,9 @@ scissor attachments, linked meshes, vertex sources, draw orders, and hold.
 the clip; `vertex-sources-range.json` covers transform and slider constraints with vertex sources (mixed weighted and
 unweighted vertices), range constraints of all kinds with their timelines, and deform.
 
-`tests/java-load-all.sh` and `tests/compare-all.sh` load every `tests/fixtures/**/*.json` and `*.skel` with the regionless
+`malformed/` contains invalid files that must fail to load with an error, never crash: compare-all loads them under the
+sanitizers in C++ and through spine-c, and doesn't compare them. They reproduce JSON string escape overflows: `\u` without hex
+digits, and a backslash at the end of the input.
+
+`tests/java-load-all.sh` and `tests/compare-all.sh` load every other `tests/fixtures/**/*.json` and `*.skel` with the regionless
 `-` attachment loader, in addition to the example exports.

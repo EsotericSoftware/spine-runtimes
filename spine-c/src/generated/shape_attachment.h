@@ -56,7 +56,10 @@ SPINE_C_API spine_rtti spine_shape_attachment_get_rtti(spine_shape_attachment se
 SPINE_C_API void spine_shape_attachment_update_style_block(spine_shape_attachment self);
 /**
  * Call after changing the vertices or topology to derive the geometry caches
- * and style bounds, then call it on each linked shape.
+ * and style bounds, then call it on each linked shape, which copies the
+ * source's geometry. Required before the shape is used again: getters don't
+ * sync (they may be called from multiple threads), debug builds assert, and the
+ * reference runtime throws.
  */
 SPINE_C_API void spine_shape_attachment_modified(spine_shape_attachment self);
 /**

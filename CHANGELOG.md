@@ -37,6 +37,40 @@
 - **Breaking changes**
   - Uses the Java runtime with all breaking changes above.
 
+## C
+
+- **Additions**
+  - Regenerated for the spine-cpp 5.0 API below: groups, shapes and styles, scissor, range constraints, vertex sources, new timelines and blend modes.
+  - `spine_skin_get_attachments_1` lists the generated `spine_skin_entry` objects. `spine_skin_get_entries` and `spine_skin_entries_*` are kept and return the same entries; `spine_skin_entry_get_name` returns the placeholder.
+  - `spine_skeleton_data_load_json` / `_binary` return the loader's error message.
+  - Arrays of enum values (eg `spine_array_range_property`) pass enum values instead of pointers.
+
+- **Breaking changes**
+  - `spine_atlas_attachment_loader_*` renamed `spine_attachment_loader_atlas_*`. `spine_update` and `spine_slot_curve_timeline` removed.
+  - Constraint `set_active` removed, timeline `apply` takes the last frame, `spine_skeleton_get_bounds_1` / `_2` return whether anything was bounded.
+
+## C++
+
+- **Additions**
+  - Ported the spine-libgdx 5.0 data model, loaders and posing: groups, `ShapeAttachment` with styles, paints, strokes and feathers, `ScissorAttachment`, `RangeConstraint`, `VertexSource`, on-demand bone world transforms, new timelines and blend modes. The new renderer is not ported yet; `SkeletonRenderer` skips hidden slots and doesn't draw shapes.
+  - `Skeleton` copy constructor and `Constraint::copy()`.
+  - `AttachmentLoader::getError()` / `setError()` / `clearError()`: a loader that returns NULL after setting an error fails loading.
+  - `Skeleton::getBounds()` returns false when nothing was bounded (the outputs stay the int limits, like Java).
+  - `EventData::hasAudioPath()`, `SkeletonLoader::getVersionCheck()` / `setVersionCheck()`.
+  - `SPINE_STRICT_MATH` CMake option: double precision trigonometry and no fused multiply-adds for results identical to spine-libgdx. The default uses float trigonometry.
+  - Malformed or truncated JSON and binary data fails with an error instead of crashing.
+
+- **Breaking changes**
+  - `AtlasAttachmentLoader` renamed `AttachmentLoaderAtlas` (a typedef keeps the old name). It now fails loading with "Region not found in atlas" unless `allowMissingRegions` is set.
+  - When an `AttachmentLoader::new*()` method returns NULL, the caller now keeps and deletes the sequence and styles: custom loaders must no longer delete the sequence.
+  - `AttachmentLoader` has `newShapeAttachment` and `newScissorAttachment`. Extend `AttachmentLoaderBase` to implement only what you need.
+  - `Skin` stores an ordered `Array<SkinEntry *>` (`getAttachments()`) instead of `AttachmentMap`.
+  - `Timeline::apply()` takes and returns the last frame (it defaults to 0 when called through a `Timeline`). Slot color timelines are split into `Slot*` and `Group*` timelines.
+  - `Constraint::isSourceActive()` and `copy()` are pure virtual. `PosedActive::setActive()` is protected: set the skin and call `Skeleton::updateActive()`.
+  - `SkeletonClipping::clipStart()` with precomputed vertices is `clipStartVertices()`.
+  - `Style::setBlend()` / `setGradient()` / `setTexture()` and `Paint::setStops()` return false for values Java rejects. `SlotPose` is not copyable and `SkinEntry` is created only by `Skin`.
+  - `Json::getString()` returns the default for non-string values.
+
 # 4.3
 
 ## C
