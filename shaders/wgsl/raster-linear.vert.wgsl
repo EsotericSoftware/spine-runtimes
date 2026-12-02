@@ -118,11 +118,14 @@ fn main_1() {
     v_light[0u] = _e40.x;
     v_light[1u] = _e40.y;
     v_light[2u] = _e40.z;
-    let _e47 = a_textureCoords_1;
-    v_textureCoords = _e47;
-    let _e49 = unnamed_1.u_projection;
-    let _e50 = a_position_1;
-    unnamed.gl_Position = (_e49 * _e50);
+    let _e48 = v_dark[3u];
+    let _e51 = v_light[3u];
+    v_light[3u] = (_e51 * (1f - _e48));
+    let _e54 = a_textureCoords_1;
+    v_textureCoords = _e54;
+    let _e56 = unnamed_1.u_projection;
+    let _e57 = a_position_1;
+    unnamed.gl_Position = (_e56 * _e57);
     return;
 }
 

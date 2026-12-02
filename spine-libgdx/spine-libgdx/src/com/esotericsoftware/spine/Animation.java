@@ -199,8 +199,8 @@ public class Animation {
 
 	static private enum Property {
 		rotate, x, y, scaleX, scaleY, shearX, shearY, inherit, //
-		rgb, alpha, rgb2, //
-		groupRgb, groupAlpha, groupRgb2, groupClip, //
+		rgb, alpha, rgb2, slotBlend, //
+		groupRgb, groupAlpha, groupRgb2, groupClip, groupBlend, //
 		attachment, deform, //
 		event, drawOrder, drawOrderFolder, //
 		ikConstraint, transformConstraint, //
@@ -1377,6 +1377,130 @@ public class Animation {
 			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
 			Group group = skeleton.groups.items[groupIndex];
 			return apply((constrained ? group.constrain(skeleton) : group.pose).color, group.data.setupPose.color, time, alpha, from,
+				lastFrame);
+		}
+	}
+
+	/** The base class for timelines that change a blend mode, fallback, spill, and amount. The blend mode, fallback, and spill are
+	 * stepped. The blend amount isn't comparable between blend modes, so it is held when the next frame has a different blend mode
+	 * and set rather than mixed when the pose has a different blend mode. */
+	static abstract public class BlendTimeline extends CurveTimeline {
+		static public final int ENTRIES = 3;
+		static final int AMOUNT = 1, BLEND = 2; // Blend: mode | fallback << 5 | spill << 10.
+
+		public BlendTimeline (int frameCount, int bezierCount, long propertyId) {
+			super(frameCount, bezierCount, propertyId);
+		}
+
+		public int getFrameEntries () {
+			return ENTRIES;
+		}
+
+		/** Sets the time, blend mode, blend fallback, blend spill, and blend amount for the specified frame.
+		 * @param frame Between 0 and <code>frameCount</code>, inclusive.
+		 * @param time The frame time in seconds.
+		 * @param fallback Not a {@link BlendMode#isSpecial() special} blend mode, as
+		 *           {@link BlendPose#setBlendFallback(BlendMode)}. */
+		public void setFrame (int frame, float time, BlendMode mode, BlendMode fallback, boolean spill, float amount) {
+			if (fallback.isSpecial()) throw new IllegalArgumentException("fallback cannot be a special blend mode.");
+			frame *= ENTRIES;
+			frames[frame] = time;
+			frames[frame + AMOUNT] = amount;
+			frames[frame + BLEND] = mode.ordinal() | fallback.ordinal() << 5 | (spill ? 1024 : 0);
+		}
+
+		float amount (float time, int frame) {
+			float[] frames = this.frames;
+			int curveType = (int)curves[frame / ENTRIES];
+			if (curveType != STEPPED && (((int)frames[frame + BLEND] ^ (int)frames[frame + ENTRIES + BLEND]) & 31) != 0)
+				return frames[frame + AMOUNT];
+			return switch (curveType) {
+			case LINEAR -> {
+				float before = frames[frame], amount = frames[frame + AMOUNT];
+				yield amount + (time - before) / (frames[frame + ENTRIES] - before) * (frames[frame + ENTRIES + AMOUNT] - amount);
+			}
+			case STEPPED -> frames[frame + AMOUNT];
+			default -> getBezierValue(time, frame, AMOUNT, curveType - BEZIER);
+			};
+		}
+
+		int apply (BlendPose pose, BlendPose setup, float time, float alpha, MixFrom from, boolean mixOut, int lastFrame) {
+			float[] frames = this.frames;
+			if (time < frames[0]) {
+				if (from == MixFrom.current) return lastFrame;
+				if (from == MixFrom.setup || pose.blendMode != setup.blendMode)
+					pose.blendAmount = setup.blendAmount;
+				else
+					pose.blendAmount += (setup.blendAmount - pose.blendAmount) * alpha;
+				pose.blendMode = setup.blendMode;
+				pose.blendFallback = setup.blendFallback;
+				pose.blendSpill = setup.blendSpill;
+				return lastFrame;
+			}
+
+			int frame = search(frames, time, ENTRIES, lastFrame), blend = (int)frames[frame + BLEND];
+			BlendPose base = from == MixFrom.setup ? setup : pose;
+			BlendMode mode = BlendMode.values[blend & 31];
+			float amount = amount(time, frame), baseAmount = base.blendAmount;
+			if (mode == base.blendMode) amount = baseAmount + (amount - baseAmount) * alpha;
+			if (mixOut) {
+				pose.blendAmount = mode == base.blendMode ? amount : baseAmount;
+				pose.blendMode = base.blendMode;
+				pose.blendFallback = base.blendFallback;
+				pose.blendSpill = base.blendSpill;
+			} else {
+				pose.blendAmount = amount;
+				pose.blendMode = mode;
+				pose.blendFallback = BlendMode.values[blend >> 5 & 31];
+				pose.blendSpill = (blend & 1024) != 0;
+			}
+			return frame;
+		}
+	}
+
+	/** Changes {@link SlotPose#getBlendMode()}, {@link SlotPose#getBlendFallback()}, {@link SlotPose#getBlendSpill()}, and
+	 * {@link SlotPose#getBlendAmount()}. */
+	static public class SlotBlendTimeline extends BlendTimeline implements SlotTimeline {
+		final int slotIndex;
+
+		public SlotBlendTimeline (int frameCount, int bezierCount, int slotIndex) {
+			super(frameCount, bezierCount, (long)Property.slotBlend.ordinal() << 58 | slotIndex);
+			this.slotIndex = slotIndex;
+		}
+
+		public int getSlotIndex () {
+			return slotIndex;
+		}
+
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
+			Slot slot = skeleton.slots.items[slotIndex];
+			if (!slot.bone.active) return lastFrame;
+			return apply(constrained ? slot.constrain(skeleton) : slot.pose, slot.data.setupPose, time, alpha, from, mixOut,
+				lastFrame);
+		}
+	}
+
+	/** Changes {@link GroupPose#getBlendMode()}, {@link GroupPose#getBlendFallback()}, {@link GroupPose#getBlendSpill()}, and
+	 * {@link GroupPose#getBlendAmount()}. */
+	static public class GroupBlendTimeline extends BlendTimeline implements GroupTimeline {
+		final int groupIndex;
+
+		public GroupBlendTimeline (int frameCount, int bezierCount, int groupIndex) {
+			super(frameCount, bezierCount, (long)Property.groupBlend.ordinal() << 58 | groupIndex);
+			this.groupIndex = groupIndex;
+		}
+
+		public int getGroupIndex () {
+			return groupIndex;
+		}
+
+		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
+			boolean add, boolean mixOut, boolean constrained, int lastFrame) {
+			if (constrained && from == MixFrom.current && time < frames[0]) return lastFrame;
+			Group group = skeleton.groups.items[groupIndex];
+			return apply(constrained ? group.constrain(skeleton) : group.pose, group.data.setupPose, time, alpha, from, mixOut,
 				lastFrame);
 		}
 	}

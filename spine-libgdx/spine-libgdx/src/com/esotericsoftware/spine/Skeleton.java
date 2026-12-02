@@ -477,7 +477,7 @@ public class Skeleton {
 	}
 
 	/** Returns the axis aligned bounding box (AABB) of the region, mesh, and shape attachments for the applied pose, except those
-	 * of slots with the {@link BlendMode#hidden} blend mode. Optionally applies clipping.
+	 * that are {@link Slot#isHidden() hidden}. Optionally applies clipping.
 	 * @param offset An output value, the distance from the skeleton origin to the bottom left corner of the AABB.
 	 * @param size An output value, the width and height of the AABB.
 	 * @param temp Working memory to temporarily store attachments' computed world vertices.
@@ -492,7 +492,7 @@ public class Skeleton {
 		for (int i = 0, n = drawOrder.size; i < n; i++) {
 			Slot slot = slots[i];
 			Attachment attachment = slot.appliedPose.attachment;
-			if (!slot.bone.active || (slot.data.blendMode == BlendMode.hidden && !(attachment instanceof ClippingAttachment))) {
+			if (!slot.bone.active || (slot.isHidden() && !(attachment instanceof ClippingAttachment))) {
 				if (clipper != null) clipper.clipEnd(slot);
 				continue;
 			}

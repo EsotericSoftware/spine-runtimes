@@ -61,7 +61,7 @@ float2 spineWindow(thread const float3& position, thread const float4& viewport)
 
 static inline __attribute__((always_inline))
 float4 spineTint(thread float4& textureColor, thread const float4& light, thread const float4& dark, thread const float& pmaMode) {
-    if (pmaMode > 1.5) {
+    if (pmaMode == 2.0) {
         float _34 = textureColor.w;
         float4 _35 = textureColor;
         float3 _37 = _35.xyz * _34;
@@ -77,13 +77,15 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _100 [[buf
     float3 param = in.v_position;
     float4 param_1 = _100.u_viewport;
     float2 window = spineWindow(param, param_1);
-    float4 param_2 = u_texture.sample(u_textureSmplr, ((window * _100.u_textureMap.xy) + _100.u_textureMap.zw));
+    float2 coords = (window * _100.u_textureMap.xy) + _100.u_textureMap.zw;
+    float2 clipCoords = (window * _100.u_clipMap.xy) + _100.u_clipMap.zw;
+    float4 param_2 = u_texture.sample(u_textureSmplr, coords);
     float4 param_3 = in.v_light;
     float4 param_4 = in.v_dark;
     float param_5 = _100.u_flags.x;
-    float4 _141 = spineTint(param_2, param_3, param_4, param_5);
-    out.fragColor = _141;
-    out.fragColor *= u_clip.sample(u_clipSmplr, ((window * _100.u_clipMap.xy) + _100.u_clipMap.zw)).x;
+    float4 _154 = spineTint(param_2, param_3, param_4, param_5);
+    out.fragColor = _154;
+    out.fragColor *= u_clip.sample(u_clipSmplr, clipCoords).x;
     return out;
 }
 

@@ -40,7 +40,6 @@ public class SlotData extends PosedData<SlotPose> {
 	final BoneData boneData;
 	final Array<GroupData> groups = new Array(true, 0, GroupData[]::new);
 	@Null String attachmentName;
-	BlendMode blendMode;
 
 	// Nonessential.
 	boolean visible = true;
@@ -82,17 +81,6 @@ public class SlotData extends PosedData<SlotPose> {
 	/** The name of the attachment that is visible for this slot in the setup pose, or null if no attachment is visible. */
 	public @Null String getAttachmentName () {
 		return attachmentName;
-	}
-
-	/** The blend mode for drawing the slot's attachment. {@link BlendMode#hidden} doesn't draw it, eg for a group's
-	 * {@link GroupData#getClipSlot() clip slot}. */
-	public BlendMode getBlendMode () {
-		return blendMode;
-	}
-
-	public void setBlendMode (BlendMode blendMode) {
-		if (blendMode == null) throw new IllegalArgumentException("blendMode cannot be null.");
-		this.blendMode = blendMode;
 	}
 
 	/** False if the slot was hidden in Spine and nonessential data was exported. Does not affect runtime rendering. */

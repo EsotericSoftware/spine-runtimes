@@ -90,7 +90,7 @@ float clipRemap (float c, float perPixel) {
 // Output whose normal blending over the background (u_clipMap.z) and over the opposite extreme gives the remapped coverage:
 // exact for one source, overlapping alpha sources never lower it (inverse: raise). Alpha clamps to 1 as the AA widths may differ.
 vec4 remapSource (float value, float alpha) {
-	bool inverse = mod(u_clipMap.w, 2.0) > 0.5;
+	bool inverse = mod(u_clipMap.w, 2.0) == 1.0;
 	float none = inverse ? 1.0 : 0.0;
 	vec2 c = (inverse ? alpha - value : value) + (1.0 - alpha) * vec2(none, 1.0 - none); // Over none, over the opposite.
 	#ifdef NO_DERIVATIVES
@@ -105,7 +105,7 @@ vec4 remapSource (float value, float alpha) {
 
 void main () {
 	vec4 texel = texture2D(u_texture, v_textureCoords);
-	if (u_clipMap.w < 1.5) {
+	if (u_clipMap.w < 2.0) { // Alpha.
 		float alpha = texel.a * v_light.a;
 		fragColor = u_clipMap.y > 0.0 ? remapSource(alpha, alpha) : vec4(alpha); // Inverse by the blend.
 		return;
@@ -118,5 +118,5 @@ void main () {
 	if (u_clipMap.y > 0.0)
 		fragColor = remapSource(luminance, color.a);
 	else
-		fragColor = vec4(vec3(u_clipMap.w > 2.5 ? color.a - luminance : luminance), color.a);
+		fragColor = vec4(vec3(u_clipMap.w == 3.0 ? color.a - luminance : luminance), color.a);
 }

@@ -76,16 +76,16 @@ float clipRemap(float c, float perPixel) {
 }
 
 float4 remapSource(float value, float alpha) {
-    bool _inverse = mod(_146_u_clipMap.w, 2.0f) > 0.5f;
+    bool _inverse = mod(_146_u_clipMap.w, 2.0f) == 1.0f;
     float none = float(_inverse);
-    float _183;
+    float _182;
     if (_inverse) {
-        _183 = alpha - value;
+        _182 = alpha - value;
     }
     else {
-        _183 = value;
+        _182 = value;
     }
-    float2 c = _183.xx + (float2(none, 1.0f - none) * (1.0f - alpha));
+    float2 c = _182.xx + (float2(none, 1.0f - none) * (1.0f - alpha));
     float2 dx = ddx(c);
     float2 dy = ddy(c);
     float2 perPixel = sqrt((dx * dx) + (dy * dy));
@@ -99,19 +99,19 @@ float4 remapSource(float value, float alpha) {
     float param_4 = 1.0f - none;
     float param_5 = 0.0f;
     float range = clipRemap(param_4, param_5) - background;
-    float _246;
+    float _245;
     if (range != 0.0f) {
-        _246 = min(1.0f - ((full - over) / range), 1.0f);
+        _245 = min(1.0f - ((full - over) / range), 1.0f);
     }
     else {
-        _246 = 0.0f;
+        _245 = 0.0f;
     }
-    float a = _246;
+    float a = _245;
     return float4((over - ((1.0f - a) * background)).xxx, a);
 }
 
 float4 spineTint(inout float4 textureColor, float4 light, float4 dark, float pmaMode) {
-    if (pmaMode > 1.5f) {
+    if (pmaMode == 2.0f) {
         float _46 = textureColor.w;
         float4 _47 = textureColor;
         float3 _49 = _47.xyz * _46;
@@ -141,26 +141,26 @@ float4 spineSrgbPma(float4 color) {
 
 void frag_main() {
     float4 texel = u_texture.Sample(_u_texture_sampler, v_textureCoords);
-    if (_146_u_clipMap.w < 1.5f) {
+    if (_146_u_clipMap.w < 2.0f) {
         float alpha = texel.w * v_light.w;
-        float4 _301;
+        float4 _300;
         if (_146_u_clipMap.y > 0.0f) {
             float param = alpha;
             float param_1 = alpha;
-            _301 = remapSource(param, param_1);
+            _300 = remapSource(param, param_1);
         }
         else {
-            _301 = alpha.xxxx;
+            _300 = alpha.xxxx;
         }
-        fragColor = _301;
+        fragColor = _300;
         return;
     }
     float4 param_2 = texel;
     float4 param_3 = v_light;
     float4 param_4 = v_dark;
     float param_5 = _146_u_flags.x;
-    float4 _326 = spineTint(param_2, param_3, param_4, param_5);
-    float4 color = _326;
+    float4 _325 = spineTint(param_2, param_3, param_4, param_5);
+    float4 color = _325;
     float4 param_6 = color;
     color = spineSrgbPma(param_6);
     float luminance = dot(color.xyz, float3(0.2125000059604644775390625f, 0.7153999805450439453125f, 0.07209999859333038330078125f));
@@ -170,14 +170,14 @@ void frag_main() {
         fragColor = remapSource(param_7, param_8);
     }
     else {
-        float _354;
-        if (_146_u_clipMap.w > 2.5f) {
-            _354 = color.w - luminance;
+        float _353;
+        if (_146_u_clipMap.w == 3.0f) {
+            _353 = color.w - luminance;
         }
         else {
-            _354 = luminance;
+            _353 = luminance;
         }
-        fragColor = float4(_354.xxx, color.w);
+        fragColor = float4(_353.xxx, color.w);
     }
 }
 

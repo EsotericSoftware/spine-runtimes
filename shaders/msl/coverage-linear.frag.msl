@@ -67,16 +67,16 @@ float clipRemap(thread const float& c, thread const float& perPixel, constant Un
 
 static inline __attribute__((always_inline))
 float4 remapSource(thread const float& value, thread const float& alpha, constant Uniforms& _146) {
-    bool _inverse = mod(_146.u_clipMap.w, 2.0) > 0.5;
+    bool _inverse = mod(_146.u_clipMap.w, 2.0) == 1.0;
     float none = float(_inverse);
-    float _183;
+    float _182;
     if (_inverse) {
-        _183 = alpha - value;
+        _182 = alpha - value;
     }
     else {
-        _183 = value;
+        _182 = value;
     }
-    float2 c = float2(_183) + (float2(none, 1.0 - none) * (1.0 - alpha));
+    float2 c = float2(_182) + (float2(none, 1.0 - none) * (1.0 - alpha));
     float2 dx = dfdx(c);
     float2 dy = dfdy(c);
     float2 perPixel = sqrt((dx * dx) + (dy * dy));
@@ -90,20 +90,20 @@ float4 remapSource(thread const float& value, thread const float& alpha, constan
     float param_4 = 1.0 - none;
     float param_5 = 0.0;
     float range = clipRemap(param_4, param_5, _146) - background;
-    float _246;
+    float _245;
     if (range != 0.0) {
-        _246 = fast::min(1.0 - ((full - over) / range), 1.0);
+        _245 = fast::min(1.0 - ((full - over) / range), 1.0);
     }
     else {
-        _246 = 0.0;
+        _245 = 0.0;
     }
-    float a = _246;
+    float a = _245;
     return float4(float3(over - ((1.0 - a) * background)), a);
 }
 
 static inline __attribute__((always_inline))
 float4 spineTint(thread float4& textureColor, thread const float4& light, thread const float4& dark, thread const float& pmaMode) {
-    if (pmaMode > 1.5) {
+    if (pmaMode == 2.0) {
         float _46 = textureColor.w;
         float4 _47 = textureColor;
         float3 _49 = _47.xyz * _46;
@@ -136,26 +136,26 @@ float4 spineSrgbPma(thread const float4& color) {
 fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _146 [[buffer(0)]], texture2d<float> u_texture [[texture(0)]], sampler u_textureSmplr [[sampler(0)]]) {
     main0_out out = {};
     float4 texel = u_texture.sample(u_textureSmplr, in.v_textureCoords);
-    if (_146.u_clipMap.w < 1.5) {
+    if (_146.u_clipMap.w < 2.0) {
         float alpha = texel.w * in.v_light.w;
-        float4 _301;
+        float4 _300;
         if (_146.u_clipMap.y > 0.0) {
             float param = alpha;
             float param_1 = alpha;
-            _301 = remapSource(param, param_1, _146);
+            _300 = remapSource(param, param_1, _146);
         }
         else {
-            _301 = float4(alpha);
+            _300 = float4(alpha);
         }
-        out.fragColor = _301;
+        out.fragColor = _300;
         return out;
     }
     float4 param_2 = texel;
     float4 param_3 = in.v_light;
     float4 param_4 = in.v_dark;
     float param_5 = _146.u_flags.x;
-    float4 _326 = spineTint(param_2, param_3, param_4, param_5);
-    float4 color = _326;
+    float4 _325 = spineTint(param_2, param_3, param_4, param_5);
+    float4 color = _325;
     float4 param_6 = color;
     color = spineSrgbPma(param_6);
     float luminance = dot(color.xyz, float3(0.2125000059604644775390625, 0.7153999805450439453125, 0.07209999859333038330078125));
@@ -165,14 +165,14 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _146 [[buf
         out.fragColor = remapSource(param_7, param_8, _146);
     }
     else {
-        float _354;
-        if (_146.u_clipMap.w > 2.5) {
-            _354 = color.w - luminance;
+        float _353;
+        if (_146.u_clipMap.w == 3.0) {
+            _353 = color.w - luminance;
         }
         else {
-            _354 = luminance;
+            _353 = luminance;
         }
-        out.fragColor = float4(float3(_354), color.w);
+        out.fragColor = float4(float3(_353), color.w);
     }
     return out;
 }

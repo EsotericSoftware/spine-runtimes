@@ -92,6 +92,7 @@ namespace spine {
 		static const int SLOT_RGBA2 = 3;
 		static const int SLOT_RGB2 = 4;
 		static const int SLOT_ALPHA = 5;
+		static const int SLOT_BLEND = 6;
 
 		static const int GROUP_RGBA = 0;
 		static const int GROUP_RGB = 1;
@@ -99,6 +100,7 @@ namespace spine {
 		static const int GROUP_RGB2 = 3;
 		static const int GROUP_ALPHA = 4;
 		static const int GROUP_CLIP = 5;
+		static const int GROUP_BLEND = 6;
 
 		static const int CONSTRAINT_IK = 0;
 		static const int CONSTRAINT_PATH = 1;
@@ -314,6 +316,8 @@ namespace spine {
 		void skipAttachmentTimeline(DataInput &input, int timelineType, int frameCount);
 
 		void skipCurves(DataInput &input, int frameCount, int valueBytes, int bezierBytes);
+
+		void skipBlendTimeline(DataInput &input, int frameCount);
 
 		void readColorTimeline(DataInput &input, Array<Timeline *> &timelines, CurveTimeline *timeline, int n);
 

@@ -45,12 +45,14 @@ import com.badlogic.gdx.utils.Null;
 import com.badlogic.gdx.utils.SerializationException;
 
 import com.esotericsoftware.spine.Animation.AttachmentTimeline;
+import com.esotericsoftware.spine.Animation.BlendTimeline;
 import com.esotericsoftware.spine.Animation.CurveTimeline;
 import com.esotericsoftware.spine.Animation.DeformTimeline;
 import com.esotericsoftware.spine.Animation.DrawOrderFolderTimeline;
 import com.esotericsoftware.spine.Animation.DrawOrderTimeline;
 import com.esotericsoftware.spine.Animation.EventTimeline;
 import com.esotericsoftware.spine.Animation.GroupAlphaTimeline;
+import com.esotericsoftware.spine.Animation.GroupBlendTimeline;
 import com.esotericsoftware.spine.Animation.GroupClipTimeline;
 import com.esotericsoftware.spine.Animation.GroupRGB2Timeline;
 import com.esotericsoftware.spine.Animation.GroupRGBA2Timeline;
@@ -83,6 +85,7 @@ import com.esotericsoftware.spine.Animation.ShearYTimeline;
 import com.esotericsoftware.spine.Animation.SliderMixTimeline;
 import com.esotericsoftware.spine.Animation.SliderTimeline;
 import com.esotericsoftware.spine.Animation.SlotAlphaTimeline;
+import com.esotericsoftware.spine.Animation.SlotBlendTimeline;
 import com.esotericsoftware.spine.Animation.SlotRGB2Timeline;
 import com.esotericsoftware.spine.Animation.SlotRGBA2Timeline;
 import com.esotericsoftware.spine.Animation.SlotRGBATimeline;
@@ -170,6 +173,7 @@ public class SkeletonBinary extends SkeletonLoader {
 	static public final int SLOT_RGBA2 = 3;
 	static public final int SLOT_RGB2 = 4;
 	static public final int SLOT_ALPHA = 5;
+	static public final int SLOT_BLEND = 6;
 
 	static public final int GROUP_RGBA = 0;
 	static public final int GROUP_RGB = 1;
@@ -177,6 +181,7 @@ public class SkeletonBinary extends SkeletonLoader {
 	static public final int GROUP_RGB2 = 3;
 	static public final int GROUP_ALPHA = 4;
 	static public final int GROUP_CLIP = 5;
+	static public final int GROUP_BLEND = 6;
 
 	static public final int CONSTRAINT_IK = 0;
 	static public final int CONSTRAINT_PATH = 1;
@@ -322,6 +327,7 @@ public class SkeletonBinary extends SkeletonLoader {
 					data.setupPose.clipThreshold = input.readFloat();
 					data.setupPose.clipSoftness = input.readFloat();
 				}
+				if ((flags & 128) != 0) readBlend(input, data.setupPose, input.readByte());
 				groups[i] = data;
 			}
 
@@ -338,8 +344,8 @@ public class SkeletonBinary extends SkeletonLoader {
 
 				data.attachmentName = input.readStringRef();
 				int flags = input.readByte();
-				data.blendMode = BlendMode.values[flags & 15];
-				data.visible = (flags & 16) == 0;
+				data.visible = (flags & 32) == 0;
+				readBlend(input, data.setupPose, flags);
 
 				int nn = input.readInt(true);
 				GroupData[] slotGroups = data.groups.setSize(nn);
@@ -1190,6 +1196,8 @@ public class SkeletonBinary extends SkeletonLoader {
 					readColorTimeline(input, timelines, new SlotRGB2Timeline(frameCount, input.readInt(true), slotIndex), 6);
 				case SLOT_ALPHA -> //
 					readColorTimeline(input, timelines, new SlotAlphaTimeline(frameCount, input.readInt(true), slotIndex), 1);
+				case SLOT_BLEND -> //
+					readBlendTimeline(input, timelines, new SlotBlendTimeline(frameCount, input.readInt(true), slotIndex));
 				}
 			}
 		}
@@ -1212,6 +1220,8 @@ public class SkeletonBinary extends SkeletonLoader {
 					readColorTimeline(input, timelines, new GroupAlphaTimeline(frameCount, input.readInt(true), groupIndex), 1);
 				case GROUP_CLIP -> //
 					readTimeline(input, timelines, new GroupClipTimeline(frameCount, input.readInt(true), groupIndex), 2, 1);
+				case GROUP_BLEND -> //
+					readBlendTimeline(input, timelines, new GroupBlendTimeline(frameCount, input.readInt(true), groupIndex));
 				}
 			}
 		}
@@ -1346,8 +1356,8 @@ public class SkeletonBinary extends SkeletonLoader {
 			for (int ii = 0, nn = input.readInt(true); ii < nn; ii++) {
 				int type = input.readByte(), frameCount = input.readInt(true), bezierCount = input.readInt(true);
 				switch (type) {
-				case RANGE_MIX ->
-					readTimeline(input, timelines, new RangeConstraintMixTimeline(frameCount, bezierCount, index), 1, 1);
+				case RANGE_MIX -> readTimeline(input, timelines, new RangeConstraintMixTimeline(frameCount, bezierCount, index), 1,
+					1);
 				case RANGE_LIMITS -> {
 					int propertyCount = data.properties.size;
 					var scales = new float[1 + (propertyCount << 1)];
@@ -1620,6 +1630,31 @@ public class SkeletonBinary extends SkeletonLoader {
 					setBezier(input, timeline, bezier++, frame, i - 1, time, time2, frames[f + i], frames[nf + i], 1);
 			}
 			}
+		}
+		timelines.add(timeline);
+	}
+
+	private void readBlend (SkeletonInput input, BlendPose pose, int blend) throws IOException {
+		pose.blendMode = BlendMode.values[blend & 31];
+		pose.blendSpill = (blend & 64) != 0;
+		if ((blend & 128) != 0) pose.setBlendFallback(BlendMode.values[input.readByte()]);
+		if (pose.blendMode.hasAmount()) pose.blendAmount = input.readFloat();
+	}
+
+	private void readBlendTimeline (SkeletonInput input, Array<Timeline> timelines, BlendTimeline timeline) throws IOException {
+		float time = input.readFloat(), amount = input.readFloat();
+		for (int frame = 0, bezier = 0, frameLast = timeline.getFrameCount() - 1;; frame++) {
+			int blend = input.readByte();
+			BlendMode fallback = (blend & 128) != 0 ? BlendMode.values[input.readByte()] : BlendMode.normal;
+			timeline.setFrame(frame, time, BlendMode.values[blend & 31], fallback, (blend & 64) != 0, amount);
+			if (frame == frameLast) break;
+			float time2 = input.readFloat(), amount2 = input.readFloat();
+			switch (input.readByte()) {
+			case CURVE_STEPPED -> timeline.setStepped(frame);
+			case CURVE_BEZIER -> setBezier(input, timeline, bezier++, frame, 0, time, time2, amount, amount2, 1);
+			}
+			time = time2;
+			amount = amount2;
 		}
 		timelines.add(timeline);
 	}

@@ -48,7 +48,7 @@ import com.esotericsoftware.spine.vector.ShapeAttachment;
 import com.esotericsoftware.spine.vector.Style;
 
 /** Stores a slot's pose. */
-public class SlotPose implements Pose<SlotPose> {
+public class SlotPose extends BlendPose implements Pose<SlotPose> {
 	final Color color = new Color(1, 1, 1, 1);
 	@Null Color darkColor;
 	@Null Attachment attachment; // Not used in setup pose.
@@ -83,6 +83,7 @@ public class SlotPose implements Pose<SlotPose> {
 		if (darkColor != null) darkColor.set(pose.darkColor);
 		attachment = pose.attachment;
 		sequenceIndex = pose.sequenceIndex;
+		setBlend(pose);
 
 		if (copyDeform) {
 			deform = deformOwned;

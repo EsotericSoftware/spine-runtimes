@@ -1,0 +1,275 @@
+/******************************************************************************
+ * Spine Runtimes License Agreement
+ * Last updated November 14, 2026. Replaces all prior versions.
+ *
+ * Copyright (c) 2013-2026, Esoteric Software LLC
+ *
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
+ *
+ * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL ESOTERIC SOFTWARE LLC BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
+ * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *****************************************************************************/
+
+#pragma clang diagnostic ignored "-Wmissing-prototypes"
+
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct Uniforms {
+    float4x4 u_projection;
+    float4 u_viewport;
+    float4 u_clipMap;
+    float4 u_textureMap;
+    float4 u_flags;
+};
+
+struct main0_out {
+    float4 fragColor [[color(0)]];
+};
+
+struct main0_in {
+    float4 v_light [[user(locn0)]];
+    float4 v_dark [[user(locn1)]];
+    float2 v_textureCoords [[user(locn2)]];
+};
+
+static inline __attribute__((always_inline))
+float4 spineTint(thread float4& textureColor, thread const float4& light, thread const float4& dark, thread const float& pmaMode) {
+    if (pmaMode == 2.0) {
+        float _75 = textureColor.w;
+        float4 _76 = textureColor;
+        float3 _78 = _76.xyz * _75;
+        textureColor.x = _78.x;
+        textureColor.y = _78.y;
+        textureColor.z = _78.z;
+    }
+    return float4(((float3(((textureColor.w - 1.0) * fast::min(pmaMode, 1.0)) + 1.0) - textureColor.xyz) * dark.xyz) + (textureColor.xyz * light.xyz), textureColor.w * light.w);
+}
+
+static inline __attribute__((always_inline))
+float spineCoverage(thread const float4& color) {
+    return fast::max(fast::max(color.x, color.y), fast::max(color.z, color.w));
+}
+
+static inline __attribute__((always_inline))
+float3 spineColorBurn(thread const float3& d, thread const float3& s) {
+    return float3(1.0) - fast::min((float3(1.0) - d) / fast::max(s, float3(9.9999997473787516355514526367188e-05)), float3(1.0));
+}
+
+static inline __attribute__((always_inline))
+float3 spineColorDodge(thread const float3& d, thread const float3& s) {
+    return fast::min(d / fast::max(float3(1.0) - s, float3(9.9999997473787516355514526367188e-05)), float3(1.0));
+}
+
+static inline __attribute__((always_inline))
+float3 spineHardLight(thread const float3& d, thread const float3& s) {
+    return mix((s * 2.0) * d, float3(1.0) - (((float3(1.0) - s) * 2.0) * (float3(1.0) - d)), step(float3(0.5), s));
+}
+
+static inline __attribute__((always_inline))
+float spineSaturation(thread const float3& color) {
+    return fast::max(fast::max(color.x, color.y), color.z) - fast::min(fast::min(color.x, color.y), color.z);
+}
+
+static inline __attribute__((always_inline))
+float3 spineSetSaturation(thread const float3& color, thread const float& saturation) {
+    float low = fast::min(fast::min(color.x, color.y), color.z);
+    float high = fast::max(fast::max(color.x, color.y), color.z);
+    float3 _233;
+    if (high > low) {
+        _233 = (color - float3(low)) * (saturation / (high - low));
+    }
+    else {
+        _233 = float3(0.0);
+    }
+    return _233;
+}
+
+static inline __attribute__((always_inline))
+float spineLuminosity(thread const float3& color) {
+    return dot(color, float3(0.300000011920928955078125, 0.589999973773956298828125, 0.10999999940395355224609375));
+}
+
+static inline __attribute__((always_inline))
+float3 spineSetLuminosity(thread float3& color, thread const float& luminosity) {
+    float3 param = color;
+    color += float3(luminosity - spineLuminosity(param));
+    float low = fast::min(fast::min(color.x, color.y), color.z);
+    float high = fast::max(fast::max(color.x, color.y), color.z);
+    if (low < 0.0) {
+        color = float3(luminosity) + ((color - float3(luminosity)) * (luminosity / (luminosity - low)));
+    }
+    if (high > 1.0) {
+        color = float3(luminosity) + ((color - float3(luminosity)) * ((1.0 - luminosity) / (high - luminosity)));
+    }
+    return color;
+}
+
+static inline __attribute__((always_inline))
+float3 spineBlendColor(thread const float3& d, thread float3& s, thread const float& mode, thread const float& amount) {
+    if (mode < 15.0) {
+        if (mode == 10.0) {
+            return select(d, s, bool3(dot(s, float3(1.0)) < dot(d, float3(1.0))));
+        }
+        if (mode == 11.0) {
+            float3 param = d;
+            float3 param_1 = (s * amount) + float3(1.0 - amount);
+            return spineColorBurn(param, param_1);
+        }
+        if (mode == 12.0) {
+            return select(s, d, bool3(dot(d, float3(1.0)) > dot(s, float3(1.0))));
+        }
+        if (mode == 13.0) {
+            float3 param_2 = d;
+            float3 param_3 = s * amount;
+            return spineColorDodge(param_2, param_3);
+        }
+        float3 param_4 = s;
+        float3 param_5 = d;
+        return spineHardLight(param_4, param_5);
+    }
+    if (mode < 19.0) {
+        if (mode == 15.0) {
+            return mix(d - (((float3(1.0) - (s * 2.0)) * d) * (float3(1.0) - d)), d + (((s * 2.0) - float3(1.0)) * (sqrt(d) - d)), step(float3(0.5), s));
+        }
+        if (mode == 16.0) {
+            float3 param_6 = d;
+            float3 param_7 = s;
+            return spineHardLight(param_6, param_7);
+        }
+        if (mode == 17.0) {
+            s = (s * amount) + float3(0.5 * (1.0 - amount));
+            float3 param_8 = d;
+            float3 param_9 = s * 2.0;
+            float3 param_10 = d;
+            float3 param_11 = (s * 2.0) - float3(1.0);
+            return mix(spineColorBurn(param_8, param_9), spineColorDodge(param_10, param_11), step(float3(0.5), s));
+        }
+        return fast::clamp(d + (((s * 2.0) - float3(1.0)) * amount), float3(0.0), float3(1.0));
+    }
+    if (mode < 23.0) {
+        if (mode == 19.0) {
+            s = (s * amount) + float3(0.5 * (1.0 - amount));
+            return mix(fast::min(d, s * 2.0), fast::max(d, (s * 2.0) - float3(1.0)), step(float3(0.5), s));
+        }
+        if (mode == 20.0) {
+            if (amount < 1.0) {
+                return fast::clamp((d - ((float3(1.0) - s) * amount)) / float3(1.0 - amount), float3(0.0), float3(1.0));
+            }
+            return step(float3(0.998039186000823974609375), d + s);
+        }
+        if (mode == 21.0) {
+            return abs(d - (s * amount));
+        }
+        s = (s * amount) + float3(1.0 - amount);
+        return mix(float3(1.0), fast::min(d / fast::max(s, float3(9.9999997473787516355514526367188e-05)), float3(1.0)), step(float3(9.9999997473787516355514526367188e-05), s));
+    }
+    if (mode == 23.0) {
+        float3 param_12 = d;
+        float3 param_13 = s;
+        float param_14 = spineSaturation(param_12);
+        float3 param_15 = d;
+        float3 param_16 = spineSetSaturation(param_13, param_14);
+        float param_17 = spineLuminosity(param_15);
+        float3 _572 = spineSetLuminosity(param_16, param_17);
+        return _572;
+    }
+    if (mode == 24.0) {
+        float3 param_18 = s;
+        float3 param_19 = d;
+        float param_20 = spineSaturation(param_18);
+        float3 param_21 = d;
+        float3 param_22 = spineSetSaturation(param_19, param_20);
+        float param_23 = spineLuminosity(param_21);
+        float3 _591 = spineSetLuminosity(param_22, param_23);
+        return _591;
+    }
+    if (mode == 25.0) {
+        float3 param_24 = d;
+        float3 param_25 = s;
+        float param_26 = spineLuminosity(param_24);
+        float3 _604 = spineSetLuminosity(param_25, param_26);
+        return _604;
+    }
+    float3 param_27 = s;
+    float3 param_28 = d;
+    float param_29 = spineLuminosity(param_27);
+    float3 _612 = spineSetLuminosity(param_28, param_29);
+    return _612;
+}
+
+static inline __attribute__((always_inline))
+float4 spineBlend(thread const float4& layer, thread const float4& backdrop, thread const float& mode, thread const float& amount) {
+    float4 param = layer;
+    float sa = spineCoverage(param);
+    float4 param_1 = backdrop;
+    float da = spineCoverage(param_1);
+    float3 _639;
+    if (sa > 0.0) {
+        _639 = layer.xyz / float3(sa);
+    }
+    else {
+        _639 = float3(0.0);
+    }
+    float3 s = _639;
+    float3 _652;
+    if (da > 0.0) {
+        _652 = backdrop.xyz / float3(da);
+    }
+    else {
+        _652 = float3(0.0);
+    }
+    float3 d = _652;
+    float3 param_2 = d;
+    float3 param_3 = s;
+    float param_4 = abs(mode);
+    float param_5 = amount;
+    float3 _672 = spineBlendColor(param_2, param_3, param_4, param_5);
+    float3 color = _672;
+    color *= (sa * da);
+    if (mode < 0.0) {
+        color += (layer.xyz * (1.0 - da));
+    }
+    return float4(color, sa);
+}
+
+fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _708 [[buffer(0)]], texture2d<float> u_texture [[texture(0)]], texture2d<float> u_clip [[texture(1)]], texture2d<float> u_paint [[texture(2)]], sampler u_textureSmplr [[sampler(0)]], sampler u_clipSmplr [[sampler(1)]], sampler u_paintSmplr [[sampler(2)]]) {
+    main0_out out = {};
+    float2 coords = in.v_textureCoords;
+    float2 clipCoords = (coords * _708.u_clipMap.xy) + _708.u_clipMap.zw;
+    float4 param = u_texture.sample(u_textureSmplr, coords);
+    float4 param_1 = in.v_light;
+    float4 param_2 = in.v_dark;
+    float param_3 = _708.u_flags.x;
+    float4 _742 = spineTint(param, param_1, param_2, param_3);
+    out.fragColor = _742;
+    out.fragColor *= u_clip.sample(u_clipSmplr, clipCoords).x;
+    float4 param_4 = out.fragColor;
+    float4 param_5 = u_paint.sample(u_paintSmplr, coords);
+    float param_6 = _708.u_flags.y;
+    float param_7 = _708.u_flags.z;
+    out.fragColor = spineBlend(param_4, param_5, param_6, param_7);
+    return out;
+}
+

@@ -50,7 +50,7 @@ var<private> v_dark_1: vec4<f32>;
 
 fn spineTint_u0028_vf4_u003b_vf4_u003b_vf4_u003b_f1_u003b(textureColor: ptr<function, vec4<f32>>, light: ptr<function, vec4<f32>>, dark: ptr<function, vec4<f32>>, pmaMode: ptr<function, f32>) -> vec4<f32> {
     let _e27 = (*pmaMode);
-    if (_e27 > 1.5f) {
+    if (_e27 == 2f) {
         let _e30 = (*textureColor)[3u];
         let _e31 = (*textureColor);
         let _e33 = (_e31.xyz * _e30);
@@ -102,7 +102,7 @@ fn remapSource_u0028_f1_u003b_f1_u003b(value: ptr<function, f32>, alpha: ptr<fun
     var local_1: f32;
 
     let _e46 = unnamed.u_clipMap[3u];
-    inverse = ((_e46 - (floor((_e46 / 2f)) * 2f)) > 0.5f);
+    inverse = ((_e46 - (floor((_e46 / 2f)) * 2f)) == 1f);
     let _e52 = inverse;
     none = select(0f, 1f, _e52);
     let _e54 = inverse;
@@ -189,7 +189,7 @@ fn main_1() {
     let _e38 = textureSample(u_texture_image, u_texture_sampler, _e37);
     texel = _e38;
     let _e41 = unnamed.u_clipMap[3u];
-    if (_e41 < 1.5f) {
+    if (_e41 < 2f) {
         let _e44 = texel[3u];
         let _e46 = v_light_1[3u];
         alpha_1 = (_e44 * _e46);
@@ -231,7 +231,7 @@ fn main_1() {
         fragColor = _e75;
     } else {
         let _e78 = unnamed.u_clipMap[3u];
-        if (_e78 > 2.5f) {
+        if (_e78 == 3f) {
             let _e81 = color[3u];
             let _e82 = luminance;
             local_3 = (_e81 - _e82);

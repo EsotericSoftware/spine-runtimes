@@ -54,7 +54,7 @@ public class GroupData extends PosedData<GroupPose> {
 	}
 
 	/** The slot used as this group's clip source, or null if clipping is disabled or {@link #getClipGroup()} is the source. The
-	 * slot's attachment is also drawn unless its blend mode is {@link BlendMode#hidden}. */
+	 * slot's attachment is also drawn unless it is {@link Slot#isHidden() hidden}. */
 	public @Null SlotData getClipSlot () {
 		return clipSlot;
 	}
@@ -67,9 +67,9 @@ public class GroupData extends PosedData<GroupPose> {
 	}
 
 	/** The group used as this group's clip source, or null if clipping is disabled or {@link #getClipSlot()} is the source. The
-	 * source is all slots or attachments in the clip group. Members are also drawn unless their slot's blend mode is
-	 * {@link BlendMode#hidden}. Group clips don't apply to the source, so a group may use itself, and combined groups within it
-	 * tint each member as if uncombined. */
+	 * source is all slots or attachments in the clip group. Members are also drawn unless they are {@link Slot#isHidden()
+	 * hidden}, eg by the clip group's blend mode. Group clips don't apply to the source, so a group may use itself, and combined
+	 * groups within it tint each member as if uncombined. */
 	public @Null GroupData getClipGroup () {
 		return clipGroup;
 	}
@@ -86,8 +86,8 @@ public class GroupData extends PosedData<GroupPose> {
 	 * when translucent.
 	 * <p>
 	 * Inside a combined group, blend modes blend with the group's own content, not what is behind the group. Over areas the group
-	 * hasn't covered, multiply, darken, subtract, and linear burn have no effect, while screen, lighten, and exclusion add
-	 * light. */
+	 * hasn't covered, multiply, darken, subtract, linear burn, and multiply2 have no effect, while screen, lighten, and exclusion
+	 * add light. */
 	public boolean getCombine () {
 		return combine;
 	}

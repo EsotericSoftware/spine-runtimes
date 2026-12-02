@@ -49,25 +49,25 @@ var<private> v_dark_1: vec4<f32>;
 var<uniform> unnamed: Uniforms;
 
 fn spineTint_u0028_vf4_u003b_vf4_u003b_vf4_u003b_f1_u003b(textureColor: ptr<function, vec4<f32>>, light: ptr<function, vec4<f32>>, dark: ptr<function, vec4<f32>>, pmaMode: ptr<function, f32>) -> vec4<f32> {
-    let _e18 = (*pmaMode);
-    if (_e18 > 1.5f) {
-        let _e21 = (*textureColor)[3u];
-        let _e22 = (*textureColor);
-        let _e24 = (_e22.xyz * _e21);
-        (*textureColor)[0u] = _e24.x;
-        (*textureColor)[1u] = _e24.y;
-        (*textureColor)[2u] = _e24.z;
+    let _e20 = (*pmaMode);
+    if (_e20 == 2f) {
+        let _e23 = (*textureColor)[3u];
+        let _e24 = (*textureColor);
+        let _e26 = (_e24.xyz * _e23);
+        (*textureColor)[0u] = _e26.x;
+        (*textureColor)[1u] = _e26.y;
+        (*textureColor)[2u] = _e26.z;
     }
-    let _e32 = (*textureColor)[3u];
-    let _e34 = (*pmaMode);
-    let _e38 = (*textureColor);
-    let _e42 = (*dark);
-    let _e45 = (*textureColor);
-    let _e47 = (*light);
-    let _e50 = (((vec3((((_e32 - 1f) * min(_e34, 1f)) + 1f)) - _e38.xyz) * _e42.xyz) + (_e45.xyz * _e47.xyz));
-    let _e52 = (*textureColor)[3u];
-    let _e54 = (*light)[3u];
-    return vec4<f32>(_e50.x, _e50.y, _e50.z, (_e52 * _e54));
+    let _e34 = (*textureColor)[3u];
+    let _e36 = (*pmaMode);
+    let _e40 = (*textureColor);
+    let _e44 = (*dark);
+    let _e47 = (*textureColor);
+    let _e49 = (*light);
+    let _e52 = (((vec3((((_e34 - 1f) * min(_e36, 1f)) + 1f)) - _e40.xyz) * _e44.xyz) + (_e47.xyz * _e49.xyz));
+    let _e54 = (*textureColor)[3u];
+    let _e56 = (*light)[3u];
+    return vec4<f32>(_e52.x, _e52.y, _e52.z, (_e54 * _e56));
 }
 
 fn main_1() {
@@ -76,17 +76,17 @@ fn main_1() {
     var param_2: vec4<f32>;
     var param_3: f32;
 
-    let _e18 = v_textureCoords_1;
-    let _e19 = textureSample(u_texture_image, u_texture_sampler, _e18);
-    param = _e19;
-    let _e20 = v_light_1;
-    param_1 = _e20;
-    let _e21 = v_dark_1;
-    param_2 = _e21;
-    let _e24 = unnamed.u_flags[0u];
-    param_3 = _e24;
-    let _e25 = spineTint_u0028_vf4_u003b_vf4_u003b_vf4_u003b_f1_u003b((&param), (&param_1), (&param_2), (&param_3));
-    fragColor = _e25;
+    let _e20 = v_textureCoords_1;
+    let _e21 = textureSample(u_texture_image, u_texture_sampler, _e20);
+    param = _e21;
+    let _e22 = v_light_1;
+    param_1 = _e22;
+    let _e23 = v_dark_1;
+    param_2 = _e23;
+    let _e26 = unnamed.u_flags[0u];
+    param_3 = _e26;
+    let _e27 = spineTint_u0028_vf4_u003b_vf4_u003b_vf4_u003b_f1_u003b((&param), (&param_1), (&param_2), (&param_3));
+    fragColor = _e27;
     return;
 }
 

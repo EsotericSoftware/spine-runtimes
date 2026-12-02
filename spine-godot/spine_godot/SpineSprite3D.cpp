@@ -789,6 +789,8 @@ static const char *get_blend_mode_name(spine::BlendMode blend_mode) {
 	switch (blend_mode) {
 		case spine::BlendMode_Multiply:
 			return "multiply";
+		case spine::BlendMode_Multiply2:
+			return "multiply 2x";
 		case spine::BlendMode_Screen:
 			return "screen";
 		case spine::BlendMode_Darken:

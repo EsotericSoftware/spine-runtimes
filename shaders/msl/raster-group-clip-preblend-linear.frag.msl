@@ -57,13 +57,13 @@ struct main0_in {
 
 static inline __attribute__((always_inline))
 float4 spineTint(thread float4& textureColor, thread const float4& light, thread const float4& dark, thread const float& pmaMode) {
-    if (pmaMode > 1.5) {
-        float _45 = textureColor.w;
-        float4 _46 = textureColor;
-        float3 _48 = _46.xyz * _45;
-        textureColor.x = _48.x;
-        textureColor.y = _48.y;
-        textureColor.z = _48.z;
+    if (pmaMode == 2.0) {
+        float _53 = textureColor.w;
+        float4 _54 = textureColor;
+        float3 _56 = _54.xyz * _53;
+        textureColor.x = _56.x;
+        textureColor.y = _56.y;
+        textureColor.z = _56.z;
     }
     return float4(((float3(((textureColor.w - 1.0) * fast::min(pmaMode, 1.0)) + 1.0) - textureColor.xyz) * dark.xyz) + (textureColor.xyz * light.xyz), textureColor.w * light.w);
 }
@@ -81,44 +81,77 @@ float2 spineClipCoords(thread const float3& position, thread const float4& viewp
 }
 
 static inline __attribute__((always_inline))
-float4 spinePreblend(thread float4& color, thread const float& preblend) {
-    if (preblend > 2.5) {
-        float _123 = color.w;
-        float4 _124 = color;
-        float3 _127 = float3(_123) - _124.xyz;
-        color.x = _127.x;
-        color.y = _127.y;
-        color.z = _127.z;
+float3 spineSrgb(thread const float3& c) {
+    return fast::max((powr(c, float3(0.4166666567325592041015625)) * 1.05499994754791259765625) - float3(0.054999999701976776123046875), float3(0.0));
+}
+
+static inline __attribute__((always_inline))
+float4 spineSrgbPma(thread const float4& color) {
+    float4 _201;
+    if (color.w > 0.0) {
+        float3 param = fast::min(color.xyz / float3(color.w), float3(1.0));
+        _201 = float4(spineSrgb(param) * color.w, color.w);
     }
     else {
-        if (preblend > 1.5) {
-            float _140 = color.w;
-            float4 _142 = color;
-            float3 _145 = _142.xyz + float3(1.0 - _140);
-            color.x = _145.x;
-            color.y = _145.y;
-            color.z = _145.z;
+        float3 param_1 = color.xyz;
+        _201 = float4(spineSrgb(param_1), 0.0);
+    }
+    return _201;
+}
+
+static inline __attribute__((always_inline))
+float4 spinePreblend(thread float4& color, thread const float& preblend) {
+    if (preblend == 4.0) {
+        float _131 = color.w;
+        float4 _135 = color;
+        float3 _138 = _135.xyz + float3((1.0 - _131) * 0.5);
+        color.x = _138.x;
+        color.y = _138.y;
+        color.z = _138.z;
+    }
+    else {
+        if (preblend == 3.0) {
+            float _152 = color.w;
+            float4 _153 = color;
+            float3 _156 = float3(_152) - _153.xyz;
+            color.x = _156.x;
+            color.y = _156.y;
+            color.z = _156.z;
+        }
+        else {
+            if (preblend == 2.0) {
+                float _169 = color.w;
+                float4 _171 = color;
+                float3 _174 = _171.xyz + float3(1.0 - _169);
+                color.x = _174.x;
+                color.y = _174.y;
+                color.z = _174.z;
+            }
         }
     }
     return color;
 }
 
-fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _172 [[buffer(0)]], texture2d<float> u_texture [[texture(0)]], texture2d<float> u_clip [[texture(1)]], sampler u_textureSmplr [[sampler(0)]], sampler u_clipSmplr [[sampler(1)]]) {
+fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _252 [[buffer(0)]], texture2d<float> u_texture [[texture(0)]], texture2d<float> u_clip [[texture(1)]], sampler u_textureSmplr [[sampler(0)]], sampler u_clipSmplr [[sampler(1)]]) {
     main0_out out = {};
     float4 param = u_texture.sample(u_textureSmplr, in.v_textureCoords);
     float4 param_1 = in.v_light;
     float4 param_2 = in.v_dark;
-    float param_3 = _172.u_flags.x;
-    float4 _184 = spineTint(param, param_1, param_2, param_3);
-    out.fragColor = _184;
+    float param_3 = _252.u_flags.x;
+    float4 _264 = spineTint(param, param_1, param_2, param_3);
+    out.fragColor = _264;
     float3 param_4 = in.v_position;
-    float4 param_5 = _172.u_viewport;
-    float4 param_6 = _172.u_clipMap;
+    float4 param_5 = _252.u_viewport;
+    float4 param_6 = _252.u_clipMap;
     out.fragColor *= u_clip.sample(u_clipSmplr, spineClipCoords(param_4, param_5, param_6)).x;
-    float4 param_7 = out.fragColor;
-    float param_8 = _172.u_flags.y;
-    float4 _210 = spinePreblend(param_7, param_8);
-    out.fragColor = _210;
+    if (_252.u_flags.y == 4.0) {
+        float4 param_7 = out.fragColor;
+        out.fragColor = spineSrgbPma(param_7);
+    }
+    float4 param_8 = out.fragColor;
+    float param_9 = _252.u_flags.y;
+    float4 _298 = spinePreblend(param_8, param_9);
+    out.fragColor = _298;
     return out;
 }
 

@@ -164,7 +164,10 @@ static int alignValueOf(const char *value) {
 
 /// Like BlendMode.valueOf: -1 for an unknown name.
 static int blendModeValueOf(const char *value) {
-	static const char *names[] = {"normal", "additive", "multiply", "screen", "darken", "lighten", "subtract", "exclusion", "linearBurn", "hidden"};
+	static const char *names[] = {"normal", "additive", "multiply", "multiply2", "screen", "darken", "lighten", "subtract",
+		"exclusion", "linearBurn", "darkerColor", "colorBurn", "lighterColor", "colorDodge", "overlay", "softLight",
+		"hardLight", "vividLight", "linearLight", "pinLight", "hardMix", "difference", "divide", "hue", "saturation", "color",
+		"luminosity", "hidden"};
 	for (int i = 0; i < (int) (sizeof(names) / sizeof(names[0])); i++)
 		if (strcmp(value, names[i]) == 0) return i;
 	return -1;
@@ -369,6 +372,13 @@ bool SkeletonJson::readSkeletonData(Json *root, SkeletonData *skeletonData) {
 		GroupData *data = new (__FILE__, __LINE__) GroupData((int) skeletonData->_groups.size(), Json::getString(groupMap, "name", ""));
 		skeletonData->_groups.add(data);
 		data->_combine = Json::getBoolean(groupMap, "combine", false);
+		int groupBlend = blendModeValueOf(Json::getString(groupMap, "blend", "normal"));
+		if (groupBlend == -1) JSON_ERROR("Invalid group blend mode: ", Json::getString(groupMap, "blend", ""));
+		data->setBlendMode((BlendMode) groupBlend);
+		int groupFallback = blendModeValueOf(Json::getString(groupMap, "blendFallback", "normal"));
+		if (groupFallback == -1 || !data->setBlendFallback((BlendMode) groupFallback))
+			JSON_ERROR("Invalid group blend fallback: ", Json::getString(groupMap, "blendFallback", ""));
+		data->_blendSpill = Json::getBoolean(groupMap, "blendSpill", false);
 		data->_clipInverse = Json::getBoolean(groupMap, "clipInverse", false);
 		data->_clipLuminance = Json::getBoolean(groupMap, "clipLuminance", false);
 		data->_setupPose._clipThreshold = Json::getFloat(groupMap, "clipThreshold", 0.5f);
@@ -412,6 +422,10 @@ bool SkeletonJson::readSkeletonData(Json *root, SkeletonData *skeletonData) {
 		int blendMode = blendModeValueOf(Json::getString(slotMap, "blend", "normal"));
 		if (blendMode == -1) JSON_ERROR("Invalid slot blend mode: ", Json::getString(slotMap, "blend", ""));
 		data->_blendMode = (BlendMode) blendMode;
+		int blendFallback = blendModeValueOf(Json::getString(slotMap, "blendFallback", "normal"));
+		if (blendFallback == -1 || !data->setBlendFallback((BlendMode) blendFallback))
+			JSON_ERROR("Invalid slot blend fallback: ", Json::getString(slotMap, "blendFallback", ""));
+		data->_blendSpill = Json::getBoolean(slotMap, "blendSpill", false);
 		data->_visible = Json::getBoolean(slotMap, "visible", true);
 
 		for (Json *entry = child(slotMap, "groups"); entry; entry = entry->_next) {

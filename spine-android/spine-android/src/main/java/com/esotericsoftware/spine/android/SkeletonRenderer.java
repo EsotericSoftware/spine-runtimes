@@ -71,7 +71,10 @@ import android.os.SystemClock;
 
 /** Renders a {@link Skeleton}'s current pose to a {@link Canvas}: a {@link RenderCompiler} with {@link RenderConfig#canvas()}
  * emits the pose as {@link RenderCommands}, which {@link #renderToCanvas(Canvas, RenderCommands)} draws. Blend modes Canvas lacks
- * (subtract, linear burn, and before API 29 multiply and exclusion) draw as normal. */
+ * (subtract, linear burn, multiply2, and before API 29 multiply and exclusion) draw as normal. Of the special blend modes Canvas
+ * has color burn, color dodge, overlay, soft light, hard light, difference, hue, saturation, color, and luminosity, from API 29.
+ * The others use their fallback. A layer with a special blend mode is also drawn where the backdrop is transparent, whatever
+ * its spill setting. */
 public class SkeletonRenderer {
 	static private final int MAX_VERTICES = 32000, FILTERS = 32, COVERAGE_FILTERS = 8, GRADIENTS = 64, COMPOSES = 16,
 		MAX_BLURS = 128;
@@ -139,8 +142,14 @@ public class SkeletonRenderer {
 	public SkeletonRenderer () {
 		RenderConfig config = RenderConfig.canvas();
 		config.maxRasterVertices = MAX_VERTICES;
-		config.blendModes &= ~(1 << BlendMode.BLEND_SUBTRACT | 1 << BlendMode.BLEND_LINEAR_BURN);
-		if (Build.VERSION.SDK_INT < 29) config.blendModes &= ~(1 << BlendMode.BLEND_MULTIPLY | 1 << BlendMode.BLEND_EXCLUSION);
+		config.blendModes &= ~(1 << BlendMode.BLEND_SUBTRACT | 1 << BlendMode.BLEND_LINEAR_BURN | 1 << BlendMode.BLEND_MULTIPLY2
+			| 1 << BlendMode.BLEND_DARKER_COLOR | 1 << BlendMode.BLEND_LIGHTER_COLOR | 1 << BlendMode.BLEND_VIVID_LIGHT
+			| 1 << BlendMode.BLEND_LINEAR_LIGHT | 1 << BlendMode.BLEND_PIN_LIGHT | 1 << BlendMode.BLEND_HARD_MIX
+			| 1 << BlendMode.BLEND_DIVIDE);
+		if (Build.VERSION.SDK_INT < 29) {
+			config.blendModes &= ~(1 << BlendMode.BLEND_MULTIPLY | 1 << BlendMode.BLEND_EXCLUSION);
+			config.blendModes &= (1 << BlendMode.BLEND_DARKER_COLOR) - 1; // No special blend modes.
+		}
 		compiler = new RenderCompiler(config, 0);
 		cutPaint.setXfermode(dstOut);
 		cutPaint.setColor(Color.BLACK);

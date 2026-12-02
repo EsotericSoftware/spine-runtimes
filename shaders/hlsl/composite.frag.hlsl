@@ -30,11 +30,11 @@
  *****************************************************************************/
 
 cbuffer Uniforms : register(b0) {
-    row_major float4x4 _90_u_projection : packoffset(c0);
-    float4 _90_u_viewport : packoffset(c4);
-    float4 _90_u_clipMap : packoffset(c5);
-    float4 _90_u_textureMap : packoffset(c6);
-    float4 _90_u_flags : packoffset(c7);
+    row_major float4x4 _83_u_projection : packoffset(c0);
+    float4 _83_u_viewport : packoffset(c4);
+    float4 _83_u_clipMap : packoffset(c5);
+    float4 _83_u_textureMap : packoffset(c6);
+    float4 _83_u_flags : packoffset(c7);
 };
 
 Texture2D<float4> u_texture : register(t1);
@@ -42,8 +42,8 @@ SamplerState _u_texture_sampler : register(s1);
 Texture2D<float4> u_clip : register(t2);
 SamplerState _u_clip_sampler : register(s2);
 
-static float4 fragColor;
 static float2 v_textureCoords;
+static float4 fragColor;
 static float4 v_light;
 static float4 v_dark;
 
@@ -58,7 +58,7 @@ struct SPIRV_Cross_Output {
 };
 
 float4 spineTint(inout float4 textureColor, float4 light, float4 dark, float pmaMode) {
-    if (pmaMode > 1.5f) {
+    if (pmaMode == 2.0f) {
         float _26 = textureColor.w;
         float4 _28 = textureColor;
         float3 _30 = _28.xyz * _26;
@@ -70,13 +70,15 @@ float4 spineTint(inout float4 textureColor, float4 light, float4 dark, float pma
 }
 
 void frag_main() {
-    float4 param = u_texture.Sample(_u_texture_sampler, v_textureCoords);
+    float2 coords = v_textureCoords;
+    float2 clipCoords = (coords * _83_u_clipMap.xy) + _83_u_clipMap.zw;
+    float4 param = u_texture.Sample(_u_texture_sampler, coords);
     float4 param_1 = v_light;
     float4 param_2 = v_dark;
-    float param_3 = _90_u_flags.x;
-    float4 _102 = spineTint(param, param_1, param_2, param_3);
-    fragColor = _102;
-    fragColor *= u_clip.Sample(_u_clip_sampler, (v_textureCoords * _90_u_clipMap.xy) + _90_u_clipMap.zw).x;
+    float param_3 = _83_u_flags.x;
+    float4 _117 = spineTint(param, param_1, param_2, param_3);
+    fragColor = _117;
+    fragColor *= u_clip.Sample(_u_clip_sampler, clipCoords).x;
 }
 
 SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input) {

@@ -35,7 +35,7 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.utils.Null;
 
 /** Stores a group's pose. */
-public class GroupPose implements Pose<GroupPose> {
+public class GroupPose extends BlendPose implements Pose<GroupPose> {
 	final Color color = new Color(1, 1, 1, 1);
 	@Null Color darkColor;
 	float clipThreshold = 0.5f, clipSoftness = 1;
@@ -45,6 +45,7 @@ public class GroupPose implements Pose<GroupPose> {
 		if (darkColor != null) darkColor.set(pose.darkColor);
 		clipThreshold = pose.clipThreshold;
 		clipSoftness = pose.clipSoftness;
+		setBlend(pose);
 	}
 
 	/** The color to tint the group. If {@link #darkColor} is set, this is used as the light color for tint black. */

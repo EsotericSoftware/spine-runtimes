@@ -41,8 +41,7 @@ vec3 spineSrgb (vec3 c) {
 	return max(1.055 * pow(c, vec3(0.416666667)) - 0.055, 0.0);
 }
 
-// Premultiplied sRGB to linear. Zero alpha is a folded additive color, prescaled to convert as is. Dark colors pass the light
-// alpha, which premultiplied them.
+// Premultiplied sRGB to linear. Dark colors pass the light alpha, which premultiplied them. Zero alpha converts as is.
 vec3 spineLinearPma (vec3 rgb, float alpha) {
 	return alpha > 0.0 ? spineLinear(min(rgb / alpha, 1.0)) * alpha : spineLinear(rgb);
 }

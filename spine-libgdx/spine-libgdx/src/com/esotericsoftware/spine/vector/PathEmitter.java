@@ -245,7 +245,7 @@ public class PathEmitter extends ShapeCompiler {
 		int blend = binner.blendMode;
 		if (blend == BLEND_ADDITIVE && pmaColors) {
 			blend = BLEND_NORMAL;
-			light &= 0xffffff00;
+			light = light & 0xffffff00 | ((light & 0xff) * (255 - binner.additive) + 127) / 255;
 		}
 		if (this.blend != -1) blend = this.blend;
 		int f = out.command(FILL_PATH);

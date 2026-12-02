@@ -108,7 +108,7 @@ public class RenderCompiler {
 	private int groupDepth;
 
 	private int[] scopeBuffers = emptyi, clipPageLimits = emptyi;
-	private int buffersFrom = Integer.MAX_VALUE, buffersTo;
+	private int buffersFrom = Integer.MAX_VALUE, buffersTo, backdropBuffer = -1;
 	private int geometryObject, objectsStart, uvsStart, indicesStart, rasterPmaMode, white;
 	private final Vertices source = new Vertices();
 	private final float[] quads = new float[32], clipMap = new float[4];
@@ -173,9 +173,11 @@ public class RenderCompiler {
 		snapshot.groupClips = buffered ? capabilities.clipTargets : groups == Groups.NESTED;
 		snapshot.combinedGroups = buffered ? capabilities.combinedGroups : groups == Groups.NESTED;
 		snapshot.tintBlack = config.tintBlack;
+		snapshot.darkAdditive = linearColorSpace;
 		int blends = config.blendModes;
 		if (capabilities != null) {
 			if (!capabilities.blendMinMax) blends &= ~(1 << BLEND_DARKEN | 1 << BLEND_LIGHTEN);
+			if (capabilities.maxFragmentSamplers < Capabilities.BACKDROP_SAMPLERS) blends &= (1 << BLEND_DARKER_COLOR) - 1;
 			plan.maxClipPageSize = capabilities.maxClipPageSize;
 			plan.maxScopeSize = capabilities.maxTextureSize;
 			plan.r8Target = capabilities.r8Target;
@@ -470,7 +472,8 @@ public class RenderCompiler {
 				float a = geometry[color + 3], scale = snapshot.pmaColors || a == 0 ? 1 : 1 / a;
 				int pair = commands.colors(geometry[color] * scale, geometry[color + 1] * scale, geometry[color + 2] * scale, a,
 					geometry[color + 4] * scale, geometry[color + 5] * scale, geometry[color + 6] * scale);
-				groupBegin(scopes[scope + SCOPE_GROUP], pair, BLEND_NORMAL);
+				int blend = scopes[scope + SCOPE_BLEND], amount = blend >= BLEND_DARKER_COLOR ? scopes[scope + SCOPE_AMOUNT] : 255;
+				groupBegin(scopes[scope + SCOPE_GROUP], pair, blend, amount);
 			}
 			case SCOPE_END -> {
 				clipGroup(-1, BLEND_NORMAL);
@@ -538,11 +541,11 @@ public class RenderCompiler {
 		clipGroupBlend = blend;
 		memberBlend = -1;
 		if (job == -1) return;
-		groupBegin(plan.snapshot.clips.items[job + CLIP_GROUP], white(), blend);
+		groupBegin(plan.snapshot.clips.items[job + CLIP_GROUP], white(), blend, 255);
 		memberBlend = blend == BLEND_ADDITIVE ? BLEND_ADDITIVE : BLEND_NORMAL;
 	}
 
-	private void groupBegin (int group, int color, int blend) {
+	private void groupBegin (int group, int color, int blend, int amount) {
 		popClipPaths();
 		CommandWriter out = commands;
 		int b = out.values(4);
@@ -552,6 +555,7 @@ public class RenderCompiler {
 		c[g + GROUP_BOUNDS] = b;
 		c[g + GROUP_COLOR] = color;
 		c[g + GROUP_BLEND] = blend;
+		c[g + GROUP_AMOUNT] = amount;
 		int depth = groupDepth;
 		if (groupBounds.length == depth) {
 			groupBounds = grow(groupBounds, depth, 1);
@@ -863,7 +867,7 @@ public class RenderCompiler {
 		int u = out.uniforms(plan.combined.val);
 		out.viewport(u, passX, passY, passWidth, passHeight);
 		out.values[u + UNIFORM_FLAGS] = 1; // As is: RGBA pages hold coverage in red, premultiplying would scale it by alpha.
-		int d = compositeDraw(u, BLEND_MULTIPLY_DST, SCISSOR_OFF | CULL_OFF | STENCIL_OFF, bx, by, bw, bh, plan.clipX(parent),
+		int d = compositeDraw(u, 0, BLEND_MULTIPLY_DST, SCISSOR_OFF | CULL_OFF | STENCIL_OFF, bx, by, bw, bh, plan.clipX(parent),
 			plan.clipY(parent), resources.width(page), resources.height(page), plan.clipX(job), plan.clipY(job));
 		if (d == -1) return;
 		int[] c = out.commands;
@@ -879,17 +883,22 @@ public class RenderCompiler {
 		buffersTo = Math.max(buffersTo, plan.scopeEnd / SCOPE_SIZE);
 		for (int i = 0, n = plan.scopeOrder.size; i < n; i++) {
 			int scope = order[i], bx = bounds[scope], by = bounds[scope + 1], bw = bounds[scope + 2], bh = bounds[scope + 3];
-			int buffer = resources.obtainBuffer(bw, bh);
+			int buffer = resources.obtainBuffer(bw, bh, false);
 			scopeBuffers[scope / SCOPE_SIZE] = buffer;
 			out.passBegin(buffer, 0, 0, bw, bh, false);
-			passContext(SCISSOR_OFF | STENCIL_OFF, plan.viewportX - bx, plan.viewportY - by, plan.viewportWidth, plan.viewportHeight,
-				bx, by);
+			scopeContext(bx, by);
 			out.clearRegion(0, 0, bw + 1, bh + 1, 0); // Guard right/top, composite sampling is texel aligned.
 			int r = (scope / SCOPE_SIZE) << 1;
 			stream(ranges[r], ranges[r + 1], scope);
 			clipper.clipEnd();
 			out.command(PASS_END);
 		}
+	}
+
+	private void scopeContext (int bx, int by) {
+		RenderPlan plan = this.plan;
+		passContext(SCISSOR_OFF | STENCIL_OFF, plan.viewportX - bx, plan.viewportY - by, plan.viewportWidth, plan.viewportHeight,
+			bx, by);
 	}
 
 	private void mainPass (int markerStart) {
@@ -949,7 +958,7 @@ public class RenderCompiler {
 		boolean pmaAdd = blend == BLEND_ADDITIVE && snapshot.pmaColors;
 		if (pmaAdd) blend = BLEND_NORMAL;
 		if (memberBlend != -1) blend = memberBlend;
-		int preblend = blend == BLEND_DARKEN ? 2 : blend == BLEND_LIGHTEN ? 1 : blend == BLEND_LINEAR_BURN ? 3 : 0;
+		int preblend = CommandWriter.preblend(blend);
 		int color = entries[e + ENTRY_COLOR], light = snapshot.colors[color], dark = snapshot.darkColors[color];
 		Vertices vertices = source;
 		int tint = entries[e + ENTRY_TINT];
@@ -958,7 +967,7 @@ public class RenderCompiler {
 			vertices.darkColor = dark;
 			vertices.pmaColors = snapshot.pmaColors;
 			if (tint != -1) vertices.tint(snapshot.geometry, tint);
-			if (pmaAdd) vertices.additive(linearColorSpace); // After the tint, whose add term scales by alpha.
+			if (pmaAdd) vertices.additive(); // After the tint, whose add term scales by alpha.
 			light = vertices.color;
 			dark = vertices.darkColor;
 		}
@@ -1246,10 +1255,28 @@ public class RenderCompiler {
 		float[] geometry = snapshot.geometry;
 		int color = scopes[scope + SCOPE_COLOR];
 
+		// A special mode blends in the program with a copy of the target's content.
+		int blend = plan.scopeBlends[scope / SCOPE_SIZE], variant = 0, preblend = 0, backdrop = NONE;
+		int amount = scopes[scope + SCOPE_AMOUNT], darkAlpha = scopes[scope + SCOPE_BLEND] < BLEND_DARKER_COLOR ? amount : 0;
+		float fill = 0;
+		if (blend == BLEND_NORMAL)
+			blend = BLEND_COMPOSITE;
+		else if (blend >= BLEND_DARKER_COLOR) {
+			backdrop = backdrop(scope, targetScope, textureWidth, textureHeight);
+			variant = COMPOSITE_BACKDROP;
+			fill = amount * (1 / 255f);
+			boolean spill = scopes[scope + SCOPE_SPILL] != 0;
+			preblend = spill ? -blend : blend;
+			blend = spill ? BLEND_COMPOSITE : BLEND_BACKDROP;
+		} else {
+			preblend = CommandWriter.preblend(blend);
+			if (preblend != 0 && blend != BLEND_LIGHTEN) variant = COMPOSITE_PREBLEND; // Lighten's output is unchanged.
+		}
+
 		int clip = plan.alias(scopes[scope + SCOPE_CLIP]), clipPage = NONE;
 		int u = out.uniforms(plan.combined.val);
 		out.viewport(u, passX, passY, passWidth, passHeight);
-		out.values[u + UNIFORM_FLAGS] = 1;
+		out.vec4(u + UNIFORM_FLAGS, 1, preblend, fill, 0);
 		if (clip != -1) { // COMPOSITE_SCREEN maps window coordinates, COMPOSITE the buffer's UVs.
 			clipPage = resources.clipPage(plan.clipPage(clip));
 			int clipX = plan.clipX(clip), clipY = plan.clipY(clip);
@@ -1262,18 +1289,62 @@ public class RenderCompiler {
 					(by - clipY) / clipH);
 			}
 		}
-		int d = compositeDraw(u, BLEND_COMPOSITE, passState, bx, by, bw, bh, bx, by, textureWidth, textureHeight, targetX, targetY);
-		if (d == -1) {
-			freeBuffer(scope, buffer, targetScope);
-			return;
+		int d = compositeDraw(u, variant, blend, passState, bx, by, bw, bh, bx, by, textureWidth, textureHeight, targetX, targetY);
+		if (d != -1) {
+			int[] c = out.commands;
+			c[d + DRAW_TEXTURE] = buffer;
+			c[d + DRAW_ORDER] = scopes[scope + SCOPE_DRAW_ORDER];
+			out.states[c[d + DRAW_STATE] + STATE_CLIP] = clipPage;
+			out.states[c[d + DRAW_STATE] + STATE_PAINT] = backdrop;
+			int pair = out.colors(geometry[color], geometry[color + 1], geometry[color + 2], geometry[color + 3],
+				geometry[color + 4], geometry[color + 5], geometry[color + 6]);
+			if (darkAlpha != 0) out.values[pair + 7] = (darkAlpha + 0.5f) * (1 / 255f); // Packing truncates.
+			c[d + QUAD_COLOR] = pair;
 		}
-		int[] c = out.commands;
-		c[d + DRAW_TEXTURE] = buffer;
-		c[d + DRAW_ORDER] = scopes[scope + SCOPE_DRAW_ORDER];
-		out.states[c[d + DRAW_STATE] + STATE_CLIP] = clipPage;
-		c[d + QUAD_COLOR] = out.colors(geometry[color], geometry[color + 1], geometry[color + 2], geometry[color + 3],
-			geometry[color + 4], geometry[color + 5], geometry[color + 6]);
+		if (backdrop != NONE) {
+			resources.freeBuffer(backdrop, millis, false);
+			backdropBuffer = -1;
+		}
 		freeBuffer(scope, buffer, targetScope);
+	}
+
+	/** Copies the layer's region of the open scope pass's target to a buffer the layer's composite samples with its own texture
+	 * coordinates. The target's pass ends for the copy and resumes after.
+	 * @param width The layer's buffer texture size. */
+	private int backdrop (int scope, int targetScope, int width, int height) {
+		RenderPlan plan = this.plan;
+		CommandWriter out = commands;
+		ResourceWriter resources = this.resources;
+		int[] bounds = plan.scopeBounds;
+		int bx = bounds[scope], by = bounds[scope + 1], bw = bounds[scope + 2], bh = bounds[scope + 3];
+		int tx = bounds[targetScope], ty = bounds[targetScope + 1], tw = bounds[targetScope + 2], th = bounds[targetScope + 3];
+		int target = scopeBuffers[targetScope / SCOPE_SIZE];
+		out.command(PASS_END);
+
+		int backdrop = backdropBuffer = resources.obtainBuffer(width, height, true);
+		out.passBegin(backdrop, 0, 0, bw, bh, false);
+		scopeContext(bx, by);
+		out.clearRegion(0, 0, bw + 1, bh + 1, 0);
+		int u = out.uniforms(plan.combined.val);
+		out.viewport(u, passX, passY, passWidth, passHeight);
+		out.values[u + UNIFORM_FLAGS] = 1;
+		int d = compositeDraw(u, 0, BLEND_COMPOSITE, passState, bx, by, bw, bh, tx, ty, resources.width(target),
+			resources.height(target), bx, by);
+		if (d != -1) {
+			int[] c = out.commands;
+			c[d + DRAW_TEXTURE] = target;
+			c[d + QUAD_COLOR] = white();
+		}
+		out.command(PASS_END);
+
+		int p = out.command(PASS_BEGIN);
+		int[] c = out.commands;
+		c[p + PASS_TARGET] = target;
+		c[p + PASS_LOAD] = LOAD; // Not passBegin's keep, which would also load a pooled id's first pass.
+		c[p + PASS_REGION + 2] = tw;
+		c[p + PASS_REGION + 3] = th;
+		scopeContext(tx, ty);
+		return backdrop;
 	}
 
 	/** Frees at once a buffer composited in a scope pass: later passes run after it in every backend. */
@@ -1286,8 +1357,8 @@ public class RenderCompiler {
 	 * at window {@code targetX,targetY}: projective views draw COMPOSITE_SCREEN horizon clipped quads mapping window coordinates,
 	 * others a COMPOSITE quad with UVs.
 	 * @return The draw, or -1 when the horizon culls the rect. */
-	private int compositeDraw (int u, int blend, int flags, int bx, int by, int bw, int bh, int textureX, int textureY,
-		int textureWidth, int textureHeight, int targetX, int targetY) {
+	private int compositeDraw (int u, int variant, int blend, int flags, int bx, int by, int bw, int bh, int textureX,
+		int textureY, int textureWidth, int textureHeight, int targetX, int targetY) {
 		RenderPlan plan = this.plan;
 		CommandWriter out = commands;
 		if (plan.projective) {
@@ -1295,12 +1366,12 @@ public class RenderCompiler {
 			out.vec4(u + UNIFORM_TEXTURE_MAP, scaleX, scaleY, -x * scaleX, -y * scaleY);
 			int count = plan.compositeQuadsHorizon(bx, by, bw, bh, quads);
 			if (count == 0) return -1;
-			return quads(out.state(PROGRAM_COMPOSITE_SCREEN, 0, blend, flags, passX, passY, passWidth, passHeight, u), count, 0, 0,
-				0, 0);
+			return quads(out.state(PROGRAM_COMPOSITE_SCREEN, variant, blend, flags, passX, passY, passWidth, passHeight, u), count,
+				0, 0, 0, 0);
 		}
 		float width = textureWidth, height = textureHeight, u1 = (bx - textureX) / width, v1 = (by - textureY) / height;
 		plan.compositeQuad(bx, by, bw, bh, quads);
-		return quads(out.state(PROGRAM_COMPOSITE, 0, blend, flags, passX, passY, passWidth, passHeight, u), 1, u1, v1,
+		return quads(out.state(PROGRAM_COMPOSITE, variant, blend, flags, passX, passY, passWidth, passHeight, u), 1, u1, v1,
 			u1 + bw / width, v1 + bh / height);
 	}
 
@@ -1347,6 +1418,10 @@ public class RenderCompiler {
 		}
 		buffersFrom = Integer.MAX_VALUE;
 		buffersTo = 0;
+		if (backdropBuffer != -1) {
+			resources.freeBuffer(backdropBuffer, millis, false);
+			backdropBuffer = -1;
+		}
 		resources.endClip(millis);
 		resources.endBuffers(millis);
 	}

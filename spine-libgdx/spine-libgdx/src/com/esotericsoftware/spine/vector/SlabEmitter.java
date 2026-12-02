@@ -516,8 +516,7 @@ public class SlabEmitter {
 					out.viewport(u, viewportX, viewportY, viewportWidth, viewportHeight);
 					if (clipUniforms) out.vec4(u + UNIFORM_CLIP_MAP, clipScaleX, clipScaleY, clipOffsetX, clipOffsetY);
 					out.values[u + UNIFORM_TEXTURE_MAP] = textureMapX;
-					int preblend = mode == BLEND_DARKEN ? 2 : mode == BLEND_LIGHTEN ? 1 : mode == BLEND_LINEAR_BURN ? 3 : 0;
-					out.vec4(u + UNIFORM_FLAGS, pmaMode, preblend, 0, clipEnabled);
+					out.vec4(u + UNIFORM_FLAGS, pmaMode, CommandWriter.preblend(mode), 0, clipEnabled);
 					draw(out, variant, mode, state, viewportX, viewportY, viewportWidth, viewportHeight, scissorX, scissorY,
 						scissorWidth, scissorHeight, u, data, paint, runClip, feather, mesh, firstSlab + cursor, slab - cursor, order);
 					cursor = slab;

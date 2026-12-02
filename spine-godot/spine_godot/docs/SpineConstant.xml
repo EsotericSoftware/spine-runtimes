@@ -115,25 +115,79 @@
 		<constant name="BlendMode_Multiply" value="2" enum="BlendMode">
 			Multiply blending.
 		</constant>
-		<constant name="BlendMode_Screen" value="3" enum="BlendMode">
+		<constant name="BlendMode_Multiply2" value="3" enum="BlendMode">
+			Multiply 2x blending. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_Screen" value="4" enum="BlendMode">
 			Screen blending.
 		</constant>
-		<constant name="BlendMode_Darken" value="4" enum="BlendMode">
+		<constant name="BlendMode_Darken" value="5" enum="BlendMode">
 			Darken blending. Drawn as normal by SpineSprite and SpineSprite3D.
 		</constant>
-		<constant name="BlendMode_Lighten" value="5" enum="BlendMode">
+		<constant name="BlendMode_Lighten" value="6" enum="BlendMode">
 			Lighten blending. Drawn as normal by SpineSprite and SpineSprite3D.
 		</constant>
-		<constant name="BlendMode_Subtract" value="6" enum="BlendMode">
+		<constant name="BlendMode_Subtract" value="7" enum="BlendMode">
 			Subtract blending. Drawn as normal by SpineSprite3D.
 		</constant>
-		<constant name="BlendMode_Exclusion" value="7" enum="BlendMode">
+		<constant name="BlendMode_Exclusion" value="8" enum="BlendMode">
 			Exclusion blending. Drawn as normal by SpineSprite and SpineSprite3D.
 		</constant>
-		<constant name="BlendMode_LinearBurn" value="8" enum="BlendMode">
+		<constant name="BlendMode_LinearBurn" value="9" enum="BlendMode">
 			Linear burn blending. Drawn as normal by SpineSprite and SpineSprite3D.
 		</constant>
-		<constant name="BlendMode_Hidden" value="9" enum="BlendMode">
+		<constant name="BlendMode_DarkerColor" value="10" enum="BlendMode">
+			Darker color blending, a special blend mode. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_ColorBurn" value="11" enum="BlendMode">
+			Color burn blending, a special blend mode. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_LighterColor" value="12" enum="BlendMode">
+			Lighter color blending, a special blend mode. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_ColorDodge" value="13" enum="BlendMode">
+			Color dodge blending, a special blend mode. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_Overlay" value="14" enum="BlendMode">
+			Overlay blending, a special blend mode. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_SoftLight" value="15" enum="BlendMode">
+			Soft light blending, a special blend mode. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_HardLight" value="16" enum="BlendMode">
+			Hard light blending, a special blend mode. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_VividLight" value="17" enum="BlendMode">
+			Vivid light blending, a special blend mode. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_LinearLight" value="18" enum="BlendMode">
+			Linear light blending, a special blend mode. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_PinLight" value="19" enum="BlendMode">
+			Pin light blending, a special blend mode. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_HardMix" value="20" enum="BlendMode">
+			Hard mix blending, a special blend mode. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_Difference" value="21" enum="BlendMode">
+			Difference blending, a special blend mode. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_Divide" value="22" enum="BlendMode">
+			Divide blending, a special blend mode. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_Hue" value="23" enum="BlendMode">
+			Hue blending, a special blend mode. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_Saturation" value="24" enum="BlendMode">
+			Saturation blending, a special blend mode. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_Color" value="25" enum="BlendMode">
+			Color blending, a special blend mode. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_Luminosity" value="26" enum="BlendMode">
+			Luminosity blending, a special blend mode. Drawn as normal by SpineSprite and SpineSprite3D.
+		</constant>
+		<constant name="BlendMode_Hidden" value="27" enum="BlendMode">
 			The slot is not drawn. A clipping attachment in the slot still clips.
 		</constant>
 		<constant name="ScaleYMode_None" value="0" enum="ScaleYMode">

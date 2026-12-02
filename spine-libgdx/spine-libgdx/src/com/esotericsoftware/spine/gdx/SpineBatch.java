@@ -64,7 +64,9 @@ import com.badlogic.gdx.utils.Null;
  * Custom shaders use libGDX's names, so stock {@link com.badlogic.gdx.graphics.g2d.SpriteBatch} shaders work: attributes
  * {@code a_position}, {@code a_color} (the light color, alpha packed to at most 254, so scale it by 255/254 as
  * {@link #vertexShader()} does), {@code a_dark}, and {@code a_texCoord0}, and uniforms {@code u_projTrans} and {@code u_texture}.
- * They may sample texture units 1-3: 0 is {@code u_texture} and {@link SkeletonRenderer} uses 4-7.
+ * They may sample texture units 1-3: 0 is {@code u_texture} and {@link SkeletonRenderer} uses 4-7. {@code LINEAR_COLOR} shaders
+ * take the dark color's alpha as how additive a vertex is: the batch's dark color has 0 and
+ * {@link #drawTintBlack(Texture, float[], int, int) drawTintBlack} vertices should too.
  * <p>
  * {@link SkeletonRenderer} renders skeletons with premultiplied alpha, so shaders must output premultiplied color for them. A
  * shader using any component of the optional {@code uniform vec4 u_flags} (an active uniform, not merely declared) must apply x
@@ -72,16 +74,17 @@ import com.badlogic.gdx.utils.Null;
  * <ul>
  * <li>x: 0 for straight textures and output (the application's content, see {@link #setPmaDrawing(boolean)}), 1 for premultiplied
  * textures and output, 2 to premultiply straight texture samples for premultiplied output.
- * <li>y: 1 for lighten, 2 for darken, 3 for linear burn, else 0. Lighten and darken blend with GL_MAX and GL_MIN, which ignore
- * blend factors, so darken must output {@code rgb + 1 - alpha}. Linear burn blends with GL_FUNC_REVERSE_SUBTRACT, so must output
- * {@code alpha - rgb}.
+ * <li>y: 1 for lighten, 2 for darken, 3 for linear burn, 4 for multiply2, else 0. Lighten and darken blend with GL_MAX and
+ * GL_MIN, which ignore blend factors, so darken must output {@code rgb + 1 - alpha}. Linear burn blends with
+ * GL_FUNC_REVERSE_SUBTRACT, so must output {@code alpha - rgb}. Multiply2 doubles the product, so must output
+ * {@code rgb + (1 - alpha) / 2}.
  * <li>z, w: 0.
  * </ul>
  * A shader without {@code u_flags} must premultiply straight texture samples itself, as vertex colors are always premultiplied,
- * and is replaced for darken, lighten, and linear burn by a built-in shader, without its effects. Without
+ * and is replaced for darken, lighten, linear burn, and multiply2 by a built-in shader, without its effects. Without
  * {@link com.esotericsoftware.spine.render.Capabilities#blendMinMax}, darken and lighten blend as normal. These rules apply to
  * {@link SkeletonRenderer#setGroupClipShader(ShaderProgram) group clip shaders} too, which aren't replaced, so need
- * {@code u_flags} for darken, lighten, and linear burn.
+ * {@code u_flags} for darken, lighten, linear burn, and multiply2.
  * <p>
  * The batch owns the GL blend state between {@link #begin()} and {@link #end()}. */
 public class SpineBatch implements PolygonBatch {
@@ -92,31 +95,25 @@ public class SpineBatch implements PolygonBatch {
 	private Mesh mesh;
 	private float[] vertices;
 	private short[] triangles;
-	private final Matrix4 transformMatrix = new Matrix4();
-	private final Matrix4 projectionMatrix = new Matrix4();
-	private final Matrix4 combinedMatrix = new Matrix4();
+	private final Matrix4 transformMatrix = new Matrix4(), projectionMatrix = new Matrix4(), combinedMatrix = new Matrix4();
 	private boolean blendingDisabled;
 
-	private ShaderProgram defaultShader;
+	private ShaderProgram defaultShader, shader;
 	private boolean ownsDefaultShader;
-	private ShaderProgram shader;
 
 	private int vertexIndex, triangleIndex;
 	private @Null Texture lastTexture, flushTexture; // Null lastTexture forces a switch.
 	private float invTexWidth = 0, invTexHeight = 0;
 	private boolean drawing;
-	private int blendSrcFunc = GL_SRC_ALPHA;
-	private int blendDstFunc = GL_ONE_MINUS_SRC_ALPHA;
-	private int blendSrcFuncAlpha = GL_SRC_ALPHA;
-	private int blendDstFuncAlpha = GL_ONE_MINUS_SRC_ALPHA;
+	private int blendSrcFunc = GL_SRC_ALPHA, blendSrcFuncAlpha = GL_SRC_ALPHA;
+	private int blendDstFunc = GL_ONE_MINUS_SRC_ALPHA, blendDstFuncAlpha = GL_ONE_MINUS_SRC_ALPHA;
 	private int appliedSrc = -2, appliedDst, appliedSrcAlpha, appliedDstAlpha;
 	int pmaMode;
 	private int appliedPmaMode, preblend, appliedPreblend;
+	private float blendAmount;
 
-	private final Color light = new Color(1, 1, 1, 1);
-	private final Color dark = new Color(0, 0, 0, 1);
-	private float lightPacked = Color.WHITE.toFloatBits();
-	private float darkPacked = Color.BLACK.toFloatBits();
+	private final Color light = new Color(1, 1, 1, 1), dark = new Color(0, 0, 0, 1);
+	private float lightPacked = Color.WHITE.toFloatBits(), darkPacked;
 
 	/** Render calls since the batch was created, unless reset manually. */
 	public int totalRenderCalls = 0;
@@ -206,17 +203,17 @@ public class SpineBatch implements PolygonBatch {
 
 	public void setDarkColor (Color tint) {
 		dark.set(tint);
-		darkPacked = tint.toFloatBits();
+		darkPacked = darkBits(tint.toFloatBits());
 	}
 
 	public void setDarkColor (float r, float g, float b, float a) {
 		dark.set(r, g, b, a);
-		darkPacked = dark.toFloatBits();
+		darkPacked = darkBits(dark.toFloatBits());
 	}
 
 	public void setPackedDarkColor (float packedColor) {
 		Color.abgr8888ToColor(dark, packedColor);
-		darkPacked = packedColor;
+		darkPacked = darkBits(packedColor);
 	}
 
 	public Color getDarkColor () {
@@ -1322,9 +1319,15 @@ public class SpineBatch implements PolygonBatch {
 	}
 
 	void setPreblend (int preblend) {
-		if (preblend == this.preblend) return;
+		setPreblend(preblend, 0);
+	}
+
+	/** @param blendAmount A special blend mode's, for {@code u_flags.z}. */
+	void setPreblend (int preblend, float blendAmount) {
+		if (preblend == this.preblend && blendAmount == this.blendAmount) return;
 		flush();
 		this.preblend = preblend;
+		this.blendAmount = blendAmount;
 		if (drawing) {
 			shader.bind();
 			applyFlags();
@@ -1369,7 +1372,7 @@ public class SpineBatch implements PolygonBatch {
 		appliedPmaMode = pmaMode;
 		appliedPreblend = preblend;
 		int location = shader.fetchUniformLocation("u_flags", false);
-		if (location != -1) shader.setUniformf(location, pmaMode, preblend, 0, 0);
+		if (location != -1) shader.setUniformf(location, pmaMode, preblend, blendAmount, 0);
 	}
 
 	private void applyBlend () {
@@ -1486,6 +1489,11 @@ public class SpineBatch implements PolygonBatch {
 
 	public int getBlendDstFuncAlpha () {
 		return blendDstFuncAlpha;
+	}
+
+	/** Clears a packed color's alpha, which a dark color doesn't have. */
+	static private float darkBits (float packedColor) {
+		return Float.intBitsToFloat(Float.floatToRawIntBits(packedColor) & 0x00ffffff);
 	}
 
 	/** Packs {@code 0xRRGGBBAA} to libGDX's ABGR packed color float, clearing alpha's low bit as {@link Color#toFloatBits()}

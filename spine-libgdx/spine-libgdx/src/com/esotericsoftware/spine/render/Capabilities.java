@@ -39,6 +39,8 @@ public class Capabilities {
 	static public final int VECTOR_SAMPLERS = 4;
 	/** Samplers a group clipped raster draw binds: texture and clip. */
 	static public final int CLIP_SAMPLERS = 2;
+	/** Samplers a special blend mode's composite binds: texture, clip, and backdrop. */
+	static public final int BACKDROP_SAMPLERS = 3;
 
 	public final boolean floatTextures, fragmentHighp, derivatives;
 	/** Fragment samplers the runtime's programs may bind: the device's texture units less those the backend reserves, eg host

@@ -40,7 +40,7 @@ import com.esotericsoftware.spine.utils.SkeletonClipper;
  * {@link RenderSnapshot#begin(boolean)}, unclipped UVs and indices are the attachment's arrays.
  * <p>
  * Before a {@link RenderSnapshot#RASTER} entry draws, apply {@link #tint(float[], int)} with its tint state, then
- * {@link #additive(boolean)} when its blend mode is additive with PMA colors. */
+ * {@link #additive()} when its blend mode is additive with PMA colors. */
 class Vertices {
 	/** x,y pairs starting at {@link #positionOffset}. */
 	float[] positions;
@@ -50,7 +50,7 @@ class Vertices {
 	short[] indices;
 	int positionOffset, uvOffset, indexOffset;
 	int vertexCount, indexCount;
-	/** The light and dark color of every vertex, {@code 0xRRGGBBAA}. */
+	/** The light and dark color of every vertex, {@code 0xRRGGBBAA}. The dark alpha is how additive the draw is. */
 	int color, darkColor;
 	/** True if light and dark RGB were multiplied by source alpha. */
 	boolean pmaColors;
@@ -61,19 +61,12 @@ class Vertices {
 		indices = null;
 	}
 
-	/** Zeroes the light alpha, so PMA additive draws with normal blending.
-	 * @param linear Scales the colors first, for {@link RenderConfig#linearColorSpace}. */
-	void additive (boolean linear) {
-		int light = color, alpha = light & 0xff;
-		if (linear && alpha != 0) {
-			float a = alpha / 255f, f = linearToSrgb(a) / a;
-			int dark = darkColor;
-			color = rgba(Math.min(255, (light >>> 24) * f), Math.min(255, (light >>> 16 & 0xff) * f),
-				Math.min(255, (light >>> 8 & 0xff) * f), 0);
-			darkColor = rgba(Math.min(255, (dark >>> 24) * f), Math.min(255, (dark >>> 16 & 0xff) * f),
-				Math.min(255, (dark >>> 8 & 0xff) * f), dark & 0xff);
-		} else
-			color = light & 0xffffff00;
+	/** Folds the dark alpha into the light alpha, so PMA additive draws with normal blending. Not for
+	 * {@link RenderConfig#linearColorSpace}, whose programs apply the dark alpha. */
+	void additive () {
+		int light = color, dark = darkColor;
+		color = light & 0xffffff00 | ((light & 0xff) * (255 - (dark & 0xff)) + 127) / 255;
+		darkColor = dark & 0xffffff00;
 	}
 
 	/** Applies a frozen {@link RenderSnapshot#TINT_SIZE tint state} to the colors. */

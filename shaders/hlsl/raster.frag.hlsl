@@ -56,7 +56,7 @@ struct SPIRV_Cross_Output {
 };
 
 float4 spineTint(inout float4 textureColor, float4 light, float4 dark, float pmaMode) {
-    if (pmaMode > 1.5f) {
+    if (pmaMode == 2.0f) {
         float _26 = textureColor.w;
         float4 _28 = textureColor;
         float3 _30 = _28.xyz * _26;

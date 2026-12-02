@@ -360,6 +360,18 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 			data->_setupPose._clipThreshold = input.readFloat();
 			data->_setupPose._clipSoftness = input.readFloat();
 		}
+		if ((flags & 128) != 0) {
+			int blend = input.readByte();
+			if ((blend & 31) > BlendMode_Hidden) BINARY_ERROR("Invalid group blend mode: ", data->getName());
+			data->setBlendMode((BlendMode) (blend & 31));
+			data->_blendSpill = (blend & 64) != 0;
+			if ((blend & 128) != 0) {
+				int fallback = input.readByte() & 0xff;
+				if (fallback > BlendMode_Hidden || !data->setBlendFallback((BlendMode) fallback))
+					BINARY_ERROR("Invalid group blend fallback: ", data->getName());
+			}
+			if (BlendMode_hasAmount(data->getBlendMode())) input.readFloat();// The blend amount isn't ported yet.
+		}
 	}
 
 	// Slots.
@@ -381,9 +393,16 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 
 		data->_attachmentName = input.readStringRef();
 		int flags = input.readByte();
-		if ((flags & 15) > BlendMode_Hidden) BINARY_ERROR("Invalid slot blend mode: ", slotName);
-		data->_blendMode = (BlendMode) (flags & 15);
-		data->_visible = (flags & 16) == 0;
+		if ((flags & 31) > BlendMode_Hidden) BINARY_ERROR("Invalid slot blend mode: ", slotName);
+		data->_blendMode = (BlendMode) (flags & 31);
+		data->_visible = (flags & 32) == 0;
+		data->_blendSpill = (flags & 64) != 0;
+		if ((flags & 128) != 0) {
+			int fallback = input.readByte() & 0xff;
+			if (fallback > BlendMode_Hidden || !data->setBlendFallback((BlendMode) fallback))
+				BINARY_ERROR("Invalid slot blend fallback: ", slotName);
+		}
+		if (BlendMode_hasAmount(data->_blendMode)) input.readFloat();// The blend amount isn't ported yet.
 
 		int nn = readCount(input);
 		Array<GroupData *> &slotGroups = data->_groups.setSize(nn, NULL);
@@ -1373,6 +1392,9 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 				case SLOT_ALPHA:
 					readColorTimeline(input, timelines, new (__FILE__, __LINE__) SlotAlphaTimeline(frameCount, readCount(input), slotIndex), 1);
 					break;
+				case SLOT_BLEND:
+					skipBlendTimeline(input, frameCount);
+					break;
 				default:
 					BINARY_ERROR("Invalid slot timeline type: ", String().append(timelineType));
 			}
@@ -1404,6 +1426,9 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 					break;
 				case GROUP_CLIP:
 					readTimeline(input, timelines, new (__FILE__, __LINE__) GroupClipTimeline(frameCount, readCount(input), groupIndex), 2, 1);
+					break;
+				case GROUP_BLEND:
+					skipBlendTimeline(input, frameCount);
 					break;
 				default:
 					BINARY_ERROR("Invalid group timeline type: ", String().append(timelineType));
@@ -1946,6 +1971,22 @@ void SkeletonBinary::skipCurves(DataInput &input, int frameCount, int valueBytes
 	for (int frame = 1; frame < frameCount && !input.overflow; frame++) {
 		input.skip(4 + valueBytes);
 		if (input.readByte() == CURVE_BEZIER) input.skip(bezierBytes);
+	}
+}
+
+/// Blend timelines aren't ported yet: slots and groups keep the blend mode and amount they have.
+void SkeletonBinary::skipBlendTimeline(DataInput &input, int frameCount) {
+	if (frameCount == 0) {// Java throws for curve timelines without frames.
+		input.overflow = true;
+		return;
+	}
+	input.readInt(true);// Bezier count.
+	input.skip(8);// Time and amount.
+	for (int frame = 0; !input.overflow; frame++) {
+		if ((input.readByte() & 128) != 0) input.readByte();// Mode and spill, then the fallback.
+		if (frame == frameCount - 1) break;
+		input.skip(8);
+		if (input.readByte() == CURVE_BEZIER) input.skip(16);
 	}
 }
 

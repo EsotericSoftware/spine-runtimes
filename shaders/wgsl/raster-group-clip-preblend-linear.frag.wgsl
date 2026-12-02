@@ -54,111 +54,159 @@ var u_clip_image: texture_2d<f32>;
 var<private> v_position_1: vec3<f32>;
 
 fn spinePreblend_u0028_vf4_u003b_f1_u003b(color: ptr<function, vec4<f32>>, preblend: ptr<function, f32>) -> vec4<f32> {
-    let _e22 = (*preblend);
-    if (_e22 > 2.5f) {
-        let _e25 = (*color)[3u];
-        let _e26 = (*color);
-        let _e29 = (vec3(_e25) - _e26.xyz);
-        (*color)[0u] = _e29.x;
-        (*color)[1u] = _e29.y;
-        (*color)[2u] = _e29.z;
+    let _e29 = (*preblend);
+    if (_e29 == 4f) {
+        let _e32 = (*color)[3u];
+        let _e35 = (*color);
+        let _e38 = (_e35.xyz + vec3(((1f - _e32) * 0.5f)));
+        (*color)[0u] = _e38.x;
+        (*color)[1u] = _e38.y;
+        (*color)[2u] = _e38.z;
     } else {
-        let _e36 = (*preblend);
-        if (_e36 > 1.5f) {
-            let _e39 = (*color)[3u];
-            let _e41 = (*color);
-            let _e44 = (_e41.xyz + vec3((1f - _e39)));
-            (*color)[0u] = _e44.x;
-            (*color)[1u] = _e44.y;
-            (*color)[2u] = _e44.z;
+        let _e45 = (*preblend);
+        if (_e45 == 3f) {
+            let _e48 = (*color)[3u];
+            let _e49 = (*color);
+            let _e52 = (vec3(_e48) - _e49.xyz);
+            (*color)[0u] = _e52.x;
+            (*color)[1u] = _e52.y;
+            (*color)[2u] = _e52.z;
+        } else {
+            let _e59 = (*preblend);
+            if (_e59 == 2f) {
+                let _e62 = (*color)[3u];
+                let _e64 = (*color);
+                let _e67 = (_e64.xyz + vec3((1f - _e62)));
+                (*color)[0u] = _e67.x;
+                (*color)[1u] = _e67.y;
+                (*color)[2u] = _e67.z;
+            }
         }
     }
-    let _e51 = (*color);
-    return _e51;
+    let _e74 = (*color);
+    return _e74;
+}
+
+fn spineSrgb_u0028_vf3_u003b(c: ptr<function, vec3<f32>>) -> vec3<f32> {
+    let _e28 = (*c);
+    return max(((pow(_e28, vec3<f32>(0.41666666f, 0.41666666f, 0.41666666f)) * 1.055f) - vec3(0.055f)), vec3(0f));
+}
+
+fn spineSrgbPma_u0028_vf4_u003b(color_1: ptr<function, vec4<f32>>) -> vec4<f32> {
+    var local: vec4<f32>;
+    var param: vec3<f32>;
+    var param_1: vec3<f32>;
+
+    let _e32 = (*color_1)[3u];
+    if (_e32 > 0f) {
+        let _e34 = (*color_1);
+        let _e37 = (*color_1)[3u];
+        param = min((_e34.xyz / vec3(_e37)), vec3(1f));
+        let _e42 = spineSrgb_u0028_vf3_u003b((&param));
+        let _e44 = (*color_1)[3u];
+        let _e45 = (_e42 * _e44);
+        let _e47 = (*color_1)[3u];
+        local = vec4<f32>(_e45.x, _e45.y, _e45.z, _e47);
+    } else {
+        let _e52 = (*color_1);
+        param_1 = _e52.xyz;
+        let _e54 = spineSrgb_u0028_vf3_u003b((&param_1));
+        local = vec4<f32>(_e54.x, _e54.y, _e54.z, 0f);
+    }
+    let _e59 = local;
+    return _e59;
 }
 
 fn spineWindow_u0028_vf3_u003b_vf4_u003b(position: ptr<function, vec3<f32>>, viewport: ptr<function, vec4<f32>>) -> vec2<f32> {
-    let _e22 = (*position);
-    let _e25 = (*position)[2u];
-    let _e28 = (*viewport);
-    let _e31 = (*viewport);
-    return (((_e22.xy / vec2(_e25)) * _e28.zw) + _e31.xy);
+    let _e29 = (*position);
+    let _e32 = (*position)[2u];
+    let _e35 = (*viewport);
+    let _e38 = (*viewport);
+    return (((_e29.xy / vec2(_e32)) * _e35.zw) + _e38.xy);
 }
 
 fn spineClipCoords_u0028_vf3_u003b_vf4_u003b_vf4_u003b(position_1: ptr<function, vec3<f32>>, viewport_1: ptr<function, vec4<f32>>, clipMap: ptr<function, vec4<f32>>) -> vec2<f32> {
-    var param: vec3<f32>;
-    var param_1: vec4<f32>;
+    var param_2: vec3<f32>;
+    var param_3: vec4<f32>;
 
-    let _e25 = (*position_1);
-    param = _e25;
-    let _e26 = (*viewport_1);
-    param_1 = _e26;
-    let _e27 = spineWindow_u0028_vf3_u003b_vf4_u003b((&param), (&param_1));
-    let _e28 = (*clipMap);
-    let _e31 = (*clipMap);
-    return ((_e27 * _e28.xy) + _e31.zw);
+    let _e32 = (*position_1);
+    param_2 = _e32;
+    let _e33 = (*viewport_1);
+    param_3 = _e33;
+    let _e34 = spineWindow_u0028_vf3_u003b_vf4_u003b((&param_2), (&param_3));
+    let _e35 = (*clipMap);
+    let _e38 = (*clipMap);
+    return ((_e34 * _e35.xy) + _e38.zw);
 }
 
 fn spineTint_u0028_vf4_u003b_vf4_u003b_vf4_u003b_f1_u003b(textureColor: ptr<function, vec4<f32>>, light: ptr<function, vec4<f32>>, dark: ptr<function, vec4<f32>>, pmaMode: ptr<function, f32>) -> vec4<f32> {
-    let _e24 = (*pmaMode);
-    if (_e24 > 1.5f) {
-        let _e27 = (*textureColor)[3u];
-        let _e28 = (*textureColor);
-        let _e30 = (_e28.xyz * _e27);
-        (*textureColor)[0u] = _e30.x;
-        (*textureColor)[1u] = _e30.y;
-        (*textureColor)[2u] = _e30.z;
+    let _e31 = (*pmaMode);
+    if (_e31 == 2f) {
+        let _e34 = (*textureColor)[3u];
+        let _e35 = (*textureColor);
+        let _e37 = (_e35.xyz * _e34);
+        (*textureColor)[0u] = _e37.x;
+        (*textureColor)[1u] = _e37.y;
+        (*textureColor)[2u] = _e37.z;
     }
-    let _e38 = (*textureColor)[3u];
-    let _e40 = (*pmaMode);
-    let _e44 = (*textureColor);
-    let _e48 = (*dark);
+    let _e45 = (*textureColor)[3u];
+    let _e47 = (*pmaMode);
     let _e51 = (*textureColor);
-    let _e53 = (*light);
-    let _e56 = (((vec3((((_e38 - 1f) * min(_e40, 1f)) + 1f)) - _e44.xyz) * _e48.xyz) + (_e51.xyz * _e53.xyz));
-    let _e58 = (*textureColor)[3u];
-    let _e60 = (*light)[3u];
-    return vec4<f32>(_e56.x, _e56.y, _e56.z, (_e58 * _e60));
+    let _e55 = (*dark);
+    let _e58 = (*textureColor);
+    let _e60 = (*light);
+    let _e63 = (((vec3((((_e45 - 1f) * min(_e47, 1f)) + 1f)) - _e51.xyz) * _e55.xyz) + (_e58.xyz * _e60.xyz));
+    let _e65 = (*textureColor)[3u];
+    let _e67 = (*light)[3u];
+    return vec4<f32>(_e63.x, _e63.y, _e63.z, (_e65 * _e67));
 }
 
 fn main_1() {
-    var param_2: vec4<f32>;
-    var param_3: vec4<f32>;
     var param_4: vec4<f32>;
-    var param_5: f32;
-    var param_6: vec3<f32>;
-    var param_7: vec4<f32>;
-    var param_8: vec4<f32>;
+    var param_5: vec4<f32>;
+    var param_6: vec4<f32>;
+    var param_7: f32;
+    var param_8: vec3<f32>;
     var param_9: vec4<f32>;
-    var param_10: f32;
+    var param_10: vec4<f32>;
+    var param_11: vec4<f32>;
+    var param_12: vec4<f32>;
+    var param_13: f32;
 
-    let _e29 = v_textureCoords_1;
-    let _e30 = textureSample(u_texture_image, u_texture_sampler, _e29);
-    param_2 = _e30;
-    let _e31 = v_light_1;
-    param_3 = _e31;
-    let _e32 = v_dark_1;
-    param_4 = _e32;
-    let _e35 = unnamed.u_flags[0u];
-    param_5 = _e35;
-    let _e36 = spineTint_u0028_vf4_u003b_vf4_u003b_vf4_u003b_f1_u003b((&param_2), (&param_3), (&param_4), (&param_5));
-    fragColor = _e36;
-    let _e37 = v_position_1;
-    param_6 = _e37;
-    let _e39 = unnamed.u_viewport;
-    param_7 = _e39;
-    let _e41 = unnamed.u_clipMap;
-    param_8 = _e41;
-    let _e42 = spineClipCoords_u0028_vf3_u003b_vf4_u003b_vf4_u003b((&param_6), (&param_7), (&param_8));
-    let _e43 = textureSample(u_clip_image, u_clip_sampler, _e42);
-    let _e45 = fragColor;
-    fragColor = (_e45 * _e43.x);
-    let _e47 = fragColor;
+    let _e37 = v_textureCoords_1;
+    let _e38 = textureSample(u_texture_image, u_texture_sampler, _e37);
+    param_4 = _e38;
+    let _e39 = v_light_1;
+    param_5 = _e39;
+    let _e40 = v_dark_1;
+    param_6 = _e40;
+    let _e43 = unnamed.u_flags[0u];
+    param_7 = _e43;
+    let _e44 = spineTint_u0028_vf4_u003b_vf4_u003b_vf4_u003b_f1_u003b((&param_4), (&param_5), (&param_6), (&param_7));
+    fragColor = _e44;
+    let _e45 = v_position_1;
+    param_8 = _e45;
+    let _e47 = unnamed.u_viewport;
     param_9 = _e47;
-    let _e50 = unnamed.u_flags[1u];
-    param_10 = _e50;
-    let _e51 = spinePreblend_u0028_vf4_u003b_f1_u003b((&param_9), (&param_10));
-    fragColor = _e51;
+    let _e49 = unnamed.u_clipMap;
+    param_10 = _e49;
+    let _e50 = spineClipCoords_u0028_vf3_u003b_vf4_u003b_vf4_u003b((&param_8), (&param_9), (&param_10));
+    let _e51 = textureSample(u_clip_image, u_clip_sampler, _e50);
+    let _e53 = fragColor;
+    fragColor = (_e53 * _e51.x);
+    let _e57 = unnamed.u_flags[1u];
+    if (_e57 == 4f) {
+        let _e59 = fragColor;
+        param_11 = _e59;
+        let _e60 = spineSrgbPma_u0028_vf4_u003b((&param_11));
+        fragColor = _e60;
+    }
+    let _e61 = fragColor;
+    param_12 = _e61;
+    let _e64 = unnamed.u_flags[1u];
+    param_13 = _e64;
+    let _e65 = spinePreblend_u0028_vf4_u003b_f1_u003b((&param_12), (&param_13));
+    fragColor = _e65;
     return;
 }
 

@@ -46,6 +46,7 @@ import com.badlogic.gdx.utils.Null;
 import com.badlogic.gdx.utils.SerializationException;
 
 import com.esotericsoftware.spine.Animation.AttachmentTimeline;
+import com.esotericsoftware.spine.Animation.BlendTimeline;
 import com.esotericsoftware.spine.Animation.CurveTimeline;
 import com.esotericsoftware.spine.Animation.CurveTimeline1;
 import com.esotericsoftware.spine.Animation.DeformTimeline;
@@ -53,6 +54,7 @@ import com.esotericsoftware.spine.Animation.DrawOrderFolderTimeline;
 import com.esotericsoftware.spine.Animation.DrawOrderTimeline;
 import com.esotericsoftware.spine.Animation.EventTimeline;
 import com.esotericsoftware.spine.Animation.GroupAlphaTimeline;
+import com.esotericsoftware.spine.Animation.GroupBlendTimeline;
 import com.esotericsoftware.spine.Animation.GroupClipTimeline;
 import com.esotericsoftware.spine.Animation.GroupRGB2Timeline;
 import com.esotericsoftware.spine.Animation.GroupRGBA2Timeline;
@@ -85,6 +87,7 @@ import com.esotericsoftware.spine.Animation.ShearYTimeline;
 import com.esotericsoftware.spine.Animation.SliderMixTimeline;
 import com.esotericsoftware.spine.Animation.SliderTimeline;
 import com.esotericsoftware.spine.Animation.SlotAlphaTimeline;
+import com.esotericsoftware.spine.Animation.SlotBlendTimeline;
 import com.esotericsoftware.spine.Animation.SlotRGB2Timeline;
 import com.esotericsoftware.spine.Animation.SlotRGBA2Timeline;
 import com.esotericsoftware.spine.Animation.SlotRGBATimeline;
@@ -254,6 +257,7 @@ public class SkeletonJson extends SkeletonLoader {
 			for (JsonValue groupMap = root.getChild("groups"); groupMap != null; groupMap = groupMap.next) {
 				var data = new GroupData(skeletonData.groups.size, groupMap.getString("name"));
 				data.combine = groupMap.getBoolean("combine", false);
+				readBlend(groupMap, data.setupPose);
 				data.clipInverse = groupMap.getBoolean("clipInverse", false);
 				data.clipLuminance = groupMap.getBoolean("clipLuminance", false);
 				data.setupPose.clipThreshold = groupMap.getFloat("clipThreshold", 0.5f);
@@ -287,7 +291,7 @@ public class SkeletonJson extends SkeletonLoader {
 				if (dark != null) data.setupPose.darkColor = Color.valueOf(dark);
 
 				data.attachmentName = slotMap.getString("attachment", null);
-				data.blendMode = BlendMode.valueOf(slotMap.getString("blend", BlendMode.normal.name()));
+				readBlend(slotMap, data.setupPose);
 				data.visible = slotMap.getBoolean("visible", true);
 
 				for (JsonValue entry = slotMap.getChild("groups"); entry != null; entry = entry.next) {
@@ -669,11 +673,10 @@ public class SkeletonJson extends SkeletonLoader {
 				if (map == null) continue;
 				String name = constraintMap.getString("name");
 				switch (constraintMap.getString("type")) {
-				case "transform" ->
-					skeletonData.findConstraint(name, TransformConstraintData.class).vertexSource = readVertexSource(map,
-						skeletonData);
-				case "slider" ->
-					skeletonData.findConstraint(name, SliderData.class).vertexSource = readVertexSource(map, skeletonData);
+				case "transform" -> skeletonData.findConstraint(name, TransformConstraintData.class).vertexSource = readVertexSource(
+					map, skeletonData);
+				case "slider" -> skeletonData.findConstraint(name, SliderData.class).vertexSource = readVertexSource(map,
+					skeletonData);
 				}
 			}
 
@@ -1193,6 +1196,7 @@ public class SkeletonJson extends SkeletonLoader {
 				case "rgba" -> readColorTimeline(timelines, keyMap, new SlotRGBATimeline(frames, frames << 2, slot.index), 4);
 				case "rgb" -> readColorTimeline(timelines, keyMap, new SlotRGBTimeline(frames, frames * 3, slot.index), 3);
 				case "alpha" -> readTimeline(timelines, keyMap, new SlotAlphaTimeline(frames, frames, slot.index), 0, 1);
+				case "blend" -> readBlendTimeline(timelines, keyMap, new SlotBlendTimeline(frames, frames, slot.index));
 				case "rgba2" -> readColorTimeline(timelines, keyMap, new SlotRGBA2Timeline(frames, frames * 7, slot.index), 7);
 				case "rgb2" -> readColorTimeline(timelines, keyMap, new SlotRGB2Timeline(frames, frames * 6, slot.index), 6);
 				}
@@ -1212,6 +1216,7 @@ public class SkeletonJson extends SkeletonLoader {
 				case "rgba" -> readColorTimeline(timelines, keyMap, new GroupRGBATimeline(frames, frames << 2, group.index), 4);
 				case "rgb" -> readColorTimeline(timelines, keyMap, new GroupRGBTimeline(frames, frames * 3, group.index), 3);
 				case "alpha" -> readTimeline(timelines, keyMap, new GroupAlphaTimeline(frames, frames, group.index), 0, 1);
+				case "blend" -> readBlendTimeline(timelines, keyMap, new GroupBlendTimeline(frames, frames, group.index));
 				case "rgba2" -> readColorTimeline(timelines, keyMap, new GroupRGBA2Timeline(frames, frames * 7, group.index), 7);
 				case "rgb2" -> readColorTimeline(timelines, keyMap, new GroupRGB2Timeline(frames, frames * 6, group.index), 6);
 				case "clip" -> readTimeline(timelines, keyMap, new GroupClipTimeline(frames, frames << 1, group.index),
@@ -1701,6 +1706,33 @@ public class SkeletonJson extends SkeletonLoader {
 				for (int i = 1; i <= n; i++)
 					bezier = readCurve(curve, timeline, bezier, frame, i - 1, time, time2, frames[f + i], frames[nf + i], 1);
 			}
+			keyMap = nextMap;
+		}
+		timelines.add(timeline);
+	}
+
+	private void readBlend (JsonValue map, BlendPose pose) {
+		pose.setBlendMode(BlendMode.valueOf(map.getString("blend", BlendMode.normal.name())));
+		pose.setBlendFallback(BlendMode.valueOf(map.getString("blendFallback", BlendMode.normal.name())));
+		pose.blendSpill = map.getBoolean("blendSpill", false);
+		pose.blendAmount = map.getFloat("blendAmount", 1);
+	}
+
+	private void readBlendTimeline (Array<Timeline> timelines, JsonValue keyMap, BlendTimeline timeline) {
+		float time = keyMap.getFloat("time", 0), amount = keyMap.getFloat("amount", 1);
+		for (int frame = 0, bezier = 0;; frame++) {
+			timeline.setFrame(frame, time, BlendMode.valueOf(keyMap.getString("mode", BlendMode.normal.name())),
+				BlendMode.valueOf(keyMap.getString("fallback", BlendMode.normal.name())), keyMap.getBoolean("spill", false), amount);
+			JsonValue nextMap = keyMap.next;
+			if (nextMap == null) {
+				timeline.shrink(bezier);
+				break;
+			}
+			float time2 = nextMap.getFloat("time", 0), amount2 = nextMap.getFloat("amount", 1);
+			JsonValue curve = keyMap.get("curve");
+			if (curve != null) bezier = readCurve(curve, timeline, bezier, frame, 0, time, time2, amount, amount2, 1);
+			time = time2;
+			amount = amount2;
 			keyMap = nextMap;
 		}
 		timelines.add(timeline);

@@ -206,7 +206,8 @@ public class RenderResources {
 		}
 	}
 
-	int obtainBuffer (int width, int height) {
+	/** @param exact The buffer has exactly the size, to be sampled with the texture coordinates of another of that size. */
+	int obtainBuffer (int width, int height, boolean exact) {
 		width = bufferSize(width);
 		height = bufferSize(height);
 		int best = -1, bestArea = Integer.MAX_VALUE;
@@ -223,6 +224,7 @@ public class RenderResources {
 				best = i;
 			}
 		}
+		if (exact) return create(COLOR, width, height, 0);
 		if (best != -1) return removeBuffer(best);
 		int requestArea = width * height, unionArea = Integer.MAX_VALUE;
 		for (int i = this.buffers.size - 1; i >= 0; i--) {

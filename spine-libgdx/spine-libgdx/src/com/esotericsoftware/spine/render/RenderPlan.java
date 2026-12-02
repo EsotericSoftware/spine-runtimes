@@ -31,6 +31,7 @@
 
 package com.esotericsoftware.spine.render;
 
+import static com.esotericsoftware.spine.BlendMode.*;
 import static com.esotericsoftware.spine.render.RenderSettings.*;
 import static com.esotericsoftware.spine.render.RenderSnapshot.*;
 import static com.esotericsoftware.spine.utils.SpineUtils.*;
@@ -124,6 +125,9 @@ class RenderPlan {
 	int[] scopeBounds = emptyi;
 	/** Scope offsets in close and production order. */
 	final IntArray scopeOrder = new IntArray(0);
+	/** At {@code scope / SCOPE_SIZE}: {@link RenderSnapshot#SCOPE_BLEND}, or the fallback when a special mode's backdrop doesn't
+	 * fit the target budget. */
+	int[] scopeBlends = emptyi;
 
 	/** Window x,y,w,h at {@code job}, 4 of CLIP_SIZE. */
 	int[] clipBounds = emptyi;
@@ -204,6 +208,7 @@ class RenderPlan {
 		clipCoverage = size(clipCoverage, jobCount);
 		clipPartial = size(clipPartial, jobCount);
 		scopeRanges = size(scopeRanges, snapshot.scopes.size / SCOPE_SIZE << 1);
+		scopeBlends = size(scopeBlends, snapshot.scopes.size / SCOPE_SIZE);
 		mainSize = 0;
 		scopeSize = 0;
 		runStart = 0;
@@ -364,8 +369,7 @@ class RenderPlan {
 				}
 				vector.shape(snapshot, e, job, x, y, clipper);
 			}
-			case SCOPE_END, RASTER -> {
-			}
+			case SCOPE_END, RASTER -> {}
 			default -> throw new IllegalStateException("Unexpected entry type: " + entries[e]);
 			}
 		}
@@ -643,11 +647,13 @@ class RenderPlan {
 		bounds[offset + 3] = Math.max(Math.min((int)maxY + PAD + 1, viewportY + viewportHeight) - y, 0);
 	}
 
-	/** @return False when a scope doesn't fit the target budget and isn't the first unit's. */
+	/** A special blend mode also charges its backdrop copy. When only that doesn't fit, the scope uses its fallback.
+	 * @return False when a scope doesn't fit the target budget and isn't the first unit's. */
 	private boolean budgetScopes (int scopeStart, boolean first) {
-		int[] scopes = snapshot.scopes.items, bounds = scopeBounds;
+		int[] scopes = snapshot.scopes.items, bounds = scopeBounds, blends = scopeBlends;
 		for (int s = scopeStart, n = scopeEnd; s < n; s += SCOPE_SIZE) {
-			int parent = scopes[s + SCOPE_PARENT];
+			int parent = scopes[s + SCOPE_PARENT], blend = scopes[s + SCOPE_BLEND];
+			blends[s / SCOPE_SIZE] = blend;
 			if (parent != -1 && bounds[parent + 2] <= 0) {
 				bounds[s + 2] = 0;
 				bounds[s + 3] = 0;
@@ -656,10 +662,23 @@ class RenderPlan {
 			int w = bounds[s + 2], h = bounds[s + 3];
 			if (w <= 0 || h <= 0) continue;
 			long need = (long)RenderResources.bufferSize(w) * RenderResources.bufferSize(h) * 4;
-			if (w <= maxScopeSize && h <= maxScopeSize && need <= targetBudget)
+			boolean fits = w <= maxScopeSize && h <= maxScopeSize;
+			if (fits && blend >= BLEND_DARKER_COLOR && need <= targetBudget && need << 1 > targetBudget) {
+				if (!first) return false;
+				omitted = true;
+				if (RENDER_METRICS) metrics.droppedScopeBuffers++;
+				blends[s / SCOPE_SIZE] = blend = scopes[s + SCOPE_FALLBACK];
+				if (blend == BLEND_HIDDEN) {
+					bounds[s + 2] = 0;
+					bounds[s + 3] = 0;
+					continue;
+				}
+			}
+			if (blend >= BLEND_DARKER_COLOR) need <<= 1;
+			if (fits && need <= targetBudget)
 				targetBudget -= need;
 			else {
-				if (!first && w <= maxScopeSize && h <= maxScopeSize) return false;
+				if (!first && fits) return false;
 				bounds[s + 2] = 0;
 				bounds[s + 3] = 0;
 				omitted = true;
@@ -674,8 +693,7 @@ class RenderPlan {
 		int[] entries = snapshot.entries, scopes = snapshot.scopes.items, scopeBounds = this.scopeBounds;
 		for (int e = entryStart, n = entryEnd, culledDepth = 0; e < n; e += ENTRY_SIZE) {
 			switch (entries[e]) {
-			case POLYGON_CLIP, POLYGON_CLIP_END, CLIP_SOURCE -> {
-			}
+			case POLYGON_CLIP, POLYGON_CLIP_END, CLIP_SOURCE -> {}
 			case SCOPE -> {
 				int scope = entries[e + ENTRY_SCOPE];
 				if (culledDepth > 0 || scopeBounds[scope + 2] <= 0 || scopeBounds[scope + 3] <= 0) culledDepth++;
@@ -919,8 +937,7 @@ class RenderPlan {
 				emit(fill, stream, i);
 				if (fill) scopeOrder.add(entries[i + ENTRY_SCOPE]);
 			}
-			case CLIP_SOURCE -> {
-			}
+			case CLIP_SOURCE -> {}
 			case SEPARATOR -> {
 				boundary(fill, stream);
 				if (fill) {

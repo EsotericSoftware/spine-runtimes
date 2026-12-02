@@ -32,6 +32,9 @@
 package com.esotericsoftware.spine;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.utils.Array;
+
+import com.esotericsoftware.spine.attachments.Attachment;
 
 /** Organizes attachments for {@link Skeleton#drawOrder} purposes and provide a place to store state for an attachment.
  * <p>
@@ -73,6 +76,21 @@ public class Slot extends Posed<SlotData, SlotPose> {
 		return bone;
 	}
 
+	/** True if the slot's attachment isn't drawn because the applied blend mode of the slot, or of a group the attachment is in,
+	 * is {@link BlendMode#hidden}. The groups are the attachment's {@link Attachment#getGroups() own}, else the
+	 * {@link SlotData#getGroups() slot's}. */
+	public boolean isHidden () {
+		SlotPose pose = appliedPose;
+		if (pose.blendMode == BlendMode.hidden) return true;
+		Array<GroupData> groups = pose.attachment != null ? pose.attachment.getGroups() : null;
+		if (groups == null) groups = data.groups;
+		Group[] skeletonGroups = skeleton.groups.items;
+		GroupData[] items = groups.items;
+		for (int i = 0, n = groups.size; i < n; i++)
+			if (skeletonGroups[items[i].index].appliedPose.blendMode == BlendMode.hidden) return true;
+		return false;
+	}
+
 	void resetConstrained (Skeleton skeleton) {
 		constrainedPose.set(pose, false);
 	}
@@ -81,6 +99,7 @@ public class Slot extends Posed<SlotData, SlotPose> {
 		pose.color.set(data.setupPose.color);
 		if (pose.darkColor != null) pose.darkColor.set(data.setupPose.darkColor);
 		pose.sequenceIndex = data.setupPose.sequenceIndex;
+		pose.setBlend(data.setupPose);
 		if (data.attachmentName == null)
 			pose.setAttachment(null);
 		else {

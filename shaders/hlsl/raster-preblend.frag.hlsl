@@ -30,11 +30,11 @@
  *****************************************************************************/
 
 cbuffer Uniforms : register(b0) {
-    row_major float4x4 _133_u_projection : packoffset(c0);
-    float4 _133_u_viewport : packoffset(c4);
-    float4 _133_u_clipMap : packoffset(c5);
-    float4 _133_u_textureMap : packoffset(c6);
-    float4 _133_u_flags : packoffset(c7);
+    row_major float4x4 _154_u_projection : packoffset(c0);
+    float4 _154_u_viewport : packoffset(c4);
+    float4 _154_u_clipMap : packoffset(c5);
+    float4 _154_u_textureMap : packoffset(c6);
+    float4 _154_u_flags : packoffset(c7);
 };
 
 Texture2D<float4> u_texture : register(t1);
@@ -56,7 +56,7 @@ struct SPIRV_Cross_Output {
 };
 
 float4 spineTint(inout float4 textureColor, float4 light, float4 dark, float pmaMode) {
-    if (pmaMode > 1.5f) {
+    if (pmaMode == 2.0f) {
         float _31 = textureColor.w;
         float4 _33 = textureColor;
         float3 _35 = _33.xyz * _31;
@@ -68,22 +68,32 @@ float4 spineTint(inout float4 textureColor, float4 light, float4 dark, float pma
 }
 
 float4 spinePreblend(inout float4 color, float preblend) {
-    if (preblend > 2.5f) {
+    if (preblend == 4.0f) {
         float _83 = color.w;
-        float4 _84 = color;
-        float3 _87 = _83.xxx - _84.xyz;
-        color.x = _87.x;
-        color.y = _87.y;
-        color.z = _87.z;
+        float4 _87 = color;
+        float3 _90 = _87.xyz + ((1.0f - _83) * 0.5f).xxx;
+        color.x = _90.x;
+        color.y = _90.y;
+        color.z = _90.z;
     }
     else {
-        if (preblend > 1.5f) {
-            float _100 = color.w;
-            float4 _102 = color;
-            float3 _105 = _102.xyz + (1.0f - _100).xxx;
-            color.x = _105.x;
-            color.y = _105.y;
-            color.z = _105.z;
+        if (preblend == 3.0f) {
+            float _104 = color.w;
+            float4 _105 = color;
+            float3 _108 = _104.xxx - _105.xyz;
+            color.x = _108.x;
+            color.y = _108.y;
+            color.z = _108.z;
+        }
+        else {
+            if (preblend == 2.0f) {
+                float _121 = color.w;
+                float4 _123 = color;
+                float3 _126 = _123.xyz + (1.0f - _121).xxx;
+                color.x = _126.x;
+                color.y = _126.y;
+                color.z = _126.z;
+            }
         }
     }
     return color;
@@ -93,13 +103,13 @@ void frag_main() {
     float4 param = u_texture.Sample(_u_texture_sampler, v_textureCoords);
     float4 param_1 = v_light;
     float4 param_2 = v_dark;
-    float param_3 = _133_u_flags.x;
-    float4 _145 = spineTint(param, param_1, param_2, param_3);
-    fragColor = _145;
+    float param_3 = _154_u_flags.x;
+    float4 _166 = spineTint(param, param_1, param_2, param_3);
+    fragColor = _166;
     float4 param_4 = fragColor;
-    float param_5 = _133_u_flags.y;
-    float4 _151 = spinePreblend(param_4, param_5);
-    fragColor = _151;
+    float param_5 = _154_u_flags.y;
+    float4 _172 = spinePreblend(param_4, param_5);
+    fragColor = _172;
 }
 
 SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input) {

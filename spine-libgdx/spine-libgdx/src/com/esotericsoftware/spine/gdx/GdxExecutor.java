@@ -93,6 +93,7 @@ class GdxExecutor implements Disposable {
 	private boolean producing, viewportUnknown, cullOff, coverage, uploaded;
 	private final IntArray lastUploads = new IntArray();
 	private int rasterState = -1, groupClip = NONE, preblend;
+	private float blendAmount;
 	private final float[] groupClipMap = new float[8];
 	private int run = RUN_NONE;
 	private @Null Mesh runMesh;
@@ -276,7 +277,7 @@ class GdxExecutor implements Disposable {
 		endRun(batch);
 		restoreScissor(batch);
 		clearGroupClip(batch);
-		preblend(batch, 0);
+		preblend(batch, 0, 0);
 	}
 
 	private void draw (SpineBatch batch, int d) {
@@ -462,7 +463,7 @@ class GdxExecutor implements Disposable {
 				groupClip(batch, t[s + STATE_CLIP], values, u);
 			else
 				clearGroupClip(batch);
-			blendEquation(batch, GdxBlend.EQUATION[blend], (int)values[u + UNIFORM_FLAGS + 1]);
+			blendEquation(batch, GdxBlend.EQUATION[blend], (int)values[u + UNIFORM_FLAGS + 1], 0);
 			batch.setPmaMode((int)values[u + UNIFORM_FLAGS]);
 			applyBlend(batch, blend);
 		}
@@ -506,8 +507,10 @@ class GdxExecutor implements Disposable {
 		rasterState = -1;
 		int[] c = commands.commands, t = commands.states;
 		int s = c[d + DRAW_STATE], blend = t[s + STATE_BLEND], u = t[s + STATE_UNIFORMS], clipId = t[s + STATE_CLIP];
+		int backdropId = t[s + STATE_PAINT];
 		float[] values = commands.values;
-		if (blend == BLEND_COMPOSITE) resetBlendEquation(batch);
+		blendEquation(batch, blend < BLEND_COVERAGE ? GdxBlend.EQUATION[blend] : GL_FUNC_ADD, (int)values[u + UNIFORM_FLAGS + 1],
+			values[u + UNIFORM_FLAGS + 2]);
 		clearGroupClip(batch);
 		passState(batch, s);
 		projection(batch, values, u);
@@ -515,17 +518,19 @@ class GdxExecutor implements Disposable {
 		batch.setPmaMode(1); // Rasters set it again: rasterState is reset.
 		blendFunc(batch, blend);
 		Texture texture = texture(c[d + DRAW_TEXTURE]), clip = clipId == NONE ? null : texture(clipId);
+		Texture backdrop = backdropId == NONE ? null : texture(backdropId);
 		if (t[s + STATE_PROGRAM] == PROGRAM_COMPOSITE_SCREEN) {
-			ShaderProgram shader = programs.compositeScreen();
+			ShaderProgram shader = programs.compositeScreen(backdrop != null);
 			batch.setShader(shader);
 			bindClip(shader, clip);
+			if (backdrop != null) bindBackdrop(shader, backdrop);
 			shader.setUniformf("u_clipMap", values[u + UNIFORM_CLIP_MAP], values[u + UNIFORM_CLIP_MAP + 1],
 				values[u + UNIFORM_CLIP_MAP + 2], values[u + UNIFORM_CLIP_MAP + 3]);
 			shader.setUniformf("u_textureMap", values[u + UNIFORM_TEXTURE_MAP], values[u + UNIFORM_TEXTURE_MAP + 1],
 				values[u + UNIFORM_TEXTURE_MAP + 2], values[u + UNIFORM_TEXTURE_MAP + 3]);
 			viewport(shader, values, u);
 		} else
-			beginComposite(batch, clip, values, u);
+			beginComposite(batch, clip, backdrop, values, u);
 		float light = packLight(values, c[d + QUAD_COLOR]), dark = packDark(values, c[d + QUAD_COLOR]);
 		float[] quad = this.quad;
 		for (int q = 0, o = c[d + QUAD_VALUES], n = c[d + QUAD_COUNT]; q < n; q++) {
@@ -540,7 +545,8 @@ class GdxExecutor implements Disposable {
 			drawQuad(batch, texture, quad);
 		}
 		batch.flush();
-		endComposite(batch, clip);
+		endComposite(batch, clip, backdrop);
+		preblend(batch, 0, 0);
 	}
 
 	private void beginRun (SpineBatch batch, int run) {
@@ -712,8 +718,8 @@ class GdxExecutor implements Disposable {
 		Object[] objects = commands.objects;
 		switch (resources.kind(id)) {
 		case DATA -> uploadData(id, (float[])objects[c[u + UPLOAD_OBJECT]], c[u + UPLOAD_COUNT]);
-		case MESH ->
-			((Mesh)object(id)).setVertices((float[])objects[c[u + UPLOAD_OBJECT]], c[u + UPLOAD_OFFSET], c[u + UPLOAD_COUNT]);
+		case MESH -> ((Mesh)object(id)).setVertices((float[])objects[c[u + UPLOAD_OBJECT]], c[u + UPLOAD_OFFSET],
+			c[u + UPLOAD_COUNT]);
 		case POLYGON_MESH -> {
 			Mesh mesh = (Mesh)object(id);
 			mesh.setVertices((float[])objects[c[u + UPLOAD_OBJECT]], c[u + UPLOAD_OFFSET], c[u + UPLOAD_COUNT]);
@@ -869,8 +875,8 @@ class GdxExecutor implements Disposable {
 		if (gl30 == null) gl.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 	}
 
-	private void blendEquation (SpineBatch batch, int equation, int preblend) {
-		preblend(batch, preblend);
+	private void blendEquation (SpineBatch batch, int equation, int preblend, float blendAmount) {
+		preblend(batch, preblend, blendAmount);
 		GLState glState = this.glState;
 		if (glState.equationRgb == equation && glState.equationAlpha == GL_FUNC_ADD) return;
 		batch.flush();
@@ -878,21 +884,23 @@ class GdxExecutor implements Disposable {
 	}
 
 	private void resetBlendEquation (SpineBatch batch) {
-		blendEquation(batch, GL_FUNC_ADD, 0);
+		blendEquation(batch, GL_FUNC_ADD, 0, 0);
 	}
 
 	void restoreHostEquation (SpineBatch batch) {
-		preblend(batch, 0);
+		preblend(batch, 0, 0);
 		GLState glState = this.glState;
 		if (glState.equationRgb == glState.baseEquationRgb && glState.equationAlpha == glState.baseEquationAlpha) return;
 		batch.flush();
 		glState.blendEquation(glState.baseEquationRgb, glState.baseEquationAlpha);
 	}
 
-	private void preblend (SpineBatch batch, int preblend) {
-		if (preblend == this.preblend) return;
+	/** @param blendAmount A special blend mode's. */
+	private void preblend (SpineBatch batch, int preblend, float blendAmount) {
+		if (preblend == this.preblend && blendAmount == this.blendAmount) return;
 		this.preblend = preblend;
-		batch.setPreblend(preblend);
+		this.blendAmount = blendAmount;
+		batch.setPreblend(preblend, blendAmount);
 		if (groupClip == NONE) unclippedShader(batch);
 	}
 
@@ -936,6 +944,12 @@ class GdxExecutor implements Disposable {
 		clip.bind(UNIT_CLIP);
 		gl.glActiveTexture(GL_TEXTURE0);
 		shader.setUniformi("u_clip", UNIT_CLIP);
+	}
+
+	void bindBackdrop (ShaderProgram shader, Texture backdrop) {
+		backdrop.bind(UNIT_PAINT);
+		gl.glActiveTexture(GL_TEXTURE0);
+		shader.setUniformi("u_paint", UNIT_PAINT);
 	}
 
 	void setVectorShade (@Null String shade) {
@@ -999,6 +1013,7 @@ class GdxExecutor implements Disposable {
 		case BLEND_COVERAGE, BLEND_COMPOSITE -> blendFunc(batch, GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 		case BLEND_COVERAGE_INVERSE -> blendFunc(batch, GL_ZERO, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE_MINUS_SRC_ALPHA);
 		case BLEND_MULTIPLY_DST -> blendFunc(batch, GL_DST_COLOR, GL_ZERO, GL_DST_ALPHA, GL_ZERO);
+		case BLEND_BACKDROP -> blendFunc(batch, GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
 		default -> applyBlend(batch, blend);
 		}
 	}
@@ -1042,22 +1057,30 @@ class GdxExecutor implements Disposable {
 		unbindClip();
 	}
 
-	/** Prepares a PMA composite, optionally sampling clip coverage at {@code uv * clipMap.xy + clipMap.zw}. */
-	void beginComposite (SpineBatch batch, @Null Texture clip, float[] values, int u) {
-		if (clip == null) { // The RASTER program outputs the same. The batch's own default often avoids a program switch.
+	/** Prepares a PMA composite, optionally sampling clip coverage at {@code uv * clipMap.xy + clipMap.zw}. The batch's preblend
+	 * is the composite's {@code u_flags.y}. */
+	void beginComposite (SpineBatch batch, @Null Texture clip, @Null Texture backdrop, float[] values, int u) {
+		if (clip == null && backdrop == null) {
+			// The RASTER program outputs the same. The batch's own default often avoids a program switch.
 			batch.setShader(batch.ownsDefaultShader() && !programs.linear ? null : programs.raster());
 			return;
 		}
-		ShaderProgram shader = programs.composite();
+		ShaderProgram shader = programs.composite(backdrop != null);
 		batch.setShader(shader);
 		bindClip(shader, clip);
+		if (backdrop != null) bindBackdrop(shader, backdrop);
 		shader.setUniformf("u_clipMap", values[u + UNIFORM_CLIP_MAP], values[u + UNIFORM_CLIP_MAP + 1],
 			values[u + UNIFORM_CLIP_MAP + 2], values[u + UNIFORM_CLIP_MAP + 3]);
 	}
 
-	void endComposite (SpineBatch batch, @Null Texture clip) {
+	void endComposite (SpineBatch batch, @Null Texture clip, @Null Texture backdrop) {
 		batch.setShader(hostShader);
-		if (clip != null) unbindClip();
+		if (clip != null || backdrop != null) unbindClip();
+		if (backdrop != null) {
+			gl.glActiveTexture(GL_TEXTURE0 + UNIT_PAINT);
+			gl.glBindTexture(GL_TEXTURE_2D, 0);
+			gl.glActiveTexture(GL_TEXTURE0);
+		}
 	}
 
 	/** Submits RASTER geometry: positions and UVs as float pairs, indices from the first vertex, colors {@code 0xRRGGBBAA}. */
@@ -1077,9 +1100,9 @@ class GdxExecutor implements Disposable {
 		return SpineBatch.abgrFloat(rgba(colors, offset, colors[offset + 3]));
 	}
 
-	/** Packs a PMA color pair's dark (add) color as BGR float. */
+	/** Packs a PMA color pair's dark (add) color as ABGR float, its alpha how additive the pair is. */
 	float packDark (float[] colors, int offset) {
-		return SpineBatch.abgrFloat(rgba(colors, offset + 4, 0));
+		return SpineBatch.abgrFloat(rgba(colors, offset + 4, colors[offset + 7]));
 	}
 
 	/** Samples as the table specifies: clamped to edge, linear when {@link RenderResources#LINEAR}, else 1:1 with any filter. */

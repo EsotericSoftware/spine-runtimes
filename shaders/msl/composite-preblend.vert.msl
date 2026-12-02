@@ -29,61 +29,39 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-// COMPOSITE_SCREEN: COMPOSITE sampled in window space for projective views. raster.vert needs WINDOW, and SHADE when shaded.
-#ifdef GL_ES
-	#ifdef DEBUG_FORCE_HIGHP
-		#define LOWP highp
-	#else
-		#define LOWP lowp
-	#endif
-	#ifdef GL_FRAGMENT_PRECISION_HIGH
-		precision highp float;
-	#else
-		precision mediump float;
-	#endif
-#else
-	#define LOWP
-#endif
-#if __VERSION__ >= 130
-	#define varying in
-	#define texture2D texture
-	out vec4 fragColor;
-#else
-	#define fragColor gl_FragColor
-#endif
+#include <metal_stdlib>
+#include <simd/simd.h>
 
-#ifdef UBO
-	layout(std140) uniform Uniforms {
-		highp mat4 u_projection;
-		highp vec4 u_viewport;
-		highp vec4 u_clipMap;
-		highp vec4 u_textureMap;
-		highp vec4 u_flags;
-	};
-#else
-	uniform vec4 u_viewport, u_clipMap, u_textureMap, u_flags;
-#endif
+using namespace metal;
 
-uniform LOWP sampler2D u_texture;
-uniform LOWP sampler2D u_clip;
-varying LOWP vec4 v_light;
-varying LOWP vec4 v_dark;
-varying vec3 v_position;
-#ifdef SHADE
-	varying vec2 v_world;
-#endif
+struct Uniforms {
+    float4x4 u_projection;
+    float4 u_viewport;
+    float4 u_clipMap;
+    float4 u_textureMap;
+    float4 u_flags;
+};
 
-#include "raster.inc"
+struct main0_out {
+    float4 v_light [[user(locn0)]];
+    float4 v_dark [[user(locn1)]];
+    float2 v_textureCoords [[user(locn2)]];
+    float4 gl_Position [[position]];
+};
 
-#ifdef SHADE
-	vec4 shade (vec4 color, vec2 world, vec2 target); // As in vector.frag.
-#endif
+struct main0_in {
+    float4 a_position [[attribute(0)]];
+    float4 a_light [[attribute(1)]];
+    float4 a_dark [[attribute(2)]];
+    float2 a_textureCoords [[attribute(3)]];
+};
 
-void main () {
-	vec2 window = spineWindow(v_position, u_viewport);
-	fragColor = spineTint(texture2D(u_texture, window * u_textureMap.xy + u_textureMap.zw), v_light, v_dark, u_flags.x);
-	fragColor *= texture2D(u_clip, window * u_clipMap.xy + u_clipMap.zw).r;
-	#ifdef SHADE
-		fragColor = shade(fragColor, v_world, window);
-	#endif
+vertex main0_out main0(main0_in in [[stage_in]], constant Uniforms& _33 [[buffer(0)]]) {
+    main0_out out = {};
+    out.v_light = in.a_light;
+    out.v_dark = in.a_dark;
+    out.v_textureCoords = in.a_textureCoords;
+    out.gl_Position = _33.u_projection * in.a_position;
+    return out;
 }
+

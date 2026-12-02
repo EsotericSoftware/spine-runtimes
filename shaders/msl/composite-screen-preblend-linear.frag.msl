@@ -1,0 +1,151 @@
+/******************************************************************************
+ * Spine Runtimes License Agreement
+ * Last updated November 14, 2026. Replaces all prior versions.
+ *
+ * Copyright (c) 2013-2026, Esoteric Software LLC
+ *
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
+ *
+ * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL ESOTERIC SOFTWARE LLC BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
+ * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *****************************************************************************/
+
+#pragma clang diagnostic ignored "-Wmissing-prototypes"
+
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct Uniforms {
+    float4x4 u_projection;
+    float4 u_viewport;
+    float4 u_clipMap;
+    float4 u_textureMap;
+    float4 u_flags;
+};
+
+struct main0_out {
+    float4 fragColor [[color(0)]];
+};
+
+struct main0_in {
+    float4 v_light [[user(locn0)]];
+    float4 v_dark [[user(locn1)]];
+    float3 v_position [[user(locn2)]];
+};
+
+static inline __attribute__((always_inline))
+float2 spineWindow(thread const float3& position, thread const float4& viewport) {
+    return ((position.xy / float2(position.z)) * viewport.zw) + viewport.xy;
+}
+
+static inline __attribute__((always_inline))
+float4 spineTint(thread float4& textureColor, thread const float4& light, thread const float4& dark, thread const float& pmaMode) {
+    if (pmaMode == 2.0) {
+        float _47 = textureColor.w;
+        float4 _48 = textureColor;
+        float3 _50 = _48.xyz * _47;
+        textureColor.x = _50.x;
+        textureColor.y = _50.y;
+        textureColor.z = _50.z;
+    }
+    return float4(((float3(((textureColor.w - 1.0) * fast::min(pmaMode, 1.0)) + 1.0) - textureColor.xyz) * dark.xyz) + (textureColor.xyz * light.xyz), textureColor.w * light.w);
+}
+
+static inline __attribute__((always_inline))
+float3 spineSrgb(thread const float3& c) {
+    return fast::max((powr(c, float3(0.4166666567325592041015625)) * 1.05499994754791259765625) - float3(0.054999999701976776123046875), float3(0.0));
+}
+
+static inline __attribute__((always_inline))
+float4 spineSrgbPma(thread const float4& color) {
+    float4 _182;
+    if (color.w > 0.0) {
+        float3 param = fast::min(color.xyz / float3(color.w), float3(1.0));
+        _182 = float4(spineSrgb(param) * color.w, color.w);
+    }
+    else {
+        float3 param_1 = color.xyz;
+        _182 = float4(spineSrgb(param_1), 0.0);
+    }
+    return _182;
+}
+
+static inline __attribute__((always_inline))
+float4 spinePreblend(thread float4& color, thread const float& preblend) {
+    if (preblend == 4.0) {
+        float _112 = color.w;
+        float4 _116 = color;
+        float3 _119 = _116.xyz + float3((1.0 - _112) * 0.5);
+        color.x = _119.x;
+        color.y = _119.y;
+        color.z = _119.z;
+    }
+    else {
+        if (preblend == 3.0) {
+            float _133 = color.w;
+            float4 _134 = color;
+            float3 _137 = float3(_133) - _134.xyz;
+            color.x = _137.x;
+            color.y = _137.y;
+            color.z = _137.z;
+        }
+        else {
+            if (preblend == 2.0) {
+                float _150 = color.w;
+                float4 _152 = color;
+                float3 _155 = _152.xyz + float3(1.0 - _150);
+                color.x = _155.x;
+                color.y = _155.y;
+                color.z = _155.z;
+            }
+        }
+    }
+    return color;
+}
+
+fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _223 [[buffer(0)]], texture2d<float> u_texture [[texture(0)]], texture2d<float> u_clip [[texture(1)]], sampler u_textureSmplr [[sampler(0)]], sampler u_clipSmplr [[sampler(1)]]) {
+    main0_out out = {};
+    float3 param = in.v_position;
+    float4 param_1 = _223.u_viewport;
+    float2 window = spineWindow(param, param_1);
+    float2 coords = (window * _223.u_textureMap.xy) + _223.u_textureMap.zw;
+    float2 clipCoords = (window * _223.u_clipMap.xy) + _223.u_clipMap.zw;
+    float4 param_2 = u_texture.sample(u_textureSmplr, coords);
+    float4 param_3 = in.v_light;
+    float4 param_4 = in.v_dark;
+    float param_5 = _223.u_flags.x;
+    float4 _277 = spineTint(param_2, param_3, param_4, param_5);
+    out.fragColor = _277;
+    out.fragColor *= u_clip.sample(u_clipSmplr, clipCoords).x;
+    if (_223.u_flags.y == 4.0) {
+        float4 param_6 = out.fragColor;
+        out.fragColor = spineSrgbPma(param_6);
+    }
+    float4 param_7 = out.fragColor;
+    float param_8 = _223.u_flags.y;
+    float4 _298 = spinePreblend(param_7, param_8);
+    out.fragColor = _298;
+    return out;
+}
+

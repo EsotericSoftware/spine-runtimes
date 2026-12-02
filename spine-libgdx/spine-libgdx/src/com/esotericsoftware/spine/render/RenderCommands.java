@@ -55,10 +55,10 @@ import com.esotericsoftware.spine.attachments.ScissorAttachment;
  * blend, scissor, texture, and geometry of a DRAW.
  * <p>
  * Colors are one light and dark pair per raster draw, quad, {@link #FILL_PATH}, and {@link #GROUP_BEGIN}, not per vertex:
- * {@code 0xRRGGBBAA} for raster draws and paths, else floats ({@link #COLOR_PAIR_SIZE}). Premultiplied when {@link #pmaColors},
- * dark alpha 0. Over a premultiplied source c (texture sample, paint, or group) with premultiplied colors:
- * {@code rgb = c.rgb * light.rgb + (c.a - c.rgb) * dark.rgb}, over a straight source with straight colors:
- * {@code rgb = c.rgb * light.rgb + (1 - c.rgb) * dark.rgb}, {@code a = c.a * light.a}. */
+ * {@code 0xRRGGBBAA} for raster draws and paths, else floats ({@link #COLOR_PAIR_SIZE}). Premultiplied when {@link #pmaColors}.
+ * Dark alpha is 0, or with {@link RenderConfig#linearColorSpace} how additive the draw is. Over a premultiplied source c (texture
+ * sample, paint, or group) with premultiplied colors: {@code rgb = c.rgb * light.rgb + (c.a - c.rgb) * dark.rgb}, over a straight
+ * source with straight colors: {@code rgb = c.rgb * light.rgb + (1 - c.rgb) * dark.rgb}, {@code a = c.a * light.a}. */
 public class RenderCommands {
 	/** Command opcodes. */
 	static public final int UPLOAD = 0, PASS_BEGIN = 1, CLEAR = 2, DRAW = 3, PASS_END = 4, RUN_END = 5, GROUP_BEGIN = 6,
@@ -69,10 +69,11 @@ public class RenderCommands {
 	static public final int UPLOAD_RESOURCE = 1, UPLOAD_OBJECT = 2, UPLOAD_OFFSET = 3, UPLOAD_COUNT = 4, UPLOAD_INDEX_OBJECT = 5,
 		UPLOAD_INDEX_OFFSET = 6, UPLOAD_INDEX_COUNT = 7, UPLOAD_SIZE = 8;
 
-	/** Target is a resource id or {@link #TARGET_HOST}. Load is {@link #LOAD} or {@link #DONT_CARE}. Region x,y,w,h is the union
-	 * of texels later passes sample. Clears may also write a guard texel outside it. A host pass's region is the plan's viewport,
-	 * 0,0,0,0 when planned without one ({@link RenderCompiler#needsViewport()} false, or {@link RenderCompiler#plan(int, int)}):
-	 * the host's viewport and scissor apply. */
+	/** Target is a resource id or {@link #TARGET_HOST}. Load is {@link #LOAD} or {@link #DONT_CARE}. A pass with LOAD may resume a
+	 * target an earlier pass of the section left, keeping all of its content. Region x,y,w,h is the union of texels later passes
+	 * sample. Clears may also write a guard texel outside it. A host pass's region is the plan's viewport, 0,0,0,0 when planned
+	 * without one ({@link RenderCompiler#needsViewport()} false, or {@link RenderCompiler#plan(int, int)}): the host's viewport
+	 * and scissor apply. */
 	static public final int PASS_TARGET = 1, PASS_LOAD = 2, PASS_REGION = 3, PASS_BEGIN_SIZE = 7;
 	static public final int TARGET_HOST = -1, LOAD = 0, DONT_CARE = 1;
 
@@ -92,7 +93,8 @@ public class RenderCommands {
 	/** QUAD geometry: the {@link #values} offset of count quads of 4 world space x,y,u,v vertices (triangles 0,1,2 and 2,3,0), and
 	 * the values offset of the color pair. */
 	static public final int QUAD_VALUES = 4, QUAD_COUNT = 5, QUAD_COLOR = 6;
-	/** A group color pair in {@link #values}: light r, g, b, a, dark r, g, b, 0. */
+	/** A group color pair in {@link #values}: light r, g, b, a, dark r, g, b, then the dark alpha, 0 unless a composite quad is
+	 * partially additive with {@link RenderConfig#linearColorSpace}. */
 	static public final int COLOR_PAIR_SIZE = 8;
 	/** Mesh geometry: SLABS (mesh resource, first slab, slabs) and POLYGON (polygon mesh resource, first index, index count). */
 	static public final int MESH_RESOURCE = 4, MESH_FIRST = 5, MESH_COUNT = 6;
@@ -123,25 +125,28 @@ public class RenderCommands {
 	 * {@code shade} the host appends. Vertices: {@link #MESH_VERTEX_SIZE}.
 	 * <li>POLYGON: polygon.vert + polygon.frag. Vertices are {@code a_position} (vec2).
 	 * <li>COVERAGE: raster.vert + coverage.frag.
-	 * <li>COMPOSITE: raster.vert + composite.frag. {@code SHADE} (raster.vert with {@code WINDOW} and {@code SHADE}) calls a host
-	 * {@code shade}, as for VECTOR.
-	 * <li>COMPOSITE_SCREEN: raster.vert with {@code WINDOW} + composite-screen.frag. {@code SHADE} as for COMPOSITE.
+	 * <li>COMPOSITE: raster.vert + composite.frag, which includes raster.inc, and blend.inc with {@code BACKDROP}. {@code SHADE}
+	 * (raster.vert with {@code WINDOW} and {@code SHADE}) calls a host {@code shade}, as for VECTOR.
+	 * <li>COMPOSITE_SCREEN: raster.vert with {@code WINDOW} + composite.frag with {@code SCREEN}. {@code SHADE} as for COMPOSITE.
 	 * </ul>
 	 * Shading: with {@code SHADE}, VECTOR, COMPOSITE, and COMPOSITE_SCREEN call a host {@code shade}. Shade one of:
 	 * <ul>
 	 * <li>Lit members: every color pass, composites unshaded. For lighting that differs per draw (normal maps).
 	 * <li>Lit composites: main pass only, composites included. Exact for lighting linear in color (light textures), except
-	 * multiply, screen, and exclusion inside combined groups, whose product terms are lit once, and linear burn, whose alpha term
-	 * is lit.
+	 * multiply, multiply2, screen, and exclusion inside combined groups, whose product terms are lit once, linear burn, whose
+	 * alpha term is lit, and special blend modes, which blend unlit colors.
 	 * </ul>
 	 * Shading both lights combined groups twice. Never shade group clip or feather passes. */
 	static public final int PROGRAM_RASTER = 0, PROGRAM_VECTOR = 1, PROGRAM_POLYGON = 2, PROGRAM_COVERAGE = 3,
 		PROGRAM_COMPOSITE = 4, PROGRAM_COMPOSITE_SCREEN = 5;
 
-	/** Variant bits, a superset of the features a draw uses. Raster and polygon bits are the shader define after the prefix.
-	 * Raster {@code GROUP_CLIP} also needs {@code WINDOW} in raster.vert. vector.frag branches at runtime: its bits allow
-	 * specialized programs. */
+	/** Variant bits, a superset of the features a draw uses. Raster, composite, and polygon bits are the shader define after the
+	 * prefix. Raster {@code GROUP_CLIP} also needs {@code WINDOW} in raster.vert. vector.frag branches at runtime: its bits allow
+	 * specialized programs. Composite bits apply to COMPOSITE and COMPOSITE_SCREEN, at most one per draw: {@code PREBLEND} for a
+	 * combined group drawn with darken, lighten, linear burn, or multiply2, {@code BACKDROP} for a layer with a special blend
+	 * mode, see {@link #BLEND_BACKDROP}. */
 	static public final int RASTER_GROUP_CLIP = 1, RASTER_PREBLEND = 2;
+	static public final int COMPOSITE_PREBLEND = 1, COMPOSITE_BACKDROP = 2;
 	static public final int VECTOR_FEATHER = 1, VECTOR_INNER_FEATHER = 2, VECTOR_GRADIENT = 4, VECTOR_TEXTURE_PAINT = 8,
 		VECTOR_POLYGON_CLIP = 16, VECTOR_GROUP_CLIP = 32, VECTOR_COVERAGE = 64, VECTOR_LUMINANCE = 128;
 	static public final int POLYGON_GROUP_CLIP = 1;
@@ -155,9 +160,12 @@ public class RenderCommands {
 	 * straight output uses the straight src color factor in parentheses:
 	 * <ul>
 	 * <li>normal: ONE (SRC_ALPHA), ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA, add.
-	 * <li>additive: ONE (SRC_ALPHA), ONE, ZERO, ONE, add. Only with straight colors, else it arrives as normal with zero light
-	 * alpha.
+	 * <li>additive: ONE (SRC_ALPHA), ONE, ZERO, ONE, add. Only with straight colors and for combined groups drawn fully additive,
+	 * else it arrives as normal, how additive it is folded into the light alpha or, with {@link RenderConfig#linearColorSpace}, in
+	 * the dark alpha.
 	 * <li>multiply: DST_COLOR, ONE_MINUS_SRC_ALPHA, ZERO, ONE, add.
+	 * <li>multiply2: DST_COLOR, SRC_COLOR, ZERO, ONE, add. The program outputs {@code rgb + (1 - a) / 2} (a straight pipeline
+	 * {@code a * rgb + (1 - a) / 2}).
 	 * <li>screen: ONE, ONE_MINUS_SRC_COLOR, ZERO, ONE, add.
 	 * <li>darken: ONE, ONE, ZERO, ONE, min.
 	 * <li>lighten: ONE, ONE, ZERO, ONE, max.
@@ -169,10 +177,15 @@ public class RenderCommands {
 	 * <li>COVERAGE_INVERSE: ZERO, ONE_MINUS_SRC_ALPHA, ZERO, ONE_MINUS_SRC_ALPHA, add.
 	 * <li>MULTIPLY_DST: DST_COLOR, ZERO, DST_ALPHA, ZERO, add.
 	 * <li>REPLACE: blending disabled.
+	 * <li>BACKDROP: ONE, ONE_MINUS_SRC_ALPHA, ZERO, ONE, add.
 	 * </ul>
-	 * Modes outside {@link RenderConfig#blendModes} arrive as normal. Hidden never arrives. */
-	static public final int BLEND_COVERAGE = 9, BLEND_COVERAGE_INVERSE = 10, BLEND_MULTIPLY_DST = 11, BLEND_COMPOSITE = 12,
-		BLEND_REPLACE = 13;
+	 * Modes outside {@link RenderConfig#blendModes} arrive as normal or their fallback. Hidden never arrives. The special blend
+	 * modes (darkerColor to luminosity) have no fixed blend and arrive only as a {@link #GROUP_BEGIN}'s blend, or as the preblend
+	 * of a {@code BACKDROP} composite: a layer's buffer blended with the backdrop, the content its pass's target held under the
+	 * layer, bound as {@code u_paint} at the buffer's texture coordinates. Its blend is BACKDROP, which keeps the target's alpha,
+	 * or COMPOSITE for a layer that also draws where the backdrop is transparent. */
+	static public final int BLEND_COVERAGE = 27, BLEND_COVERAGE_INVERSE = 28, BLEND_MULTIPLY_DST = 29, BLEND_COMPOSITE = 30,
+		BLEND_REPLACE = 31, BLEND_BACKDROP = 32;
 
 	/** Uniform block float offsets, the std140 layout of the programs' {@code Uniforms} block ({@code u_projection}, ...).
 	 * Projection maps positions to clip space. Viewport is center x, y, half width, height: {@code window = ndc * zw + xy}. Clip
@@ -181,8 +194,10 @@ public class RenderCommands {
 	 * background (the region's cleared value), then the mode (1 when inverse, plus 2 for luminance). Texture map is
 	 * COMPOSITE_SCREEN's {@code texture uv = window * xy + zw}, VECTOR's x the data inverse height without {@code BITOPS}. Flags:
 	 * x the texture representation (0 straight textures and output, 1 premultiplied, 2 straight premultiplied after sampling), y
-	 * preblend (1 lighten, 2 darken, 3 linear burn), z vector coverage only (1 alpha, 2 luminance, 3 alpha minus luminance), w
-	 * vector clip enabled. */
+	 * preblend (1 lighten, 2 darken, 3 linear burn, 4 multiply2, for a {@code BACKDROP} composite the special
+	 * {@link com.esotericsoftware.spine.BlendMode} ordinal, negative when the layer also draws where the backdrop is transparent),
+	 * z vector coverage only (1 alpha, 2 luminance, 3 alpha minus luminance) or a {@code BACKDROP} composite's blend amount (0-1),
+	 * w vector clip enabled. */
 	static public final int UNIFORM_PROJECTION = 0, UNIFORM_VIEWPORT = 16, UNIFORM_CLIP_MAP = 20, UNIFORM_TEXTURE_MAP = 24,
 		UNIFORM_FLAGS = 28, UNIFORMS_SIZE = 32;
 
@@ -192,9 +207,11 @@ public class RenderCommands {
 	static public final int RUN_MARKER = 1, RUN_END_SIZE = 2;
 
 	/** {@link RenderConfig.Groups#NESTED}: begins drawing the group into a transparent offscreen, composited at its GROUP_END
-	 * tinted by the color pair (a {@link #values} offset) with a {@link com.esotericsoftware.spine.BlendMode} ordinal. Bounds is
-	 * the {@link #values} offset of the world minX, minY, maxX, maxY nothing in the group draws outside. */
-	static public final int GROUP_BOUNDS = 1, GROUP_COLOR = 2, GROUP_BLEND = 3, GROUP_BEGIN_SIZE = 4;
+	 * tinted by the color pair (a {@link #values} offset) with a {@link com.esotericsoftware.spine.BlendMode} ordinal. A special
+	 * blend mode blends with the enclosing group's offscreen, never the host target. Amount is its blend amount (0-255, 255 for
+	 * modes without one), applied as {@code spineBlendColor} in blend.inc does. Bounds is the {@link #values} offset of the world
+	 * minX, minY, maxX, maxY nothing in the group draws outside. */
+	static public final int GROUP_BOUNDS = 1, GROUP_COLOR = 2, GROUP_BLEND = 3, GROUP_AMOUNT = 4, GROUP_BEGIN_SIZE = 5;
 	/** Multiplies the open group by clip sources' coverage: the next count commands ({@link #DRAW}s with {@link #GEOMETRY_RASTER}
 	 * in the source color with normal blending, or {@link #FILL_PATH}s) drawn into a transparent mask offscreen. Coverage is the
 	 * mask's alpha, or with luminance its premultiplied color's luminance ({@link #LUMINANCE_R}), one minus that when inverse,

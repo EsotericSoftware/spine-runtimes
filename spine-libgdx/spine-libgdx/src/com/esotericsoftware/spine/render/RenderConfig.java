@@ -53,20 +53,21 @@ public class RenderConfig {
 	/** True if attachment and texture paint textures are premultiplied alpha, else the shaders premultiply after sampling. All of
 	 * a recording's textures must match. Default is true. */
 	public boolean pmaTextures = true;
-	/** True if light and dark colors are premultiplied alpha, which then fold additive into normal with zero light alpha. Must be
-	 * true with {@link #shaders}, else is the host shader's color representation: canvas toolkits take straight colors. Default is
-	 * true. */
+	/** True if light and dark colors are premultiplied alpha, which then fold additive into normal by scaling the light alpha down,
+	 * to zero when fully additive. Must be true with {@link #shaders}, else is the host shader's color representation: canvas
+	 * toolkits take straight colors. Default is true. */
 	public boolean pmaColors = true;
 	/** False ignores slot and group dark colors, for one color backends. Default is true. */
 	public boolean tintBlack = true;
 	/** True if the backend blends in linear space with the {@code LINEAR_COLOR} variants of the runtime's programs, which convert
-	 * colors from sRGB. Additive draws, folded to zero alpha, then scale their colors so the programs convert them exactly.
-	 * Textures must be straight and sampled with sRGB decoding. Requires {@link #shaders}, not {@link #pmaTextures} or
-	 * {@link Shapes#PATHS}. Default is false. */
+	 * colors from sRGB. How additive a raster draw is then arrives in its dark alpha. Textures must be straight and sampled with
+	 * sRGB decoding. Requires {@link #shaders}, not {@link #pmaTextures} or {@link Shapes#PATHS}. Default is false. */
 	public boolean linearColorSpace;
-	/** Bits {@code 1 << BlendMode.ordinal()} of the blend modes the backend supports. Others draw as normal, counted by
-	 * {@link Metrics#unsupportedBlends} and {@link RenderSnapshot#omitted}. Hidden slots never draw, so {@link BlendMode#hidden}
-	 * is excluded. Default is {@link #ALL_BLENDS}. */
+	/** Bits {@code 1 << BlendMode.ordinal()} of the blend modes the backend supports. Others draw as normal, or for a
+	 * {@link BlendMode#isSpecial() special} mode with the slot's or group's fallback, counted by {@link Metrics#unsupportedBlends}
+	 * and {@link RenderSnapshot#omitted}. Special modes need {@link Groups#NESTED} groups, or {@link Groups#BUFFERED} with
+	 * {@link Capabilities#combinedGroups}, else they use their fallback. Hidden slots never draw, so {@link BlendMode#hidden} is
+	 * excluded. Default is {@link #ALL_BLENDS}. */
 	public int blendModes = ALL_BLENDS;
 	/** Default is {@link PathFeathers#BLUR}. */
 	public PathFeathers pathFeathers = PathFeathers.BLUR;

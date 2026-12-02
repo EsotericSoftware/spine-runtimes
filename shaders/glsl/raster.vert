@@ -74,6 +74,12 @@ void main () {
 	#ifdef LINEAR_COLOR
 		v_dark.rgb = spineLinearPma(v_dark.rgb, v_light.a);
 		v_light.rgb = spineLinearPma(v_light.rgb, v_light.a);
+		// Dark alpha is how additive the draw is.
+		#ifdef ALPHA_254
+			v_light.a *= 1.0 - v_dark.a * (255.0 / 254.0);
+		#else
+			v_light.a *= 1.0 - v_dark.a;
+		#endif
 	#endif
 	v_textureCoords = a_textureCoords;
 	gl_Position = u_projection * a_position;

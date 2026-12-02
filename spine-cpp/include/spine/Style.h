@@ -76,7 +76,8 @@ namespace spine {
 
 		/// False if the slot's blend mode is used.
 		bool hasBlend();
-		/// Returns false and changes nothing for BlendMode_Hidden, which is for slots only (the reference runtime throws).
+		/// Returns false and changes nothing unless the blend mode is simple: special blend modes and BlendMode_Hidden are for
+		/// slots and groups (the reference runtime throws).
 		bool setBlend(BlendMode blend);
 		void clearBlend();
 

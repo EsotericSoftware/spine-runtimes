@@ -476,6 +476,55 @@ public class SkeletonSerializer {
 		json.writeObjectEnd();
 	}
 
+	private void writeGroupBlendTimeline (Animation.GroupBlendTimeline obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<GroupBlendTimeline-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("GroupBlendTimeline");
+
+		json.writeName("groupIndex");
+		json.writeValue(obj.getGroupIndex());
+
+		json.writeName("frameEntries");
+		json.writeValue(obj.getFrameEntries());
+
+		json.writeName("propertyIds");
+		json.writeArrayStart();
+		for (long item : obj.getPropertyIds()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frames");
+		json.writeArrayStart();
+		for (float item : obj.getFrames()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frameCount");
+		json.writeValue(obj.getFrameCount());
+
+		json.writeName("duration");
+		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
+		json.writeObjectEnd();
+	}
+
 	private void writeGroupClipTimeline (Animation.GroupClipTimeline obj) {
 		if (visitedObjects.containsKey(obj)) {
 			json.writeValue(visitedObjects.get(obj));
@@ -2050,6 +2099,55 @@ public class SkeletonSerializer {
 		json.writeObjectEnd();
 	}
 
+	private void writeSlotBlendTimeline (Animation.SlotBlendTimeline obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<SlotBlendTimeline-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("SlotBlendTimeline");
+
+		json.writeName("slotIndex");
+		json.writeValue(obj.getSlotIndex());
+
+		json.writeName("frameEntries");
+		json.writeValue(obj.getFrameEntries());
+
+		json.writeName("propertyIds");
+		json.writeArrayStart();
+		for (long item : obj.getPropertyIds()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frames");
+		json.writeArrayStart();
+		for (float item : obj.getFrames()) {
+			json.writeValue(item);
+		}
+		json.writeArrayEnd();
+
+		json.writeName("frameCount");
+		json.writeValue(obj.getFrameCount());
+
+		json.writeName("duration");
+		json.writeValue(obj.getDuration());
+
+		json.writeName("additive");
+		json.writeValue(obj.getAdditive());
+
+		json.writeName("instant");
+		json.writeValue(obj.getInstant());
+
+		json.writeObjectEnd();
+	}
+
 	private void writeSlotRGB2Timeline (Animation.SlotRGB2Timeline obj) {
 		if (visitedObjects.containsKey(obj)) {
 			json.writeValue(visitedObjects.get(obj));
@@ -2552,6 +2650,8 @@ public class SkeletonSerializer {
 			writeEventTimeline((Animation.EventTimeline)obj);
 		} else if (obj instanceof Animation.GroupAlphaTimeline) {
 			writeGroupAlphaTimeline((Animation.GroupAlphaTimeline)obj);
+		} else if (obj instanceof Animation.GroupBlendTimeline) {
+			writeGroupBlendTimeline((Animation.GroupBlendTimeline)obj);
 		} else if (obj instanceof Animation.GroupClipTimeline) {
 			writeGroupClipTimeline((Animation.GroupClipTimeline)obj);
 		} else if (obj instanceof Animation.GroupRGB2Timeline) {
@@ -2616,6 +2716,8 @@ public class SkeletonSerializer {
 			writeSliderTimeline((Animation.SliderTimeline)obj);
 		} else if (obj instanceof Animation.SlotAlphaTimeline) {
 			writeSlotAlphaTimeline((Animation.SlotAlphaTimeline)obj);
+		} else if (obj instanceof Animation.SlotBlendTimeline) {
+			writeSlotBlendTimeline((Animation.SlotBlendTimeline)obj);
 		} else if (obj instanceof Animation.SlotRGB2Timeline) {
 			writeSlotRGB2Timeline((Animation.SlotRGB2Timeline)obj);
 		} else if (obj instanceof Animation.SlotRGBA2Timeline) {
@@ -3776,6 +3878,18 @@ public class SkeletonSerializer {
 
 		json.writeName("clipSoftness");
 		json.writeValue(obj.getClipSoftness());
+
+		json.writeName("blendMode");
+		json.writeValue(obj.getBlendMode().name());
+
+		json.writeName("blendFallback");
+		json.writeValue(obj.getBlendFallback().name());
+
+		json.writeName("blendSpill");
+		json.writeValue(obj.getBlendSpill());
+
+		json.writeName("blendAmount");
+		json.writeValue(obj.getBlendAmount());
 
 		json.writeObjectEnd();
 	}
@@ -5647,9 +5761,6 @@ public class SkeletonSerializer {
 		json.writeName("attachmentName");
 		json.writeValue(obj.getAttachmentName());
 
-		json.writeName("blendMode");
-		json.writeValue(obj.getBlendMode().name());
-
 		json.writeName("visible");
 		json.writeValue(obj.getVisible());
 
@@ -5685,6 +5796,18 @@ public class SkeletonSerializer {
 		} else {
 			writeColor(obj.getDarkColor());
 		}
+
+		json.writeName("blendMode");
+		json.writeValue(obj.getBlendMode().name());
+
+		json.writeName("blendFallback");
+		json.writeValue(obj.getBlendFallback().name());
+
+		json.writeName("blendSpill");
+		json.writeValue(obj.getBlendSpill());
+
+		json.writeName("blendAmount");
+		json.writeValue(obj.getBlendAmount());
 
 		json.writeName("attachment");
 		if (obj.getAttachment() == null) {

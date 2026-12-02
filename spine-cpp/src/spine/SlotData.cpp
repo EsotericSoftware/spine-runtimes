@@ -38,7 +38,8 @@
 using namespace spine;
 
 SlotData::SlotData(int index, const String &name, BoneData &boneData)
-	: PosedDataGeneric<SlotPose>(name), _index(index), _boneData(boneData), _attachmentName(), _blendMode(BlendMode_Normal), _visible(true) {
+	: PosedDataGeneric<SlotPose>(name), _index(index), _boneData(boneData), _attachmentName(), _blendMode(BlendMode_Normal),
+	  _blendFallback(BlendMode_Normal), _blendSpill(false), _visible(true) {
 	assert(index >= 0);
 }
 
@@ -68,6 +69,24 @@ BlendMode SlotData::getBlendMode() {
 
 void SlotData::setBlendMode(BlendMode blendMode) {
 	_blendMode = blendMode;
+}
+
+BlendMode SlotData::getBlendFallback() {
+	return _blendFallback;
+}
+
+bool SlotData::setBlendFallback(BlendMode blendFallback) {
+	if (BlendMode_isSpecial(blendFallback)) return false;
+	_blendFallback = blendFallback;
+	return true;
+}
+
+bool SlotData::getBlendSpill() {
+	return _blendSpill;
+}
+
+void SlotData::setBlendSpill(bool blendSpill) {
+	_blendSpill = blendSpill;
 }
 
 bool SlotData::getVisible() {

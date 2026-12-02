@@ -1,0 +1,101 @@
+/******************************************************************************
+ * Spine Runtimes License Agreement
+ * Last updated November 14, 2026. Replaces all prior versions.
+ *
+ * Copyright (c) 2013-2026, Esoteric Software LLC
+ *
+ * You may integrate the Spine Runtimes into software or otherwise create
+ * derivative works of the Spine Runtimes (collectively, "Products"), provided
+ * that:
+ *   (a) each user of the Products obtains their own Spine Editor license, unless
+ *   you have licensed the Spine Editor and comply with Section 2 of the Spine
+ *   Editor License Agreement (https://esotericsoftware.com/spine-editor-license);
+ *   (b) Products made available to others do not substitute for the Spine Editor
+ *   in creating or editing skeletons or animations for the Spine Runtimes; and
+ *   (c) redistribution of the Products in any form includes this license and
+ *   copyright notice.
+ * A user is any person or entity that uses a Product other than to integrate
+ * or evaluate the Spine Runtimes.
+ *
+ * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL ESOTERIC SOFTWARE LLC BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
+ * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *****************************************************************************/
+
+#pragma clang diagnostic ignored "-Wmissing-prototypes"
+
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct Uniforms {
+    float4x4 u_projection;
+    float4 u_viewport;
+    float4 u_clipMap;
+    float4 u_textureMap;
+    float4 u_flags;
+};
+
+struct main0_out {
+    float4 v_light [[user(locn0)]];
+    float4 v_dark [[user(locn1)]];
+    float2 v_textureCoords [[user(locn2)]];
+    float4 gl_Position [[position]];
+};
+
+struct main0_in {
+    float4 a_position [[attribute(0)]];
+    float4 a_light [[attribute(1)]];
+    float4 a_dark [[attribute(2)]];
+    float2 a_textureCoords [[attribute(3)]];
+};
+
+static inline __attribute__((always_inline))
+float3 spineLinear(thread const float3& c) {
+    return c * ((c * ((c * 0.305306017398834228515625) + float3(0.6821711063385009765625))) + float3(0.01252287812530994415283203125));
+}
+
+static inline __attribute__((always_inline))
+float3 spineLinearPma(thread const float3& rgb, thread const float& alpha) {
+    float3 _38;
+    if (alpha > 0.0) {
+        float3 param = fast::min(rgb / float3(alpha), float3(1.0));
+        _38 = spineLinear(param) * alpha;
+    }
+    else {
+        float3 param_1 = rgb;
+        _38 = spineLinear(param_1);
+    }
+    return _38;
+}
+
+vertex main0_out main0(main0_in in [[stage_in]], constant Uniforms& _122 [[buffer(0)]]) {
+    main0_out out = {};
+    out.v_light = in.a_light;
+    out.v_dark = in.a_dark;
+    float3 param = out.v_dark.xyz;
+    float param_1 = out.v_light.w;
+    float3 _77 = spineLinearPma(param, param_1);
+    out.v_dark.x = _77.x;
+    out.v_dark.y = _77.y;
+    out.v_dark.z = _77.z;
+    float3 param_2 = out.v_light.xyz;
+    float param_3 = out.v_light.w;
+    float3 _93 = spineLinearPma(param_2, param_3);
+    out.v_light.x = _93.x;
+    out.v_light.y = _93.y;
+    out.v_light.z = _93.z;
+    out.v_light.w *= (1.0 - out.v_dark.w);
+    out.v_textureCoords = in.a_textureCoords;
+    out.gl_Position = _122.u_projection * in.a_position;
+    return out;
+}
+

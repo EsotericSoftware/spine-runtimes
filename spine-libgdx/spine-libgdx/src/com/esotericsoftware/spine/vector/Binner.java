@@ -70,6 +70,8 @@ class Binner extends Sink {
 	/** A mesh full shape retries on the next mesh page, so a capture doesn't retry uncached in the same room. */
 	boolean meshRetry;
 	int blendMode, polygonRecord = -1;
+	/** How additive the shape is when {@link #blendMode} is additive, 0-255. */
+	int additive = 255;
 	/** {@link com.esotericsoftware.spine.render.RenderConfig#linearColorSpace}. */
 	boolean linearColorSpace;
 
@@ -919,14 +921,7 @@ class Binner extends Sink {
 		r *= a;
 		g *= a;
 		b *= a;
-		if (blendMode == BLEND_ADDITIVE) {
-			float scale = additiveScale(a);
-			r *= scale;
-			g *= scale;
-			b *= scale;
-			darkScale *= scale;
-			a = 0;
-		}
+		if (blendMode == BLEND_ADDITIVE) a = additive(a);
 		finalR = r;
 		finalG = g;
 		finalB = b;
@@ -1039,13 +1034,7 @@ class Binner extends Sink {
 		r *= a;
 		g *= a;
 		b *= a;
-		if (blendMode == BLEND_ADDITIVE) {
-			float scale = additiveScale(a);
-			r *= scale;
-			g *= scale;
-			b *= scale;
-			a = 0;
-		}
+		if (blendMode == BLEND_ADDITIVE) a = additive(a);
 		return r == c.pasteR && g == c.pasteG && b == c.pasteB && a == c.pasteA;
 	}
 
@@ -1188,22 +1177,17 @@ class Binner extends Sink {
 			b = darkB * lightA * (sa - sb) + b * sb;
 			a *= sa;
 		}
-		if (blendMode == BLEND_ADDITIVE) {
-			float scale = additiveScale(a);
-			r *= scale;
-			g *= scale;
-			b *= scale;
-			a = 0;
-		}
+		if (blendMode == BLEND_ADDITIVE) a = additive(a);
 		compositeR = r;
 		compositeG = g;
 		compositeB = b;
 		compositeA = a;
 	}
 
-	/** The scale for additive colors folded to zero alpha, when {@link #linearColorSpace}. */
-	private float additiveScale (float alpha) {
-		return linearColorSpace && alpha != 0 ? linearToSrgb(alpha) / alpha : 1;
+	/** A color record's alpha for additive drawn with normal blending. vector.frag needs the alpha to convert colors, so
+	 * {@link #linearColorSpace} adds twice {@link #additive} instead of scaling. */
+	private float additive (float alpha) {
+		return linearColorSpace ? alpha + (additive << 1) : alpha * (255 - additive) * (1 / 255f);
 	}
 
 	boolean compositeFits (int count) {

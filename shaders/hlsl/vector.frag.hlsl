@@ -30,11 +30,11 @@
  *****************************************************************************/
 
 cbuffer Uniforms : register(b0) {
-    row_major float4x4 _1735_u_projection : packoffset(c0);
-    float4 _1735_u_viewport : packoffset(c4);
-    float4 _1735_u_clipMap : packoffset(c5);
-    float4 _1735_u_textureMap : packoffset(c6);
-    float4 _1735_u_flags : packoffset(c7);
+    row_major float4x4 _1800_u_projection : packoffset(c0);
+    float4 _1800_u_viewport : packoffset(c4);
+    float4 _1800_u_clipMap : packoffset(c5);
+    float4 _1800_u_textureMap : packoffset(c6);
+    float4 _1800_u_flags : packoffset(c7);
 };
 
 Texture2D<float4> u_data : register(t1);
@@ -85,7 +85,7 @@ float4 fetch(float texel) {
 }
 
 float2 window() {
-    return ((v_position.xy / v_position.z.xx) * _1735_u_viewport.zw) + _1735_u_viewport.xy;
+    return ((v_position.xy / v_position.z.xx) * _1800_u_viewport.zw) + _1800_u_viewport.xy;
 }
 
 float4 sample0(Texture2D<float4> s, SamplerState _s_sampler, float2 uv) {
@@ -99,8 +99,8 @@ float clipSample(float record) {
         float2 param_1 = (window() * mapping.xy) + mapping.zw;
         return sample0(u_clip, _u_clip_sampler, param_1).x;
     }
-    if (_1735_u_flags.w > 0.5f) {
-        float2 param_2 = (window() * _1735_u_clipMap.xy) + _1735_u_clipMap.zw;
+    if (_1800_u_flags.w != 0.0f) {
+        float2 param_2 = (window() * _1800_u_clipMap.xy) + _1800_u_clipMap.zw;
         return sample0(u_clip, _u_clip_sampler, param_2).x;
     }
     return 1.0f;
@@ -146,22 +146,22 @@ float2 rootsX(float2 p1, float2 p2, float2 p3) {
         }
         else {
             float root = sqrt(discriminant);
-            float _563;
+            float _633;
             if (b.y < 0.0f) {
-                _563 = -root;
+                _633 = -root;
             }
             else {
-                _563 = root;
+                _633 = root;
             }
-            float q = b.y + _563;
-            float2 _575;
+            float q = b.y + _633;
+            float2 _645;
             if (b.y < 0.0f) {
-                _575 = float2(q / a.y, p1.y / q);
+                _645 = float2(q / a.y, p1.y / q);
             }
             else {
-                _575 = float2(p1.y / q, q / a.y);
+                _645 = float2(p1.y / q, q / a.y);
             }
-            t = _575;
+            t = _645;
         }
     }
     return (((t * a.x) - (b.x * 2.0f).xx) * t) + p1.x.xx;
@@ -193,22 +193,22 @@ void blurSegment(float2 a, float2 b, float2 c, float xSpan, float radius, float 
     float yMin = min(a.y, c.y);
     float yMax = max(a.y, c.y);
     float curve = (a.y - (2.0f * b.y)) + c.y;
-    float _864;
+    float _933;
     if (curve != 0.0f) {
-        _864 = (a.y - b.y) / curve;
+        _933 = (a.y - b.y) / curve;
     }
     else {
-        _864 = 0.0f;
+        _933 = 0.0f;
     }
-    float tExtremum = _864;
-    float _882;
+    float tExtremum = _933;
+    float _951;
     if ((tExtremum > 0.0f) && (tExtremum < 1.0f)) {
-        _882 = (((curve * tExtremum) + (2.0f * (b.y - a.y))) * tExtremum) + a.y;
+        _951 = (((curve * tExtremum) + (2.0f * (b.y - a.y))) * tExtremum) + a.y;
     }
     else {
-        _882 = yMax;
+        _951 = yMax;
     }
-    float yExtremum = _882;
+    float yExtremum = _951;
     float ySpan = yMax - yMin;
     float spans = 2.0f;
     if (true) {
@@ -218,14 +218,14 @@ void blurSegment(float2 a, float2 b, float2 c, float xSpan, float radius, float 
     float interval = (min(yMax, radius) - spanLo) / spans;
     if (interval > 0.0f) {
         for (int i = 0; i < 3; i++) {
-            bool _957;
+            bool _1025;
             if (true) {
-                _957 = float(i) >= spans;
+                _1025 = float(i) >= spans;
             }
             else {
-                _957 = true;
+                _1025 = true;
             }
-            if (_957) {
+            if (_1025) {
                 break;
             }
             float y = spanLo + (interval * float(i));
@@ -293,14 +293,14 @@ void nearest(float2 b0, float2 b1, float2 b2, inout float dist2, inout float2 ne
     float s = ((2.0f * a) + b) + d;
     float t;
     if ((s * s) <= ((0.039999999105930328369140625f * chord2) * chord2)) {
-        float _293;
+        float _364;
         if (chord2 > 0.0f) {
-            _293 = 1.0f / chord2;
+            _364 = 1.0f / chord2;
         }
         else {
-            _293 = 0.0f;
+            _364 = 0.0f;
         }
-        float invChord2 = _293;
+        float invChord2 = _364;
         float u = clamp((-dot(b0, chord)) * invChord2, 0.0f, 1.0f);
         float lambda = dot(leg, chord) * invChord2;
         t = clamp(u / max(lambda + sqrt(max((lambda * lambda) + ((1.0f - (2.0f * lambda)) * u), 0.0f)), 9.9999996826552253889678874634872e-21f), 0.0f, 1.0f);
@@ -366,14 +366,14 @@ float crispAlpha(float winding, float crossWeight, float dist2, float2 near, flo
     float invDist = rsqrt(max(dist2, 1.0000000031710768509710513471353e-30f));
     float dist = dist2 * invDist;
     float aa = max(((abs(dot(near, dpdx)) + abs(dot(near, dpdy))) * invDist) * aaScale, 9.9999996826552253889678874634872e-21f);
-    float _728;
+    float _797;
     if (cover > 0.5f) {
-        _728 = -dist;
+        _797 = -dist;
     }
     else {
-        _728 = dist;
+        _797 = dist;
     }
-    return lerp(clamp(0.5f - (_728 / aa), 0.0f, 1.0f), cover, crossWeight);
+    return lerp(clamp(0.5f - (_797 / aa), 0.0f, 1.0f), cover, crossWeight);
 }
 
 float coverage(float4 slab, float2 p, float2 shapeShift, float2 dpdx, float2 dpdy, float aaScale, float4 feather) {
@@ -395,23 +395,23 @@ float coverage(float4 slab, float2 p, float2 shapeShift, float2 dpdx, float2 dpd
             blur = feather.x > 0.0f;
             if (blur) {
                 innerFade = min(feather.x / max(footprintMax, 9.9999996826552253889678874634872e-21f), 1.0f);
-                bool _1129 = innerFade < 1.0f;
-                bool _1143;
-                if (_1129) {
-                    bool _1134 = feather.y != 0.0f;
-                    bool _1142;
-                    if (!_1134) {
-                        _1142 = feather.z != 0.0f;
+                bool _1196 = innerFade < 1.0f;
+                bool _1209;
+                if (_1196) {
+                    bool _1201 = feather.y != 0.0f;
+                    bool _1208;
+                    if (!_1201) {
+                        _1208 = feather.z != 0.0f;
                     }
                     else {
-                        _1142 = _1134;
+                        _1208 = _1201;
                     }
-                    _1143 = _1142;
+                    _1209 = _1208;
                 }
                 else {
-                    _1143 = _1129;
+                    _1209 = _1196;
                 }
-                innerBlend = _1143;
+                innerBlend = _1209;
             }
         }
         else {
@@ -419,14 +419,14 @@ float coverage(float4 slab, float2 p, float2 shapeShift, float2 dpdx, float2 dpd
         }
     }
     bool crisp = (!blur) || innerBlend;
-    float _1164;
+    float _1230;
     if (inner) {
-        _1164 = abs(shapeShift.x);
+        _1230 = abs(shapeShift.x);
     }
     else {
-        _1164 = 0.0f;
+        _1230 = 0.0f;
     }
-    float window_1 = (aa + radius) + _1164;
+    float window_1 = (aa + radius) + _1230;
     float dist2 = 100000002004087734272.0f;
     float winding = 0.0f;
     float crossWeight = 0.0f;
@@ -495,14 +495,14 @@ float coverage(float4 slab, float2 p, float2 shapeShift, float2 dpdx, float2 dpd
                 blurSegment(param_9, param_10, param_11, param_12, param_13, param_14, param_15);
                 blurWinding = param_15;
             }
-            bool _1386;
+            bool _1452;
             if (crisp) {
-                _1386 = xHi >= (-aa);
+                _1452 = xHi >= (-aa);
             }
             else {
-                _1386 = crisp;
+                _1452 = crisp;
             }
-            if (_1386) {
+            if (_1452) {
                 if (true) {
                     float dx = max(max(xLo, -xHi), 0.0f);
                     if ((dx * dx) < dist2) {
@@ -567,7 +567,7 @@ float coverage(float4 slab, float2 p, float2 shapeShift, float2 dpdx, float2 dpd
             }
         }
     }
-    float _1530;
+    float _1596;
     if (crisp) {
         float param_41 = winding;
         float param_42 = crossWeight;
@@ -576,20 +576,20 @@ float coverage(float4 slab, float2 p, float2 shapeShift, float2 dpdx, float2 dpd
         float2 param_45 = dpdx;
         float2 param_46 = dpdy;
         float param_47 = aaScale;
-        _1530 = crispAlpha(param_41, param_42, param_43, param_44, param_45, param_46, param_47);
+        _1596 = crispAlpha(param_41, param_42, param_43, param_44, param_45, param_46, param_47);
     }
     else {
-        _1530 = 0.0f;
+        _1596 = 0.0f;
     }
-    float fillAlpha = _1530;
-    float _1552;
+    float fillAlpha = _1596;
+    float _1618;
     if (blur) {
-        _1552 = min(abs(blurWinding), 1.0f);
+        _1618 = min(abs(blurWinding), 1.0f);
     }
     else {
-        _1552 = fillAlpha;
+        _1618 = fillAlpha;
     }
-    float alpha = _1552;
+    float alpha = _1618;
     if (!inner) {
         return alpha;
     }
@@ -606,14 +606,14 @@ float coverage(float4 slab, float2 p, float2 shapeShift, float2 dpdx, float2 dpd
         return crispInner;
     }
     float shadow = (1.0f - alpha) * shapeAlpha;
-    float _1600;
+    float _1666;
     if (innerBlend) {
-        _1600 = lerp(crispInner, shadow, innerFade);
+        _1666 = lerp(crispInner, shadow, innerFade);
     }
     else {
-        _1600 = shadow * innerFade;
+        _1666 = shadow * innerFade;
     }
-    return _1600;
+    return _1666;
 }
 
 float tileNone(float t, float fw, bool radial) {
@@ -622,14 +622,14 @@ float tileNone(float t, float fw, bool radial) {
     }
     float h = fw * 0.5f;
     float cover = clamp((min(t + h, 1.0f) - max(t - h, radial ? (-1.0f) : 0.0f)) / fw, 0.0f, 1.0f);
-    float _1662;
+    float _1728;
     if (true) {
-        _1662 = cover;
+        _1728 = cover;
     }
     else {
-        _1662 = step(0.5f, cover);
+        _1728 = step(0.5f, cover);
     }
-    return _1662;
+    return _1728;
 }
 
 float atan2Fast(float y, float x) {
@@ -643,14 +643,14 @@ float atan2Fast(float y, float x) {
     if (x < 0.0f) {
         a = 3.1415927410125732421875f - a;
     }
-    float _1712;
+    float _1778;
     if (y < 0.0f) {
-        _1712 = -a;
+        _1778 = -a;
     }
     else {
-        _1712 = a;
+        _1778 = a;
     }
-    return _1712;
+    return _1778;
 }
 
 float tile(float t, float mode) {
@@ -692,14 +692,14 @@ float4 sampled(float record, float4 r0, float4 r1, float2 p, float2 dpdx, float2
     float param = record + 2.0f;
     float4 r2 = fetch(param);
     float type = r1.y;
-    float2 _1817;
+    float2 _1882;
     if (type == 6.0f) {
-        _1817 = window();
+        _1882 = window();
     }
     else {
-        _1817 = p;
+        _1882 = p;
     }
-    float2 at = _1817;
+    float2 at = _1882;
     float tileY = floor(r1.x * 0.25f);
     float tileX = r1.x - (tileY * 4.0f);
     float2 st = float2(dot(r0.xy, at) + r2.z, dot(r0.zw, at) + r2.w);
@@ -718,13 +718,13 @@ float4 sampled(float record, float4 r0, float4 r1, float2 p, float2 dpdx, float2
     float2 param_7 = stdx * r2.xy;
     float2 param_8 = stdy * r2.xy;
     float4 color = paintSample(param_6, param_7, param_8);
-    if (_1735_u_flags.x > 1.5f) {
-        float _1930 = color.w;
-        float4 _1931 = color;
-        float3 _1933 = _1931.xyz * _1930;
-        color.x = _1933.x;
-        color.y = _1933.y;
-        color.z = _1933.z;
+    if (_1800_u_flags.x == 2.0f) {
+        float _1993 = color.w;
+        float4 _1994 = color;
+        float3 _1996 = _1994.xyz * _1993;
+        color.x = _1996.x;
+        color.y = _1996.y;
+        color.z = _1996.z;
     }
     if (tileX == 3.0f) {
         float param_9 = st.x;
@@ -769,14 +769,14 @@ float4 paint(inout float record, float2 p, float2 dpdx, float2 dpdy, inout bool 
                 t = length(d) * r0.z;
                 if (none) {
                     float d2 = dot(d, d);
-                    float2 _2063;
+                    float2 _2126;
                     if (d2 > 0.0f) {
-                        _2063 = d * (r0.z * rsqrt(d2));
+                        _2126 = d * (r0.z * rsqrt(d2));
                     }
                     else {
-                        _2063 = float2(r0.z, 0.0f);
+                        _2126 = float2(r0.z, 0.0f);
                     }
-                    float2 dt = _2063;
+                    float2 dt = _2126;
                     float param_5 = t;
                     float param_6 = abs(dot(dt, dpdx)) + abs(dot(dt, dpdy));
                     bool param_7 = true;
@@ -871,15 +871,15 @@ float4 shapeColor(float4 slab, float2 dpdx, float2 dpdy, inout bool covered, ino
             polygonRecord = polygonBits - 1.0f;
         }
     }
-    float4 _2574;
+    float4 _2644;
     if (featherRecord >= 0.0f) {
         float param_1 = featherRecord;
-        _2574 = fetch(param_1);
+        _2644 = fetch(param_1);
     }
     else {
-        _2574 = float4(-1.0f, 0.0f, 0.0f, 0.0f);
+        _2644 = float4(-1.0f, 0.0f, 0.0f, 0.0f);
     }
-    float4 feather = _2574;
+    float4 feather = _2644;
     float2 p = v_local - feather.yz;
     float4 param_2 = slab;
     float2 param_3 = p;
@@ -895,21 +895,21 @@ float4 shapeColor(float4 slab, float2 dpdx, float2 dpdy, inout bool covered, ino
     }
     float param_9 = slab.z;
     float4 color = fetch(param_9);
-    float4 _2624;
+    float4 _2694;
     if (paintRecord >= 0.0f) {
         float param_10 = paintRecord;
         float2 param_11 = p;
         float2 param_12 = dpdx;
         float2 param_13 = dpdy;
         bool param_14 = gradient;
-        float4 _2637 = paint(param_10, param_11, param_12, param_13, param_14);
+        float4 _2707 = paint(param_10, param_11, param_12, param_13, param_14);
         gradient = param_14;
-        _2624 = _2637;
+        _2694 = _2707;
     }
     else {
-        _2624 = 1.0f.xxxx;
+        _2694 = 1.0f.xxxx;
     }
-    float4 paintColor = _2624;
+    float4 paintColor = _2694;
     if (dark) {
         float param_15 = slab.z + 2.0f;
         float4 darkColor = fetch(param_15);
@@ -933,20 +933,20 @@ float clipLuminance(float4 color) {
 }
 
 float clipRemap(float c, float perPixel) {
-    return clamp(((c - _1735_u_clipMap.x) / max(_1735_u_clipMap.y, min(perPixel, 2.0f * min(c, 1.0f - c)))) + 0.5f, 0.0f, 1.0f);
+    return clamp(((c - _1800_u_clipMap.x) / max(_1800_u_clipMap.y, min(perPixel, 2.0f * min(c, 1.0f - c)))) + 0.5f, 0.0f, 1.0f);
 }
 
 float4 remapSource(float value, float alpha) {
-    bool _inverse = mod(_1735_u_clipMap.w, 2.0f) > 0.5f;
+    bool _inverse = mod(_1800_u_clipMap.w, 2.0f) == 1.0f;
     float none = float(_inverse);
-    float _2340;
+    float _2403;
     if (_inverse) {
-        _2340 = alpha - value;
+        _2403 = alpha - value;
     }
     else {
-        _2340 = value;
+        _2403 = value;
     }
-    float2 c = _2340.xx + (float2(none, 1.0f - none) * (1.0f - alpha));
+    float2 c = _2403.xx + (float2(none, 1.0f - none) * (1.0f - alpha));
     float2 dx = ddx(c);
     float2 dy = ddy(c);
     float2 perPixel = sqrt((dx * dx) + (dy * dy));
@@ -956,43 +956,82 @@ float4 remapSource(float value, float alpha) {
     float param_2 = c.y;
     float param_3 = perPixel.y;
     float full = clipRemap(param_2, param_3);
-    float background = _1735_u_clipMap.z;
+    float background = _1800_u_clipMap.z;
     float param_4 = 1.0f - none;
     float param_5 = 0.0f;
     float range = clipRemap(param_4, param_5) - background;
-    float _2403;
+    float _2466;
     if (range != 0.0f) {
-        _2403 = min(1.0f - ((full - over) / range), 1.0f);
+        _2466 = min(1.0f - ((full - over) / range), 1.0f);
     }
     else {
-        _2403 = 0.0f;
+        _2466 = 0.0f;
     }
-    float a = _2403;
+    float a = _2466;
     return float4((over - ((1.0f - a) * background)).xxx, a);
 }
 
 float4 coverageOutput(float4 color) {
     float value = color.w;
-    if (_1735_u_flags.z > 1.5f) {
+    if (_1800_u_flags.z >= 2.0f) {
         float4 param = color;
         value = clipLuminance(param);
     }
-    if (_1735_u_clipMap.y > 0.0f) {
+    if (_1800_u_clipMap.y > 0.0f) {
         float param_1 = value;
         float param_2 = color.w;
         return remapSource(param_1, param_2);
     }
-    if (_1735_u_flags.z < 1.5f) {
+    if (_1800_u_flags.z == 1.0f) {
         return color.w.xxxx;
     }
-    float _2465;
-    if (_1735_u_flags.z > 2.5f) {
-        _2465 = color.w - value;
+    float _2527;
+    if (_1800_u_flags.z == 3.0f) {
+        _2527 = color.w - value;
     }
     else {
-        _2465 = value;
+        _2527 = value;
     }
-    return float4(_2465.xxx, color.w);
+    return float4(_2527.xxx, color.w);
+}
+
+float4 spinePreblend(inout float4 color, float preblend) {
+    if (preblend == 4.0f) {
+        float _206 = color.w;
+        float4 _211 = color;
+        float3 _214 = _211.xyz + ((1.0f - _206) * 0.5f).xxx;
+        color.x = _214.x;
+        color.y = _214.y;
+        color.z = _214.z;
+    }
+    else {
+        if (preblend == 3.0f) {
+            float _231 = color.w;
+            float4 _232 = color;
+            float3 _235 = _231.xxx - _232.xyz;
+            color.x = _235.x;
+            color.y = _235.y;
+            color.z = _235.z;
+        }
+        else {
+            if (preblend == 2.0f) {
+                float _249 = color.w;
+                float4 _251 = color;
+                float3 _254 = _251.xyz + (1.0f - _249).xxx;
+                color.x = _254.x;
+                color.y = _254.y;
+                color.z = _254.z;
+            }
+        }
+    }
+    return color;
+}
+
+float4 preblendOutput(float4 color) {
+    float4 param = color;
+    float param_1 = _1800_u_flags.y;
+    float4 _2551 = spinePreblend(param, param_1);
+    return _2551;
 }
 
 void frag_main() {
@@ -1004,7 +1043,7 @@ void frag_main() {
     bool covered;
     bool gradient;
     float polygonRecord;
-    if (_1735_u_flags.z > 0.5f) {
+    if (_1800_u_flags.z != 0.0f) {
         float4 color;
         if (slab.y < 0.0f) {
             float4 param_1 = slab;
@@ -1017,88 +1056,61 @@ void frag_main() {
             bool param_5;
             bool param_6;
             float param_7;
-            float4 _2748 = shapeColor(param_2, param_3, param_4, param_5, param_6, param_7);
+            float4 _2818 = shapeColor(param_2, param_3, param_4, param_5, param_6, param_7);
             covered = param_5;
             gradient = param_6;
             polygonRecord = param_7;
-            color = _2748;
+            color = _2818;
         }
         float4 param_8 = color;
         fragColor = coverageOutput(param_8);
         return;
     }
-    bool darken = abs(_1735_u_flags.y - 2.0f) < 0.5f;
-    bool burn = _1735_u_flags.y > 2.5f;
     if (slab.y < 0.0f) {
         float4 param_9 = slab;
         fragColor = featherColor(param_9);
-        if (darken) {
-            float _2781 = fragColor.w;
-            float4 _2783 = fragColor;
-            float3 _2786 = _2783.xyz + (1.0f - _2781).xxx;
-            fragColor.x = _2786.x;
-            fragColor.y = _2786.y;
-            fragColor.z = _2786.z;
-        }
-        if (burn) {
-            float _2797 = fragColor.w;
-            float4 _2798 = fragColor;
-            float3 _2801 = _2797.xxx - _2798.xyz;
-            fragColor.x = _2801.x;
-            fragColor.y = _2801.y;
-            fragColor.z = _2801.z;
-        }
+        float4 param_10 = fragColor;
+        fragColor = preblendOutput(param_10);
         return;
     }
-    float4 param_10 = slab;
-    float2 param_11 = dpdx;
-    float2 param_12 = dpdy;
-    bool param_13;
+    float4 param_11 = slab;
+    float2 param_12 = dpdx;
+    float2 param_13 = dpdy;
     bool param_14;
-    float param_15;
-    float4 _2819 = shapeColor(param_10, param_11, param_12, param_13, param_14, param_15);
-    covered = param_13;
-    gradient = param_14;
-    polygonRecord = param_15;
-    float4 color_1 = _2819;
+    bool param_15;
+    float param_16;
+    float4 _2850 = shapeColor(param_11, param_12, param_13, param_14, param_15, param_16);
+    covered = param_14;
+    gradient = param_15;
+    polygonRecord = param_16;
+    float4 color_1 = _2850;
     if (!covered) {
-        fragColor = float4(float(darken).xxx, 0.0f);
+        float4 param_17 = 0.0f.xxxx;
+        float param_18 = _1800_u_flags.y;
+        float4 _2862 = spinePreblend(param_17, param_18);
+        fragColor = _2862;
         return;
     }
-    bool _2836 = true && gradient;
-    bool _2843;
-    if (_2836) {
-        _2843 = color_1.w > 0.996078431606292724609375f;
+    bool _2865 = true && gradient;
+    bool _2872;
+    if (_2865) {
+        _2872 = color_1.w > 0.996078431606292724609375f;
     }
     else {
-        _2843 = _2836;
+        _2872 = _2865;
     }
-    if (_2843) {
-        float4 _2846 = color_1;
-        float2 param_16 = gl_FragCoord.xy + 0.0f.xx;
-        float3 _2858 = clamp(_2846.xyz + (dither(param_16) * 0.0039215688593685626983642578125f).xxx, 0.0f.xxx, 1.0f.xxx);
-        color_1.x = _2858.x;
-        color_1.y = _2858.y;
-        color_1.z = _2858.z;
+    if (_2872) {
+        float4 _2875 = color_1;
+        float2 param_19 = gl_FragCoord.xy + 0.0f.xx;
+        float3 _2887 = clamp(_2875.xyz + (dither(param_19) * 0.0039215688593685626983642578125f).xxx, 0.0f.xxx, 1.0f.xxx);
+        color_1.x = _2887.x;
+        color_1.y = _2887.y;
+        color_1.z = _2887.z;
     }
-    float param_17 = polygonRecord;
-    fragColor = color_1 * clipSample(param_17);
-    if (darken) {
-        float _2874 = fragColor.w;
-        float4 _2876 = fragColor;
-        float3 _2879 = _2876.xyz + (1.0f - _2874).xxx;
-        fragColor.x = _2879.x;
-        fragColor.y = _2879.y;
-        fragColor.z = _2879.z;
-    }
-    if (burn) {
-        float _2890 = fragColor.w;
-        float4 _2891 = fragColor;
-        float3 _2894 = _2890.xxx - _2891.xyz;
-        fragColor.x = _2894.x;
-        fragColor.y = _2894.y;
-        fragColor.z = _2894.z;
-    }
+    float param_20 = polygonRecord;
+    fragColor = color_1 * clipSample(param_20);
+    float4 param_21 = fragColor;
+    fragColor = preblendOutput(param_21);
 }
 
 SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input) {

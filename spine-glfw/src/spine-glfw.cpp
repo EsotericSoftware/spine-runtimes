@@ -359,7 +359,8 @@ void renderer_draw(renderer_t *renderer, Skeleton *skeleton, bool premultipliedA
 			command = command->next;
 			continue;
 		}
-		blend_mode_t blend_mode = blend_modes[command->blendMode <= BlendMode_Screen ? command->blendMode : BlendMode_Normal];
+		int blend_index = command->blendMode <= BlendMode_Multiply ? command->blendMode : command->blendMode == BlendMode_Screen ? 3 : 0;
+		blend_mode_t blend_mode = blend_modes[blend_index];
 		glBlendFuncSeparate(premultipliedAlpha ? (GLenum) blend_mode.source_color_pma : (GLenum) blend_mode.source_color,
 							(GLenum) blend_mode.dest_color, (GLenum) blend_mode.source_alpha, (GLenum) blend_mode.dest_color);
 

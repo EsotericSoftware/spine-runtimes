@@ -402,8 +402,9 @@ abstract class ShapeCompiler {
 		ShapeCaches shapeCaches = cacheable && caches ? shapeCaches(shape) : null;
 		ShapeCaches rigidCaches = rigidState != null && caches ? shapeCaches(shape) : null;
 
-		int blends = PathEmitter.styleBlends(entries, entry, shape);
+		int blends = PathEmitter.styleBlends(entries, entry, shape), additive = flags >>> VECTOR_ADDITIVE_SHIFT & 0xff;
 		binner.blendMode = blendMode;
+		binner.additive = additive;
 		Style[] styles = shape.styles.items;
 		for (int i = 0, n = Math.min(shape.styles.size, styleEnd), transform = rigidTransforms; i < n; i++) {
 			Style style = styles[i];
@@ -413,7 +414,10 @@ abstract class ShapeCompiler {
 				transform += 6;
 			}
 			if (i < styleStart) continue;
-			if (blends != -1) binner.blendMode = (int)state[blends + i];
+			if (blends != -1) {
+				binner.blendMode = (int)state[blends + i];
+				binner.additive = style.blend == null ? additive : 255;
+			}
 			int o = style.offset;
 			if (block[o + Style.VISIBLE] == 0) continue;
 			float sr = block[o + Style.R], sg = block[o + Style.G], sb = block[o + Style.B], sa = block[o + Style.A];

@@ -78,9 +78,30 @@ public class AndroidTexture extends Texture {
 		}
 	}
 
-	/** Subtract and linear burn have no Canvas equivalent and draw as normal. */
+	/** Subtract, linear burn, multiply2, darker color, lighter color, vivid light, linear light, pin light, hard mix, and divide
+	 * have no Canvas equivalent and draw as normal. Soft light is the Canvas formula, slightly different from Spine's. */
 	static private android.graphics.BlendMode blendMode (BlendMode blendMode) {
 		switch (blendMode) {
+		case colorBurn:
+			return android.graphics.BlendMode.COLOR_BURN;
+		case colorDodge:
+			return android.graphics.BlendMode.COLOR_DODGE;
+		case overlay:
+			return android.graphics.BlendMode.OVERLAY;
+		case softLight:
+			return android.graphics.BlendMode.SOFT_LIGHT;
+		case hardLight:
+			return android.graphics.BlendMode.HARD_LIGHT;
+		case difference:
+			return android.graphics.BlendMode.DIFFERENCE;
+		case hue:
+			return android.graphics.BlendMode.HUE;
+		case saturation:
+			return android.graphics.BlendMode.SATURATION;
+		case color:
+			return android.graphics.BlendMode.COLOR;
+		case luminosity:
+			return android.graphics.BlendMode.LUMINOSITY;
 		case additive:
 			return android.graphics.BlendMode.PLUS;
 		case multiply:
@@ -98,7 +119,7 @@ public class AndroidTexture extends Texture {
 		}
 	}
 
-	/** Before API 29: multiply, exclusion, subtract, and linear burn draw as normal. */
+	/** Before API 29: multiply, exclusion, subtract, linear burn, multiply2, and the special blend modes draw as normal. */
 	static private PorterDuff.Mode porterDuff (BlendMode blendMode) {
 		switch (blendMode) {
 		case additive:

@@ -57,7 +57,7 @@ struct main0_in {
 
 static inline __attribute__((always_inline))
 float4 spineTint(thread float4& textureColor, thread const float4& light, thread const float4& dark, thread const float& pmaMode) {
-    if (pmaMode > 1.5) {
+    if (pmaMode == 2.0) {
         float _40 = textureColor.w;
         float4 _41 = textureColor;
         float3 _43 = _41.xyz * _40;

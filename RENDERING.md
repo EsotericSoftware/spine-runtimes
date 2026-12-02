@@ -14,7 +14,7 @@ The javadocs are the schema: `RenderCommands` (records, programs, blends, unifor
 
 ## 1. What you integrate
 
-`RenderCompiler` makes all rendering decisions: it freezes poses, orders draws, folds tints, CPU clips, bins shapes, packs offscreen pages, enforces budgets, and sizes resources. It emits `RenderCommands`, which are flat arrays of fixed-size records plus an `objects` table of the arrays and textures those records reference. `RenderResources` lists the offscreen targets and buffers that commands refer to by id.
+`RenderCompiler` makes all rendering decisions: draw order, tints, CPU clipping, shape geometry, offscreen targets, budgets, and resource sizes. It emits `RenderCommands`, which are flat arrays of fixed-size records plus an `objects` table of the arrays and textures those records reference. `RenderResources` lists the offscreen targets and buffers that commands refer to by id.
 
 Your backend walks the records and owns the GPU or canvas objects. It does not decide what to draw, in what order, how big a page is, or when to free it.
 
@@ -24,17 +24,17 @@ Your backend walks the records and owns the GPU or canvas objects. It does not d
 var compiler = new RenderCompiler(RenderConfig.gpu(capabilities), 0); // 0: resource id range
 
 // Every frame:
-compiler.beginFrame(frameId, millis);           // host frame counter, wall clock
+compiler.beginFrame(frameId, millis);     // host frame counter, wall clock
 compiler.begin();
 for (Skeleton skeleton : visibleSkeletons)
-	compiler.record(skeleton, null, null); // freeze the pose
+   compiler.record(skeleton, null, null); // freeze the pose
 int count = compiler.unitCount();
 for (int next = 0; next < count;) {
-	next = compiler.plan(next, count, projection, viewportX, viewportY, viewportWidth, viewportHeight);
-	int section = compiler.emit();
-	backend.execute(compiler.getCommands(), compiler.getResources(), section);
+   next = compiler.plan(next, count, projection, viewportX, viewportY, viewportWidth, viewportHeight);
+   int section = compiler.emit();
+   backend.execute(compiler.getCommands(), compiler.getResources(), section);
 }
-compiler.reset();                               // after the backend is done with the product
+compiler.reset();                         // after the backend is done with the product
 ```
 
 Each `record` call adds a unit to the recording: a skeleton, or a shape recorded without one (section 2). Plans cover ranges of units. The rules are in the `RenderCompiler` javadoc. Most often missed:
@@ -60,10 +60,10 @@ A GPU backend that can't render offscreen yet can start with `raster()` and move
 
 Notes:
 
-- **Colors.** `pmaTextures` describes your textures, all of a recording's: mixed atlases are unsupported, so check atlas pages' `pma` where you load them. With `shaders` set, colors are premultiplied and the programs output premultiplied color. Without shaders, `pmaColors` is your shader's color representation (canvases take straight colors), and premultiplied colors fold additive too, for single pass additive. `RenderCommands.pmaColors` reports it.
+- **Colors.** `pmaTextures` describes your textures, all of a recording's: mixed atlases are unsupported, so check atlas pages' `pma` where you load them. With `shaders` set, colors are premultiplied and the programs output premultiplied color. Without shaders, `pmaColors` is your shader's color representation (canvases take straight colors). Premultiplied colors need no blend change for additive: it arrives as normal, folded into the light alpha. `RenderCommands.pmaColors` reports the representation.
 - **Vertex limit.** Set `maxRasterVertices` to your batch or mesh limit for uint16 indices.
 - **Tint black.** One-color backends set `tintBlack` false.
-- **Blend modes.** Clear the `blendModes` bits for modes you can't draw. Those modes then draw as normal.
+- **Blend modes.** Clear the `blendModes` bits for modes you can't draw. Those modes then draw as normal, or for a special blend mode with the slot's or group's fallback. Special blend modes need group buffers (`BUFFERED` groups with `Capabilities.combinedGroups` and 3 fragment samplers, or `NESTED` groups), else they use their fallback too.
 
 `Capabilities` is plain data: device facts you supply, from which it derives features. Probing the device is backend code. `GdxCapabilities.get()` is an example, it verifies render target formats by building a framebuffer. Pass `maxFragmentSamplers` as the device's texture units minus those you reserve for your own shaders. You may report lower limits than the device has, for example to avoid a driver bug.
 
@@ -73,11 +73,11 @@ Unsupported content and content over budget are omitted whole. `getOmitted()` is
 
 Recording freezes poses into a snapshot. It is independent of the camera and makes no graphics calls. Planning compiles a range of recorded units for one view: a world-to-clip projection and a viewport in window pixels.
 
-Plans depend on the view because antialiasing, flattening tolerances, offscreen buffer sizes, culling, and scissor rects are all measured in pixels. **Record once, then plan and emit once per view**: each camera, each split-screen viewport, XR eye, etc.
+Plans depend on the view because antialiasing, offscreen buffer sizes, culling, and scissor rects are measured in pixels. **Record once, then plan and emit once per view**: each camera, each split-screen viewport, XR eye, etc.
 
-Static and rigidly moving shapes replay cached binning under translation, rotation, flips, and small scale changes. Further views at a similar scale are therefore cheap.
+Static and rigidly moving shapes reuse cached work, as do further views at a similar scale.
 
-When `needsViewport()` is false, you may pass zeros for the viewport. That is the case when the recording has no group clips or combined groups (in `BUFFERED` configs), no shapes, and no scissors expressed as window rects. The section's only view-dependent data is then the raster projection (`u_projection`) and `Marker.transform`. A backend that takes the main-pass projection from its own camera can reuse that section for all views. Configs whose output never depends on the view can use `plan(from, to)`, see `RenderConfig.viewDependent()`.
+When `needsViewport()` is false, you may pass zeros for the viewport, and the section's only view-dependent data is the projection (`u_projection`) and `Marker.transform`. A backend that takes the main-pass projection from its own camera can then reuse the section for all views. Configs whose output never depends on the view can use `plan(from, to)`, see `RenderConfig.viewDependent()`.
 
 Projective views work: the projection maps the skeleton's XY plane. Compose the projection as camera view-projection times the skeleton object's model matrix (see section 3, Coordinates).
 
@@ -114,11 +114,15 @@ Sections in a product are not self-contained: later sections may read what earli
 
 ### Passes and clears
 
-`PASS_BEGIN` has a load action. `LOAD` keeps the target's contents. `DONT_CARE` means the pass samples only regions that its own `CLEAR`s defined. There is never a whole-target clear.
+`PASS_BEGIN` has a load action. `LOAD` keeps the target's contents. `DONT_CARE` means the prior contents aren't needed: the pass's own `CLEAR`s define every texel sampled from it. There is never a whole-target clear.
 
 `CLEAR` is a scissored clear of a rect to any value, a float stored as its bits (`Float.intBitsToFloat`), and it may write one guard texel beyond the region. Where your API can't clear a rect (some APIs clear only a whole attachment at load), draw a quad instead. Clearing more than the rect corrupts pages that sections share.
 
-A `LOAD` pass leaves every texel it doesn't draw or clear as it was, outside its region too: pages are shared by sections and passes, and later passes sample what earlier ones wrote. A `DONT_CARE` pass (a target's first in the product, scope passes) may leave the rest of the attachment undefined. A multisampled target resolves at least the pass region, which holds every texel later passes sample. Resolving the whole attachment is fine when the multisample attachment is stored at each pass's end and loaded by `LOAD` passes. On GL the resolve is `glBlitFramebuffer`, which honors the scissor test: disable it first.
+An offscreen target may have several passes, with other targets' passes between them, and later passes sample what earlier ones wrote. Store every pass's result. A `LOAD` pass leaves every texel it doesn't draw or clear as it was, outside its region too. A `DONT_CARE` pass may leave the rest of the attachment undefined.
+
+The host target is never sampled. Its pass is always `LOAD`: it draws over what the host drew.
+
+A multisampled target resolves at least the pass region, which holds every texel later passes sample. Resolving the whole attachment is fine when the multisample attachment is stored at each pass's end and loaded by `LOAD` passes. On GL the resolve is `glBlitFramebuffer`, which honors the scissor test: disable it first.
 
 ### DRAW
 
@@ -134,7 +138,7 @@ Dispatch on the geometry kind (`GEOMETRY_*`): raster triangles (section 6), `QUA
 
 ### Runs and markers
 
-Separators passed to `record` split runs: each separator slot starts a run, and `endRun` ends a run after what was recorded so far (the marker's `slot` is null, its `skeleton` the skeleton recorded last, null after a shape or before anything). Every `endRun` ends a run, so consecutive calls give an empty run and a call before any `record` an empty first run: a loop over mixed content needs no special cases. Each run ends with a `RUN_END` carrying a `Marker` index, or -1 after the final run. Draw host content between runs, such as particles between slots.
+Separators passed to `record` split runs: each separator slot starts a run, and `endRun` ends a run after what was recorded so far. Every `endRun` ends a run, so consecutive calls give an empty run and a call before any `record` an empty first run: a loop over mixed content needs no special cases. Each run ends with a `RUN_END` carrying a `Marker` index, or -1 after the final run. Draw host content between runs, such as particles between slots.
 
 A marker describes the state at the separator, so host content can match it. Multiply your content by `tint`. Never sample a group clip page outside `groupClipBounds`, because pages are shared. Markers are metadata only, nothing is applied to host content automatically. In libgdx, `SkeletonRenderer.getGroupClipTexture(marker)` resolves the page.
 
@@ -144,13 +148,16 @@ A marker describes the state at the separator, so host content can match it. Mul
 
 - Rects (regions, clears, viewports, scissors) are window space with a bottom-left origin, in the pass's target.
 - **Projection.** Every DRAW maps positions with its state's `u_projection`. Main pass draws carry the plan's projection, which a backend may take from its own camera. Producer pass draws may carry another, so use the state's there.
-- The programs compute window positions from the clip-space position and `u_viewport`, never from `gl_FragCoord`. This lets a plan render into an intermediate target. Keep `u_viewport` consistent with the viewport and projection you actually apply.
-- **Offset viewports.** Scope and clip passes use viewports that may extend outside their target. If your API rejects that (Metal validation, for example), clamp the viewport. Then apply the matching clip-space scale and offset after `u_projection`, **and set `u_viewport` to the clamped viewport**, so window positions, and every clip, feather, and `shade` lookup derived from them, stay unchanged.
-- **Target rows.** Target texel row r (texture t = (r + 0.5) / height) holds GL window row r. Samplers rely on it: the DRAW texture's UVs, `u_paint`, and the feather and polygon page mappings come from records and data pages, so flipping t when binding can't work. Passes on targets keep the plan's rects. With the shipped shaders:
+- The programs compute window positions from the clip-space position and `u_viewport`, not `gl_FragCoord`, so keep `u_viewport` consistent with the viewport and projection you actually apply.
+- **Offset viewports.** Producer pass viewports may extend outside their target. If your API rejects that (Metal validation, for example), clamp the viewport. Then apply the matching clip-space scale and offset after `u_projection`, **and set `u_viewport` to the clamped viewport**, so window positions, and every clip, feather, and `shade` lookup derived from them, stay unchanged.
+- **Target rows.** Target texel row r (texture t = (r + 0.5) / height) holds GL window row r. Texture coordinates in records, uniforms, and data pages rely on it, so flipping t when binding can't work. Passes on targets keep the plan's rects. With the shipped shaders:
   - GL, GLES, WebGL, and Vulkan (SPIR-V compiled from the GLSL): clip y -1 already lands on row 0.
   - Metal and D3D: the MSL and HLSL translations keep GL clip y, which puts +1 on row 0. In passes on targets negate clip y: negate the second row of `u_projection` and `u_viewport.w` for every draw, which leaves window positions unchanged.
   - WebGPU: the WGSL translations already negate clip y in the vertex entry point, after `v_position`.
-- **Host target.** The main pass follows the host target's orientation. Where its row 0 is the top (Vulkan, Metal, D3D, and WebGPU swapchains), convert its rects to `targetHeight - y - h` and draw clip y +1 at the top: as is with MSL and HLSL. On Vulkan with negative-height viewports, y `targetHeight - y` and height `-h` (scissors convert as rects). On WebGPU with the negation above, cancelling the WGSL's.
+- **Host target.** The main pass follows the host target's orientation. Where its row 0 is the top (Vulkan, Metal, D3D, and WebGPU swapchains), convert its rects to `targetHeight - y - h` and draw clip y +1 at the top:
+  - Metal and D3D: the MSL and HLSL translations do so as is.
+  - Vulkan: use a negative-height viewport, with y `targetHeight - y` and height `-h`. Scissors convert as rects.
+  - WebGPU: apply the Metal and D3D negation above, which cancels the WGSL's.
 - **Winding.** Storing GL rows where framebuffer row 0 is the top mirrors the image, reversing winding. On Vulkan, Metal, D3D, and WebGPU swap the front face in every pass on a target, never in a host pass drawn with clip y +1 at the top.
 - **Projection convention.** Configs that emit window rects or pages (`BUFFERED` groups, GPU shapes, and window scissors) need the GL-convention projection. Never pass one that your engine has already flipped for the graphics API: that inverts winding, window rects, and page mappings. For `canvas()` the projection only sets pixel tolerances and culling, so spine-android's y-down ortho is fine there.
 
@@ -160,7 +167,7 @@ The state flags declare what the host owns. The `SCISSOR_*`, `VIEWPORT_HOST`, `C
 
 - Main-pass draws take the host viewport. Make the host viewport match the one you passed to `plan`.
 - Main-pass draws under a scissor attachment intersect their rect with the host's scissor.
-- Without `CULL_OFF`, culling is the host's, in offscreen passes too. Mirrored content then culls the way attachments do.
+- Without `CULL_OFF`, culling is the host's, in offscreen passes too.
 - Main-pass draws inherit the host's stencil, so UI masks apply. If your offscreen targets have stencil attachments, or your pipeline objects carry stencil state, honor `STENCIL_OFF` explicitly.
 
 ## 4. Resources
@@ -179,7 +186,7 @@ Keep one backend object per resource id:
 
 **Frames in flight.** Never sub-update storage the GPU may still read: respecify, orphan, or use a ring slot per frame in flight. Tile-based GPUs copy-on-write buffers updated in place. A ring per frame suffices only with one product per frame. Resetting after each plan writes a resource several times per frame, which needs storage per upload.
 
-**Targets.** Targets clamp to edge. `COLOR` targets hold premultiplied color, `COVERAGE` targets hold coverage in red. `LINEAR` targets filter linearly, whatever their kind, and later passes may sample them at any scale, others are sampled 1:1, so any filter works. Flags are fixed for a generation. A product samples only targets it produced, in the sampling section or an earlier one, so objects may be created lazily in producer passes. libgdx must do so, as creating a `FrameBuffer` binds the default framebuffer.
+**Targets.** Targets clamp to edge. `COLOR` targets hold premultiplied color, `COVERAGE` targets hold coverage in red. `LINEAR` targets need linear filtering, whatever their kind. Others are sampled 1:1, so any filter works. Flags are fixed for a generation. A product samples only targets it produced, in the sampling section or an earlier one, so objects may be created lazily in producer passes.
 
 On GL a target attached for drawing must not be bound to a unit any sampler of the current program references. No pass samples its own target, so binding every sampler a program declares, dummies included, before its first draw in each pass is enough, and targets may stay bound afterward. A backend caching bindings across passes must reset the cache at each pass.
 
@@ -191,13 +198,12 @@ On GL a target attached for drawing must not be bound to a unit any sampler of t
 
 Copy the shader files verbatim. The `PROGRAM_*` javadoc maps each program and variant bit to files and defines. When compiling:
 
-- **Includes.** Expand `#include "raster.inc"` and `#include "linear.inc"` (`GdxShaders.includes`). The raster, composite, and coverage fragment shaders include `raster.inc`, the `LINEAR_COLOR` variants `linear.inc`.
+- **Includes.** Replace each `#include` with that file: `raster.inc`, `linear.inc`, and `blend.inc` (`GdxShaders.includes`).
 - **Derivatives.** The coverage program enables `GL_OES_standard_derivatives` on ES 1.00 when the device has it, else its clip remap has no antialiasing width.
 - **Versions.** Every file compiles as GLSL 1.10 or ES 1.00 without a `#version` line. libgdx falls back to 1.50 for desktop core profiles (`GdxShaders.program`).
 - **`BITOPS`.** Define `BITOPS` for the vector program on GLSL 1.30+ or ES 3.00. Without it, the vector program runs as an arithmetic variant for ES 1.00 and WebGL1 (`GdxPrograms.vector`).
 - **Quality defines.** `vector.frag`'s `VECTOR_*` quality defines default to the `RenderSettings` defaults. If you change `RenderSettings`, prepend matching defines, as `GdxPrograms` does.
-- **Precision.** Keep the highp guards.
-- **Linear color space.** For a target that blends in linear space, set `RenderConfig.linearColorSpace` and define `LINEAR_COLOR` for the raster, group clipped raster, composite, coverage, and vector programs. They convert colors from sRGB with a cheap approximation: raster colors and composite tints per vertex, vector colors per fragment, gradients after interpolating in sRGB, as in gamma mode. Luminance clips take the luminance of sRGB colors. Textures must be straight and sampled with sRGB decoding. Additive draws fold to zero alpha, so the runtime scales their colors for the conversion: this is the only CPU cost, and gamma pays nothing. Host raster shaders call `linear.inc`'s `spineLinearPma` on the vertex colors.
+- **Linear color space.** For a target that blends in linear space, set `RenderConfig.linearColorSpace` and define `LINEAR_COLOR` for the raster, group clipped raster, composite, coverage, and vector programs. Textures must be straight and sampled with sRGB decoding. Host raster shaders call `linear.inc`'s `spineLinearPma` on the vertex colors, then scale the light alpha by one minus the dark alpha, as `raster.vert` does.
 
 ### Translations
 
@@ -209,27 +215,36 @@ Every program uses one std140 uniform block (`UNIFORM_*`, `UNIFORMS_SIZE`). Each
 
 The texture representation (`u_flags.x`) is per state, not per config or material: a draw sampling a target carries 1, as targets are premultiplied, whatever `pmaTextures`.
 
-Group clip sources take their mode and threshold and softness remap from `u_clipMap` (`UNIFORM_CLIP_MAP` javadoc): set it for every `COVERAGE` draw and every coverage only vector draw (`u_flags.z` nonzero), not only for clipped draws.
+Set `u_clipMap` (`UNIFORM_CLIP_MAP` javadoc) for every `COVERAGE` draw and every coverage only vector draw (`u_flags.z` nonzero), not only for clipped draws.
 
 Bind a valid dummy for every sampler a program declares. Vulkan and WebGPU require valid descriptors, and the programs sample dummies instead of branching.
 
 ### Blends
 
-Blend factors and equations are in the `BLEND_*` javadoc.
+The `BLEND_*` javadoc gives each blend's factors and equations. `BlendMode.hidden` doesn't draw. Use separate color and alpha equations, as every mode except normal preserves destination alpha.
 
-- `BlendMode.hidden` slots aren't drawn, so no draw carries it: map only the drawn modes.
-- Use separate color and alpha equations. Non-normal modes preserve destination alpha.
-- Darken and lighten use min and max equations, which ignore factors, and linear burn uses reverse subtract with an inverted source, so the program adjusts its output before blending by `u_flags.y`, the preblend (2 darken, 3 linear burn). A host shader replacing `RASTER` must apply it (`spinePreblend`), or be replaced for darken, lighten, and linear burn draws, as libgdx does (`SpineBatch` javadoc).
-- Pipelines without the runtime's programs make the linear burn adjustment themselves: output `a - rgb`, or `1 - rgb` when straight. Otherwise clear its bit from `blendModes`.
-- With premultiplied colors, additive arrives as normal with zero light alpha.
-- Output with shaders is premultiplied. A transparent target therefore holds premultiplied color. Composite it with ONE, ONE_MINUS_SRC_ALPHA.
+Programs output premultiplied color, so a transparent host target holds premultiplied color: composite it with ONE, ONE_MINUS_SRC_ALPHA. With premultiplied colors, only a combined group drawn fully additive carries the additive blend, on its composite.
+
+**Preblend.** Some modes require the output adjusted by `u_flags.y` before blending:
+
+| Mode | `u_flags.y` | Blend | Premultiplied output | Straight output |
+|---|---|---|---|---|
+| lighten | 1 | max | unchanged | `a * rgb` |
+| darken | 2 | min | `rgb + 1 - a` | `a * rgb + 1 - a` |
+| linear burn | 3 | reverse subtract, ONE, ONE | `a - rgb` | `1 - rgb` |
+| multiply2 | 4 | DST_COLOR, SRC_COLOR | `rgb + (1 - a) / 2` | `a * rgb + (1 - a) / 2` |
+
+- A host shader replacing `RASTER` must call `spinePreblend`, as `raster.frag` does (with `LINEAR_COLOR`, multiply2 converts to sRGB first). Otherwise draw these with the runtime's raster program instead, as libgdx does (`SpineBatch` javadoc).
+- A pipeline without the runtime's programs outputs the table's values itself, or clears the mode's bit from `blendModes`.
+
+**Special blend modes.** Modes from `darkerColor` to `luminosity` (`BlendMode.isSpecial`) arrive as composites with the `BACKDROP` variant, which samples a copy of the destination from `u_paint`. `abs(u_flags.y)` is the mode's `BlendMode` ordinal, so a backend may compile a program per mode instead of branching on the uniform.
 
 **Engines with preset blend modes only.**
 
 - Premultiplied multiply is `dst * (src + 1 - a)`, so a modulate preset is exact when the shader outputs `rgb + 1 - a` with alpha 1.
-- Clip coverage is premultiplied alpha blending. Inverse coverage is modulate by `1 - coverage`. The nested clip product is modulate. Luminance coverage (luminance in color, alpha minus it when inverse) is premultiplied alpha blending too, as is any coverage remapped by threshold and softness. Luminance is of the colors as authored (sRGB): a pipeline converting colors to linear takes it before converting.
+- `COVERAGE` and `COMPOSITE` are premultiplied alpha blending, `COVERAGE_INVERSE` is modulate by `1 - alpha`, `MULTIPLY_DST` is modulate, and `BACKDROP` is premultiplied alpha blending that keeps destination alpha.
 - Without separate alpha equations, min and max also apply to alpha.
-- Linear burn needs reverse subtract with ONE, ONE and the `a - rgb` output.
+- Linear burn needs a reverse subtract preset with ONE, ONE. Multiply2 needs a "multiply 2x" preset (DST_COLOR, SRC_COLOR). Both need the outputs in the preblend table.
 
 ## 6. Raster draws
 
@@ -237,15 +252,15 @@ A `RASTER` geometry references its arrays in place (`RASTER_*`):
 
 - Positions and UVs as separate float arrays.
 - uint16 indices, relative to the draw's first vertex.
-- One light and dark color pair for the whole draw. Read the colors per channel, never by host byte order. Treat dark alpha as reserved.
+- One light and dark color pair for the whole draw. Read the colors per channel, never by host byte order. Dark alpha is 0 unless `linearColorSpace` is set (section 5).
 
-Tints and the additive fold are already applied to the color pair. The tint black formula is in the `RenderCommands` class javadoc. Hosts without vertex colors can tint per draw.
+Tints are already applied to the color pair, as is additive with premultiplied colors. The tint black formula is in the `RenderCommands` class javadoc. Hosts without vertex colors can tint per draw.
 
 Positions are world space, including the `record` transform. Shaderless backends apply their own camera transform.
 
-**Vertex limits.** Oversized and CPU-clipped draws are already split to `maxRasterVertices`. Never silently upgrade indices to 32-bit.
+**Vertex limits.** Oversized and CPU-clipped draws are already split to `maxRasterVertices`.
 
-**Reference identity.** Positions change all recordings. UVs and indices of unclipped draws are the attachment's own arrays, or the current sequence frame's. A retained backend can compare references and offsets, and re-upload UVs and indices only when they change. CPU-clipped geometry lives in the `clip*` arenas, which each emit refreshes, so treat it as new each time.
+**Reference identity.** Positions change every recording. UVs and indices of unclipped draws are the attachment's own arrays, or the current sequence frame's. A retained backend can compare references and offsets, and re-upload UVs and indices only when they change. CPU-clipped geometry lives in the `clip*` arenas, which each emit refreshes, so treat it as new each time.
 
 **Textures.** A raster draw's texture binding is the object your atlas loader attached to the region. Composites bind resource ids instead.
 
@@ -257,7 +272,7 @@ The runtime's programs are unlit. Lighting is yours, added through hooks.
 
 **Raster.** Host shaders replacing `RASTER` call `raster.inc`'s functions in its stated order: `spineTint`, then your lighting, then the group clip coverage multiply, then `spinePreblend`. Output must be premultiplied. `raster.frag` is the reference.
 
-**Vector and composites.** With `SHADE` defined, `vector.frag`, `composite.frag`, and `composite-screen.frag` call a `shade(color, world, target)` that you append after the file. It receives premultiplied color after coverage and clips. In a scope pass, `target` is offset from window pixels by the plan's viewport origin minus the draw's viewport origin. Screen-space light lookups add that offset. Shapes have no normals. libgdx: `SkeletonRenderer.setVectorShade`.
+**Vector and composites.** With `SHADE` defined, `vector.frag` and `composite.frag` call a `shade(color, world, target)` that you append after the file. It receives premultiplied color after coverage and clips. In a producer pass, `target` is offset from window pixels by the plan's viewport origin minus the draw's viewport origin. Screen-space light lookups add that offset. Shapes have no normals. libgdx: `SkeletonRenderer.setVectorShade`.
 
 **Which passes to shade.** Choose lit members or lit composites, as the `PROGRAM_*` javadoc describes. Never shade group clip or feather passes.
 
@@ -280,15 +295,16 @@ The runtime's programs are unlit. Lighting is yours, added through hooks.
 - **Hosts with limited layers.** If your layers take only alpha and a blend (CoreGraphics), or there are no layers (Canvas2D), tint in an extra offscreen step.
 - **Paths.** Strokes, dashes, and trims arrive as fills, so you fill only closed nonzero paths. Paint layouts are in the `PAINT_*` javadoc. Use the paint's 2x3 matrix as the shader's local matrix. A `FILL_PATH_IMAGE` paint multiplies the gradient paint. Each paint has its own 2x3, and the tint applies to the product, not to each paint. Paths are world space: draw them on a canvas whose matrix is your world-to-view transform.
 - **Tile modes.** `TILE_CLAMP`, `TILE_REPEAT`, and `TILE_REFLECT` map to the canvas's clamp, repeat, and mirror. `TILE_NONE` is a decal mode: transparent outside the gradient's 0 to 1 or the image. Without one, emulate it. Extend a linear gradient past its ends with transparent hard stops at t 0 and 1, and a radial or focal one past its radius with a transparent hard stop at 1 only (their t is never below 0). Extend rather than clamp at the ends: a clamped t lands on the inner side of a hard stop at an end (Skia), so the transparent color never shows. Clamp an image whose region has a transparent texel border. spine-android does so before API 31. Under `TILE_NONE`, degenerate paints (coincident linear points, a zero radius, an image 2x3 of zeros) draw nothing.
-- **Feathers.** A feather is a Gaussian blur with sigma `FEATHER_SIGMA` × strength × view scale. That sigma approximates the GPU's different feather kernel, so canvas output is close to, but not identical with, GPU output. See the `FILL_PATH` javadoc and spine-android's `feather`.
-- **Blends.** Map to the canvas's modes, and composite group layers with `GROUP_BLEND`. Multiply, screen, and exclusion match over an opaque backdrop. Subtract and linear burn have no canvas equivalent, so mask them out of `blendModes` (spine-android masks more on old API levels). Canvas blends write alpha, which differs only on transparent targets.
+- **Feathers.** A feather is a Gaussian blur with sigma `FEATHER_SIGMA` × strength × view scale. Canvas output is close to GPU output, not identical. See the `FILL_PATH` javadoc and spine-android's `feather`.
+- **Blends.** Map to the canvas's modes, and composite group layers with `GROUP_BLEND`. Multiply, screen, and exclusion match over an opaque backdrop. Subtract, linear burn, and multiply2 have no canvas equivalent, so mask them out of `blendModes` (spine-android masks more on old API levels). Canvas blends write alpha, which differs only on transparent targets.
+- **Special blend modes.** They arrive only as a `GROUP_BLEND`. Composite the layer with the canvas's mode. Canvas modes have no blend amount: apply `GROUP_AMOUNT` to the layer's color as `blend.inc`'s `spineBlendColor` does, or draw the full mode. Canvases with W3C modes mask the others out of `blendModes` (darker color, lighter color, vivid light, linear light, pin light, hard mix, divide).
 - **Clip edges.** Canvas clip paths antialias, while Spine's polygon clips are hard edged.
 
 ## 9. Retained engines
 
 Engines that draw later from meshes and materials can consume the stream as data: every draw carries its full state, passes are explicit, and nothing depends on ambient state.
 
-- **Producers.** Every section's producer passes, in emission order, go into a per-camera command buffer that runs before the camera's main pass. Keep producers there, they carry their own cull and stencil flags.
+- **Producers.** Every section's producer passes, in emission order, go into a per-camera command buffer that runs before the camera's main pass. Keep producers there, they carry their own cull and stencil flags. A target may have several passes, with other targets' passes between them: keep their order, and load rather than clear when a pass begins with `LOAD`.
 - **Runs.** Each run of the main pass becomes an ordered part, such as a renderer or a mesh with submeshes. Separators then become sort points between slots.
 - **Submeshes.** Merge adjacent draws with the same state offset and texture binding. Preserve repeated order such as `A, B, A`, don't collect draws by material. Where engine batching could fold non-adjacent repeats, give each submesh a distinct dummy property.
 - **Geometry.** Copy raster arrays with the color pair per vertex, and copy quads. Draw `SLABS` from the `MESH` resource, or copy them out of its upload. The vector vertex (`MESH_VERTEX_SIZE`) needs full float32 channels: `a_slab` must be exact up to `DATA_WIDTH` × `maxDataPageRows()`, so no half or normalized formats.
@@ -305,7 +321,7 @@ The contract is in the `RenderCompiler` and `BinCache` javadocs. For hand-off pa
 
 - **One thread per compiler at a time.** Use one compiler per worker thread, not per task: a stolen task uses the thief's compiler. Another thread reads a compiler's product only after that compiler is done with it.
 - **Frame ids.** Call `beginFrame` at least once per frame before planning, always with the host's frame counter shared by all compilers, never a per-recording count. Repeating the same id is allowed, libgdx calls it at every recording.
-- **Shared bin cache.** Construct the compilers with one `BinCache` so a crowd is binned once. On the owner thread, while no compiler plans, call `merge()` once per frame, after the frame's last plan (all views) and before any next `beginFrame`, even in frames without plans. A capture made in frame N replays on every compiler from frame N+1.
+- **Shared bin cache.** Construct the compilers with one `BinCache` so shapes the compilers share are compiled once. On the owner thread, while no compiler plans, call `merge()` once per frame, after the frame's last plan (all views) and before any next `beginFrame`, even in frames without plans. Work cached in frame N is available to every compiler from frame N+1.
 - **Metrics.** Sum per-compiler `Metrics` with `Metrics.add`.
 
 What must not change:

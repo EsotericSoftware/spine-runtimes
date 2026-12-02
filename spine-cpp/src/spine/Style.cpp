@@ -134,7 +134,7 @@ bool Style::hasBlend() {
 }
 
 bool Style::setBlend(BlendMode blend) {
-	if (blend == BlendMode_Hidden) return false;
+	if (!BlendMode_isSimple(blend)) return false;
 	_blend = blend;
 	_hasBlend = true;
 	if (_attachment != NULL) _attachment->updateStyleFlags();

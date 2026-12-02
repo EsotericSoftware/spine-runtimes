@@ -38,25 +38,36 @@ import com.badlogic.gdx.graphics.g2d.Batch;
 
 import com.esotericsoftware.spine.BlendMode;
 
-/** GL blend factors and equations of the {@link BlendMode}s, by ordinal. Modes other than normal preserve the destination alpha.
- * The alpha equation is always GL_FUNC_ADD. GL_MIN (darken) and GL_MAX (lighten) ignore the factors: the source color must be
- * premultiplied, over white (rgb + 1 - alpha) for darken. Linear burn's GL_FUNC_REVERSE_SUBTRACT needs the source color inverted
- * (alpha - rgb, straight 1 - rgb). */
+/** GL blend factors and equations of the {@link BlendMode}s, by ordinal. {@link BlendMode#isSpecial() Special} modes have no
+ * blend state, their entries are unused. Modes other than normal preserve the destination alpha. The alpha equation is always
+ * GL_FUNC_ADD. GL_MIN (darken) and GL_MAX (lighten) ignore the factors: the source color must be premultiplied, over white (rgb +
+ * 1 - alpha) for darken. Linear burn's GL_FUNC_REVERSE_SUBTRACT needs the source color inverted (alpha - rgb, straight 1 - rgb).
+ * Multiply2's factors double the product, so its source color must be over 50% gray, halved (rgb + (1 - alpha) / 2, straight
+ * alpha * rgb + (1 - alpha) / 2). */
 public final class GdxBlend {
 	/** Source color factor for straight and premultiplied output. */
-	static public final int[] SOURCE = {GL_SRC_ALPHA, GL_SRC_ALPHA, GL_DST_COLOR, GL_ONE, GL_ONE, GL_ONE, GL_SRC_ALPHA,
-		GL_ONE_MINUS_DST_COLOR, GL_SRC_ALPHA};
-	static public final int[] PMA_SOURCE = {GL_ONE, GL_ONE, GL_DST_COLOR, GL_ONE, GL_ONE, GL_ONE, GL_ONE, GL_ONE_MINUS_DST_COLOR,
-		GL_ONE};
-	static public final int[] DEST_COLOR = {GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ONE_MINUS_SRC_COLOR, GL_ONE,
-		GL_ONE, GL_ONE, GL_ONE_MINUS_SRC_COLOR, GL_ONE};
-	static public final int[] SOURCE_ALPHA = {GL_ONE, GL_ZERO, GL_ZERO, GL_ZERO, GL_ZERO, GL_ZERO, GL_ZERO, GL_ZERO, GL_ZERO};
-	static public final int[] DEST_ALPHA = {GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE, GL_ONE, GL_ONE, GL_ONE, GL_ONE, GL_ONE,
-		GL_ONE};
-	static public final int[] EQUATION = {GL_FUNC_ADD, GL_FUNC_ADD, GL_FUNC_ADD, GL_FUNC_ADD, GL_MIN, GL_MAX,
-		GL_FUNC_REVERSE_SUBTRACT, GL_FUNC_ADD, GL_FUNC_REVERSE_SUBTRACT};
+	static public final int[] SOURCE = table(GL_SRC_ALPHA, GL_SRC_ALPHA, GL_DST_COLOR, GL_DST_COLOR, GL_ONE, GL_ONE, GL_ONE,
+		GL_SRC_ALPHA, GL_ONE_MINUS_DST_COLOR, GL_SRC_ALPHA);
+	static public final int[] PMA_SOURCE = table(GL_ONE, GL_ONE, GL_DST_COLOR, GL_DST_COLOR, GL_ONE, GL_ONE, GL_ONE, GL_ONE,
+		GL_ONE_MINUS_DST_COLOR, GL_ONE);
+	static public final int[] DEST_COLOR = table(GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_SRC_COLOR,
+		GL_ONE_MINUS_SRC_COLOR, GL_ONE, GL_ONE, GL_ONE, GL_ONE_MINUS_SRC_COLOR, GL_ONE);
+	static public final int[] SOURCE_ALPHA = table(GL_ONE, GL_ZERO, GL_ZERO, GL_ZERO, GL_ZERO, GL_ZERO, GL_ZERO, GL_ZERO, GL_ZERO,
+		GL_ZERO);
+	static public final int[] DEST_ALPHA = table(GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE, GL_ONE, GL_ONE, GL_ONE, GL_ONE, GL_ONE,
+		GL_ONE, GL_ONE);
+	static public final int[] EQUATION = table(GL_FUNC_ADD, GL_FUNC_ADD, GL_FUNC_ADD, GL_FUNC_ADD, GL_FUNC_ADD, GL_MIN, GL_MAX,
+		GL_FUNC_REVERSE_SUBTRACT, GL_FUNC_ADD, GL_FUNC_REVERSE_SUBTRACT);
 
 	private GdxBlend () {
+	}
+
+	/** The simple modes' values, then normal's for each special mode. */
+	static private int[] table (int... simple) {
+		int[] table = new int[BlendMode.BLEND_HIDDEN];
+		for (int i = 0; i < table.length; i++)
+			table[i] = i < simple.length ? simple[i] : simple[0];
+		return table;
 	}
 
 	static public void apply (Batch batch, int mode, boolean pmaColors) {

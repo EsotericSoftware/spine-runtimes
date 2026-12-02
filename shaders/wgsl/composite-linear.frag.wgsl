@@ -37,66 +37,72 @@ struct Uniforms {
     u_flags: vec4<f32>,
 }
 
+var<private> v_textureCoords_1: vec2<f32>;
+@group(0) @binding(0) 
+var<uniform> unnamed: Uniforms;
 var<private> fragColor: vec4<f32>;
 @group(0) @binding(2) 
 var u_texture_sampler: sampler;
 @group(0) @binding(1) 
 var u_texture_image: texture_2d<f32>;
-var<private> v_textureCoords_1: vec2<f32>;
 var<private> v_light_1: vec4<f32>;
 var<private> v_dark_1: vec4<f32>;
-@group(0) @binding(0) 
-var<uniform> unnamed: Uniforms;
 @group(0) @binding(4) 
 var u_clip_sampler: sampler;
 @group(0) @binding(3) 
 var u_clip_image: texture_2d<f32>;
 
 fn spineTint_u0028_vf4_u003b_vf4_u003b_vf4_u003b_f1_u003b(textureColor: ptr<function, vec4<f32>>, light: ptr<function, vec4<f32>>, dark: ptr<function, vec4<f32>>, pmaMode: ptr<function, f32>) -> vec4<f32> {
-    let _e21 = (*pmaMode);
-    if (_e21 > 1.5f) {
-        let _e24 = (*textureColor)[3u];
-        let _e25 = (*textureColor);
-        let _e27 = (_e25.xyz * _e24);
-        (*textureColor)[0u] = _e27.x;
-        (*textureColor)[1u] = _e27.y;
-        (*textureColor)[2u] = _e27.z;
+    let _e23 = (*pmaMode);
+    if (_e23 == 2f) {
+        let _e26 = (*textureColor)[3u];
+        let _e27 = (*textureColor);
+        let _e29 = (_e27.xyz * _e26);
+        (*textureColor)[0u] = _e29.x;
+        (*textureColor)[1u] = _e29.y;
+        (*textureColor)[2u] = _e29.z;
     }
-    let _e35 = (*textureColor)[3u];
-    let _e37 = (*pmaMode);
-    let _e41 = (*textureColor);
-    let _e45 = (*dark);
-    let _e48 = (*textureColor);
-    let _e50 = (*light);
-    let _e53 = (((vec3((((_e35 - 1f) * min(_e37, 1f)) + 1f)) - _e41.xyz) * _e45.xyz) + (_e48.xyz * _e50.xyz));
-    let _e55 = (*textureColor)[3u];
-    let _e57 = (*light)[3u];
-    return vec4<f32>(_e53.x, _e53.y, _e53.z, (_e55 * _e57));
+    let _e37 = (*textureColor)[3u];
+    let _e39 = (*pmaMode);
+    let _e43 = (*textureColor);
+    let _e47 = (*dark);
+    let _e50 = (*textureColor);
+    let _e52 = (*light);
+    let _e55 = (((vec3((((_e37 - 1f) * min(_e39, 1f)) + 1f)) - _e43.xyz) * _e47.xyz) + (_e50.xyz * _e52.xyz));
+    let _e57 = (*textureColor)[3u];
+    let _e59 = (*light)[3u];
+    return vec4<f32>(_e55.x, _e55.y, _e55.z, (_e57 * _e59));
 }
 
 fn main_1() {
+    var coords: vec2<f32>;
+    var clipCoords: vec2<f32>;
     var param: vec4<f32>;
     var param_1: vec4<f32>;
     var param_2: vec4<f32>;
     var param_3: f32;
 
-    let _e21 = v_textureCoords_1;
-    let _e22 = textureSample(u_texture_image, u_texture_sampler, _e21);
-    param = _e22;
-    let _e23 = v_light_1;
-    param_1 = _e23;
-    let _e24 = v_dark_1;
-    param_2 = _e24;
-    let _e27 = unnamed.u_flags[0u];
-    param_3 = _e27;
-    let _e28 = spineTint_u0028_vf4_u003b_vf4_u003b_vf4_u003b_f1_u003b((&param), (&param_1), (&param_2), (&param_3));
-    fragColor = _e28;
-    let _e29 = v_textureCoords_1;
-    let _e31 = unnamed.u_clipMap;
-    let _e35 = unnamed.u_clipMap;
-    let _e38 = textureSample(u_clip_image, u_clip_sampler, ((_e29 * _e31.xy) + _e35.zw));
-    let _e40 = fragColor;
-    fragColor = (_e40 * _e38.x);
+    let _e25 = v_textureCoords_1;
+    coords = _e25;
+    let _e26 = coords;
+    let _e28 = unnamed.u_clipMap;
+    let _e32 = unnamed.u_clipMap;
+    clipCoords = ((_e26 * _e28.xy) + _e32.zw);
+    let _e35 = coords;
+    let _e36 = textureSample(u_texture_image, u_texture_sampler, _e35);
+    param = _e36;
+    let _e37 = v_light_1;
+    param_1 = _e37;
+    let _e38 = v_dark_1;
+    param_2 = _e38;
+    let _e41 = unnamed.u_flags[0u];
+    param_3 = _e41;
+    let _e42 = spineTint_u0028_vf4_u003b_vf4_u003b_vf4_u003b_f1_u003b((&param), (&param_1), (&param_2), (&param_3));
+    fragColor = _e42;
+    let _e43 = clipCoords;
+    let _e44 = textureSample(u_clip_image, u_clip_sampler, _e43);
+    let _e46 = fragColor;
+    fragColor = (_e46 * _e44.x);
     return;
 }
 

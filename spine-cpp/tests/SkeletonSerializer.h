@@ -3660,6 +3660,42 @@ namespace spine {
 							return "exclusion";
 						case BlendMode_LinearBurn:
 							return "linearBurn";
+						case BlendMode_Multiply2:
+							return "multiply2";
+						case BlendMode_DarkerColor:
+							return "darkerColor";
+						case BlendMode_ColorBurn:
+							return "colorBurn";
+						case BlendMode_LighterColor:
+							return "lighterColor";
+						case BlendMode_ColorDodge:
+							return "colorDodge";
+						case BlendMode_Overlay:
+							return "overlay";
+						case BlendMode_SoftLight:
+							return "softLight";
+						case BlendMode_HardLight:
+							return "hardLight";
+						case BlendMode_VividLight:
+							return "vividLight";
+						case BlendMode_LinearLight:
+							return "linearLight";
+						case BlendMode_PinLight:
+							return "pinLight";
+						case BlendMode_HardMix:
+							return "hardMix";
+						case BlendMode_Difference:
+							return "difference";
+						case BlendMode_Divide:
+							return "divide";
+						case BlendMode_Hue:
+							return "hue";
+						case BlendMode_Saturation:
+							return "saturation";
+						case BlendMode_Color:
+							return "color";
+						case BlendMode_Luminosity:
+							return "luminosity";
 						case BlendMode_Hidden:
 							return "hidden";
 						default:
@@ -3786,6 +3822,137 @@ namespace spine {
 
 			_json.writeName("combine");
 			_json.writeValue(obj->getCombine());
+
+			_json.writeName("blendMode");
+			_json.writeValue([&]() -> String {
+				switch (obj->getBlendMode()) {
+					case BlendMode_Normal:
+						return "normal";
+					case BlendMode_Additive:
+						return "additive";
+					case BlendMode_Multiply:
+						return "multiply";
+					case BlendMode_Screen:
+						return "screen";
+					case BlendMode_Darken:
+						return "darken";
+					case BlendMode_Lighten:
+						return "lighten";
+					case BlendMode_Subtract:
+						return "subtract";
+					case BlendMode_Exclusion:
+						return "exclusion";
+					case BlendMode_LinearBurn:
+						return "linearBurn";
+					case BlendMode_Multiply2:
+						return "multiply2";
+					case BlendMode_DarkerColor:
+						return "darkerColor";
+					case BlendMode_ColorBurn:
+						return "colorBurn";
+					case BlendMode_LighterColor:
+						return "lighterColor";
+					case BlendMode_ColorDodge:
+						return "colorDodge";
+					case BlendMode_Overlay:
+						return "overlay";
+					case BlendMode_SoftLight:
+						return "softLight";
+					case BlendMode_HardLight:
+						return "hardLight";
+					case BlendMode_VividLight:
+						return "vividLight";
+					case BlendMode_LinearLight:
+						return "linearLight";
+					case BlendMode_PinLight:
+						return "pinLight";
+					case BlendMode_HardMix:
+						return "hardMix";
+					case BlendMode_Difference:
+						return "difference";
+					case BlendMode_Divide:
+						return "divide";
+					case BlendMode_Hue:
+						return "hue";
+					case BlendMode_Saturation:
+						return "saturation";
+					case BlendMode_Color:
+						return "color";
+					case BlendMode_Luminosity:
+						return "luminosity";
+					case BlendMode_Hidden:
+						return "hidden";
+					default:
+						return "unknown";
+				}
+			}());
+
+			_json.writeName("blendFallback");
+			_json.writeValue([&]() -> String {
+				switch (obj->getBlendFallback()) {
+					case BlendMode_Normal:
+						return "normal";
+					case BlendMode_Additive:
+						return "additive";
+					case BlendMode_Multiply:
+						return "multiply";
+					case BlendMode_Screen:
+						return "screen";
+					case BlendMode_Darken:
+						return "darken";
+					case BlendMode_Lighten:
+						return "lighten";
+					case BlendMode_Subtract:
+						return "subtract";
+					case BlendMode_Exclusion:
+						return "exclusion";
+					case BlendMode_LinearBurn:
+						return "linearBurn";
+					case BlendMode_Multiply2:
+						return "multiply2";
+					case BlendMode_DarkerColor:
+						return "darkerColor";
+					case BlendMode_ColorBurn:
+						return "colorBurn";
+					case BlendMode_LighterColor:
+						return "lighterColor";
+					case BlendMode_ColorDodge:
+						return "colorDodge";
+					case BlendMode_Overlay:
+						return "overlay";
+					case BlendMode_SoftLight:
+						return "softLight";
+					case BlendMode_HardLight:
+						return "hardLight";
+					case BlendMode_VividLight:
+						return "vividLight";
+					case BlendMode_LinearLight:
+						return "linearLight";
+					case BlendMode_PinLight:
+						return "pinLight";
+					case BlendMode_HardMix:
+						return "hardMix";
+					case BlendMode_Difference:
+						return "difference";
+					case BlendMode_Divide:
+						return "divide";
+					case BlendMode_Hue:
+						return "hue";
+					case BlendMode_Saturation:
+						return "saturation";
+					case BlendMode_Color:
+						return "color";
+					case BlendMode_Luminosity:
+						return "luminosity";
+					case BlendMode_Hidden:
+						return "hidden";
+					default:
+						return "unknown";
+				}
+			}());
+
+			_json.writeName("blendSpill");
+			_json.writeValue(obj->getBlendSpill());
 
 			_json.writeName("clipInverse");
 			_json.writeValue(obj->getClipInverse());
@@ -5882,12 +6049,115 @@ namespace spine {
 						return "exclusion";
 					case BlendMode_LinearBurn:
 						return "linearBurn";
+					case BlendMode_Multiply2:
+						return "multiply2";
+					case BlendMode_DarkerColor:
+						return "darkerColor";
+					case BlendMode_ColorBurn:
+						return "colorBurn";
+					case BlendMode_LighterColor:
+						return "lighterColor";
+					case BlendMode_ColorDodge:
+						return "colorDodge";
+					case BlendMode_Overlay:
+						return "overlay";
+					case BlendMode_SoftLight:
+						return "softLight";
+					case BlendMode_HardLight:
+						return "hardLight";
+					case BlendMode_VividLight:
+						return "vividLight";
+					case BlendMode_LinearLight:
+						return "linearLight";
+					case BlendMode_PinLight:
+						return "pinLight";
+					case BlendMode_HardMix:
+						return "hardMix";
+					case BlendMode_Difference:
+						return "difference";
+					case BlendMode_Divide:
+						return "divide";
+					case BlendMode_Hue:
+						return "hue";
+					case BlendMode_Saturation:
+						return "saturation";
+					case BlendMode_Color:
+						return "color";
+					case BlendMode_Luminosity:
+						return "luminosity";
 					case BlendMode_Hidden:
 						return "hidden";
 					default:
 						return "unknown";
 				}
 			}());
+
+			_json.writeName("blendFallback");
+			_json.writeValue([&]() -> String {
+				switch (obj->getBlendFallback()) {
+					case BlendMode_Normal:
+						return "normal";
+					case BlendMode_Additive:
+						return "additive";
+					case BlendMode_Multiply:
+						return "multiply";
+					case BlendMode_Screen:
+						return "screen";
+					case BlendMode_Darken:
+						return "darken";
+					case BlendMode_Lighten:
+						return "lighten";
+					case BlendMode_Subtract:
+						return "subtract";
+					case BlendMode_Exclusion:
+						return "exclusion";
+					case BlendMode_LinearBurn:
+						return "linearBurn";
+					case BlendMode_Multiply2:
+						return "multiply2";
+					case BlendMode_DarkerColor:
+						return "darkerColor";
+					case BlendMode_ColorBurn:
+						return "colorBurn";
+					case BlendMode_LighterColor:
+						return "lighterColor";
+					case BlendMode_ColorDodge:
+						return "colorDodge";
+					case BlendMode_Overlay:
+						return "overlay";
+					case BlendMode_SoftLight:
+						return "softLight";
+					case BlendMode_HardLight:
+						return "hardLight";
+					case BlendMode_VividLight:
+						return "vividLight";
+					case BlendMode_LinearLight:
+						return "linearLight";
+					case BlendMode_PinLight:
+						return "pinLight";
+					case BlendMode_HardMix:
+						return "hardMix";
+					case BlendMode_Difference:
+						return "difference";
+					case BlendMode_Divide:
+						return "divide";
+					case BlendMode_Hue:
+						return "hue";
+					case BlendMode_Saturation:
+						return "saturation";
+					case BlendMode_Color:
+						return "color";
+					case BlendMode_Luminosity:
+						return "luminosity";
+					case BlendMode_Hidden:
+						return "hidden";
+					default:
+						return "unknown";
+				}
+			}());
+
+			_json.writeName("blendSpill");
+			_json.writeValue(obj->getBlendSpill());
 
 			_json.writeName("visible");
 			_json.writeValue(obj->getVisible());
@@ -6098,6 +6368,42 @@ namespace spine {
 							return "exclusion";
 						case BlendMode_LinearBurn:
 							return "linearBurn";
+						case BlendMode_Multiply2:
+							return "multiply2";
+						case BlendMode_DarkerColor:
+							return "darkerColor";
+						case BlendMode_ColorBurn:
+							return "colorBurn";
+						case BlendMode_LighterColor:
+							return "lighterColor";
+						case BlendMode_ColorDodge:
+							return "colorDodge";
+						case BlendMode_Overlay:
+							return "overlay";
+						case BlendMode_SoftLight:
+							return "softLight";
+						case BlendMode_HardLight:
+							return "hardLight";
+						case BlendMode_VividLight:
+							return "vividLight";
+						case BlendMode_LinearLight:
+							return "linearLight";
+						case BlendMode_PinLight:
+							return "pinLight";
+						case BlendMode_HardMix:
+							return "hardMix";
+						case BlendMode_Difference:
+							return "difference";
+						case BlendMode_Divide:
+							return "divide";
+						case BlendMode_Hue:
+							return "hue";
+						case BlendMode_Saturation:
+							return "saturation";
+						case BlendMode_Color:
+							return "color";
+						case BlendMode_Luminosity:
+							return "luminosity";
 						case BlendMode_Hidden:
 							return "hidden";
 						default:

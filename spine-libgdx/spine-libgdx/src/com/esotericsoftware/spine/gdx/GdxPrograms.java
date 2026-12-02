@@ -46,7 +46,8 @@ class GdxPrograms {
 		"u_textureMap", "u_flags"};
 	static private final int VEC4 = LOCATION_VIEWPORT, PROJECTION = VEC4 + 16;
 	static private final int SHADER_COMPOSITE = 0, SHADER_COMPOSITE_SCREEN = 1, SHADER_GROUP_CLIP = 2, SHADER_RASTER = 3,
-		SHADER_POLYGON = 4, SHADER_POLYGON_GROUP_CLIP = 5, SHADER_COVERAGE = 6, SHADERS = 7;
+		SHADER_POLYGON = 4, SHADER_POLYGON_GROUP_CLIP = 5, SHADER_COVERAGE = 6, SHADER_COMPOSITE_BACKDROP = 7,
+		SHADER_COMPOSITE_SCREEN_BACKDROP = 8, SHADERS = 9;
 	static final String BATCH_DEFINES = "#define a_light a_color\n#define a_textureCoords a_texCoord0\n"
 		+ "#define u_projection u_projTrans\n#define ALPHA_254\n";
 	static boolean noBitops; // Do not port (tests).
@@ -60,17 +61,21 @@ class GdxPrograms {
 	private final int[] locations = new int[NAMES.length];
 	private final float[] values = new float[PROJECTION + 16];
 
-	ShaderProgram composite () {
-		ShaderProgram shader = programs[SHADER_COMPOSITE];
+	/** @param backdrop The {@code BACKDROP} variant, else {@code PREBLEND}, which also draws composites without a preblend. */
+	ShaderProgram composite (boolean backdrop) {
+		int index = backdrop ? SHADER_COMPOSITE_BACKDROP : SHADER_COMPOSITE;
+		ShaderProgram shader = programs[index];
 		if (shader != null) return shader;
-		return programs[SHADER_COMPOSITE] = program("composite", "raster.vert", "composite.frag", BATCH_DEFINES + linear());
+		return programs[index] = program("composite", "raster.vert", "composite.frag",
+			BATCH_DEFINES + (backdrop ? "#define BACKDROP\n" : "#define PREBLEND\n") + linear());
 	}
 
-	ShaderProgram compositeScreen () {
-		ShaderProgram shader = programs[SHADER_COMPOSITE_SCREEN];
+	ShaderProgram compositeScreen (boolean backdrop) {
+		int index = backdrop ? SHADER_COMPOSITE_SCREEN_BACKDROP : SHADER_COMPOSITE_SCREEN;
+		ShaderProgram shader = programs[index];
 		if (shader != null) return shader;
-		return programs[SHADER_COMPOSITE_SCREEN] = program("screen composite", "raster.vert", "composite-screen.frag",
-			BATCH_DEFINES + "#define WINDOW\n" + linear());
+		return programs[index] = program("screen composite", "raster.vert", "composite.frag", BATCH_DEFINES
+			+ "#define WINDOW\n#define SCREEN\n" + (backdrop ? "#define BACKDROP\n" : "#define PREBLEND\n") + linear());
 	}
 
 	ShaderProgram groupClip () {
@@ -86,8 +91,8 @@ class GdxPrograms {
 		return programs[SHADER_COVERAGE] = program("coverage", "raster.vert", "coverage.frag", BATCH_DEFINES + linear());
 	}
 
-	/** The batch default's program, owned by the renderer: unclipped composites, nested multiplies, and darken, lighten, and
-	 * linear burn draws when the host shader lacks {@code u_flags}. */
+	/** The batch default's program, owned by the renderer: unclipped composites, nested multiplies, and darken, lighten, linear
+	 * burn, and multiply2 draws when the host shader lacks {@code u_flags}. */
 	ShaderProgram raster () {
 		ShaderProgram shader = programs[SHADER_RASTER];
 		if (shader != null) return shader;

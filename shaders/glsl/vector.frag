@@ -97,7 +97,7 @@ const vec2 COLOR_DITHER_OFFSET = ALPHA_DITHER ? vec2(19.0, 47.0) : vec2(0.0);
 		highp vec4 u_viewport; // Center x, y, half width, height.
 		highp vec4 u_clipMap; // Uniform clip uv = window * xy + zw. Coverage only: the remap, as in coverage.frag.
 		highp vec4 u_textureMap; // x: data page inverse height, without BITOPS.
-		highp vec4 u_flags; // x: paint pma, y: 2 darken, 3 linear burn, z: coverage only (1 alpha, 2 luminance, 3 inverse), w: uniform clip.
+		highp vec4 u_flags; // x: paint pma, y: preblend, z: coverage only (1 alpha, 2 luminance, 3 inverse), w: uniform clip.
 	};
 #else
 	uniform vec4 u_viewport, u_clipMap, u_textureMap, u_flags;
@@ -117,8 +117,17 @@ varying vec3 v_position;
 #else
 	varying float v_slab;
 #endif
+#include "raster.inc"
 #ifdef LINEAR_COLOR
 	#include "linear.inc"
+
+	// Converts a light color record, whose alpha is alpha + 2 * additive (0-255). Returns the alpha's scale for additive.
+	float lightRecord (inout vec4 color) {
+		float additive = floor(color.a * 0.5);
+		color.a -= additive * 2.0;
+		color.rgb = spineLinearPma(color.rgb, color.a);
+		return 1.0 - additive * (1.0 / 255.0);
+	}
 #endif
 
 #ifdef BITOPS
@@ -420,7 +429,7 @@ vec4 sampled (float record, vec4 r0, vec4 r1, vec2 p, vec2 dpdx, vec2 dpdy) {
 	// Derivatives of untiled st: implicit ones jump at tile seams.
 	vec2 stdx = vec2(dot(r0.xy, dpdx), dot(r0.zw, dpdx)), stdy = vec2(dot(r0.xy, dpdy), dot(r0.zw, dpdy));
 	vec4 color = paintSample(uv, stdx * r2.xy, stdy * r2.xy);
-	if (u_flags.x > 1.5) color.rgb *= color.a;
+	if (u_flags.x == 2.0) color.rgb *= color.a;
 	if (tileX == TILE_NONE) color *= tileNone(st.x, abs(stdx.x) + abs(stdy.x), false);
 	if (tileY == TILE_NONE) color *= tileNone(st.y, abs(stdx.y) + abs(stdy.y), false);
 	return color;
@@ -477,7 +486,7 @@ float clipSample (float record) {
 		vec4 mapping = fetch(record);
 		return sample0(u_clip, window() * mapping.xy + mapping.zw).r;
 	}
-	if (u_flags.w > 0.5) return sample0(u_clip, window() * u_clipMap.xy + u_clipMap.zw).r;
+	if (u_flags.w != 0.0) return sample0(u_clip, window() * u_clipMap.xy + u_clipMap.zw).r;
 	return 1.0;
 }
 
@@ -492,7 +501,7 @@ float clipRemap (float c, float perPixel) {
 
 // As in coverage.frag.
 vec4 remapSource (float value, float alpha) {
-	bool inverse = mod(u_clipMap.w, 2.0) > 0.5;
+	bool inverse = mod(u_clipMap.w, 2.0) == 1.0;
 	float none = inverse ? 1.0 : 0.0;
 	vec2 c = (inverse ? alpha - value : value) + (1.0 - alpha) * vec2(none, 1.0 - none);
 	vec2 dx = dFdx(c), dy = dFdy(c), perPixel = sqrt(dx * dx + dy * dy);
@@ -504,15 +513,23 @@ vec4 remapSource (float value, float alpha) {
 // As coverage.frag's main.
 vec4 coverageOutput (vec4 color) {
 	float value = color.a;
-	if (u_flags.z > 1.5) {
+	if (u_flags.z >= 2.0) {
 		#ifdef LINEAR_COLOR
 			color = spineSrgbPma(color);
 		#endif
 		value = clipLuminance(color);
 	}
 	if (u_clipMap.y > 0.0) return remapSource(value, color.a);
-	if (u_flags.z < 1.5) return vec4(color.a);
-	return vec4(vec3(u_flags.z > 2.5 ? color.a - value : value), color.a);
+	if (u_flags.z == 1.0) return vec4(color.a);
+	return vec4(vec3(u_flags.z == 3.0 ? color.a - value : value), color.a);
+}
+
+// As raster.frag's PREBLEND.
+vec4 preblendOutput (vec4 color) {
+	#ifdef LINEAR_COLOR
+		if (u_flags.y == SPINE_PREBLEND_MULTIPLY2) color = spineSrgbPma(color);
+	#endif
+	return spinePreblend(color, u_flags.y);
 }
 
 // A buffered feather composite.
@@ -520,7 +537,8 @@ vec4 featherColor (vec4 slab) {
 	vec4 mapping = fetch(slab.x);
 	vec4 color = fetch(slab.x + 2.0);
 	#ifdef LINEAR_COLOR
-		color.rgb = spineLinearPma(color.rgb, color.a);
+		float keep = lightRecord(color);
+		color.a *= keep;
 	#endif
 	return color * (sample0(u_feather, window() * mapping.xy + mapping.zw).r * clipSample(slab.z));
 }
@@ -555,7 +573,7 @@ vec4 shapeColor (vec4 slab, vec2 dpdx, vec2 dpdy, out bool covered, out bool gra
 
 	vec4 color = fetch(slab.z);
 	#ifdef LINEAR_COLOR
-		color.rgb = spineLinearPma(color.rgb, color.a);
+		float keep = lightRecord(color);
 	#endif
 	vec4 paintColor = paintRecord >= 0.0 ? paint(paintRecord, p, dpdx, dpdy, gradient) : vec4(1.0);
 	if (dark) {
@@ -569,6 +587,9 @@ vec4 shapeColor (vec4 slab, vec2 dpdx, vec2 dpdy, out bool covered, out bool gra
 			paintColor.a * color.a);
 	} else
 		color *= paintColor;
+	#ifdef LINEAR_COLOR
+		color.a *= keep; // After the dark color, which converts with the unscaled alpha.
+	#endif
 
 	if (ALPHA_DITHER && alpha < 1.0) alpha = clamp(alpha + dither(gl_FragCoord.xy) * (1.0 / 255.0), 0.0, 1.0);
 	return color * alpha;
@@ -584,7 +605,7 @@ void main () {
 	vec4 slab = fetch(slabTexel);
 	bool covered, gradient;
 	float polygonRecord;
-	if (u_flags.z > 0.5) { // Coverage only, in uniform control flow for the remap's derivatives.
+	if (u_flags.z != 0.0) { // Coverage only, in uniform control flow for the remap's derivatives.
 		vec4 color;
 		if (slab.y < 0.0)
 			color = featherColor(slab);
@@ -593,19 +614,17 @@ void main () {
 		fragColor = coverageOutput(color);
 		return;
 	}
-	bool darken = abs(u_flags.y - 2.0) < 0.5, burn = u_flags.y > 2.5;
 	if (slab.y < 0.0) {
 		fragColor = featherColor(slab);
 		#ifdef SHADE
 			fragColor = shade(fragColor, v_world, window());
 		#endif
-		if (darken) fragColor.rgb += 1.0 - fragColor.a;
-		if (burn) fragColor.rgb = fragColor.a - fragColor.rgb;
+		fragColor = preblendOutput(fragColor);
 		return;
 	}
 	vec4 color = shapeColor(slab, dpdx, dpdy, covered, gradient, polygonRecord);
 	if (!covered) {
-		fragColor = vec4(vec3(darken ? 1.0 : 0.0), 0.0);
+		fragColor = spinePreblend(vec4(0.0), u_flags.y); // The blend's neutral color.
 		return;
 	}
 	if (COLOR_DITHER && gradient && color.a > 254.0 / 255.0)
@@ -614,6 +633,5 @@ void main () {
 	#ifdef SHADE
 		fragColor = shade(fragColor, v_world, window());
 	#endif
-	if (darken) fragColor.rgb += 1.0 - fragColor.a;
-	if (burn) fragColor.rgb = fragColor.a - fragColor.rgb;
+	fragColor = preblendOutput(fragColor);
 }

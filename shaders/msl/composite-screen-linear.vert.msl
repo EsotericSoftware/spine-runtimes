@@ -78,7 +78,7 @@ float3 spineLinearPma(thread const float3& rgb, thread const float& alpha) {
     return _38;
 }
 
-vertex main0_out main0(main0_in in [[stage_in]], constant Uniforms& _115 [[buffer(0)]]) {
+vertex main0_out main0(main0_in in [[stage_in]], constant Uniforms& _122 [[buffer(0)]]) {
     main0_out out = {};
     out.v_light = in.a_light;
     out.v_dark = in.a_dark;
@@ -94,8 +94,9 @@ vertex main0_out main0(main0_in in [[stage_in]], constant Uniforms& _115 [[buffe
     out.v_light.x = _93.x;
     out.v_light.y = _93.y;
     out.v_light.z = _93.z;
+    out.v_light.w *= (1.0 - out.v_dark.w);
     out.v_textureCoords = in.a_textureCoords;
-    out.gl_Position = _115.u_projection * in.a_position;
+    out.gl_Position = _122.u_projection * in.a_position;
     out.v_position = out.gl_Position.xyw;
     return out;
 }

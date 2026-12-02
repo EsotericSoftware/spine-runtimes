@@ -146,14 +146,16 @@ abstract public class Style {
 		block[i + A] = a;
 	}
 
-	/** The blend mode used instead of the slot's {@link SlotData#getBlendMode()}, or null for the slot's. Never
-	 * {@link BlendMode#hidden}. Not keyable. */
+	/** The blend mode used instead of the slot's {@link SlotPose#getBlendMode()}, or null for the slot's. A
+	 * {@link BlendMode#isSimple() simple} mode. Not keyable. */
 	public @Null BlendMode getBlend () {
 		return blend;
 	}
 
 	public void setBlend (@Null BlendMode blend) {
 		if (blend == BlendMode.hidden) throw new IllegalArgumentException("blend cannot be hidden.");
+		if (blend != null && blend.isSpecial())
+			throw new IllegalArgumentException("blend cannot be a special blend mode: " + blend);
 		this.blend = blend;
 		if (attachment != null) attachment.updateStyleFlags();
 	}

@@ -31,6 +31,7 @@
 
 package com.esotericsoftware.spine.render;
 
+import static com.esotericsoftware.spine.BlendMode.*;
 import static com.esotericsoftware.spine.utils.SpineUtils.*;
 
 import com.badlogic.gdx.utils.IntArray;
@@ -170,6 +171,12 @@ public final class CommandWriter extends RenderCommands { // Ports: use internal
 		for (int i = u + UNIFORM_VIEWPORT, n = u + UNIFORMS_SIZE; i < n; i++)
 			values[i] = 0;
 		return u;
+	}
+
+	/** The {@link #UNIFORM_FLAGS} preblend of a blend mode whose equation needs the program's output adjusted, else 0. */
+	static public int preblend (int blend) {
+		return blend == BLEND_LIGHTEN ? 1
+			: blend == BLEND_DARKEN ? 2 : blend == BLEND_LINEAR_BURN ? 3 : blend == BLEND_MULTIPLY2 ? 4 : 0;
 	}
 
 	/** Sets a block's viewport uniform: center x, y, half width, height. */

@@ -74,6 +74,9 @@ varying vec2 v_textureCoords;
 #endif
 
 #include "raster.inc"
+#ifdef LINEAR_COLOR
+	#include "linear.inc"
+#endif
 
 void main () {
 	fragColor = spineTint(texture2D(u_texture, v_textureCoords), v_light, v_dark, u_flags.x);
@@ -81,6 +84,9 @@ void main () {
 		fragColor *= texture2D(u_clip, spineClipCoords(v_position, u_viewport, u_clipMap)).r;
 	#endif
 	#ifdef PREBLEND
+		#ifdef LINEAR_COLOR
+			if (u_flags.y == SPINE_PREBLEND_MULTIPLY2) fragColor = spineSrgbPma(fragColor);
+		#endif
 		fragColor = spinePreblend(fragColor, u_flags.y);
 	#endif
 }

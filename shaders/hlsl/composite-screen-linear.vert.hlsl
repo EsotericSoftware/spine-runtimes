@@ -30,11 +30,11 @@
  *****************************************************************************/
 
 cbuffer Uniforms : register(b0) {
-    row_major float4x4 _115_u_projection : packoffset(c0);
-    float4 _115_u_viewport : packoffset(c4);
-    float4 _115_u_clipMap : packoffset(c5);
-    float4 _115_u_textureMap : packoffset(c6);
-    float4 _115_u_flags : packoffset(c7);
+    row_major float4x4 _122_u_projection : packoffset(c0);
+    float4 _122_u_viewport : packoffset(c4);
+    float4 _122_u_clipMap : packoffset(c5);
+    float4 _122_u_textureMap : packoffset(c6);
+    float4 _122_u_flags : packoffset(c7);
 };
 
 
@@ -95,8 +95,9 @@ void vert_main() {
     v_light.x = _93.x;
     v_light.y = _93.y;
     v_light.z = _93.z;
+    v_light.w *= (1.0f - v_dark.w);
     v_textureCoords = a_textureCoords;
-    gl_Position = mul(a_position, _115_u_projection);
+    gl_Position = mul(a_position, _122_u_projection);
     v_position = gl_Position.xyw;
 }
 

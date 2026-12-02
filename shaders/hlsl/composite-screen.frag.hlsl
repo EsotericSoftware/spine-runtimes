@@ -62,7 +62,7 @@ float2 spineWindow(float3 position, float4 viewport) {
 }
 
 float4 spineTint(inout float4 textureColor, float4 light, float4 dark, float pmaMode) {
-    if (pmaMode > 1.5f) {
+    if (pmaMode == 2.0f) {
         float _34 = textureColor.w;
         float4 _35 = textureColor;
         float3 _37 = _35.xyz * _34;
@@ -77,13 +77,15 @@ void frag_main() {
     float3 param = v_position;
     float4 param_1 = _100_u_viewport;
     float2 window = spineWindow(param, param_1);
-    float4 param_2 = u_texture.Sample(_u_texture_sampler, (window * _100_u_textureMap.xy) + _100_u_textureMap.zw);
+    float2 coords = (window * _100_u_textureMap.xy) + _100_u_textureMap.zw;
+    float2 clipCoords = (window * _100_u_clipMap.xy) + _100_u_clipMap.zw;
+    float4 param_2 = u_texture.Sample(_u_texture_sampler, coords);
     float4 param_3 = v_light;
     float4 param_4 = v_dark;
     float param_5 = _100_u_flags.x;
-    float4 _141 = spineTint(param_2, param_3, param_4, param_5);
-    fragColor = _141;
-    fragColor *= u_clip.Sample(_u_clip_sampler, (window * _100_u_clipMap.xy) + _100_u_clipMap.zw).x;
+    float4 _154 = spineTint(param_2, param_3, param_4, param_5);
+    fragColor = _154;
+    fragColor *= u_clip.Sample(_u_clip_sampler, clipCoords).x;
 }
 
 SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input) {
