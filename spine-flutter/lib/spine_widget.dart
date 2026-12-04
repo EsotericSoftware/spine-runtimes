@@ -209,6 +209,7 @@ class SkinAndAnimationBounds extends BoundsProvider {
 
   /// Constructs a new provider that will use the given [skins] and [animation] to calculate
   /// the bounding box of the skeleton. If no skins are given, the default skin is used.
+  /// If no [animation] is given, the setup pose is used.
   /// The [stepTime], given in seconds, defines at what interval the bounds should be sampled
   /// across the entire animation.
   SkinAndAnimationBounds({List<String>? skins, this.animation, this.stepTime = 0.1})
@@ -241,15 +242,20 @@ class SkinAndAnimationBounds extends BoundsProvider {
       maxY = minY + bounds.height;
     } else {
       drawable.animationState.setAnimation(0, animation.name, false);
-      final steps = max(animation.duration / stepTime, 1.0).toInt();
-      for (int i = 0; i < steps; i++) {
-        drawable.update(i > 0 ? stepTime : 0);
+      final steps = max(animation.duration / stepTime, 1.0).ceil();
+      for (int i = 0; i <= steps; i++) {
+        if (i == steps) {
+          // Float steps can stop just short of the end.
+          final entry = drawable.animationState.getTrack(0);
+          if (entry != null && entry.animation.name == animation.name) entry.trackTime = animation.duration;
+        }
+        drawable.update(i > 0 && i < steps ? stepTime : 0);
         drawable.skeleton.updateWorldTransform(Physics.none);
         final bounds = drawable.skeleton.bounds;
         minX = min(minX, bounds.x);
         minY = min(minY, bounds.y);
-        maxX = max(maxX, minX + bounds.width);
-        maxY = max(maxY, minY + bounds.height);
+        maxX = max(maxX, bounds.x + bounds.width);
+        maxY = max(maxY, bounds.y + bounds.height);
       }
     }
     drawable.skeleton.setSkin("default");
