@@ -1,3 +1,13 @@
+# Unreleased
+
+## Flutter
+
+- **Additions**
+  - Added `clipBehavior` to `SpineWidget` (`Clip.antiAlias` by default). Use `Clip.none` to draw outside the widget bounds.
+
+- **Bug fixes**
+  - Fixed `SkinAndAnimationBounds` underestimating animation bounds and skipping the final pose.
+
 # 4.3.6
 
 ## Flutter
