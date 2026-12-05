@@ -79,7 +79,11 @@ class Trimmer extends Sink {
 		if (end > 1) end = 1;
 		int cn = buffer.contoursSize, totalSegments = buffer.segmentsSize / 6;
 		if (totalSegments == 0 || end <= start) return;
-		float w0 = (((start + offset) % 1) + 1) % 1, length = end - start;
+		float length = end - start, of = offset + (float)Math.floor(start + offset), w0 = start + of, w1 = end + of;
+		if (w0 >= 1) {
+			w0--;
+			w1--;
+		}
 		float[] s = buffer.segments, segmentLengths = this.segmentLengths = size(this.segmentLengths, totalSegments);
 		float[] contourLengths = this.contourLengths = size(this.contourLengths, cn);
 		int[] contours = buffer.contours;
@@ -100,7 +104,7 @@ class Trimmer extends Sink {
 			return;
 		}
 		if (sequential && cn > 1) {
-			float a = w0 * total, b = a + length * total, pos = 0;
+			float a = w0 * total, b = w1 * total, pos = 0;
 			for (int c = 0; c < cn; c++) {
 				int from = contours[c], to = c + 1 < cn ? contours[c + 1] : totalSegments;
 				float contour = contourLengths[c], a1 = a - pos, b1 = b - pos, a2 = a - total - pos, b2 = b - total - pos;
@@ -119,7 +123,7 @@ class Trimmer extends Sink {
 		} else {
 			for (int c = 0; c < cn; c++) {
 				int from = contours[c], to = c + 1 < cn ? contours[c + 1] : totalSegments;
-				float contour = contourLengths[c], a = w0 * contour, b = a + length * contour;
+				float contour = contourLengths[c], a = w0 * contour, b = w1 * contour;
 				if (b <= contour)
 					emit(from, to, a, b, false, contour);
 				else {
