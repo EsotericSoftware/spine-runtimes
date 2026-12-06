@@ -90,34 +90,6 @@ namespace spine {
 		bool _fit;
 	};
 
-	/// Keeps a normalized arc-length window [start, end], shifted by offset, before any Dash.
-	class SP_API Trim : public SpineObject {
-		friend class SkeletonJson;
-		friend class SkeletonBinary;
-		friend class Stroke;
-
-	public:
-		Trim();
-		Trim(const Trim &other);
-
-		float getStart();
-		void setStart(float start);
-
-		float getEnd();
-		void setEnd(float end);
-
-		float getOffset();
-		void setOffset(float offset);
-
-		/// When true all contours are measured as one length, the window can span contours.
-		bool getSequential();
-		void setSequential(bool sequential);
-
-	private:
-		float _start, _end, _offset;
-		bool _sequential;
-	};
-
 	/// Narrows the stroke toward both ends of each open contour it draws, including trim pieces.
 	class SP_API Taper : public SpineObject {
 		friend class SkeletonJson;
@@ -172,8 +144,6 @@ namespace spine {
 		static const int WIDTH = 5, MITER_LIMIT = 6;
 		/// Block offsets relative to getDashOffset(): the phase, then the pattern lengths.
 		static const int DASH_PHASE = 0, DASH_PATTERN = 1;
-		/// Block offsets relative to getTrimOffset().
-		static const int TRIM_START = 0, TRIM_END = 1, TRIM_OFFSET = 2;
 		/// Block offsets relative to getTaperOffset(): the lengths, then the widths, then the eases.
 		static const int TAPER_START_LENGTH = 0, TAPER_END_LENGTH = 1, TAPER_START_WIDTH = 2, TAPER_END_WIDTH = 3, TAPER_START_EASE = 4,
 						 TAPER_END_EASE = 5;
@@ -199,19 +169,10 @@ namespace spine {
 		float getMiterLimit();
 		void setMiterLimit(float miterLimit);
 
-		/// True if stroking occurs in shape space, where bone scale affects width.
-		bool getLocal();
-		void setLocal(bool local);
-
 		/// The dash pattern, or NULL for a solid stroke. Owned by the stroke.
 		Dash *getDash();
 		/// Changes the style block layout: call ShapeAttachment::updateStyleBlock() after.
 		void setDash(Dash *dash);
-
-		/// The trim window, or NULL for the whole path. Owned by the stroke.
-		Trim *getTrim();
-		/// Changes the style block layout: call ShapeAttachment::updateStyleBlock() after.
-		void setTrim(Trim *trim);
 
 		/// The taper, or NULL for a uniform width. Owned by the stroke.
 		Taper *getTaper();
@@ -221,9 +182,6 @@ namespace spine {
 		/// The dash properties offset in the style block, or -1.
 		int getDashOffset();
 
-		/// The trim properties offset in the style block, or -1.
-		int getTrimOffset();
-
 		/// The taper properties offset in the style block, or -1.
 		int getTaperOffset();
 
@@ -231,10 +189,6 @@ namespace spine {
 
 		/// Sets a dash length. The pattern count is not keyable.
 		void setDashLength(int index, float length);
-
-		void setTrimStart(float start);
-		void setTrimEnd(float end);
-		void setTrimOffset(float offset);
 
 		void setTaperStart(float length, float width, float ease);
 		void setTaperEnd(float length, float width, float ease);
@@ -253,11 +207,9 @@ namespace spine {
 		Cap _cap;
 		Align _align;
 		float _miterLimit;
-		bool _local;
 		Dash *_dash;
-		Trim *_trim;
 		Taper *_taper;
-		int _dashOffset, _trimOffset, _taperOffset;
+		int _dashOffset, _taperOffset;
 	};
 }
 

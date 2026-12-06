@@ -410,7 +410,7 @@ bool ShapeAttachment::pad(Skeleton *skeleton, Slot &slot, float *world, float *l
 		Style *style = _styles[i];
 		if (block[style->_offset + Style::VISIBLE] == 0) continue;
 		Stroke *stroke = style->getRTTI().instanceOf(Stroke::rtti) ? static_cast<Stroke *>(style) : NULL;
-		bool isLocal = stroke == NULL || stroke->getLocal();
+		bool isLocal = style->getLocal();
 		float fpadX = 0, fpadY = 0;
 		Feather *feather = style->_feather;
 		if (feather != NULL && !feather->_inner) {

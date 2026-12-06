@@ -54,7 +54,7 @@ import com.esotericsoftware.spine.attachments.VertexAttachment;
  * Rendering and timelines read the {@link #getSetupBlock() block}, not the style objects. After changing a shape:
  * <ul>
  * <li>Keyable values: set them with the {@link Style} and {@link Stroke} setters, which update the setup block. Setters on
- * {@link Stroke.Dash}, {@link Stroke.Trim}, {@link Stroke.Taper}, {@link Feather}, and {@link Paint} only change the object,
+ * {@link Stroke.Dash}, {@link Trim}, {@link Stroke.Taper}, {@link Feather}, and {@link Paint} only change the object,
  * written to the block by the next {@link #updateStyleBlock()}.
  * <li>Style structure (styles, paints, feathers, dashes, trims, tapers, stop counts, dash pattern lengths): call
  * {@link #updateStyleBlock()}, then {@link SlotPose#setupPoseBlock()} for slots showing the shape. Style timelines keep the
@@ -522,7 +522,7 @@ public class ShapeAttachment extends VertexAttachment {
 			Style style = items[i];
 			if (block[style.offset + Style.VISIBLE] == 0) continue;
 			Stroke stroke = style instanceof Stroke ? (Stroke)style : null;
-			boolean isLocal = stroke == null || stroke.local;
+			boolean isLocal = style.local;
 			float fpadX = 0, fpadY = 0;
 			Feather feather = style.feather;
 			if (feather != null && !feather.inner) {
@@ -551,6 +551,7 @@ public class ShapeAttachment extends VertexAttachment {
 				} else {
 					preX = Math.max(preX, Math.abs(ox));
 					preY = Math.max(preY, Math.abs(oy));
+					post = Math.max(post, strength);
 				}
 			}
 			if (stroke != null) {

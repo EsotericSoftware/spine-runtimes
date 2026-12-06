@@ -154,6 +154,7 @@
 #include <spine/TransformConstraintPose.h>
 #include <spine/TransformConstraintTimeline.h>
 #include <spine/TranslateTimeline.h>
+#include <spine/Trim.h>
 #include <spine/Triangulator.h>
 #include <spine/Array.h>
 #include <spine/VertexAttachment.h>

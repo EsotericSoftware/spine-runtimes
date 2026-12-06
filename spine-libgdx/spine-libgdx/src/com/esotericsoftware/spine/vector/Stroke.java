@@ -41,8 +41,6 @@ public class Stroke extends Style {
 	static public final int WIDTH = 5, MITER_LIMIT = 6;
 	/** Block offsets relative to {@link #getDashOffset()}: the phase, then the pattern lengths. */
 	static public final int DASH_PHASE = 0, DASH_PATTERN = 1;
-	/** Block offsets relative to {@link #getTrimOffset()}. */
-	static public final int TRIM_START = 0, TRIM_END = 1, TRIM_OFFSET = 2;
 	/** Block offsets relative to {@link #getTaperOffset()}: the lengths, then the widths, then the eases. */
 	static public final int TAPER_START_LENGTH = 0, TAPER_END_LENGTH = 1, TAPER_START_WIDTH = 2, TAPER_END_WIDTH = 3,
 		TAPER_START_EASE = 4, TAPER_END_EASE = 5;
@@ -52,12 +50,10 @@ public class Stroke extends Style {
 	Cap cap = Cap.butt;
 	Align align = Align.center;
 	float miterLimit = 4;
-	boolean local = true;
 	@Null Dash dash;
-	@Null Trim trim;
 	@Null Taper taper;
 
-	int dashOffset = -1, trimOffset = -1, taperOffset = -1;
+	int dashOffset = -1, taperOffset = -1;
 
 	public Stroke () {
 	}
@@ -69,9 +65,7 @@ public class Stroke extends Style {
 		cap = other.cap;
 		align = other.align;
 		miterLimit = other.miterLimit;
-		local = other.local;
 		dash = other.dash == null ? null : new Dash(other.dash);
-		trim = other.trim == null ? null : new Trim(other.trim);
 		taper = other.taper == null ? null : new Taper(other.taper);
 	}
 
@@ -83,11 +77,6 @@ public class Stroke extends Style {
 			offset += DASH_PATTERN + dash.pattern.length;
 		} else
 			dashOffset = -1;
-		if (trim != null) {
-			trimOffset = offset;
-			offset += TRIM_OFFSET + 1;
-		} else
-			trimOffset = -1;
 		if (taper != null) {
 			taperOffset = offset;
 			offset += TAPER_END_EASE + 1;
@@ -103,11 +92,6 @@ public class Stroke extends Style {
 		if (dashOffset != -1) {
 			block[dashOffset + DASH_PHASE] = dash.phase;
 			System.arraycopy(dash.pattern, 0, block, dashOffset + DASH_PATTERN, dash.pattern.length);
-		}
-		if (trimOffset != -1) {
-			block[trimOffset + TRIM_START] = trim.start;
-			block[trimOffset + TRIM_END] = trim.end;
-			block[trimOffset + TRIM_OFFSET] = trim.offset;
 		}
 		if (taperOffset != -1) {
 			block[taperOffset + TAPER_START_LENGTH] = taper.startLength;
@@ -163,16 +147,6 @@ public class Stroke extends Style {
 		if (offset != -1) attachment.styleBlock[offset + MITER_LIMIT] = miterLimit;
 	}
 
-	/** True if stroking occurs in shape space, where bone scale affects width. Otherwise it occurs in world space with uniform
-	 * width despite bone scale or shear. */
-	public boolean getLocal () {
-		return local;
-	}
-
-	public void setLocal (boolean local) {
-		this.local = local;
-	}
-
 	/** The dash pattern, or null for a solid stroke. */
 	public @Null Dash getDash () {
 		return dash;
@@ -181,16 +155,6 @@ public class Stroke extends Style {
 	/** Changes the style block layout: call {@link ShapeAttachment#updateStyleBlock()} after. */
 	public void setDash (@Null Dash dash) {
 		this.dash = dash;
-	}
-
-	/** The trim window, or null for the whole path. */
-	public @Null Trim getTrim () {
-		return trim;
-	}
-
-	/** Changes the style block layout: call {@link ShapeAttachment#updateStyleBlock()} after. */
-	public void setTrim (@Null Trim trim) {
-		this.trim = trim;
 	}
 
 	/** The taper, or null for a uniform width. */
@@ -208,11 +172,6 @@ public class Stroke extends Style {
 		return dashOffset;
 	}
 
-	/** The trim properties offset in the style block, or -1. */
-	public int getTrimOffset () {
-		return trimOffset;
-	}
-
 	/** The taper properties offset in the style block, or -1. */
 	public int getTaperOffset () {
 		return taperOffset;
@@ -227,21 +186,6 @@ public class Stroke extends Style {
 	public void setDashLength (int index, float length) {
 		dash.pattern[index] = length;
 		if (dashOffset != -1) attachment.styleBlock[dashOffset + DASH_PATTERN + index] = length;
-	}
-
-	public void setTrimStart (float start) {
-		trim.start = start;
-		if (trimOffset != -1) attachment.styleBlock[trimOffset + TRIM_START] = start;
-	}
-
-	public void setTrimEnd (float end) {
-		trim.end = end;
-		if (trimOffset != -1) attachment.styleBlock[trimOffset + TRIM_END] = end;
-	}
-
-	public void setTrimOffset (float offset) {
-		trim.offset = offset;
-		if (trimOffset != -1) attachment.styleBlock[trimOffset + TRIM_OFFSET] = offset;
 	}
 
 	public void setTaperStart (float length, float width, float ease) {
@@ -339,55 +283,6 @@ public class Stroke extends Style {
 
 		public void setFit (boolean fit) {
 			this.fit = fit;
-		}
-	}
-
-	/** Keeps a normalized arc-length window [start, end], shifted by offset, before any {@link Dash}. */
-	static public class Trim {
-		float start, end = 1, offset;
-		boolean sequential;
-
-		public Trim () {
-		}
-
-		public Trim (Trim other) {
-			start = other.start;
-			end = other.end;
-			offset = other.offset;
-			sequential = other.sequential;
-		}
-
-		public float getStart () {
-			return start;
-		}
-
-		public void setStart (float start) {
-			this.start = start;
-		}
-
-		public float getEnd () {
-			return end;
-		}
-
-		public void setEnd (float end) {
-			this.end = end;
-		}
-
-		public float getOffset () {
-			return offset;
-		}
-
-		public void setOffset (float offset) {
-			this.offset = offset;
-		}
-
-		/** When true all contours are measured as one length, the window can span contours. */
-		public boolean getSequential () {
-			return sequential;
-		}
-
-		public void setSequential (boolean sequential) {
-			this.sequential = sequential;
 		}
 	}
 

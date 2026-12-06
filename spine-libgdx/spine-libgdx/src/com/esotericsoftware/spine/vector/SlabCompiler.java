@@ -226,8 +226,9 @@ class SlabCompiler extends ShapeCompiler {
 	}
 
 	boolean bufferFeather (ShapeAttachment shape, Style style, int styleIndex, float[] points, float[] block,
-		@Null ShapeCaches shapeCaches, Space space, float pixelSize, boolean stroke, Feather feather, float featherStrength,
-		float r, float g, float b, float a) {
+		@Null ShapeCaches shapeCaches, Space space, Space bone, boolean world, boolean stroke, Feather feather,
+		float featherStrength, float r, float g, float b, float a) {
+		float pixelSize = bone.pixelSize;
 		if (feathering || !bufferedFeathers || !(VECTOR_FEATHER_BUFFER > 0) || !(pixelSize > 0) || steepFeather(featherStrength))
 			return false;
 		float radius = featherStrength / pixelSize;
@@ -236,8 +237,8 @@ class SlabCompiler extends ShapeCompiler {
 		if (!feather.inner)
 			featherBuffered(shape, style, styleIndex, points, block, shapeCaches, space, r, g, b, a, scale);
 		else if (!stroke) { // Stroke outlines only exist post stroker.
-			featherBufferedInner(shape, style, styleIndex, points, feather, featherStrength, block, shapeCaches, space, r, g, b, a,
-				scale);
+			featherBufferedInner(shape, style, styleIndex, points, feather, featherStrength, block, shapeCaches, bone, world, r, g, b,
+				a, scale);
 		} else
 			return false;
 		return true;
@@ -948,8 +949,8 @@ class SlabCompiler extends ShapeCompiler {
 	}
 
 	private void featherBufferedInner (ShapeAttachment shape, Style style, int styleIndex, float[] points, Feather feather,
-		float featherStrength, float[] block, @Null ShapeCaches shapeCaches, Space space, float r, float g, float b, float a,
-		float scale) {
+		float featherStrength, float[] block, @Null ShapeCaches shapeCaches, Space space, boolean world, float r, float g, float b,
+		float a, float scale) {
 		Binner binner = this.binner;
 		float ppu = binner.pixelsPerUnit;
 		binner.pixelsPerUnit = ppu * scale;
@@ -957,22 +958,27 @@ class SlabCompiler extends ShapeCompiler {
 			binner.padScale);
 
 		int job = -1;
-		if (visible(false, reduced, 0, feather, featherStrength)) {
+		int extras = 0;
+		if (visible(world, reduced, 0, feather, featherStrength)) {
 			int blendMode = coverageBegin();
 			long key = styleKey(shape, style, null, block, feather, featherStrength, 0, 0);
 			int f = feather.anchor;
 			float[] anchors = this.anchors;
+			if (world) {
+				anchors = mapAnchors(anchors, f, 4);
+				f = 0;
+			}
 			float offX = anchors[f + 2] - anchors[f], offY = anchors[f + 3] - anchors[f + 1];
 			float reach = featherStrength + (float)Math.sqrt(offX * offX + offY * offY);
+			if (shapeCaches != null) extras = world ? worldExtras() : rigid ? rigidExtras() : 0;
 			BinCacheEntry cache = shapeCaches == null ? null
-				: select(shapeCaches.feather(styleIndex), sharedCaptures(shapeCaches, true, styleIndex), key, reduced,
-					rigid ? rigidExtras() : 0, reach);
+				: select(shapeCaches.feather(styleIndex), sharedCaptures(shapeCaches, true, styleIndex), key, reduced, extras, reach);
 			int cached = prepareCache(shapeCaches != null, cache, 4, false, 1, 1, 1, 1);
 			if (cached == CACHE_DROP)
 				binner.droppedContent++;
 			else {
 				openFeather();
-				int featherRecord = painter.featherAnchored(anchors, feather.anchor, featherStrength, false);
+				int featherRecord = painter.featherAnchored(anchors, f, featherStrength, false);
 				if (cached == CACHE_HIT)
 					binner.emitCached(cache, reduced, 1, 1, 1, 1, -1, featherRecord, 0, 0);
 				else {
@@ -983,7 +989,7 @@ class SlabCompiler extends ShapeCompiler {
 					}
 					if (rigidPending) fillRigid(shape, style.contours, points);
 					binner.begin(reduced, 1, 1, 1, 1, -1, featherRecord);
-					binner.fillInverse(points, entryContours, style.contours, entryControlLength, pad + 4 * reduced.pixelSize);
+					fill(shape, style.contours, points, pad + 4 * reduced.pixelSize);
 				}
 				job = closeFeather(scale, false);
 			}
@@ -996,9 +1002,9 @@ class SlabCompiler extends ShapeCompiler {
 			int jobPage = (int)product.featherJobs[job + FEATHER_JOB_PAGE];
 			if (featherPage != -1 && featherPage != jobPage) closeBatch();
 			long key = styleKey(shape, style, null, block, null, 0, 0, 0);
+			if (shapeCaches != null) extras = world ? worldExtras() : rigid ? rigidExtras() : 0;
 			BinCacheEntry cache = shapeCaches == null ? null
-				: select(shapeCaches.style(styleIndex), sharedCaptures(shapeCaches, false, styleIndex), key, space,
-					rigid ? rigidExtras() : 0, -1);
+				: select(shapeCaches.style(styleIndex), sharedCaptures(shapeCaches, false, styleIndex), key, space, extras, -1);
 			int cached = prepareCache(shapeCaches != null, cache, SlabPainter.TEXTURE_FLOATS, true, r, g, b, a);
 			if (cached == CACHE_DROP)
 				binner.droppedContent++;
@@ -1014,7 +1020,7 @@ class SlabCompiler extends ShapeCompiler {
 					if (cached == CACHE_CAPTURE) binner.beginCapture(cache, cacheTolerance, cacheToleranceCount, -1);
 					if (rigidPending) fillRigid(shape, style.contours, points);
 					binner.begin(space, r, g, b, a, paintRecord, -1);
-					binner.fill(points, entryContours, style.contours, entryControlLength);
+					fill(shape, style.contours, points, -1);
 				}
 				if (binner.dataSize > paintRecord * 4) { // Committed (not culled/dropped, which reclaims the record).
 					SlabProduct product = this.product;

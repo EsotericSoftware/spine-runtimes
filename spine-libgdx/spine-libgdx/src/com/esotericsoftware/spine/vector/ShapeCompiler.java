@@ -55,7 +55,6 @@ import com.esotericsoftware.spine.vector.BinCache.SharedShape;
 import com.esotericsoftware.spine.vector.Stroke.Align;
 import com.esotericsoftware.spine.vector.Stroke.Dash;
 import com.esotericsoftware.spine.vector.Stroke.Taper;
-import com.esotericsoftware.spine.vector.Stroke.Trim;
 
 /** Shape compilation shared by {@link SlabCompiler} (GPU slabs) and {@link PathEmitter} (fill paths for canvas backends): decodes
  * a {@link RenderSnapshot} shape entry, culls its styles against the view, selects bin cache entries, and streams each style
@@ -75,6 +74,9 @@ abstract class ShapeCompiler {
 	private final Dasher dasher = new Dasher();
 	private final Trimmer trimmer = new Trimmer();
 	private final TransformSink strokeTransform = new TransformSink();
+	private final FillBuffer fillBuffer = new FillBuffer();
+	private boolean fillCut, fillWorld, fillBuffered, fillSequential;
+	private float fillStart, fillEnd, fillOffset;
 	private final Space strokeSpace = new Space(), frozenSpace = new Space(), rigidSpace = new Space();
 
 	/** World to clip space. */
@@ -132,8 +134,8 @@ abstract class ShapeCompiler {
 	/** Tries to bin a feathered style without paint at reduced resolution.
 	 * @return False when it didn't, so the style bins at full resolution. */
 	boolean bufferFeather (ShapeAttachment shape, Style style, int styleIndex, float[] points, float[] block,
-		@Null ShapeCaches shapeCaches, Space space, float pixelSize, boolean stroke, Feather feather, float featherStrength,
-		float r, float g, float b, float a) {
+		@Null ShapeCaches shapeCaches, Space space, Space bone, boolean world, boolean stroke, Feather feather,
+		float featherStrength, float r, float g, float b, float a) {
 		return false;
 	}
 
@@ -462,26 +464,26 @@ abstract class ShapeCompiler {
 		Space bone = space;
 		float width = 0, miterLimit = 4, left = 0, right = 0;
 		float trimStart = 0, trimEnd = 1, trimOffset = 0;
-		boolean world = false, hasTrim = false;
+		boolean hasTrim = false;
+		Trim trim = style.trim;
+		if (trim != null) {
+			trimStart = block[style.trimOffset + Style.TRIM_START];
+			trimEnd = block[style.trimOffset + Style.TRIM_END];
+			trimOffset = block[style.trimOffset + Style.TRIM_OFFSET];
+			hasTrim = Math.min(trimEnd, 1) - Math.max(trimStart, 0) < 1;
+			if (hasTrim && trimEnd <= trimStart) return;
+		}
+		boolean world = !style.local && !rigid && (stroke != null || feather != null);
+		if (world) {
+			updateStrokeSpace(space);
+			bone = strokeSpace;
+			if (bone.degenerate) return;
+		}
 		if (stroke != null) {
 			width = block[style.offset + Stroke.WIDTH];
 			if (width <= 0) return;
 			miterLimit = block[style.offset + Stroke.MITER_LIMIT];
 			if (miterLimit < 1) miterLimit = 1;
-			world = !stroke.local && !rigid;
-			if (world) {
-				updateStrokeSpace(space);
-				bone = strokeSpace;
-				if (bone.degenerate) return;
-			}
-			Trim trim = stroke.trim;
-			if (trim != null) {
-				trimStart = block[stroke.trimOffset + Stroke.TRIM_START];
-				trimEnd = block[stroke.trimOffset + Stroke.TRIM_END];
-				trimOffset = block[stroke.trimOffset + Stroke.TRIM_OFFSET];
-				hasTrim = Math.min(trimEnd, 1) - Math.max(trimStart, 0) < 1;
-				if (hasTrim && trimEnd <= trimStart) return;
-			}
 			Align align = stroke.align;
 			float overlap = align != Align.center && !hasTrim && stroke.dash == null && shape.closed(list) //
 				? Math.min(width, ALIGN_OVERLAP * bone.pixelSize)
@@ -490,6 +492,16 @@ abstract class ShapeCompiler {
 			right = align == Align.outside ? width : align == Align.inside ? overlap : width - left;
 			float zeroWidth = E4 * bone.pixelSize;
 			if (left < zeroWidth && right < zeroWidth) return;
+		} else {
+			fillBuffered = false;
+			fillWorld = world;
+			fillCut = hasTrim || (trim != null && trimOffset % 1 != 0 && !shape.closed(list));
+			if (fillCut) {
+				fillStart = trimStart;
+				fillEnd = trimEnd;
+				fillOffset = trimOffset;
+				fillSequential = trim.sequential;
+			}
 		}
 
 		if (feather != null) {
@@ -513,7 +525,7 @@ abstract class ShapeCompiler {
 		styleHull = rigid ? rigidHull : list == null ? shapeHull : listBounds(shape, style, list, staticShape);
 
 		if (feather != null && gradient == null && texture == null && bufferFeather(shape, style, styleIndex, points, block,
-			shapeCaches, space, bone.pixelSize, stroke != null, feather, featherStrength, r, g, b, a)) return;
+			shapeCaches, space, bone, world, stroke != null, feather, featherStrength, r, g, b, a)) return;
 
 		float pad = stroke == null ? 0 : Stroke.reach(width, stroke.join, miterLimit);
 		if (!visible(world, bone, pad, feather, featherStrength)) return;
@@ -531,10 +543,9 @@ abstract class ShapeCompiler {
 		if (shapeCaches != null) {
 			key = styleKey(shape, style, stroke, block, feather, featherStrength, width, miterLimit);
 			int extras = 0;
-			if (world) {
-				TransformSink t = strokeTransform;
-				extras = stretchExtras(t.a, t.b, t.c, t.d);
-			} else if (rigid) //
+			if (world)
+				extras = worldExtras();
+			else if (rigid) //
 				extras = rigidExtras();
 			if (feather != null) {
 				float ox, oy;
@@ -599,7 +610,7 @@ abstract class ShapeCompiler {
 
 		binner.begin(bone, r, g, b, a, paintRecord, featherRecord);
 		if (stroke == null) {
-			binner.fill(points, entryContours, list, entryControlLength);
+			fill(shape, list, points, -1);
 			return;
 		}
 		stroker.begin(left, right, stroke.join, stroke.cap, miterLimit, bone.pixelSize);
@@ -621,7 +632,7 @@ abstract class ShapeCompiler {
 		}
 		// A full window still cuts contours at its start, where a taper narrows.
 		if (hasTrim || (tapered && trimOffset % 1 != 0)) {
-			trimmer.begin(trimStart, trimEnd, trimOffset, stroke.trim.sequential, dash != null);
+			trimmer.begin(trimStart, trimEnd, trimOffset, trim.sequential, dash != null);
 			trimmer.output = head;
 			head = trimmer;
 		}
@@ -630,6 +641,40 @@ abstract class ShapeCompiler {
 			head = strokeTransform;
 		}
 		stream(shape, list, points, head);
+	}
+
+	/** @param inversePad Not negative to bin the inverse, padded by this. */
+	void fill (ShapeAttachment shape, @Null int[] list, float[] points, float inversePad) {
+		int[] contours = entryContours;
+		int count = contours.length, length = entryControlLength;
+		if (fillCut || fillWorld) {
+			FillBuffer buffer = fillBuffer;
+			if (!fillBuffered) {
+				fillBuffered = true;
+				buffer.size = 0;
+				buffer.count = 0;
+				Sink head = buffer;
+				if (fillCut) {
+					trimmer.begin(fillStart, fillEnd, fillOffset, fillSequential, false);
+					trimmer.output = head;
+					head = trimmer;
+				}
+				if (fillWorld) {
+					strokeTransform.output = head;
+					head = strokeTransform;
+				}
+				stream(shape, list, points, head);
+			}
+			points = buffer.points;
+			contours = buffer.contours;
+			count = buffer.count;
+			length = buffer.size;
+			list = null;
+		}
+		if (inversePad < 0)
+			binner.fill(points, contours, count, list, length);
+		else
+			binner.fillInverse(points, contours, count, list, length, inversePad);
 	}
 
 	private float[] points (RenderSnapshot snapshot, int entry, ShapeAttachment shape) {
@@ -703,7 +748,7 @@ abstract class ShapeCompiler {
 		return painter.paint(paint, region, anchors, paint.anchor, block, stopsOffset);
 	}
 
-	private float[] mapAnchors (float[] points, int anchor, int length) {
+	float[] mapAnchors (float[] points, int anchor, int length) {
 		TransformSink t = strokeTransform;
 		float a = t.a, b = t.b, c = t.c, d = t.d, tx = t.tx, ty = t.ty;
 		float[] temp = this.temp;
@@ -790,7 +835,7 @@ abstract class ShapeCompiler {
 		float dx = bx - space.worldX, dy = by - space.worldY;
 		float tx = (sd * dx - sb * dy) * id, ty = (sa * dy - sc * dx) * id;
 		float ma, mb, mc, md, qa, qb, qc, qd, na, nb, nc, nd;
-		if (style instanceof Stroke stroke && !stroke.local) {
+		if (!style.local && (style instanceof Stroke || style.feather != null)) {
 			ma = ba;
 			mb = bb;
 			mc = bc;
@@ -892,6 +937,11 @@ abstract class ShapeCompiler {
 		return stretchExtras(s[0], s[1], s[2], s[3]);
 	}
 
+	int worldExtras () {
+		TransformSink t = strokeTransform;
+		return stretchExtras(t.a, t.b, t.c, t.d);
+	}
+
 	private int stretchExtras (float a, float b, float c, float d) {
 		float[] tolerance = cacheTolerance;
 		float noise = 1e-5f * (Math.abs(a) + Math.abs(d));
@@ -985,6 +1035,13 @@ abstract class ShapeCompiler {
 		long key = hashInt(shape.getVersion(), stroke == null ? 1 : 2);
 		if (style.contours != null) key = hashLong(key, style.contoursHash);
 		if (style.bone >= 0) key = hashInt(key, style.bone);
+		Trim trim = style.trim;
+		if (trim != null) {
+			key = hash(key, block[style.trimOffset]);
+			key = hash(key, block[style.trimOffset + 1]);
+			key = hash(key, block[style.trimOffset + 2]);
+			key = hashInt(key, trim.sequential ? 1 : 0);
+		}
 		if (feather != null) {
 			if (feather.inner)
 				key = hashInt(key, 1);
@@ -1000,13 +1057,6 @@ abstract class ShapeCompiler {
 				for (int i = 0, n = dash.pattern.length + 1; i < n; i++)
 					key = hash(key, block[stroke.dashOffset + i]);
 				key = hashInt(key, dash.fit ? 1 : 0);
-			}
-			Trim trim = stroke.trim;
-			if (trim != null) {
-				key = hash(key, block[stroke.trimOffset]);
-				key = hash(key, block[stroke.trimOffset + 1]);
-				key = hash(key, block[stroke.trimOffset + 2]);
-				key = hashInt(key, trim.sequential ? 1 : 0);
 			}
 			Taper taper = stroke.taper;
 			if (taper != null) {
@@ -1249,4 +1299,37 @@ abstract class ShapeCompiler {
 		}
 	}
 
+	static private class FillBuffer extends Sink {
+		float[] points = emptyf;
+		int[] contours = emptyi;
+		int size, count;
+
+		void moveTo (float x, float y) {
+			int i = size, c = count;
+			if (points.length < i + 2) points = grow(points, i, 2);
+			if (contours.length < c + 1) contours = grow(contours, c, 1);
+			contours[c] = i << 1;
+			count = c + 1;
+			points[i] = x;
+			points[i + 1] = y;
+			size = i + 2;
+		}
+
+		void curveTo (float cx, float cy, float x, float y) {
+			int i = size;
+			float[] items = points;
+			if (items.length < i + 4) points = items = grow(items, i, 4);
+			items[i] = cx;
+			items[i + 1] = cy;
+			items[i + 2] = x;
+			items[i + 3] = y;
+			size = i + 4;
+		}
+
+		void close () {
+		}
+
+		void end () {
+		}
+	}
 }

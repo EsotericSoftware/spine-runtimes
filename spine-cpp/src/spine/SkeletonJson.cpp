@@ -96,6 +96,7 @@
 #include <spine/TransformConstraintData.h>
 #include <spine/TransformConstraintTimeline.h>
 #include <spine/TranslateTimeline.h>
+#include <spine/Trim.h>
 #include <spine/VertexAttachment.h>
 #include <spine/VertexSource.h>
 
@@ -1243,7 +1244,6 @@ Style *SkeletonJson::readStyle(Json *map, SkeletonData *skeletonData) {
 		stroke->setCap((Cap) cap);
 		stroke->setAlign((Align) align);
 		stroke->setMiterLimit(Json::getFloat(map, "miterLimit", 4));
-		stroke->setLocal(Json::getBoolean(map, "local", true));
 		Json *dashMap = Json::getItem(map, "dash");
 		if (dashMap) {
 			Dash *dash = new (__FILE__, __LINE__) Dash();
@@ -1256,15 +1256,6 @@ Style *SkeletonJson::readStyle(Json *map, SkeletonData *skeletonData) {
 			dash->setPattern(pattern);
 			dash->setPhase(Json::getFloat(dashMap, "phase", 0) * scale);
 			dash->setFit(Json::getBoolean(dashMap, "fit", false));
-		}
-		Json *trimMap = Json::getItem(map, "trim");
-		if (trimMap) {
-			Trim *trim = new (__FILE__, __LINE__) Trim();
-			stroke->setTrim(trim);
-			trim->setStart(Json::getFloat(trimMap, "start", 0));
-			trim->setEnd(Json::getFloat(trimMap, "end", 1));
-			trim->setOffset(Json::getFloat(trimMap, "offset", 0));
-			trim->setSequential(Json::getBoolean(trimMap, "sequential", false));
 		}
 		Json *taperMap = Json::getItem(map, "taper");
 		if (taperMap) {
@@ -1284,8 +1275,19 @@ Style *SkeletonJson::readStyle(Json *map, SkeletonData *skeletonData) {
 		style = new (__FILE__, __LINE__) Fill();
 	style->setName(Json::getString(map, "name", ""));
 	style->setVisible(Json::getBoolean(map, "visible", true));
+	style->setLocal(Json::getBoolean(map, "local", true));
 	const char *color = Json::getString(map, "color", NULL);
 	if (color) Color::valueOf(color, style->getColor());
+
+	Json *trimMap = Json::getItem(map, "trim");
+	if (trimMap) {
+		Trim *trim = new (__FILE__, __LINE__) Trim();
+		style->setTrim(trim);
+		trim->setStart(Json::getFloat(trimMap, "start", 0));
+		trim->setEnd(Json::getFloat(trimMap, "end", 1));
+		trim->setOffset(Json::getFloat(trimMap, "offset", 0));
+		trim->setSequential(Json::getBoolean(trimMap, "sequential", false));
+	}
 
 	const char *blend = Json::getString(map, "blend", NULL);
 	if (blend) {
@@ -1929,14 +1931,9 @@ bool SkeletonJson::readStyleTimelines(Json *timelineMap, ShapeAttachment *shape,
 			} else {
 				int offset;
 				float valueScale = 1, defaultValue = 0;
-				bool strokeProperty = !equals(propName, "featherStrength");
+				bool strokeProperty = equals(propName, "width") || equals(propName, "miterLimit") || equals(propName, "dashPhase");
 				Stroke *s = stroke(style);
-				if (strokeProperty && !s) {
-					if (equals(propName, "width") || equals(propName, "miterLimit") || equals(propName, "dashPhase") ||
-						equals(propName, "trimStart") || equals(propName, "trimEnd") || equals(propName, "trimOffset"))
-						JSON_ERROR("Style is not a stroke: ", style->getName());
-					JSON_ERROR("Invalid style property: ", propName);
-				}
+				if (strokeProperty && !s) JSON_ERROR("Style is not a stroke: ", style->getName());
 				if (equals(propName, "width")) {
 					offset = s->getOffset() + Stroke::WIDTH;
 					valueScale = scale;
@@ -1946,12 +1943,12 @@ bool SkeletonJson::readStyleTimelines(Json *timelineMap, ShapeAttachment *shape,
 					offset = s->getDashOffset() + Stroke::DASH_PHASE;
 					valueScale = scale;
 				} else if (equals(propName, "trimStart"))
-					offset = s->getTrimOffset() + Stroke::TRIM_START;
+					offset = style->getTrimOffset() + Style::TRIM_START;
 				else if (equals(propName, "trimEnd")) {
-					offset = s->getTrimOffset() + Stroke::TRIM_END;
+					offset = style->getTrimOffset() + Style::TRIM_END;
 					defaultValue = 1;
 				} else if (equals(propName, "trimOffset"))
-					offset = s->getTrimOffset() + Stroke::TRIM_OFFSET;
+					offset = style->getTrimOffset() + Style::TRIM_OFFSET;
 				else if (equals(propName, "featherStrength")) {
 					offset = style->getFeatherOffset();
 					valueScale = scale;

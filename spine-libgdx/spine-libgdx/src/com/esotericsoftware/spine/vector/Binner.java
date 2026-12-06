@@ -1258,8 +1258,7 @@ class Binner extends Sink {
 		return record;
 	}
 
-	void fill (float[] points, int[] contours, @Null int[] list, int controlLength) {
-		int contourCount = contours.length;
+	void fill (float[] points, int[] contours, int contourCount, @Null int[] list, int controlLength) {
 		boolean rotated = this.rotated;
 		float dropLocal = this.dropLocal;
 		for (int ci = 0, cn = list == null ? contourCount : list.length; ci < cn; ci++) {
@@ -1365,8 +1364,7 @@ class Binner extends Sink {
 		end();
 	}
 
-	void fillInverse (float[] points, int[] contours, @Null int[] list, int controlLength, float pad) {
-		int contourCount = contours.length;
+	void fillInverse (float[] points, int[] contours, int contourCount, @Null int[] list, int controlLength, float pad) {
 		boolean rotated = this.rotated;
 		float dropLocal = this.dropLocal;
 		float area = 0; // Sign only: the rect must wind with the contours.

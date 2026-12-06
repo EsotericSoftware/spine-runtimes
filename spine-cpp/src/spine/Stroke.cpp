@@ -68,44 +68,6 @@ void Dash::setFit(bool fit) {
 	_fit = fit;
 }
 
-Trim::Trim() : _start(0), _end(1), _offset(0), _sequential(false) {
-}
-
-Trim::Trim(const Trim &other) : SpineObject(), _start(other._start), _end(other._end), _offset(other._offset), _sequential(other._sequential) {
-}
-
-float Trim::getStart() {
-	return _start;
-}
-
-void Trim::setStart(float start) {
-	_start = start;
-}
-
-float Trim::getEnd() {
-	return _end;
-}
-
-void Trim::setEnd(float end) {
-	_end = end;
-}
-
-float Trim::getOffset() {
-	return _offset;
-}
-
-void Trim::setOffset(float offset) {
-	_offset = offset;
-}
-
-bool Trim::getSequential() {
-	return _sequential;
-}
-
-void Trim::setSequential(bool sequential) {
-	_sequential = sequential;
-}
-
 Taper::Taper() : _startLength(0.25f), _endLength(0.25f), _startWidth(0), _endWidth(0), _startEase(1), _endEase(1), _relative(true) {
 }
 
@@ -173,20 +135,18 @@ void Taper::setRelative(bool relative) {
 RTTI_IMPL(Stroke, Style)
 
 Stroke::Stroke()
-	: Style(), _width(1), _join(Join_Miter), _cap(Cap_Butt), _align(Align_Center), _miterLimit(4), _local(true), _dash(NULL), _trim(NULL),
-	  _taper(NULL), _dashOffset(-1), _trimOffset(-1), _taperOffset(-1) {
+	: Style(), _width(1), _join(Join_Miter), _cap(Cap_Butt), _align(Align_Center), _miterLimit(4), _dash(NULL), _taper(NULL), _dashOffset(-1),
+	  _taperOffset(-1) {
 }
 
 Stroke::Stroke(const Stroke &other)
 	: Style(other), _width(other._width), _join(other._join), _cap(other._cap), _align(other._align), _miterLimit(other._miterLimit),
-	  _local(other._local), _dash(other._dash == NULL ? NULL : new(__FILE__, __LINE__) Dash(*other._dash)),
-	  _trim(other._trim == NULL ? NULL : new(__FILE__, __LINE__) Trim(*other._trim)),
-	  _taper(other._taper == NULL ? NULL : new(__FILE__, __LINE__) Taper(*other._taper)), _dashOffset(-1), _trimOffset(-1), _taperOffset(-1) {
+	  _dash(other._dash == NULL ? NULL : new(__FILE__, __LINE__) Dash(*other._dash)),
+	  _taper(other._taper == NULL ? NULL : new(__FILE__, __LINE__) Taper(*other._taper)), _dashOffset(-1), _taperOffset(-1) {
 }
 
 Stroke::~Stroke() {
 	delete _dash;
-	delete _trim;
 	delete _taper;
 }
 
@@ -202,11 +162,6 @@ int Stroke::layout(int offset) {
 		offset += DASH_PATTERN + (int) _dash->_pattern.size();
 	} else
 		_dashOffset = -1;
-	if (_trim != NULL) {
-		_trimOffset = offset;
-		offset += TRIM_OFFSET + 1;
-	} else
-		_trimOffset = -1;
 	if (_taper != NULL) {
 		_taperOffset = offset;
 		offset += TAPER_END_EASE + 1;
@@ -222,11 +177,6 @@ void Stroke::write(Array<float> &block) {
 	if (_dashOffset != -1) {
 		block[_dashOffset + DASH_PHASE] = _dash->_phase;
 		for (size_t i = 0, n = _dash->_pattern.size(); i < n; i++) block[_dashOffset + DASH_PATTERN + i] = _dash->_pattern[i];
-	}
-	if (_trimOffset != -1) {
-		block[_trimOffset + TRIM_START] = _trim->_start;
-		block[_trimOffset + TRIM_END] = _trim->_end;
-		block[_trimOffset + TRIM_OFFSET] = _trim->_offset;
 	}
 	if (_taperOffset != -1) {
 		block[_taperOffset + TAPER_START_LENGTH] = _taper->_startLength;
@@ -280,14 +230,6 @@ void Stroke::setMiterLimit(float miterLimit) {
 	if (_offset != -1) _attachment->_styleBlock[_offset + MITER_LIMIT] = miterLimit;
 }
 
-bool Stroke::getLocal() {
-	return _local;
-}
-
-void Stroke::setLocal(bool local) {
-	_local = local;
-}
-
 Dash *Stroke::getDash() {
 	return _dash;
 }
@@ -295,15 +237,6 @@ Dash *Stroke::getDash() {
 void Stroke::setDash(Dash *dash) {
 	if (_dash != dash) delete _dash;
 	_dash = dash;
-}
-
-Trim *Stroke::getTrim() {
-	return _trim;
-}
-
-void Stroke::setTrim(Trim *trim) {
-	if (_trim != trim) delete _trim;
-	_trim = trim;
 }
 
 Taper *Stroke::getTaper() {
@@ -319,10 +252,6 @@ int Stroke::getDashOffset() {
 	return _dashOffset;
 }
 
-int Stroke::getTrimOffset() {
-	return _trimOffset;
-}
-
 int Stroke::getTaperOffset() {
 	return _taperOffset;
 }
@@ -335,21 +264,6 @@ void Stroke::setDashPhase(float phase) {
 void Stroke::setDashLength(int index, float length) {
 	_dash->_pattern[index] = length;
 	if (_dashOffset != -1) _attachment->_styleBlock[_dashOffset + DASH_PATTERN + index] = length;
-}
-
-void Stroke::setTrimStart(float start) {
-	_trim->_start = start;
-	if (_trimOffset != -1) _attachment->_styleBlock[_trimOffset + TRIM_START] = start;
-}
-
-void Stroke::setTrimEnd(float end) {
-	_trim->_end = end;
-	if (_trimOffset != -1) _attachment->_styleBlock[_trimOffset + TRIM_END] = end;
-}
-
-void Stroke::setTrimOffset(float offset) {
-	_trim->_offset = offset;
-	if (_trimOffset != -1) _attachment->_styleBlock[_trimOffset + TRIM_OFFSET] = offset;
 }
 
 void Stroke::setTaperStart(float length, float width, float ease) {

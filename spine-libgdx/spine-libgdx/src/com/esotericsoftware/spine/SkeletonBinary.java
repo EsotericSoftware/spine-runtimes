@@ -148,6 +148,7 @@ import com.esotericsoftware.spine.vector.Stroke.Align;
 import com.esotericsoftware.spine.vector.Stroke.Cap;
 import com.esotericsoftware.spine.vector.Stroke.Join;
 import com.esotericsoftware.spine.vector.Style;
+import com.esotericsoftware.spine.vector.Trim;
 
 /** Loads skeleton data in the Spine binary format.
  * <p>
@@ -1015,88 +1016,84 @@ public class SkeletonBinary extends SkeletonLoader {
 
 	private Style readStyle (SkeletonInput input) throws IOException {
 		float scale = this.scale;
-		int flags = input.readByte();
+		int flags = input.readInt(true);
 		Style style = (flags & 1) != 0 ? new Stroke() : new Fill();
 		style.setName(input.readStringRef());
 		style.setVisible((flags & 2) != 0);
+		style.setLocal((flags & 1 << 9) == 0);
 		if ((flags & 4) != 0) Color.rgba8888ToColor(style.getColor(), input.readInt());
 		if ((flags & 8) != 0) {
-			int paints = input.readByte();
-			if ((paints & 1) != 0) {
-				var paint = new Paint();
-				int paintFlags = input.readByte();
-				paint.setType(PaintType.values[paintFlags & 0b111]);
-				paint.setTile(Tile.values[(paintFlags >> 3) & 0b11]);
-				paint.setStops(readFloatArray(input, input.readInt(true) * 5, 1));
-				paint.setAnchor(input.readInt(true));
-				style.setGradient(paint);
-			}
-			if ((paints & 2) != 0) {
-				var paint = new Paint();
-				paint.setType(PaintType.texture);
-				int paintFlags = input.readByte();
-				paint.setTileX(Tile.values[paintFlags & 0b11]);
-				paint.setTileY(Tile.values[(paintFlags >> 2) & 0b11]);
-				paint.setAnchor(input.readInt(true));
-				paint.setPath(input.readStringRef());
-				paint.setSequence(readSequence(input, (paintFlags & 16) != 0));
-				style.setTexture(paint);
-			}
+			var paint = new Paint();
+			int paintFlags = input.readByte();
+			paint.setType(PaintType.values[paintFlags & 0b111]);
+			paint.setTile(Tile.values[(paintFlags >> 3) & 0b11]);
+			paint.setStops(readFloatArray(input, input.readInt(true) * 5, 1));
+			paint.setAnchor(input.readInt(true));
+			style.setGradient(paint);
 		}
 		if ((flags & 16) != 0) {
+			var paint = new Paint();
+			paint.setType(PaintType.texture);
+			int paintFlags = input.readByte();
+			paint.setTileX(Tile.values[paintFlags & 0b11]);
+			paint.setTileY(Tile.values[(paintFlags >> 2) & 0b11]);
+			paint.setAnchor(input.readInt(true));
+			paint.setPath(input.readStringRef());
+			paint.setSequence(readSequence(input, (paintFlags & 16) != 0));
+			style.setTexture(paint);
+		}
+		if ((flags & 1 << 12) != 0) {
+			var trim = new Trim();
+			if ((flags & 1 << 19) != 0) trim.setStart(input.readFloat());
+			if ((flags & 1 << 20) != 0) trim.setEnd(input.readFloat());
+			if ((flags & 1 << 21) != 0) trim.setOffset(input.readFloat());
+			trim.setSequential((flags & 1 << 17) != 0);
+			style.setTrim(trim);
+		}
+		if ((flags & 32) != 0) {
 			var feather = new Feather();
 			feather.setStrength(input.readFloat() * scale);
-			feather.setInner(input.readBoolean());
+			feather.setInner((flags & 1 << 11) != 0);
 			feather.setAnchor(input.readInt(true));
 			style.setFeather(feather);
 		}
 		if (style instanceof Stroke stroke) {
 			stroke.setWidth(input.readFloat() * scale);
-			stroke.setMiterLimit(input.readFloat());
+			if ((flags & 1 << 18) != 0) stroke.setMiterLimit(input.readFloat());
 			int strokeFlags = input.readByte();
 			stroke.setJoin(Join.values[strokeFlags & 0b111]);
 			stroke.setCap(Cap.values[(strokeFlags >> 3) & 0b111]);
 			stroke.setAlign(Align.values[(strokeFlags >> 6) & 0b11]);
-			stroke.setLocal((flags & 128) != 0);
-			if ((flags & 32) != 0) {
+			if ((flags & 1 << 13) != 0) {
 				var dash = new Stroke.Dash();
 				dash.setPattern(readFloatArray(input, input.readInt(true), scale));
-				dash.setPhase(input.readFloat() * scale);
-				dash.setFit(input.readBoolean());
+				if ((flags & 1 << 22) != 0) dash.setPhase(input.readFloat() * scale);
+				dash.setFit((flags & 1 << 16) != 0);
 				stroke.setDash(dash);
 			}
-			if ((flags & 64) != 0) {
-				var trim = new Stroke.Trim();
-				trim.setStart(input.readFloat());
-				trim.setEnd(input.readFloat());
-				trim.setOffset(input.readFloat());
-				trim.setSequential(input.readBoolean());
-				stroke.setTrim(trim);
+			if ((flags & 1 << 14) != 0) {
+				var taper = new Stroke.Taper();
+				boolean relative = (flags & 1 << 15) != 0;
+				float lengthScale = relative ? 1 : scale;
+				taper.setRelative(relative);
+				taper.setStartLength(input.readFloat() * lengthScale);
+				taper.setEndLength(input.readFloat() * lengthScale);
+				taper.setStartWidth(input.readFloat());
+				taper.setEndWidth(input.readFloat());
+				taper.setStartEase(input.readFloat());
+				taper.setEndEase(input.readFloat());
+				stroke.setTaper(taper);
 			}
 		}
-		int useFlags = input.readByte();
-		style.setRotated((useFlags & 1) != 0);
-		if ((useFlags & 2) != 0) {
+		style.setRotated((flags & 128) != 0);
+		if ((flags & 64) != 0) {
 			var contours = new int[input.readInt(true)];
 			for (int i = 0, n = contours.length; i < n; i++)
 				contours[i] = input.readInt(true);
 			style.setContours(contours);
 		}
-		if ((useFlags & 4) != 0) style.setBone(input.readInt(true));
-		if ((useFlags & 8) != 0) {
-			var taper = new Stroke.Taper();
-			boolean relative = (useFlags & 16) != 0;
-			float lengthScale = relative ? 1 : scale;
-			taper.setRelative(relative);
-			taper.setStartLength(input.readFloat() * lengthScale);
-			taper.setEndLength(input.readFloat() * lengthScale);
-			taper.setStartWidth(input.readFloat());
-			taper.setEndWidth(input.readFloat());
-			taper.setStartEase(input.readFloat());
-			taper.setEndEase(input.readFloat());
-			((Stroke)style).setTaper(taper);
-		}
-		if ((useFlags & 32) != 0) style.setBlend(BlendMode.values[input.readInt(true)]);
+		if ((flags & 1 << 8) != 0) style.setBone(input.readInt(true));
+		if ((flags & 1 << 10) != 0) style.setBlend(BlendMode.values[input.readInt(true)]);
 		return style;
 	}
 

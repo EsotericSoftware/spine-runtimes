@@ -35,14 +35,16 @@
 #include <spine/Paint.h>
 #include <spine/Sequence.h>
 #include <spine/ShapeAttachment.h>
+#include <spine/Trim.h>
 
 using namespace spine;
 
 RTTI_IMPL_NOPARENT(Style)
 
 Style::Style()
-	: _name(""), _visible(true), _color(1, 1, 1, 1), _blend(BlendMode_Normal), _hasBlend(false), _gradient(NULL), _texture(NULL), _feather(NULL),
-	  _hasContours(false), _rotated(false), _bone(-1), _attachment(NULL), _offset(-1), _featherOffset(-1), _stopsOffset(-1), _sequenceOffset(-1) {
+	: _name(""), _visible(true), _color(1, 1, 1, 1), _blend(BlendMode_Normal), _hasBlend(false), _gradient(NULL), _texture(NULL), _trim(NULL),
+	  _feather(NULL), _local(true), _hasContours(false), _rotated(false), _bone(-1), _attachment(NULL), _offset(-1), _trimOffset(-1),
+	  _featherOffset(-1), _stopsOffset(-1), _sequenceOffset(-1) {
 	_bounds[0] = _bounds[1] = _bounds[2] = _bounds[3] = 0;
 }
 
@@ -50,15 +52,17 @@ Style::Style(const Style &other)
 	: SpineObject(), _name(other._name), _visible(other._visible), _color(other._color), _blend(other._blend), _hasBlend(other._hasBlend),
 	  _gradient(other._gradient == NULL ? NULL : new(__FILE__, __LINE__) Paint(*other._gradient)),
 	  _texture(other._texture == NULL ? NULL : new(__FILE__, __LINE__) Paint(*other._texture)),
-	  _feather(other._feather == NULL ? NULL : new(__FILE__, __LINE__) Feather(*other._feather)), _contours(other._contours),
-	  _hasContours(other._hasContours), _rotated(other._rotated), _bone(other._bone), _attachment(NULL), _offset(-1), _featherOffset(-1),
-	  _stopsOffset(-1), _sequenceOffset(-1) {
+	  _trim(other._trim == NULL ? NULL : new(__FILE__, __LINE__) Trim(*other._trim)),
+	  _feather(other._feather == NULL ? NULL : new(__FILE__, __LINE__) Feather(*other._feather)), _local(other._local),
+	  _contours(other._contours), _hasContours(other._hasContours), _rotated(other._rotated), _bone(other._bone), _attachment(NULL), _offset(-1),
+	  _trimOffset(-1), _featherOffset(-1), _stopsOffset(-1), _sequenceOffset(-1) {
 	_bounds[0] = _bounds[1] = _bounds[2] = _bounds[3] = 0;
 }
 
 Style::~Style() {
 	delete _gradient;
 	delete _texture;
+	delete _trim;
 	delete _feather;
 }
 
@@ -68,6 +72,11 @@ int Style::layout(int offset) {
 }
 
 int Style::layoutTail(int offset) {
+	if (_trim != NULL) {
+		_trimOffset = offset;
+		offset += TRIM_OFFSET + 1;
+	} else
+		_trimOffset = -1;
 	_featherOffset = _feather == NULL ? -1 : offset++;
 	if (_gradient != NULL && _gradient->_stops.size() > 0) {
 		_stopsOffset = offset;
@@ -85,6 +94,11 @@ void Style::write(Array<float> &block) {
 	block[i + G] = _color.g;
 	block[i + B] = _color.b;
 	block[i + A] = _color.a;
+	if (_trimOffset != -1) {
+		block[_trimOffset + TRIM_START] = _trim->_start;
+		block[_trimOffset + TRIM_END] = _trim->_end;
+		block[_trimOffset + TRIM_OFFSET] = _trim->_offset;
+	}
 	if (_featherOffset != -1) block[_featherOffset] = _feather->_strength;
 	if (_stopsOffset != -1) {
 		Array<float> &stops = _gradient->_stops;
@@ -169,6 +183,15 @@ bool Style::setTexture(Paint *texture) {
 	return true;
 }
 
+Trim *Style::getTrim() {
+	return _trim;
+}
+
+void Style::setTrim(Trim *trim) {
+	if (_trim != trim) delete _trim;
+	_trim = trim;
+}
+
 Feather *Style::getFeather() {
 	return _feather;
 }
@@ -176,6 +199,14 @@ Feather *Style::getFeather() {
 void Style::setFeather(Feather *feather) {
 	if (_feather != feather) delete _feather;
 	_feather = feather;
+}
+
+bool Style::getLocal() {
+	return _local;
+}
+
+void Style::setLocal(bool local) {
+	_local = local;
 }
 
 Array<int> &Style::getContours() {
@@ -219,6 +250,10 @@ int Style::getOffset() {
 	return _offset;
 }
 
+int Style::getTrimOffset() {
+	return _trimOffset;
+}
+
 int Style::getFeatherOffset() {
 	return _featherOffset;
 }
@@ -229,6 +264,21 @@ int Style::getStopsOffset() {
 
 int Style::getSequenceOffset() {
 	return _sequenceOffset;
+}
+
+void Style::setTrimStart(float start) {
+	_trim->_start = start;
+	if (_trimOffset != -1) _attachment->_styleBlock[_trimOffset + TRIM_START] = start;
+}
+
+void Style::setTrimEnd(float end) {
+	_trim->_end = end;
+	if (_trimOffset != -1) _attachment->_styleBlock[_trimOffset + TRIM_END] = end;
+}
+
+void Style::setTrimOffset(float offset) {
+	_trim->_offset = offset;
+	if (_trimOffset != -1) _attachment->_styleBlock[_trimOffset + TRIM_OFFSET] = offset;
 }
 
 void Style::setFeatherStrength(float strength) {

@@ -3729,12 +3729,22 @@ public class SkeletonSerializer {
 			writePaint(obj.getTexture());
 		}
 
+		json.writeName("trim");
+		if (obj.getTrim() == null) {
+			json.writeNull();
+		} else {
+			writeTrim(obj.getTrim());
+		}
+
 		json.writeName("feather");
 		if (obj.getFeather() == null) {
 			json.writeNull();
 		} else {
 			writeFeather(obj.getFeather());
 		}
+
+		json.writeName("local");
+		json.writeValue(obj.getLocal());
 
 		json.writeName("contours");
 		if (obj.getContours() == null) {
@@ -3755,6 +3765,9 @@ public class SkeletonSerializer {
 
 		json.writeName("offset");
 		json.writeValue(obj.getOffset());
+
+		json.writeName("trimOffset");
+		json.writeValue(obj.getTrimOffset());
 
 		json.writeName("featherOffset");
 		json.writeValue(obj.getFeatherOffset());
@@ -5865,21 +5878,11 @@ public class SkeletonSerializer {
 		json.writeName("miterLimit");
 		json.writeValue(obj.getMiterLimit());
 
-		json.writeName("local");
-		json.writeValue(obj.getLocal());
-
 		json.writeName("dash");
 		if (obj.getDash() == null) {
 			json.writeNull();
 		} else {
 			writeDash(obj.getDash());
-		}
-
-		json.writeName("trim");
-		if (obj.getTrim() == null) {
-			json.writeNull();
-		} else {
-			writeTrim(obj.getTrim());
 		}
 
 		json.writeName("taper");
@@ -5891,9 +5894,6 @@ public class SkeletonSerializer {
 
 		json.writeName("dashOffset");
 		json.writeValue(obj.getDashOffset());
-
-		json.writeName("trimOffset");
-		json.writeValue(obj.getTrimOffset());
 
 		json.writeName("taperOffset");
 		json.writeValue(obj.getTaperOffset());
@@ -5928,12 +5928,22 @@ public class SkeletonSerializer {
 			writePaint(obj.getTexture());
 		}
 
+		json.writeName("trim");
+		if (obj.getTrim() == null) {
+			json.writeNull();
+		} else {
+			writeTrim(obj.getTrim());
+		}
+
 		json.writeName("feather");
 		if (obj.getFeather() == null) {
 			json.writeNull();
 		} else {
 			writeFeather(obj.getFeather());
 		}
+
+		json.writeName("local");
+		json.writeValue(obj.getLocal());
 
 		json.writeName("contours");
 		if (obj.getContours() == null) {
@@ -5954,6 +5964,9 @@ public class SkeletonSerializer {
 
 		json.writeName("offset");
 		json.writeValue(obj.getOffset());
+
+		json.writeName("trimOffset");
+		json.writeValue(obj.getTrimOffset());
 
 		json.writeName("featherOffset");
 		json.writeValue(obj.getFeatherOffset());
@@ -6035,7 +6048,7 @@ public class SkeletonSerializer {
 		json.writeObjectEnd();
 	}
 
-	private void writeTrim (Stroke.Trim obj) {
+	private void writeTrim (Trim obj) {
 		if (visitedObjects.containsKey(obj)) {
 			json.writeValue(visitedObjects.get(obj));
 			return;

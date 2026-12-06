@@ -3718,12 +3718,22 @@ namespace spine {
 				writePaint(obj->getTexture());
 			}
 
+			_json.writeName("trim");
+			if (obj->getTrim() == nullptr) {
+				_json.writeNull();
+			} else {
+				writeTrim(obj->getTrim());
+			}
+
 			_json.writeName("feather");
 			if (obj->getFeather() == nullptr) {
 				_json.writeNull();
 			} else {
 				writeFeather(obj->getFeather());
 			}
+
+			_json.writeName("local");
+			_json.writeValue(obj->getLocal());
 
 			_json.writeName("contours");
 			if (!obj->hasContours()) {
@@ -3744,6 +3754,9 @@ namespace spine {
 
 			_json.writeName("offset");
 			_json.writeValue(obj->getOffset());
+
+			_json.writeName("trimOffset");
+			_json.writeValue(obj->getTrimOffset());
 
 			_json.writeName("featherOffset");
 			_json.writeValue(obj->getFeatherOffset());
@@ -6302,21 +6315,11 @@ namespace spine {
 			_json.writeName("miterLimit");
 			_json.writeValue(obj->getMiterLimit());
 
-			_json.writeName("local");
-			_json.writeValue(obj->getLocal());
-
 			_json.writeName("dash");
 			if (obj->getDash() == nullptr) {
 				_json.writeNull();
 			} else {
 				writeDash(obj->getDash());
-			}
-
-			_json.writeName("trim");
-			if (obj->getTrim() == nullptr) {
-				_json.writeNull();
-			} else {
-				writeTrim(obj->getTrim());
 			}
 
 			_json.writeName("taper");
@@ -6328,9 +6331,6 @@ namespace spine {
 
 			_json.writeName("dashOffset");
 			_json.writeValue(obj->getDashOffset());
-
-			_json.writeName("trimOffset");
-			_json.writeValue(obj->getTrimOffset());
 
 			_json.writeName("taperOffset");
 			_json.writeValue(obj->getTaperOffset());
@@ -6426,12 +6426,22 @@ namespace spine {
 				writePaint(obj->getTexture());
 			}
 
+			_json.writeName("trim");
+			if (obj->getTrim() == nullptr) {
+				_json.writeNull();
+			} else {
+				writeTrim(obj->getTrim());
+			}
+
 			_json.writeName("feather");
 			if (obj->getFeather() == nullptr) {
 				_json.writeNull();
 			} else {
 				writeFeather(obj->getFeather());
 			}
+
+			_json.writeName("local");
+			_json.writeValue(obj->getLocal());
 
 			_json.writeName("contours");
 			if (!obj->hasContours()) {
@@ -6452,6 +6462,9 @@ namespace spine {
 
 			_json.writeName("offset");
 			_json.writeValue(obj->getOffset());
+
+			_json.writeName("trimOffset");
+			_json.writeValue(obj->getTrimOffset());
 
 			_json.writeName("featherOffset");
 			_json.writeValue(obj->getFeatherOffset());

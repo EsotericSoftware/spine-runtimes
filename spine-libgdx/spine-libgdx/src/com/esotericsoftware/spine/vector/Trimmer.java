@@ -34,8 +34,8 @@ package com.esotericsoftware.spine.vector;
 import static com.esotericsoftware.spine.render.RenderSettings.*;
 import static com.esotericsoftware.spine.utils.SpineUtils.*;
 
-/** Cuts contours to a stroke's {@link Stroke.Trim} window. Runs before dashing, passing where each piece lies on its contour so
- * dashes keep their place. */
+/** Cuts contours to a style's {@link Trim} window. Runs before dashing, passing where each piece lies on its contour so dashes
+ * keep their place. */
 class Trimmer extends Sink {
 	Sink output;
 
@@ -79,7 +79,7 @@ class Trimmer extends Sink {
 		if (end > 1) end = 1;
 		int cn = buffer.contoursSize, totalSegments = buffer.segmentsSize / 6;
 		if (totalSegments == 0 || end <= start) return;
-		float length = end - start, of = offset + (float)Math.floor(start + offset), w0 = start + of, w1 = end + of;
+		float length = end - start, of = offset - (float)Math.floor(start + offset), w0 = start + of, w1 = end + of;
 		if (w0 >= 1) {
 			w0--;
 			w1--;

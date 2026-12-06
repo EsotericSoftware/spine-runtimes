@@ -9,7 +9,7 @@
   - Blend modes: multiply2, darken, lighten, subtract, exclusion, linear burn, hidden.
   - 17 special blend modes for slots and combined groups, blends with a combined group only.
   - Blend modes are keyable.
-  - Groups can use the hidden blend mode to not draw their slots, eg for a clip group. `Slot#isHidden()` is true for a hidden slot or a slot in a hidden group.
+  - Groups can use the hidden blend mode to not draw their slots, eg for a clip group.
   - Transform constraint clamp and slider softness.
   - Transform constraints and sliders optional relative bones.
   - Transform constraint and slider `VertexSource` to read from 3 vertices of a vertex attachment instead of a bone.

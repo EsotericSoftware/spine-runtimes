@@ -150,6 +150,7 @@ import com.esotericsoftware.spine.vector.Stroke.Align;
 import com.esotericsoftware.spine.vector.Stroke.Cap;
 import com.esotericsoftware.spine.vector.Stroke.Join;
 import com.esotericsoftware.spine.vector.Style;
+import com.esotericsoftware.spine.vector.Trim;
 
 /** Loads skeleton data in the Spine JSON format.
  * <p>
@@ -1035,7 +1036,6 @@ public class SkeletonJson extends SkeletonLoader {
 			stroke.setCap(Cap.valueOf(map.getString("cap", Cap.butt.name())));
 			stroke.setAlign(Align.valueOf(map.getString("align", Align.center.name())));
 			stroke.setMiterLimit(map.getFloat("miterLimit", 4));
-			stroke.setLocal(map.getBoolean("local", true));
 			JsonValue dashMap = map.get("dash");
 			if (dashMap != null) {
 				var dash = new Stroke.Dash();
@@ -1048,15 +1048,6 @@ public class SkeletonJson extends SkeletonLoader {
 				dash.setPhase(dashMap.getFloat("phase", 0) * scale);
 				dash.setFit(dashMap.getBoolean("fit", false));
 				stroke.setDash(dash);
-			}
-			JsonValue trimMap = map.get("trim");
-			if (trimMap != null) {
-				var trim = new Stroke.Trim();
-				trim.setStart(trimMap.getFloat("start", 0));
-				trim.setEnd(trimMap.getFloat("end", 1));
-				trim.setOffset(trimMap.getFloat("offset", 0));
-				trim.setSequential(trimMap.getBoolean("sequential", false));
-				stroke.setTrim(trim);
 			}
 			JsonValue taperMap = map.get("taper");
 			if (taperMap != null) {
@@ -1077,8 +1068,19 @@ public class SkeletonJson extends SkeletonLoader {
 			style = new Fill();
 		style.setName(map.getString("name", ""));
 		style.setVisible(map.getBoolean("visible", true));
+		style.setLocal(map.getBoolean("local", true));
 		String color = map.getString("color", null);
 		if (color != null) Color.valueOf(color, style.getColor());
+
+		JsonValue trimMap = map.get("trim");
+		if (trimMap != null) {
+			var trim = new Trim();
+			trim.setStart(trimMap.getFloat("start", 0));
+			trim.setEnd(trimMap.getFloat("end", 1));
+			trim.setOffset(trimMap.getFloat("offset", 0));
+			trim.setSequential(trimMap.getBoolean("sequential", false));
+			style.setTrim(trim);
+		}
 
 		String blend = map.getString("blend", null);
 		if (blend != null) style.setBlend(BlendMode.valueOf(blend));
@@ -1565,12 +1567,12 @@ public class SkeletonJson extends SkeletonLoader {
 											offset = stroke(style).getDashOffset() + Stroke.DASH_PHASE;
 											valueScale = scale;
 										}
-										case "trimStart" -> offset = stroke(style).getTrimOffset() + Stroke.TRIM_START;
+										case "trimStart" -> offset = style.getTrimOffset() + Style.TRIM_START;
 										case "trimEnd" -> {
-											offset = stroke(style).getTrimOffset() + Stroke.TRIM_END;
+											offset = style.getTrimOffset() + Style.TRIM_END;
 											defaultValue = 1;
 										}
-										case "trimOffset" -> offset = stroke(style).getTrimOffset() + Stroke.TRIM_OFFSET;
+										case "trimOffset" -> offset = style.getTrimOffset() + Style.TRIM_OFFSET;
 										case "featherStrength" -> {
 											offset = style.getFeatherOffset();
 											valueScale = scale;

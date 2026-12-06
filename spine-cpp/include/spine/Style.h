@@ -41,6 +41,7 @@
 
 namespace spine {
 	class Paint;
+	class Trim;
 	class Feather;
 	class ShapeAttachment;
 
@@ -55,6 +56,8 @@ namespace spine {
 	public:
 		/// Block offsets of the keyable properties common to all styles, relative to getOffset().
 		static const int VISIBLE = 0, R = 1, G = 2, B = 3, A = 4;
+		/// Block offsets relative to getTrimOffset().
+		static const int TRIM_START = 0, TRIM_END = 1, TRIM_OFFSET = 2;
 
 		Style();
 		Style(const Style &other);
@@ -97,11 +100,22 @@ namespace spine {
 		/// reference runtime throws).
 		bool setTexture(Paint *texture);
 
+		/// The trim window, or NULL for the whole contours. Owned by the style.
+		Trim *getTrim();
+
+		/// Changes the style block layout: call ShapeAttachment::updateStyleBlock() after.
+		void setTrim(Trim *trim);
+
 		/// The feather blur, or NULL for crisp edges. Owned by the style.
 		Feather *getFeather();
 
 		/// Changes the style block layout: call ShapeAttachment::updateStyleBlock() after.
 		void setFeather(Feather *feather);
+
+		/// True if stroke widths, dash lengths, and the feather are in shape space, where bone scale affects them. Otherwise they
+		/// are in world space, uniform despite bone scale or shear.
+		bool getLocal();
+		void setLocal(bool local);
 
 		/// Indices into ShapeAttachment::getContours() of the contours the style paints, ascending and unique. Only valid if
 		/// hasContours() is true, else the style paints all contours.
@@ -121,6 +135,9 @@ namespace spine {
 		/// The style's offset in the attachment style block, assigned by ShapeAttachment::updateStyleBlock().
 		int getOffset();
 
+		/// The trim properties offset in the style block, or -1.
+		int getTrimOffset();
+
 		/// The feather strength's offset in the style block, or -1 when the style has no feather.
 		int getFeatherOffset();
 
@@ -129,6 +146,10 @@ namespace spine {
 
 		/// The offset in the style block of the texture's sequence frame index, or -1 when the texture has no frame sequence.
 		int getSequenceOffset();
+
+		void setTrimStart(float start);
+		void setTrimEnd(float end);
+		void setTrimOffset(float offset);
 
 		void setFeatherStrength(float strength);
 
@@ -151,7 +172,9 @@ namespace spine {
 		BlendMode _blend;
 		bool _hasBlend;
 		Paint *_gradient, *_texture;
+		Trim *_trim;
 		Feather *_feather;
+		bool _local;
 		Array<int> _contours;
 		bool _hasContours;
 		bool _rotated;
@@ -159,7 +182,7 @@ namespace spine {
 
 		ShapeAttachment *_attachment;
 		int _offset;
-		int _featherOffset, _stopsOffset, _sequenceOffset;
+		int _trimOffset, _featherOffset, _stopsOffset, _sequenceOffset;
 		float _bounds[4];
 	};
 }

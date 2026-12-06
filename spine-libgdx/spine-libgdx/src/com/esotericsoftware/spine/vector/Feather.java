@@ -47,8 +47,7 @@ public class Feather {
 		anchor = other.anchor;
 	}
 
-	/** Blur radius in the space of the style's width: shape coordinates, or world coordinates for a stroke that isn't
-	 * {@link Stroke#getLocal() local}. */
+	/** Blur radius in shape coordinates, or world coordinates for a style that isn't {@link Style#getLocal() local}. */
 	public float getStrength () {
 		return strength;
 	}

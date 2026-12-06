@@ -46,20 +46,24 @@ import com.esotericsoftware.spine.vector.Paint.PaintType;
 abstract public class Style {
 	/** Block offsets of the keyable properties common to all styles, relative to {@link #getOffset()}. */
 	static public final int VISIBLE = 0, R = 1, G = 2, B = 3, A = 4;
+	/** Block offsets relative to {@link #getTrimOffset()}. */
+	static public final int TRIM_START = 0, TRIM_END = 1, TRIM_OFFSET = 2;
 
 	String name = "";
 	boolean visible = true;
 	final Color color = new Color(1, 1, 1, 1);
 	@Null BlendMode blend;
 	@Null Paint gradient, texture;
+	@Null Trim trim;
 	@Null Feather feather;
+	boolean local = true;
 	@Null int[] contours;
 	boolean rotated;
 	int bone = -1;
 
 	ShapeAttachment attachment;
 	int offset = -1;
-	int featherOffset = -1, stopsOffset = -1, sequenceOffset = -1;
+	int trimOffset = -1, featherOffset = -1, stopsOffset = -1, sequenceOffset = -1;
 	long contoursHash; // 0 isn't reserved for null: test null separately.
 	final float[] bounds = new float[4];
 
@@ -73,7 +77,9 @@ abstract public class Style {
 		blend = other.blend;
 		gradient = other.gradient == null ? null : new Paint(other.gradient);
 		texture = other.texture == null ? null : new Paint(other.texture);
+		trim = other.trim == null ? null : new Trim(other.trim);
 		feather = other.feather == null ? null : new Feather(other.feather);
+		local = other.local;
 		if (other.contours != null) {
 			contours = Arrays.copyOf(other.contours, other.contours.length);
 			contoursHash = hash(contours);
@@ -88,6 +94,11 @@ abstract public class Style {
 	}
 
 	int layoutTail (int offset) {
+		if (trim != null) {
+			trimOffset = offset;
+			offset += TRIM_OFFSET + 1;
+		} else
+			trimOffset = -1;
 		featherOffset = feather == null ? -1 : offset++;
 		if (gradient != null && gradient.stops.length > 0) {
 			stopsOffset = offset;
@@ -105,6 +116,11 @@ abstract public class Style {
 		block[i + G] = color.g;
 		block[i + B] = color.b;
 		block[i + A] = color.a;
+		if (trimOffset != -1) {
+			block[trimOffset + TRIM_START] = trim.start;
+			block[trimOffset + TRIM_END] = trim.end;
+			block[trimOffset + TRIM_OFFSET] = trim.offset;
+		}
 		if (featherOffset != -1) block[featherOffset] = feather.strength;
 		if (stopsOffset != -1) System.arraycopy(gradient.stops, 0, block, stopsOffset, gradient.stops.length);
 		if (sequenceOffset != -1) block[sequenceOffset] = texture.sequence.getSetupIndex();
@@ -185,6 +201,16 @@ abstract public class Style {
 		this.texture = texture;
 	}
 
+	/** The trim window, or null for the whole contours. */
+	public @Null Trim getTrim () {
+		return trim;
+	}
+
+	/** Changes the style block layout: call {@link ShapeAttachment#updateStyleBlock()} after. */
+	public void setTrim (@Null Trim trim) {
+		this.trim = trim;
+	}
+
 	/** The feather blur, or null for crisp edges. */
 	public @Null Feather getFeather () {
 		return feather;
@@ -193,6 +219,16 @@ abstract public class Style {
 	/** Changes the style block layout: call {@link ShapeAttachment#updateStyleBlock()} after. */
 	public void setFeather (@Null Feather feather) {
 		this.feather = feather;
+	}
+
+	/** True if stroke widths, dash lengths, and the feather are in shape space, where bone scale affects them. Otherwise they are
+	 * in world space, uniform despite bone scale or shear. */
+	public boolean getLocal () {
+		return local;
+	}
+
+	public void setLocal (boolean local) {
+		this.local = local;
 	}
 
 	/** Indices into {@link ShapeAttachment#getContours()} of the contours the style paints, ascending and unique. Null paints
@@ -232,6 +268,11 @@ abstract public class Style {
 		return offset;
 	}
 
+	/** The trim properties offset in the style block, or -1. */
+	public int getTrimOffset () {
+		return trimOffset;
+	}
+
 	/** The feather strength's offset in the style block, or -1 when the style has no feather. */
 	public int getFeatherOffset () {
 		return featherOffset;
@@ -246,6 +287,21 @@ abstract public class Style {
 	/** The offset in the style block of the texture's sequence frame index, or -1 when the texture has no frame sequence. */
 	public int getSequenceOffset () {
 		return sequenceOffset;
+	}
+
+	public void setTrimStart (float start) {
+		trim.start = start;
+		if (trimOffset != -1) attachment.styleBlock[trimOffset + TRIM_START] = start;
+	}
+
+	public void setTrimEnd (float end) {
+		trim.end = end;
+		if (trimOffset != -1) attachment.styleBlock[trimOffset + TRIM_END] = end;
+	}
+
+	public void setTrimOffset (float offset) {
+		trim.offset = offset;
+		if (trimOffset != -1) attachment.styleBlock[trimOffset + TRIM_OFFSET] = offset;
 	}
 
 	public void setFeatherStrength (float strength) {

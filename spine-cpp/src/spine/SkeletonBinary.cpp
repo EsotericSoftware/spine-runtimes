@@ -94,6 +94,7 @@
 #include <spine/TransformConstraintData.h>
 #include <spine/TransformConstraintTimeline.h>
 #include <spine/TranslateTimeline.h>
+#include <spine/Trim.h>
 #include <spine/VertexAttachment.h>
 #include <spine/VertexSource.h>
 
@@ -1151,99 +1152,90 @@ void SkeletonBinary::invalidStyle(DataInput &input, const char *message, const S
 
 Style *SkeletonBinary::readStyle(DataInput &input) {
 	float scale = _scale;
-	int flags = input.readByte();
+	int flags = input.readInt(true);
 	Style *style = (flags & 1) != 0 ? (Style *) new (__FILE__, __LINE__) Stroke() : (Style *) new (__FILE__, __LINE__) Fill();
 	style->setName(String(input.readStringRef()));
 	style->setVisible((flags & 2) != 0);
+	style->setLocal((flags & (1 << 9)) == 0);
 	if ((flags & 4) != 0) Color::rgba8888ToColor(style->getColor(), input.readInt());
 	if ((flags & 8) != 0) {
-		int paints = input.readByte();
-		if ((paints & 1) != 0) {
-			Paint *paint = new (__FILE__, __LINE__) Paint();
-			style->setGradient(paint);
-			int paintFlags = input.readByte();
-			if ((paintFlags & 7) > PaintType_Conic) invalidStyle(input, "Invalid gradient type: ", style->getName());
-			paint->setType((PaintType) (paintFlags & 7));
-			paint->setTile((Tile) ((paintFlags >> 3) & 3));
-			Array<float> stops;
-			readFloatArray(input, input.readInt(true) * 5, 1, stops);
-			if (!paint->setStops(stops)) invalidStyle(input, "Invalid gradient stops: ", style->getName());
-			paint->setAnchor(input.readInt(true));
-		}
-		if ((paints & 2) != 0) {
-			Paint *paint = new (__FILE__, __LINE__) Paint();
-			paint->setType(PaintType_Texture);
-			style->setTexture(paint);
-			int paintFlags = input.readByte();
-			paint->setTileX((Tile) (paintFlags & 3));
-			paint->setTileY((Tile) ((paintFlags >> 2) & 3));
-			paint->setAnchor(input.readInt(true));
-			paint->setPath(String(input.readStringRef()));
-			paint->setSequence(readSequence(input, (paintFlags & 16) != 0));
-		}
+		Paint *paint = new (__FILE__, __LINE__) Paint();
+		style->setGradient(paint);
+		int paintFlags = input.readByte();
+		if ((paintFlags & 7) > PaintType_Conic) invalidStyle(input, "Invalid gradient type: ", style->getName());
+		paint->setType((PaintType) (paintFlags & 7));
+		paint->setTile((Tile) ((paintFlags >> 3) & 3));
+		Array<float> stops;
+		readFloatArray(input, input.readInt(true) * 5, 1, stops);
+		if (!paint->setStops(stops)) invalidStyle(input, "Invalid gradient stops: ", style->getName());
+		paint->setAnchor(input.readInt(true));
 	}
 	if ((flags & 16) != 0) {
+		Paint *paint = new (__FILE__, __LINE__) Paint();
+		paint->setType(PaintType_Texture);
+		style->setTexture(paint);
+		int paintFlags = input.readByte();
+		paint->setTileX((Tile) (paintFlags & 3));
+		paint->setTileY((Tile) ((paintFlags >> 2) & 3));
+		paint->setAnchor(input.readInt(true));
+		paint->setPath(String(input.readStringRef()));
+		paint->setSequence(readSequence(input, (paintFlags & 16) != 0));
+	}
+	if ((flags & (1 << 12)) != 0) {
+		Trim *trim = new (__FILE__, __LINE__) Trim();
+		style->setTrim(trim);
+		if ((flags & (1 << 19)) != 0) trim->setStart(input.readFloat());
+		if ((flags & (1 << 20)) != 0) trim->setEnd(input.readFloat());
+		if ((flags & (1 << 21)) != 0) trim->setOffset(input.readFloat());
+		trim->setSequential((flags & (1 << 17)) != 0);
+	}
+	if ((flags & 32) != 0) {
 		Feather *feather = new (__FILE__, __LINE__) Feather();
 		style->setFeather(feather);
 		feather->setStrength(input.readFloat() * scale);
-		feather->setInner(input.readBoolean());
+		feather->setInner((flags & (1 << 11)) != 0);
 		feather->setAnchor(input.readInt(true));
 	}
 	if ((flags & 1) != 0) {
 		Stroke *stroke = static_cast<Stroke *>(style);
 		stroke->setWidth(input.readFloat() * scale);
-		stroke->setMiterLimit(input.readFloat());
+		if ((flags & (1 << 18)) != 0) stroke->setMiterLimit(input.readFloat());
 		int strokeFlags = input.readByte();
 		stroke->setJoin((Join) readEnum(input, strokeFlags & 7, Join_Round));
 		stroke->setCap((Cap) readEnum(input, (strokeFlags >> 3) & 7, Cap_Arc));
 		stroke->setAlign((Align) readEnum(input, (strokeFlags >> 6) & 3, Align_Outside));
-		stroke->setLocal((flags & 128) != 0);
-		if ((flags & 32) != 0) {
+		if ((flags & (1 << 13)) != 0) {
 			Dash *dash = new (__FILE__, __LINE__) Dash();
 			stroke->setDash(dash);
 			Array<float> pattern;
 			readFloatArray(input, input.readInt(true), scale, pattern);
 			dash->setPattern(pattern);
-			dash->setPhase(input.readFloat() * scale);
-			dash->setFit(input.readBoolean());
+			if ((flags & (1 << 22)) != 0) dash->setPhase(input.readFloat() * scale);
+			dash->setFit((flags & (1 << 16)) != 0);
 		}
-		if ((flags & 64) != 0) {
-			Trim *trim = new (__FILE__, __LINE__) Trim();
-			stroke->setTrim(trim);
-			trim->setStart(input.readFloat());
-			trim->setEnd(input.readFloat());
-			trim->setOffset(input.readFloat());
-			trim->setSequential(input.readBoolean());
+		if ((flags & (1 << 14)) != 0) {
+			Taper *taper = new (__FILE__, __LINE__) Taper();
+			stroke->setTaper(taper);
+			bool relative = (flags & (1 << 15)) != 0;
+			float lengthScale = relative ? 1 : scale;
+			taper->setRelative(relative);
+			taper->setStartLength(input.readFloat() * lengthScale);
+			taper->setEndLength(input.readFloat() * lengthScale);
+			taper->setStartWidth(input.readFloat());
+			taper->setEndWidth(input.readFloat());
+			taper->setStartEase(input.readFloat());
+			taper->setEndEase(input.readFloat());
 		}
 	}
-	int useFlags = input.readByte();
-	style->setRotated((useFlags & 1) != 0);
-	if ((useFlags & 2) != 0) {
+	style->setRotated((flags & 128) != 0);
+	if ((flags & 64) != 0) {
 		Array<int> contours;
 		int n = input.readInt(true);
 		for (int i = 0; i < n && !input.overflow; i++) contours.add(input.readInt(true));
 		style->setContours(contours);
 	}
-	if ((useFlags & 4) != 0) style->setBone(input.readInt(true));
-	if ((useFlags & 8) != 0) {
-		if ((flags & 1) == 0) {
-			setError("Style taper requires a stroke: ", style->getName());
-			input.overflow = true;
-			return style;
-		}
-		Taper *taper = new (__FILE__, __LINE__) Taper();
-		static_cast<Stroke *>(style)->setTaper(taper);
-		bool relative = (useFlags & 16) != 0;
-		float lengthScale = relative ? 1 : scale;
-		taper->setRelative(relative);
-		taper->setStartLength(input.readFloat() * lengthScale);
-		taper->setEndLength(input.readFloat() * lengthScale);
-		taper->setStartWidth(input.readFloat());
-		taper->setEndWidth(input.readFloat());
-		taper->setStartEase(input.readFloat());
-		taper->setEndEase(input.readFloat());
-	}
-	if ((useFlags & 32) != 0) {
+	if ((flags & (1 << 8)) != 0) style->setBone(input.readInt(true));
+	if ((flags & (1 << 10)) != 0) {
 		int blend = input.readInt(true);
 		if (blend < 0 || blend >= BlendMode_Hidden || !style->setBlend((BlendMode) blend))
 			invalidStyle(input, "Invalid style blend mode: ", style->getName());

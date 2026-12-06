@@ -46,7 +46,7 @@ namespace spine {
 		Feather();
 		Feather(const Feather &other);
 
-		/// Blur radius in the space of the style's width.
+		/// Blur radius in shape coordinates, or world coordinates for a style that isn't Style::getLocal().
 		float getStrength();
 		void setStrength(float strength);
 
