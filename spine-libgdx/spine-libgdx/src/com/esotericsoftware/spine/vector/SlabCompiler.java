@@ -237,8 +237,8 @@ class SlabCompiler extends ShapeCompiler {
 		if (!feather.inner)
 			featherBuffered(shape, style, styleIndex, points, block, shapeCaches, space, r, g, b, a, scale);
 		else if (!stroke) { // Stroke outlines only exist post stroker.
-			featherBufferedInner(shape, style, styleIndex, points, feather, featherStrength, block, shapeCaches, bone, world, r, g, b,
-				a, scale);
+			featherBufferedInner(shape, style, styleIndex, points, feather, featherStrength, block, shapeCaches, bone, world, r, g,
+				b, a, scale);
 		} else
 			return false;
 		return true;

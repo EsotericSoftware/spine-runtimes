@@ -53,9 +53,9 @@ public class RenderConfig {
 	/** True if attachment and texture paint textures are premultiplied alpha, else the shaders premultiply after sampling. All of
 	 * a recording's textures must match. Default is true. */
 	public boolean pmaTextures = true;
-	/** True if light and dark colors are premultiplied alpha, which then fold additive into normal by scaling the light alpha down,
-	 * to zero when fully additive. Must be true with {@link #shaders}, else is the host shader's color representation: canvas
-	 * toolkits take straight colors. Default is true. */
+	/** True if light and dark colors are premultiplied alpha, which then fold additive into normal by scaling the light alpha
+	 * down, to zero when fully additive. Must be true with {@link #shaders}, else is the host shader's color representation:
+	 * canvas toolkits take straight colors. Default is true. */
 	public boolean pmaColors = true;
 	/** False ignores slot and group dark colors, for one color backends. Default is true. */
 	public boolean tintBlack = true;

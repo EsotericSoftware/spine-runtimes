@@ -165,10 +165,10 @@ static int alignValueOf(const char *value) {
 
 /// Like BlendMode.valueOf: -1 for an unknown name.
 static int blendModeValueOf(const char *value) {
-	static const char *names[] = {"normal", "additive", "multiply", "multiply2", "screen", "darken", "lighten", "subtract",
-		"exclusion", "linearBurn", "darkerColor", "colorBurn", "lighterColor", "colorDodge", "overlay", "softLight",
-		"hardLight", "vividLight", "linearLight", "pinLight", "hardMix", "difference", "divide", "hue", "saturation", "color",
-		"luminosity", "hidden"};
+	static const char *names[] = {"normal",     "additive",  "multiply",   "multiply2",   "screen",      "darken",       "lighten",
+								  "subtract",   "exclusion", "linearBurn", "darkerColor", "colorBurn",   "lighterColor", "colorDodge",
+								  "overlay",    "softLight", "hardLight",  "vividLight",  "linearLight", "pinLight",     "hardMix",
+								  "difference", "divide",    "hue",        "saturation",  "color",       "luminosity",   "hidden"};
 	for (int i = 0; i < (int) (sizeof(names) / sizeof(names[0])); i++)
 		if (strcmp(value, names[i]) == 0) return i;
 	return -1;

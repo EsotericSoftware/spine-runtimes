@@ -54,8 +54,8 @@ import com.esotericsoftware.spine.attachments.VertexAttachment;
  * Rendering and timelines read the {@link #getSetupBlock() block}, not the style objects. After changing a shape:
  * <ul>
  * <li>Keyable values: set them with the {@link Style} and {@link Stroke} setters, which update the setup block. Setters on
- * {@link Stroke.Dash}, {@link Trim}, {@link Stroke.Taper}, {@link Feather}, and {@link Paint} only change the object,
- * written to the block by the next {@link #updateStyleBlock()}.
+ * {@link Stroke.Dash}, {@link Trim}, {@link Stroke.Taper}, {@link Feather}, and {@link Paint} only change the object, written to
+ * the block by the next {@link #updateStyleBlock()}.
  * <li>Style structure (styles, paints, feathers, dashes, trims, tapers, stop counts, dash pattern lengths): call
  * {@link #updateStyleBlock()}, then {@link SlotPose#setupPoseBlock()} for slots showing the shape. Style timelines keep the
  * offsets they were created with, and linked shapes must mirror the new structure.

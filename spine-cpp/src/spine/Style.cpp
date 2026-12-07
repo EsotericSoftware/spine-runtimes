@@ -53,9 +53,9 @@ Style::Style(const Style &other)
 	  _gradient(other._gradient == NULL ? NULL : new(__FILE__, __LINE__) Paint(*other._gradient)),
 	  _texture(other._texture == NULL ? NULL : new(__FILE__, __LINE__) Paint(*other._texture)),
 	  _trim(other._trim == NULL ? NULL : new(__FILE__, __LINE__) Trim(*other._trim)),
-	  _feather(other._feather == NULL ? NULL : new(__FILE__, __LINE__) Feather(*other._feather)), _local(other._local),
-	  _contours(other._contours), _hasContours(other._hasContours), _rotated(other._rotated), _bone(other._bone), _attachment(NULL), _offset(-1),
-	  _trimOffset(-1), _featherOffset(-1), _stopsOffset(-1), _sequenceOffset(-1) {
+	  _feather(other._feather == NULL ? NULL : new(__FILE__, __LINE__) Feather(*other._feather)), _local(other._local), _contours(other._contours),
+	  _hasContours(other._hasContours), _rotated(other._rotated), _bone(other._bone), _attachment(NULL), _offset(-1), _trimOffset(-1),
+	  _featherOffset(-1), _stopsOffset(-1), _sequenceOffset(-1) {
 	_bounds[0] = _bounds[1] = _bounds[2] = _bounds[3] = 0;
 }
 

@@ -73,8 +73,8 @@ import android.os.SystemClock;
  * emits the pose as {@link RenderCommands}, which {@link #renderToCanvas(Canvas, RenderCommands)} draws. Blend modes Canvas lacks
  * (subtract, linear burn, multiply2, and before API 29 multiply and exclusion) draw as normal. Of the special blend modes Canvas
  * has color burn, color dodge, overlay, soft light, hard light, difference, hue, saturation, color, and luminosity, from API 29.
- * The others use their fallback. A layer with a special blend mode is also drawn where the backdrop is transparent, whatever
- * its spill setting. */
+ * The others use their fallback. A layer with a special blend mode is also drawn where the backdrop is transparent, whatever its
+ * spill setting. */
 public class SkeletonRenderer {
 	static private final int MAX_VERTICES = 32000, FILTERS = 32, COVERAGE_FILTERS = 8, GRADIENTS = 64, COMPOSES = 16,
 		MAX_BLURS = 128;

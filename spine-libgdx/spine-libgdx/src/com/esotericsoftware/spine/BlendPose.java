@@ -63,9 +63,9 @@ abstract public class BlendPose {
 		this.blendMode = blendMode;
 	}
 
-	/** The blend mode used instead of a {@link BlendMode#isSpecial() special} {@link #getBlendMode()} when the slot or group
-	 * isn't in a combined group, or the renderer doesn't support the mode or combined groups: a {@link BlendMode#isSimple()
-	 * simple} mode, or {@link BlendMode#hidden} to not draw the slot's attachment or the group's slots. */
+	/** The blend mode used instead of a {@link BlendMode#isSpecial() special} {@link #getBlendMode()} when the slot or group isn't
+	 * in a combined group, or the renderer doesn't support the mode or combined groups: a {@link BlendMode#isSimple() simple}
+	 * mode, or {@link BlendMode#hidden} to not draw the slot's attachment or the group's slots. */
 	public BlendMode getBlendFallback () {
 		return blendFallback;
 	}

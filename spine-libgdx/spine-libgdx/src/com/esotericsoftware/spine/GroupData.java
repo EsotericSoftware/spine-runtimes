@@ -67,9 +67,9 @@ public class GroupData extends PosedData<GroupPose> {
 	}
 
 	/** The group used as this group's clip source, or null if clipping is disabled or {@link #getClipSlot()} is the source. The
-	 * source is all slots or attachments in the clip group. Members are also drawn unless they are {@link Slot#isHidden()
-	 * hidden}, eg by the clip group's blend mode. Group clips don't apply to the source, so a group may use itself, and combined
-	 * groups within it tint each member as if uncombined. */
+	 * source is all slots or attachments in the clip group. Members are also drawn unless they are {@link Slot#isHidden() hidden},
+	 * eg by the clip group's blend mode. Group clips don't apply to the source, so a group may use itself, and combined groups
+	 * within it tint each member as if uncombined. */
 	public @Null GroupData getClipGroup () {
 		return clipGroup;
 	}

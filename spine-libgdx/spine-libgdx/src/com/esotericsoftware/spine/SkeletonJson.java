@@ -674,10 +674,11 @@ public class SkeletonJson extends SkeletonLoader {
 				if (map == null) continue;
 				String name = constraintMap.getString("name");
 				switch (constraintMap.getString("type")) {
-				case "transform" -> skeletonData.findConstraint(name, TransformConstraintData.class).vertexSource = readVertexSource(
-					map, skeletonData);
-				case "slider" -> skeletonData.findConstraint(name, SliderData.class).vertexSource = readVertexSource(map,
-					skeletonData);
+				case "transform" ->
+					skeletonData.findConstraint(name, TransformConstraintData.class).vertexSource = readVertexSource(map,
+						skeletonData);
+				case "slider" ->
+					skeletonData.findConstraint(name, SliderData.class).vertexSource = readVertexSource(map, skeletonData);
 				}
 			}
 

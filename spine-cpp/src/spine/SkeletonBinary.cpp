@@ -400,8 +400,7 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 		data->_blendSpill = (flags & 64) != 0;
 		if ((flags & 128) != 0) {
 			int fallback = input.readByte() & 0xff;
-			if (fallback > BlendMode_Hidden || !data->setBlendFallback((BlendMode) fallback))
-				BINARY_ERROR("Invalid slot blend fallback: ", slotName);
+			if (fallback > BlendMode_Hidden || !data->setBlendFallback((BlendMode) fallback)) BINARY_ERROR("Invalid slot blend fallback: ", slotName);
 		}
 		if (BlendMode_hasAmount(data->_blendMode)) input.readFloat();// The blend amount isn't ported yet.
 
@@ -1973,7 +1972,7 @@ void SkeletonBinary::skipBlendTimeline(DataInput &input, int frameCount) {
 		return;
 	}
 	input.readInt(true);// Bezier count.
-	input.skip(8);// Time and amount.
+	input.skip(8);      // Time and amount.
 	for (int frame = 0; !input.overflow; frame++) {
 		if ((input.readByte() & 128) != 0) input.readByte();// Mode and spill, then the fallback.
 		if (frame == frameCount - 1) break;
