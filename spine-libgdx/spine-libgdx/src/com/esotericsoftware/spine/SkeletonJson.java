@@ -674,11 +674,10 @@ public class SkeletonJson extends SkeletonLoader {
 				if (map == null) continue;
 				String name = constraintMap.getString("name");
 				switch (constraintMap.getString("type")) {
-				case "transform" ->
-					skeletonData.findConstraint(name, TransformConstraintData.class).vertexSource = readVertexSource(map,
-						skeletonData);
-				case "slider" ->
-					skeletonData.findConstraint(name, SliderData.class).vertexSource = readVertexSource(map, skeletonData);
+				case "transform" -> skeletonData.findConstraint(name, TransformConstraintData.class).vertexSource = readVertexSource(
+					map, skeletonData);
+				case "slider" -> skeletonData.findConstraint(name, SliderData.class).vertexSource = readVertexSource(map,
+					skeletonData);
 				}
 			}
 
@@ -953,9 +952,7 @@ public class SkeletonJson extends SkeletonLoader {
 						bones.add(boneCount);
 						for (int nn = i + (boneCount << 2); i < nn; i += 4) {
 							bones.add((int)vertices[i]);
-							weights.add(vertices[i + 1] * scale);
-							weights.add(vertices[i + 2] * scale);
-							weights.add(vertices[i + 3]);
+							weights.add(vertices[i + 1] * scale, vertices[i + 2] * scale, vertices[i + 3]);
 						}
 					}
 					shape.setCubicBones(bones.toArray());
@@ -1164,9 +1161,7 @@ public class SkeletonJson extends SkeletonLoader {
 			boolean influence = false;
 			for (int nn = i + (boneCount << 2); i < nn; i += 4) {
 				bones.add((int)vertices[i]);
-				weights.add(vertices[i + 1] * scale);
-				weights.add(vertices[i + 2] * scale);
-				weights.add(vertices[i + 3]);
+				weights.add(vertices[i + 1] * scale, vertices[i + 2] * scale, vertices[i + 3]);
 				if (vertices[i + 3] != 0) influence = true;
 			}
 			if (!influence) throw new SerializationException("Weighted vertex has no influence.");

@@ -369,8 +369,7 @@ class RenderPlan {
 				}
 				vector.shape(snapshot, e, job, x, y, clipper);
 			}
-			case SCOPE_END, RASTER -> {
-			}
+			case SCOPE_END, RASTER -> {}
 			default -> throw new IllegalStateException("Unexpected entry type: " + entries[e]);
 			}
 		}
@@ -495,7 +494,6 @@ class RenderPlan {
 		RenderSnapshot snapshot = this.snapshot;
 		int[] scopeBounds = this.scopeBounds, clipBounds = this.clipBounds;
 
-		int[] scopes = snapshot.scopes.items;
 		int[] clips = snapshot.clips.items;
 		float[] m = combined.val;
 		float ww = m[Matrix4.M33];
@@ -505,19 +503,20 @@ class RenderPlan {
 			cull(clipBounds, clipStart, clipEnd, CLIP_SIZE);
 			return;
 		}
+		float[] pieces = snapshot.scopeBounds.items, groups = snapshot.groupBounds.items;
 		if (projective) {
-			for (int s = scopeStart; s < scopeEnd; s += SCOPE_SIZE)
-				window(scopes[s + SCOPE_GROUP], scopeBounds, s);
+			for (int s = scopeStart, b = scopeStart / SCOPE_SIZE << 2; s < scopeEnd; s += SCOPE_SIZE, b += 4)
+				window(pieces, b, scopeBounds, s);
 			for (int c = clipStart; c < clipEnd; c += CLIP_SIZE)
-				window(clips[c + CLIP_GROUP], clipBounds, c);
+				window(groups, clips[c + CLIP_GROUP] << 2, clipBounds, c);
 		} else {
 			float sx = viewportWidth / 2f, sy = viewportHeight / 2f;
 			float xx = sx * (m[Matrix4.M00] / ww), xy = sx * (m[Matrix4.M01] / ww), xw = viewportX + sx * (m[Matrix4.M03] / ww + 1);
 			float yx = sy * (m[Matrix4.M10] / ww), yy = sy * (m[Matrix4.M11] / ww), yw = viewportY + sy * (m[Matrix4.M13] / ww + 1);
-			for (int s = scopeStart; s < scopeEnd; s += SCOPE_SIZE)
-				window(scopes[s + SCOPE_GROUP], xx, xy, xw, yx, yy, yw, scopeBounds, s);
+			for (int s = scopeStart, b = scopeStart / SCOPE_SIZE << 2; s < scopeEnd; s += SCOPE_SIZE, b += 4)
+				window(pieces, b, xx, xy, xw, yx, yy, yw, scopeBounds, s);
 			for (int c = clipStart; c < clipEnd; c += CLIP_SIZE)
-				window(clips[c + CLIP_GROUP], xx, xy, xw, yx, yy, yw, clipBounds, c);
+				window(groups, clips[c + CLIP_GROUP] << 2, xx, xy, xw, yx, yy, yw, clipBounds, c);
 		}
 	}
 
@@ -570,11 +569,9 @@ class RenderPlan {
 		return job;
 	}
 
-	private void window (int group, int[] bounds, int offset) {
+	private void window (float[] world, int i, int[] bounds, int offset) {
 		bounds[offset + 2] = 0;
 		bounds[offset + 3] = 0;
-		float[] world = snapshot.groupBounds.items;
-		int i = group << 2;
 		float wminX = world[i], wmaxX = world[i + 2];
 		if (wminX > wmaxX) return;
 		float wminY = world[i + 1], wmaxY = world[i + 3];
@@ -625,9 +622,8 @@ class RenderPlan {
 		bounds[offset + 3] = height;
 	}
 
-	private void window (int group, float xx, float xy, float xw, float yx, float yy, float yw, int[] bounds, int offset) {
-		float[] world = snapshot.groupBounds.items;
-		int i = group << 2;
+	private void window (float[] world, int i, float xx, float xy, float xw, float yx, float yy, float yw, int[] bounds,
+		int offset) {
 		float wminX = world[i], wmaxX = world[i + 2];
 		if (wminX > wmaxX) {
 			bounds[offset + 2] = 0;
@@ -694,8 +690,7 @@ class RenderPlan {
 		int[] entries = snapshot.entries, scopes = snapshot.scopes.items, scopeBounds = this.scopeBounds;
 		for (int e = entryStart, n = entryEnd, culledDepth = 0; e < n; e += ENTRY_SIZE) {
 			switch (entries[e]) {
-			case POLYGON_CLIP, POLYGON_CLIP_END, CLIP_SOURCE -> {
-			}
+			case POLYGON_CLIP, POLYGON_CLIP_END, CLIP_SOURCE -> {}
 			case SCOPE -> {
 				int scope = entries[e + ENTRY_SCOPE];
 				if (culledDepth > 0 || scopeBounds[scope + 2] <= 0 || scopeBounds[scope + 3] <= 0) culledDepth++;
@@ -815,8 +810,7 @@ class RenderPlan {
 		regions[r] = pages.size;
 		regions[r + 1] = 0;
 		regions[r + 2] = 0;
-		pages.add(w, h, clipW);
-		pages.add(0, clipH);
+		pages.add(w, h, clipW, 0, clipH);
 		return 1;
 	}
 
@@ -939,8 +933,7 @@ class RenderPlan {
 				emit(fill, stream, i);
 				if (fill) scopeOrder.add(entries[i + ENTRY_SCOPE]);
 			}
-			case CLIP_SOURCE -> {
-			}
+			case CLIP_SOURCE -> {}
 			case SEPARATOR -> {
 				boundary(fill, stream);
 				if (fill) {

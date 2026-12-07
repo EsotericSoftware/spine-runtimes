@@ -388,8 +388,7 @@ public class RenderCompiler {
 		CommandWriter out = commands;
 		out.refreshArenas();
 		compiled = false;
-		out.sections.add(start, main, out.commandsSize, markerStart);
-		out.sections.add(out.markerCount - markerStart, runCount);
+		out.sections.add(start, main, out.commandsSize, markerStart, out.markerCount - markerStart, runCount);
 		return out.sections.size / SECTION_SIZE - 1;
 	}
 
@@ -473,7 +472,7 @@ public class RenderCompiler {
 				int pair = commands.colors(geometry[color] * scale, geometry[color + 1] * scale, geometry[color + 2] * scale, a,
 					geometry[color + 4] * scale, geometry[color + 5] * scale, geometry[color + 6] * scale);
 				int blend = scopes[scope + SCOPE_BLEND], amount = blend >= BLEND_DARKER_COLOR ? scopes[scope + SCOPE_AMOUNT] : 255;
-				groupBegin(scopes[scope + SCOPE_GROUP], pair, blend, amount);
+				groupBegin(snapshot.scopeBounds.items, scope / SCOPE_SIZE << 2, pair, blend, amount);
 			}
 			case SCOPE_END -> {
 				clipGroup(-1, BLEND_NORMAL);
@@ -541,15 +540,15 @@ public class RenderCompiler {
 		clipGroupBlend = blend;
 		memberBlend = -1;
 		if (job == -1) return;
-		groupBegin(plan.snapshot.clips.items[job + CLIP_GROUP], white(), blend, 255);
+		groupBegin(plan.snapshot.groupBounds.items, plan.snapshot.clips.items[job + CLIP_GROUP] << 2, white(), blend, 255);
 		memberBlend = blend == BLEND_ADDITIVE ? BLEND_ADDITIVE : BLEND_NORMAL;
 	}
 
-	private void groupBegin (int group, int color, int blend, int amount) {
+	private void groupBegin (float[] bounds, int offset, int color, int blend, int amount) {
 		popClipPaths();
 		CommandWriter out = commands;
 		int b = out.values(4);
-		System.arraycopy(plan.snapshot.groupBounds.items, group << 2, out.values, b, 4);
+		System.arraycopy(bounds, offset, out.values, b, 4);
 		int g = out.command(GROUP_BEGIN);
 		int[] c = out.commands;
 		c[g + GROUP_BOUNDS] = b;
@@ -1035,7 +1034,7 @@ public class RenderCompiler {
 		SkeletonClipper clipper = this.clipper;
 		int indexCount = vertices.indexCount, vertexCount = vertices.vertexCount, max = maxRasterVertices;
 		int sourceRun = vertexCount <= max ? vertexCount : Integer.MAX_VALUE; // The run length drawn from the source.
-		cpuClipped(indexCount);
+		cpuClipped(e, indexCount);
 		int chunk = Vertices.clipChunk(clipper, max);
 		CommandWriter out = commands;
 		FloatArray positions = out.clipPositions, uvs = out.clipUvs;
@@ -1476,7 +1475,7 @@ public class RenderCompiler {
 	}
 
 	/** Called before CPU clipping a raster draw. */
-	void cpuClipped (int indexCount) {
+	void cpuClipped (int entry, int indexCount) {
 	}
 
 	static private boolean hidden (Style style, float[] block, int offset) {

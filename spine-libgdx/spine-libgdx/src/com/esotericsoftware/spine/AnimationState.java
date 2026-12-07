@@ -1356,36 +1356,29 @@ public class AnimationState {
 		boolean drainDisabled;
 
 		void start (TrackEntry entry) {
-			objects.add(EventType.start);
-			objects.add(entry);
+			objects.add(EventType.start, entry);
 			animationsChanged = true;
 		}
 
 		void interrupt (TrackEntry entry) {
-			objects.add(EventType.interrupt);
-			objects.add(entry);
+			objects.add(EventType.interrupt, entry);
 		}
 
 		void end (TrackEntry entry) {
-			objects.add(EventType.end);
-			objects.add(entry);
+			objects.add(EventType.end, entry);
 			animationsChanged = true;
 		}
 
 		void dispose (TrackEntry entry) {
-			objects.add(EventType.dispose);
-			objects.add(entry);
+			objects.add(EventType.dispose, entry);
 		}
 
 		void complete (TrackEntry entry) {
-			objects.add(EventType.complete);
-			objects.add(entry);
+			objects.add(EventType.complete, entry);
 		}
 
 		void event (TrackEntry entry, Event event) {
-			objects.add(EventType.event);
-			objects.add(entry);
-			objects.add(event);
+			objects.add(EventType.event, entry, event);
 		}
 
 		void drain () {

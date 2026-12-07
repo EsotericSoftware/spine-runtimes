@@ -1353,7 +1353,7 @@ public class SkeletonBinary extends SkeletonLoader {
 			for (int ii = 0, nn = input.readInt(true); ii < nn; ii++) {
 				int type = input.readByte(), frameCount = input.readInt(true), bezierCount = input.readInt(true);
 				switch (type) {
-				case RANGE_MIX ->
+				case RANGE_MIX -> //
 					readTimeline(input, timelines, new RangeConstraintMixTimeline(frameCount, bezierCount, index), 1, 1);
 				case RANGE_LIMITS -> {
 					int propertyCount = data.properties.size;

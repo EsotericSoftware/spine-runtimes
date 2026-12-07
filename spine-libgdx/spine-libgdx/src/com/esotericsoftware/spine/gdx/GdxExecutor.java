@@ -718,8 +718,8 @@ class GdxExecutor implements Disposable {
 		Object[] objects = commands.objects;
 		switch (resources.kind(id)) {
 		case DATA -> uploadData(id, (float[])objects[c[u + UPLOAD_OBJECT]], c[u + UPLOAD_COUNT]);
-		case MESH ->
-			((Mesh)object(id)).setVertices((float[])objects[c[u + UPLOAD_OBJECT]], c[u + UPLOAD_OFFSET], c[u + UPLOAD_COUNT]);
+		case MESH -> ((Mesh)object(id)).setVertices((float[])objects[c[u + UPLOAD_OBJECT]], c[u + UPLOAD_OFFSET],
+			c[u + UPLOAD_COUNT]);
 		case POLYGON_MESH -> {
 			Mesh mesh = (Mesh)object(id);
 			mesh.setVertices((float[])objects[c[u + UPLOAD_OBJECT]], c[u + UPLOAD_OFFSET], c[u + UPLOAD_COUNT]);

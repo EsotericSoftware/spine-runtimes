@@ -118,15 +118,14 @@ public class RenderSnapshot {
 	static public final int TINT_MUL = 0, TINT_ADD = 3, TINT_ALPHA = 6, TINT_MARKER = 7, TINT_SIZE = 11;
 
 	/** A scope is a run of a combined group's consecutive draws, rendered to a buffer and composited as one, or a layer: a single
-	 * draw whose slot has a special blend mode. Scope offsets: {@link #groupBounds} index (a layer's follows its skeleton's
-	 * groups), parent scope offset (-1 main), composite clip job (-1), color offset, the first member's {@link #ENTRY_DRAW_ORDER},
-	 * then the composite's blend mode ordinal. A special mode blends with the parent scope's content (never main): fallback is the
-	 * simple mode when the plan can't provide the backdrop, or hidden's ordinal to not draw, and spill is 1 to also draw where the
-	 * backdrop is transparent. SCOPE_COLOR addresses 7 geometry floats: PMA light RGBA + dark add RGB, including the outer tint
-	 * fold. SCOPE_AMOUNT (0-255) is a special mode's blend amount, else the composite's dark alpha, how additive it is: 0 unless
-	 * {@link #darkAdditive}. */
-	static final int SCOPE_GROUP = 0, SCOPE_PARENT = 1, SCOPE_CLIP = 2, SCOPE_COLOR = 3, SCOPE_DRAW_ORDER = 4, SCOPE_BLEND = 5,
-		SCOPE_FALLBACK = 6, SCOPE_SPILL = 7, SCOPE_AMOUNT = 8, SCOPE_SIZE = 9;
+	 * draw whose slot has a special blend mode. Scope offsets: parent scope offset (-1 main), composite clip job (-1), color
+	 * offset, the first member's {@link #ENTRY_DRAW_ORDER}, then the composite's blend mode ordinal. A special mode blends with
+	 * the parent scope's content (never main): fallback is the simple mode when the plan can't provide the backdrop, or hidden's
+	 * ordinal to not draw, and spill is 1 to also draw where the backdrop is transparent. SCOPE_COLOR addresses 7 geometry floats:
+	 * PMA light RGBA + dark add RGB, including the outer tint fold. SCOPE_AMOUNT (0-255) is a special mode's blend amount, else
+	 * the composite's dark alpha, how additive it is: 0 unless {@link #darkAdditive}. */
+	static final int SCOPE_PARENT = 0, SCOPE_CLIP = 1, SCOPE_COLOR = 2, SCOPE_DRAW_ORDER = 3, SCOPE_BLEND = 4, SCOPE_FALLBACK = 5,
+		SCOPE_SPILL = 6, SCOPE_AMOUNT = 7, SCOPE_SIZE = 8;
 
 	/** Clip job offsets: source key (the clip slot index in its skeleton, or the slot count plus the clip group index, times 2
 	 * plus luminance), {@link #groupBounds} group index, inverse flag, parent job offset (-1), the first clip source entry offset
@@ -194,10 +193,11 @@ public class RenderSnapshot {
 	final IntArray clips = new IntArray(0);
 	/** Packed UNIT_* records, one per {@link #record} call, and one for an {@link #endRun()} before any. */
 	final IntArray units = new IntArray(0);
-	/** World minX,minY,maxX,maxY per group, inverted (min > max) when empty. Skeletons with combined or clipped groups append
-	 * theirs in record order, then the bounds of each layer as it is recorded. A group collects bounds from its first scope or
-	 * clip job, the only readers. */
+	/** World minX,minY,maxX,maxY per group, inverted (min > max) when empty. Skeletons with clipped groups append theirs in record
+	 * order. A group collects bounds from its first clip job, the only reader. */
 	final FloatArray groupBounds = new FloatArray(0);
+	/** World minX,minY,maxX,maxY per scope record, inverted when empty: the draws in its buffer. */
+	final FloatArray scopeBounds = new FloatArray(0);
 
 	Skeleton skeleton;
 	private @Null Affine2 transform;
@@ -206,7 +206,7 @@ public class RenderSnapshot {
 	private int stackIntsSize, stackFloatsSize;
 	private boolean[] needsBounds = emptyb, hasLayers = emptyb, separatorSlots = emptyb;
 	private int[] groupJobs = emptyi, previousJobs = emptyi, sources = emptyi, sourceCounts = emptyi, sourceStates = emptyi;
-	private int droppedLevel = -1, groupBase, polygonClips, lastTint, drawIndex = -1;
+	private int droppedLevel = -1, groupBase, polygonClips, lastTint, drawIndex = -1, innerBounds = -1;
 	private boolean anyBounds, polygonOpen;
 	private @Null SlotData[] scissorEnds = new SlotData[0];
 	private float[] scissorRects = emptyf; // Per active scissor its world minX, minY, maxX, maxY.
@@ -237,7 +237,9 @@ public class RenderSnapshot {
 		clips.clear();
 		units.clear();
 		groupBounds.clear();
+		scopeBounds.clear();
 		stackIntsSize = 0;
+		innerBounds = -1;
 		stackFloatsSize = 0;
 		droppedLevel = -1;
 		polygonClips = 0;
@@ -656,7 +658,7 @@ public class RenderSnapshot {
 				if (layer && parent != -1) hasLayers[parent] = true;
 			}
 		}
-		if (!bounds && !combined) return;
+		if (!bounds) return;
 		int n = (groupBase + groupCount) << 2;
 		float[] groupBounds = this.groupBounds.setSize(n);
 		for (int i = groupBase << 2; i < n; i += 4) {
@@ -720,6 +722,7 @@ public class RenderSnapshot {
 	}
 
 	private boolean boundsNeeded (Array<GroupData> groups) {
+		if (innerBounds != -1) return true;
 		if (!anyBounds) return false;
 		boolean[] needsBounds = this.needsBounds;
 		GroupData[] items = groups.items;
@@ -729,9 +732,21 @@ public class RenderSnapshot {
 	}
 
 	private void addBounds (Array<GroupData> groups) {
-		boolean[] needsBounds = this.needsBounds;
-		float[] groupBounds = this.groupBounds.items, bounds = drawBounds;
+		float[] bounds = drawBounds;
 		float minX = bounds[0], minY = bounds[1], maxX = bounds[2], maxY = bounds[3];
+		if (anyBounds) addGroupBounds(groups, minX, minY, maxX, maxY);
+		int b = innerBounds;
+		if (b == -1) return;
+		float[] scopeBounds = this.scopeBounds.items;
+		scopeBounds[b] = Math.min(scopeBounds[b], minX);
+		scopeBounds[b + 1] = Math.min(scopeBounds[b + 1], minY);
+		scopeBounds[b + 2] = Math.max(scopeBounds[b + 2], maxX);
+		scopeBounds[b + 3] = Math.max(scopeBounds[b + 3], maxY);
+	}
+
+	private void addGroupBounds (Array<GroupData> groups, float minX, float minY, float maxX, float maxY) {
+		boolean[] needsBounds = this.needsBounds;
+		float[] groupBounds = this.groupBounds.items;
 		GroupData[] items = groups.items;
 		for (int i = 0, n = groups.size; i < n; i++) {
 			GroupData data = items[i];
@@ -758,7 +773,7 @@ public class RenderSnapshot {
 
 		float pmulR = 1, pmulG = 1, pmulB = 1, paddR = 0, paddG = 0, paddB = 0, palpha = 1;
 		float pmarkerR = 1, pmarkerG = 1, pmarkerB = 1, pmarkerA = 1;
-		int parentClip = -1, parentScope = -1;
+		int parentClip = -1, parentScope = parentScope();
 		if (level > 0) {
 			int p = floats - TINT_SIZE;
 			pmulR = state[p + TINT_MUL];
@@ -773,8 +788,6 @@ public class RenderSnapshot {
 			pmarkerB = state[p + TINT_MARKER + 2];
 			pmarkerA = state[p + TINT_MARKER + 3];
 			parentClip = ints[level - STACK_SIZE + STACK_CLIP];
-			for (int i = level - STACK_SIZE; i >= 0 && parentScope == -1; i -= STACK_SIZE)
-				parentScope = ints[i + STACK_SCOPE];
 		}
 		boolean ptinted = pmulR != 1 || pmulG != 1 || pmulB != 1 || paddR != 0 || paddG != 0 || paddB != 0 || palpha != 1;
 
@@ -871,11 +884,13 @@ public class RenderSnapshot {
 					blend = BLEND_NORMAL;
 				}
 			}
-			scopes.add(groupBase + data.getIndex(), parentScope, clipJob != -1 ? clipJob : parentClip, colorOffset);
-			scopes.add(drawIndex, blend, fallback, spill);
-			scopes.add(amount);
-			needsBounds[data.getIndex()] = true;
-			anyBounds = true;
+			scopes.add(parentScope, clipJob != -1 ? clipJob : parentClip, colorOffset, drawIndex, blend, fallback, spill, amount);
+			innerBounds = scopeBounds.size;
+			scopeBounds.add(Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE);
+			if (renderable) {
+				needsBounds[data.getIndex()] = true;
+				anyBounds = true;
+			}
 			ints[level + STACK_SCOPE] = scope;
 			ints[level + STACK_CLIP] = -1; // Clip at composite, not within the buffer.
 			ints[level + STACK_BLEND] = BLEND_NORMAL;
@@ -925,10 +940,24 @@ public class RenderSnapshot {
 		if (level == droppedLevel) droppedLevel = -1;
 		stackIntsSize = level;
 		stackFloatsSize -= TINT_SIZE;
-		if (scope != -1) {
-			int e = entry(SCOPE_END);
-			entries[e + ENTRY_SCOPE] = scope;
+		if (scope != -1) endScope(scope);
+	}
+
+	private void endScope (int scope) {
+		int parent = scopes.items[scope + SCOPE_PARENT];
+		if (parent == -1)
+			innerBounds = -1;
+		else { // The enclosing buffer covers this one.
+			float[] bounds = scopeBounds.items;
+			int b = innerBounds, p = parent / SCOPE_SIZE << 2;
+			bounds[p] = Math.min(bounds[p], bounds[b]);
+			bounds[p + 1] = Math.min(bounds[p + 1], bounds[b + 1]);
+			bounds[p + 2] = Math.max(bounds[p + 2], bounds[b + 2]);
+			bounds[p + 3] = Math.max(bounds[p + 3], bounds[b + 3]);
+			innerBounds = p;
 		}
+		int e = entry(SCOPE_END);
+		entries[e + ENTRY_SCOPE] = scope;
 	}
 
 	private int clipState (GroupData data) {
@@ -998,8 +1027,8 @@ public class RenderSnapshot {
 			g[remap + 1] = softness;
 		}
 		int job = clips.size, index = job / CLIP_SIZE;
-		clips.add(key, groupBase + data.getIndex(), data.getClipInverse() ? 1 : 0, parentClip);
-		clips.add(source, sourceCounts[key], luminance ? 1 : 0, remap);
+		clips.add(key, groupBase + data.getIndex(), data.getClipInverse() ? 1 : 0, parentClip, source, sourceCounts[key],
+			luminance ? 1 : 0, remap);
 		int[] previousJobs = this.previousJobs = grow(this.previousJobs, index, 1);
 		previousJobs[index] = groupJobs[data.getIndex()];
 		groupJobs[data.getIndex()] = job;
@@ -1264,10 +1293,7 @@ public class RenderSnapshot {
 
 	/** The innermost open scope, or -1. */
 	private int parentScope () {
-		int[] ints = stackInts;
-		for (int level = stackIntsSize - STACK_SIZE; level >= 0; level -= STACK_SIZE)
-			if (ints[level + STACK_SCOPE] != -1) return ints[level + STACK_SCOPE];
-		return -1;
+		return innerBounds == -1 ? -1 : (innerBounds >> 2) * SCOPE_SIZE;
 	}
 
 	/** Begins a scope of the next draw alone. Its composite takes the tint fold and clip the draw would have had.
@@ -1298,17 +1324,14 @@ public class RenderSnapshot {
 			g[colorOffset + 6] = addB;
 		}
 		int fallback = fallback(pose, false);
-		int bounds = groupBounds.size >> 2;
-		groupBounds.add(Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE);
-		scopes.add(bounds, parentScope(), clip, colorOffset);
-		scopes.add(drawIndex, blend, fallback, pose.getBlendSpill() ? 1 : 0);
-		scopes.add(fill);
+		scopes.add(parentScope(), clip, colorOffset, drawIndex, blend, fallback, pose.getBlendSpill() ? 1 : 0, fill);
+		scopeBounds.add(Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE);
 		return scope;
 	}
 
 	/** Sets a layer's bounds to {@link #drawBounds}, which its draw set: the group the layer blends with collects bounds. */
 	private void layerBounds (int scope) {
-		System.arraycopy(drawBounds, 0, groupBounds.items, scopes.items[scope + SCOPE_GROUP] << 2, 4);
+		System.arraycopy(drawBounds, 0, scopeBounds.items, scope / SCOPE_SIZE << 2, 4);
 	}
 
 	private void endLayer (int scope) {
