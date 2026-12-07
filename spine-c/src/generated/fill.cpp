@@ -126,6 +126,16 @@ bool spine_fill_set_texture(spine_fill self, /*@null*/ spine_paint texture) {
 	return _self->setTexture((Paint *) texture);
 }
 
+/*@null*/ spine_trim spine_fill_get_trim(spine_fill self) {
+	Fill *_self = (Fill *) self;
+	return (spine_trim) _self->getTrim();
+}
+
+void spine_fill_set_trim(spine_fill self, /*@null*/ spine_trim trim) {
+	Fill *_self = (Fill *) self;
+	_self->setTrim((Trim *) trim);
+}
+
 /*@null*/ spine_feather spine_fill_get_feather(spine_fill self) {
 	Fill *_self = (Fill *) self;
 	return (spine_feather) _self->getFeather();
@@ -134,6 +144,16 @@ bool spine_fill_set_texture(spine_fill self, /*@null*/ spine_paint texture) {
 void spine_fill_set_feather(spine_fill self, /*@null*/ spine_feather feather) {
 	Fill *_self = (Fill *) self;
 	_self->setFeather((Feather *) feather);
+}
+
+bool spine_fill_get_local(spine_fill self) {
+	Fill *_self = (Fill *) self;
+	return _self->getLocal();
+}
+
+void spine_fill_set_local(spine_fill self, bool local) {
+	Fill *_self = (Fill *) self;
+	_self->setLocal(local);
 }
 
 spine_array_int spine_fill_get_contours(spine_fill self) {
@@ -181,6 +201,11 @@ int spine_fill_get_offset(spine_fill self) {
 	return _self->getOffset();
 }
 
+int spine_fill_get_trim_offset(spine_fill self) {
+	Fill *_self = (Fill *) self;
+	return _self->getTrimOffset();
+}
+
 int spine_fill_get_feather_offset(spine_fill self) {
 	Fill *_self = (Fill *) self;
 	return _self->getFeatherOffset();
@@ -194,6 +219,21 @@ int spine_fill_get_stops_offset(spine_fill self) {
 int spine_fill_get_sequence_offset(spine_fill self) {
 	Fill *_self = (Fill *) self;
 	return _self->getSequenceOffset();
+}
+
+void spine_fill_set_trim_start(spine_fill self, float start) {
+	Fill *_self = (Fill *) self;
+	_self->setTrimStart(start);
+}
+
+void spine_fill_set_trim_end(spine_fill self, float end) {
+	Fill *_self = (Fill *) self;
+	_self->setTrimEnd(end);
+}
+
+void spine_fill_set_trim_offset(spine_fill self, float offset) {
+	Fill *_self = (Fill *) self;
+	_self->setTrimOffset(offset);
 }
 
 void spine_fill_set_feather_strength(spine_fill self, float strength) {

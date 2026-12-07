@@ -66,8 +66,9 @@ SPINE_C_API spine_blend_mode spine_style_get_blend(spine_style self);
  */
 SPINE_C_API bool spine_style_has_blend(spine_style self);
 /**
- * Returns false and changes nothing for BlendMode_Hidden, which is for slots
- * only (the reference runtime throws).
+ * Returns false and changes nothing unless the blend mode is simple: special
+ * blend modes and BlendMode_Hidden are for slots and groups (the reference
+ * runtime throws).
  */
 SPINE_C_API bool spine_style_set_blend(spine_style self, spine_blend_mode blend);
 SPINE_C_API void spine_style_clear_blend(spine_style self);
@@ -96,6 +97,15 @@ SPINE_C_API /*@null*/ spine_paint spine_style_get_texture(spine_style self);
  */
 SPINE_C_API bool spine_style_set_texture(spine_style self, /*@null*/ spine_paint texture);
 /**
+ * The trim window, or NULL for the whole contours. Owned by the style.
+ */
+SPINE_C_API /*@null*/ spine_trim spine_style_get_trim(spine_style self);
+/**
+ * Changes the style block layout: call ShapeAttachment::updateStyleBlock()
+ * after.
+ */
+SPINE_C_API void spine_style_set_trim(spine_style self, /*@null*/ spine_trim trim);
+/**
  * The feather blur, or NULL for crisp edges. Owned by the style.
  */
 SPINE_C_API /*@null*/ spine_feather spine_style_get_feather(spine_style self);
@@ -104,6 +114,13 @@ SPINE_C_API /*@null*/ spine_feather spine_style_get_feather(spine_style self);
  * after.
  */
 SPINE_C_API void spine_style_set_feather(spine_style self, /*@null*/ spine_feather feather);
+/**
+ * True if stroke widths, dash lengths, and the feather are in shape space,
+ * where bone scale affects them. Otherwise they are in world space, uniform
+ * despite bone scale or shear.
+ */
+SPINE_C_API bool spine_style_get_local(spine_style self);
+SPINE_C_API void spine_style_set_local(spine_style self, bool local);
 /**
  * Indices into ShapeAttachment::getContours() of the contours the style paints,
  * ascending and unique. Only valid if hasContours() is true, else the style
@@ -129,6 +146,10 @@ SPINE_C_API void spine_style_set_bone(spine_style self, int bone);
  */
 SPINE_C_API int spine_style_get_offset(spine_style self);
 /**
+ * The trim properties offset in the style block, or -1.
+ */
+SPINE_C_API int spine_style_get_trim_offset(spine_style self);
+/**
  * The feather strength's offset in the style block, or -1 when the style has no
  * feather.
  */
@@ -143,6 +164,9 @@ SPINE_C_API int spine_style_get_stops_offset(spine_style self);
  * when the texture has no frame sequence.
  */
 SPINE_C_API int spine_style_get_sequence_offset(spine_style self);
+SPINE_C_API void spine_style_set_trim_start(spine_style self, float start);
+SPINE_C_API void spine_style_set_trim_end(spine_style self, float end);
+SPINE_C_API void spine_style_set_trim_offset(spine_style self, float offset);
 SPINE_C_API void spine_style_set_feather_strength(spine_style self, float strength);
 SPINE_C_API void spine_style_set_sequence_index(spine_style self, int index);
 /**

@@ -101,16 +101,6 @@ void spine_stroke_set_miter_limit(spine_stroke self, float miterLimit) {
 	_self->setMiterLimit(miterLimit);
 }
 
-bool spine_stroke_get_local(spine_stroke self) {
-	Stroke *_self = (Stroke *) self;
-	return _self->getLocal();
-}
-
-void spine_stroke_set_local(spine_stroke self, bool local) {
-	Stroke *_self = (Stroke *) self;
-	_self->setLocal(local);
-}
-
 /*@null*/ spine_dash spine_stroke_get_dash(spine_stroke self) {
 	Stroke *_self = (Stroke *) self;
 	return (spine_dash) _self->getDash();
@@ -119,16 +109,6 @@ void spine_stroke_set_local(spine_stroke self, bool local) {
 void spine_stroke_set_dash(spine_stroke self, /*@null*/ spine_dash dash) {
 	Stroke *_self = (Stroke *) self;
 	_self->setDash((Dash *) dash);
-}
-
-/*@null*/ spine_trim spine_stroke_get_trim(spine_stroke self) {
-	Stroke *_self = (Stroke *) self;
-	return (spine_trim) _self->getTrim();
-}
-
-void spine_stroke_set_trim(spine_stroke self, /*@null*/ spine_trim trim) {
-	Stroke *_self = (Stroke *) self;
-	_self->setTrim((Trim *) trim);
 }
 
 /*@null*/ spine_taper spine_stroke_get_taper(spine_stroke self) {
@@ -146,11 +126,6 @@ int spine_stroke_get_dash_offset(spine_stroke self) {
 	return _self->getDashOffset();
 }
 
-int spine_stroke_get_trim_offset(spine_stroke self) {
-	Stroke *_self = (Stroke *) self;
-	return _self->getTrimOffset();
-}
-
 int spine_stroke_get_taper_offset(spine_stroke self) {
 	Stroke *_self = (Stroke *) self;
 	return _self->getTaperOffset();
@@ -164,21 +139,6 @@ void spine_stroke_set_dash_phase(spine_stroke self, float phase) {
 void spine_stroke_set_dash_length(spine_stroke self, int index, float length) {
 	Stroke *_self = (Stroke *) self;
 	_self->setDashLength(index, length);
-}
-
-void spine_stroke_set_trim_start(spine_stroke self, float start) {
-	Stroke *_self = (Stroke *) self;
-	_self->setTrimStart(start);
-}
-
-void spine_stroke_set_trim_end(spine_stroke self, float end) {
-	Stroke *_self = (Stroke *) self;
-	_self->setTrimEnd(end);
-}
-
-void spine_stroke_set_trim_offset(spine_stroke self, float offset) {
-	Stroke *_self = (Stroke *) self;
-	_self->setTrimOffset(offset);
 }
 
 void spine_stroke_set_taper_start(spine_stroke self, float length, float width, float ease) {
@@ -270,6 +230,16 @@ bool spine_stroke_set_texture(spine_stroke self, /*@null*/ spine_paint texture) 
 	return _self->setTexture((Paint *) texture);
 }
 
+/*@null*/ spine_trim spine_stroke_get_trim(spine_stroke self) {
+	Stroke *_self = (Stroke *) self;
+	return (spine_trim) _self->getTrim();
+}
+
+void spine_stroke_set_trim(spine_stroke self, /*@null*/ spine_trim trim) {
+	Stroke *_self = (Stroke *) self;
+	_self->setTrim((Trim *) trim);
+}
+
 /*@null*/ spine_feather spine_stroke_get_feather(spine_stroke self) {
 	Stroke *_self = (Stroke *) self;
 	return (spine_feather) _self->getFeather();
@@ -278,6 +248,16 @@ bool spine_stroke_set_texture(spine_stroke self, /*@null*/ spine_paint texture) 
 void spine_stroke_set_feather(spine_stroke self, /*@null*/ spine_feather feather) {
 	Stroke *_self = (Stroke *) self;
 	_self->setFeather((Feather *) feather);
+}
+
+bool spine_stroke_get_local(spine_stroke self) {
+	Stroke *_self = (Stroke *) self;
+	return _self->getLocal();
+}
+
+void spine_stroke_set_local(spine_stroke self, bool local) {
+	Stroke *_self = (Stroke *) self;
+	_self->setLocal(local);
 }
 
 spine_array_int spine_stroke_get_contours(spine_stroke self) {
@@ -325,6 +305,11 @@ int spine_stroke_get_offset(spine_stroke self) {
 	return _self->getOffset();
 }
 
+int spine_stroke_get_trim_offset(spine_stroke self) {
+	Stroke *_self = (Stroke *) self;
+	return _self->getTrimOffset();
+}
+
 int spine_stroke_get_feather_offset(spine_stroke self) {
 	Stroke *_self = (Stroke *) self;
 	return _self->getFeatherOffset();
@@ -338,6 +323,21 @@ int spine_stroke_get_stops_offset(spine_stroke self) {
 int spine_stroke_get_sequence_offset(spine_stroke self) {
 	Stroke *_self = (Stroke *) self;
 	return _self->getSequenceOffset();
+}
+
+void spine_stroke_set_trim_start(spine_stroke self, float start) {
+	Stroke *_self = (Stroke *) self;
+	_self->setTrimStart(start);
+}
+
+void spine_stroke_set_trim_end(spine_stroke self, float end) {
+	Stroke *_self = (Stroke *) self;
+	_self->setTrimEnd(end);
+}
+
+void spine_stroke_set_trim_offset(spine_stroke self, float offset) {
+	Stroke *_self = (Stroke *) self;
+	_self->setTrimOffset(offset);
 }
 
 void spine_stroke_set_feather_strength(spine_stroke self, float strength) {

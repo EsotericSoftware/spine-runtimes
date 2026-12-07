@@ -113,6 +113,16 @@ bool spine_style_set_texture(spine_style self, /*@null*/ spine_paint texture) {
 	return _self->setTexture((Paint *) texture);
 }
 
+/*@null*/ spine_trim spine_style_get_trim(spine_style self) {
+	Style *_self = (Style *) self;
+	return (spine_trim) _self->getTrim();
+}
+
+void spine_style_set_trim(spine_style self, /*@null*/ spine_trim trim) {
+	Style *_self = (Style *) self;
+	_self->setTrim((Trim *) trim);
+}
+
 /*@null*/ spine_feather spine_style_get_feather(spine_style self) {
 	Style *_self = (Style *) self;
 	return (spine_feather) _self->getFeather();
@@ -121,6 +131,16 @@ bool spine_style_set_texture(spine_style self, /*@null*/ spine_paint texture) {
 void spine_style_set_feather(spine_style self, /*@null*/ spine_feather feather) {
 	Style *_self = (Style *) self;
 	_self->setFeather((Feather *) feather);
+}
+
+bool spine_style_get_local(spine_style self) {
+	Style *_self = (Style *) self;
+	return _self->getLocal();
+}
+
+void spine_style_set_local(spine_style self, bool local) {
+	Style *_self = (Style *) self;
+	_self->setLocal(local);
 }
 
 spine_array_int spine_style_get_contours(spine_style self) {
@@ -168,6 +188,11 @@ int spine_style_get_offset(spine_style self) {
 	return _self->getOffset();
 }
 
+int spine_style_get_trim_offset(spine_style self) {
+	Style *_self = (Style *) self;
+	return _self->getTrimOffset();
+}
+
 int spine_style_get_feather_offset(spine_style self) {
 	Style *_self = (Style *) self;
 	return _self->getFeatherOffset();
@@ -181,6 +206,21 @@ int spine_style_get_stops_offset(spine_style self) {
 int spine_style_get_sequence_offset(spine_style self) {
 	Style *_self = (Style *) self;
 	return _self->getSequenceOffset();
+}
+
+void spine_style_set_trim_start(spine_style self, float start) {
+	Style *_self = (Style *) self;
+	_self->setTrimStart(start);
+}
+
+void spine_style_set_trim_end(spine_style self, float end) {
+	Style *_self = (Style *) self;
+	_self->setTrimEnd(end);
+}
+
+void spine_style_set_trim_offset(spine_style self, float offset) {
+	Style *_self = (Style *) self;
+	_self->setTrimOffset(offset);
 }
 
 void spine_style_set_feather_strength(spine_style self, float strength) {

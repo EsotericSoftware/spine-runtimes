@@ -77,6 +77,36 @@ void spine_group_data_set_combine(spine_group_data self, bool combine) {
 	_self->setCombine(combine);
 }
 
+spine_blend_mode spine_group_data_get_blend_mode(spine_group_data self) {
+	GroupData *_self = (GroupData *) self;
+	return (spine_blend_mode) _self->getBlendMode();
+}
+
+void spine_group_data_set_blend_mode(spine_group_data self, spine_blend_mode blendMode) {
+	GroupData *_self = (GroupData *) self;
+	_self->setBlendMode((BlendMode) blendMode);
+}
+
+spine_blend_mode spine_group_data_get_blend_fallback(spine_group_data self) {
+	GroupData *_self = (GroupData *) self;
+	return (spine_blend_mode) _self->getBlendFallback();
+}
+
+bool spine_group_data_set_blend_fallback(spine_group_data self, spine_blend_mode blendFallback) {
+	GroupData *_self = (GroupData *) self;
+	return _self->setBlendFallback((BlendMode) blendFallback);
+}
+
+bool spine_group_data_get_blend_spill(spine_group_data self) {
+	GroupData *_self = (GroupData *) self;
+	return _self->getBlendSpill();
+}
+
+void spine_group_data_set_blend_spill(spine_group_data self, bool blendSpill) {
+	GroupData *_self = (GroupData *) self;
+	_self->setBlendSpill(blendSpill);
+}
+
 bool spine_group_data_get_clip_inverse(spine_group_data self) {
 	GroupData *_self = (GroupData *) self;
 	return _self->getClipInverse();

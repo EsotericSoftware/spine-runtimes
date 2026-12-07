@@ -46,7 +46,8 @@ SPINE_C_API spine_feather spine_feather_create2(spine_feather other);
 SPINE_C_API void spine_feather_dispose(spine_feather self);
 
 /**
- * Blur radius in the space of the style's width.
+ * Blur radius in shape coordinates, or world coordinates for a style that isn't
+ * Style::getLocal().
  */
 SPINE_C_API float spine_feather_get_strength(spine_feather self);
 SPINE_C_API void spine_feather_set_strength(spine_feather self, float strength);
