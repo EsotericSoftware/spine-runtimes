@@ -308,8 +308,9 @@ async function compareFile (jar: string, tsTest: string, file: ExportFile, varia
 		result.status = 'both-fail-to-load';
 	else if (java.status !== 0 || ts.status !== 0 || result.error) {
 		result.status = 'error';
-		result.error = [result.error, java.status !== 0 ? `Java exited with ${java.status}: ${java.stderr.trim().split('\n')[0]}` : null,
-			ts.status !== 0 ? `ts exited with ${ts.status}: ${ts.stderr.trim().split('\n').slice(0, 3).join(' | ')}` : null].filter(Boolean).join('; ');
+		const javaError = java.status !== 0 ? `Java exited with ${java.status}: ${java.stderr.trim().split('\n')[0]}` : null;
+		const tsError = ts.status !== 0 ? `ts exited with ${ts.status}: ${ts.stderr.trim().split('\n').slice(0, 3).join(' | ')}` : null;
+		result.error = [result.error, javaError, tsError].filter(Boolean).join('; ');
 	} else if (result.failedSections.length === 0 && missing.length === 0)
 		result.status = 'pass';
 	if (!keep || result.status === 'pass' || result.status === 'both-fail-to-load') {
