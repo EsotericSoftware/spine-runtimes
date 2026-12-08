@@ -86,6 +86,36 @@ void spine_paint_set_tile_y(spine_paint self, spine_tile tileY) {
 	_self->setTileY((Tile) tileY);
 }
 
+float spine_paint_get_offset(spine_paint self) {
+	Paint *_self = (Paint *) self;
+	return _self->getOffset();
+}
+
+void spine_paint_set_offset(spine_paint self, float offset) {
+	Paint *_self = (Paint *) self;
+	_self->setOffset(offset);
+}
+
+float spine_paint_get_offset_x(spine_paint self) {
+	Paint *_self = (Paint *) self;
+	return _self->getOffsetX();
+}
+
+void spine_paint_set_offset_x(spine_paint self, float offsetX) {
+	Paint *_self = (Paint *) self;
+	_self->setOffsetX(offsetX);
+}
+
+float spine_paint_get_offset_y(spine_paint self) {
+	Paint *_self = (Paint *) self;
+	return _self->getOffsetY();
+}
+
+void spine_paint_set_offset_y(spine_paint self, float offsetY) {
+	Paint *_self = (Paint *) self;
+	_self->setOffsetY(offsetY);
+}
+
 spine_array_float spine_paint_get_stops(spine_paint self) {
 	Paint *_self = (Paint *) self;
 	return (spine_array_float) &_self->getStops();

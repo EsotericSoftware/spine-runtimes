@@ -46,7 +46,7 @@ namespace spine {
 		virtual Style *copy() override;
 
 	protected:
-		virtual int layout(int offset) override;
+		virtual int layout(int blockIndex) override;
 	};
 }
 

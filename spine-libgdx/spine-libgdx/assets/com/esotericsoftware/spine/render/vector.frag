@@ -81,14 +81,13 @@ const bool AA = VECTOR_AA, ALPHA_DITHER = VECTOR_ALPHA_DITHER, COLOR_DITHER = VE
 const bool FEATHER_FIXED = VECTOR_FEATHER_FIXED;
 const int FEATHER_MIN = VECTOR_FEATHER_MIN, FEATHER_MAX = VECTOR_FEATHER_MAX;
 
-const float PI = 3.141592653589793, HALF_PI = 1.5707963267948966, INV_TWO_PI = 0.15915494309189535;
 const float GAUSS_LO = 0.5 - 0.5 * 0.5773503, GAUSS_HI = 0.5 + 0.5 * 0.5773503, TAP_WEIGHT = 0.375;
 const float FLATNESS = 0.04, FOCUS = 0.000001, LINEAR_Y = 0.004, NO_ROOT = -1.0e9, FAR = 1e20;
-const int DATA_WIDTH = 256, DATA_SHIFT = 8, MAX_SLAB_SEGMENTS = 256, GRADIENT_STOPS = 16;
+const int DATA_WIDTH = 256, DATA_SHIFT = 8, MAX_SLAB_SEGMENTS = 256, MAX_GRADIENT_STOPS = 16;
 const float RECORD_LINEAR = 0.0, RECORD_RADIAL = 1.0, RECORD_FOCAL = 2.0, RECORD_CONIC = 3.0, RECORD_TEXTURE = 4.0,
 	RECORD_FEATHER = 5.0, RECORD_FEATHER_WINDOW = 6.0;
 const float TILE_CLAMP = 0.0, TILE_REPEAT = 1.0, TILE_REFLECT = 2.0, TILE_NONE = 3.0;
-const vec3 LUMINANCE = vec3(0.2125, 0.7154, 0.0721); // CSS Masking.
+const vec3 LUMINANCE = vec3(0.2125, 0.7154, 0.0721);
 const vec2 COLOR_DITHER_OFFSET = ALPHA_DITHER ? vec2(19.0, 47.0) : vec2(0.0);
 
 #ifdef UBO
@@ -121,7 +120,6 @@ varying vec3 v_position;
 #ifdef LINEAR_COLOR
 	#include "linear.inc"
 
-	// Converts a light color record, whose alpha is alpha + 2 * additive (0-255). Returns the alpha's scale for additive.
 	float lightRecord (inout vec4 color) {
 		float additive = floor(color.a * 0.5);
 		color.a -= additive * 2.0;
@@ -140,7 +138,6 @@ varying vec3 v_position;
 		return textureGrad(u_paint, uv, uvdx, uvdy);
 	}
 
-	// No mips. Explicit LOD: data dependent branches lack derivatives (WGSL rejects them).
 	vec4 sample0 (LOWP sampler2D s, vec2 uv) {
 		return textureLod(s, uv, 0.0);
 	}
@@ -366,28 +363,33 @@ float coverage (vec4 slab, vec2 p, vec2 shapeShift, vec2 dpdx, vec2 dpdy, float 
 }
 
 float tile (float t, float mode) {
-	if (mode == TILE_REFLECT) return 1.0 - abs(t - 2.0 * floor(t * 0.5) - 1.0); // Floored mod: HLSL/MSL fmod truncates.
+	if (mode == TILE_REFLECT) return abs(t - 2.0 * floor(t * 0.5 + 0.5));
 	if (mode == TILE_REPEAT) return fract(t);
 	return clamp(t, 0.0, 1.0);
 }
 
-// Coverage: the part of t's footprint fw within 0 to 1, box filtered like shape edges. Zero fw (degenerate anchors) draws
-// nothing. Radial t's lower edge is -1, through the center: it stays covered and a shrinking radius fades out.
-float tileNone (float t, float fw, bool radial) {
+float tileNone (float t, float fw) {
 	if (fw <= 0.0) return 0.0;
-	float h = fw * 0.5, cover = clamp((min(t + h, 1.0) - max(t - h, radial ? -1.0 : 0.0)) / fw, 0.0, 1.0);
+	float h = fw * 0.5, cover = clamp((min(t + h, 1.0) - max(t - h, 0.0)) / fw, 0.0, 1.0);
 	return AA ? cover : step(0.5, cover);
 }
 
-float atan2Fast (float y, float x) {
+float tileNoneRadial (float t, float fw, float offset) {
+	if (fw <= 0.0) return 0.0;
+	float lo = t - fw * 0.5, hi = t + fw * 0.5, hole = -2.0 * offset;
+	float cover = clamp((max(min(hi, 1.0) - max(lo, hole - 1.0), 0.0) - max(min(hi, 0.0) - max(lo, hole), 0.0)) / fw, 0.0, 1.0);
+	return AA ? cover : step(0.5, cover);
+}
+
+float atan2Turns (float y, float x) {
 	float ax = abs(x), ay = abs(y), z = min(ax, ay) / max(max(ax, ay), 1e-20);
-	float a = (1.0584796 - 0.2730814 * z) * z;
-	if (ay > ax) a = HALF_PI - a;
-	if (x < 0.0) a = PI - a;
+	float a = (0.16846226 - 0.04346225 * z) * z;
+	if (ay > ax) a = 0.25 - a;
+	if (x < 0.0) a = 0.5 - a;
 	return y < 0.0 ? -a : a;
 }
 
-vec2 window () { // Not gl_FragCoord, which may be another target.
+vec2 window () {
 	return v_position.xy / v_position.z * u_viewport.zw + u_viewport.xy;
 }
 
@@ -399,12 +401,11 @@ vec2 window () { // Not gl_FragCoord, which may be another target.
 	vec4 shade (vec4 color, vec2 world, vec2 target);
 #endif
 
-// Gradient stops as a sum of clamped ramps: the first color, then per transition its start and inverse span, then delta.
 vec4 ramp (float t, float colors, float transitions) {
 	vec4 color = fetch(colors);
 	int n = int(transitions);
 	float stop = colors + 1.0;
-	for (int i = 0; i < GRADIENT_STOPS - 1; i++) {
+	for (int i = 0; i < MAX_GRADIENT_STOPS - 1; i++) {
 		if (i >= n) break;
 		vec4 s = fetch(stop);
 		if (t <= s.x) break;
@@ -412,12 +413,11 @@ vec4 ramp (float t, float colors, float transitions) {
 		stop += 2.0;
 	}
 	#ifdef LINEAR_COLOR
-		color.rgb = spineLinearPma(color.rgb, color.a); // Interpolated in sRGB.
+		color.rgb = spineLinearPma(color.rgb, color.a);
 	#endif
 	return color;
 }
 
-// A texture or feather page record.
 vec4 sampled (float record, vec4 r0, vec4 r1, vec2 p, vec2 dpdx, vec2 dpdy) {
 	vec4 r2 = fetch(record + 2.0);
 	float type = r1.y;
@@ -426,12 +426,11 @@ vec4 sampled (float record, vec4 r0, vec4 r1, vec2 p, vec2 dpdx, vec2 dpdy) {
 	vec2 st = vec2(dot(r0.xy, at) + r2.z, dot(r0.zw, at) + r2.w);
 	vec2 uv = r1.zw + vec2(tile(st.x, tileX), tile(st.y, tileY)) * r2.xy;
 	if (type == RECORD_FEATHER || type == RECORD_FEATHER_WINDOW) return vec4(sample0(u_feather, uv).r);
-	// Derivatives of untiled st: implicit ones jump at tile seams.
 	vec2 stdx = vec2(dot(r0.xy, dpdx), dot(r0.zw, dpdx)), stdy = vec2(dot(r0.xy, dpdy), dot(r0.zw, dpdy));
 	vec4 color = paintSample(uv, stdx * r2.xy, stdy * r2.xy);
 	if (u_flags.x == 2.0) color.rgb *= color.a;
-	if (tileX == TILE_NONE) color *= tileNone(st.x, abs(stdx.x) + abs(stdy.x), false);
-	if (tileY == TILE_NONE) color *= tileNone(st.y, abs(stdx.y) + abs(stdy.y), false);
+	if (tileX == TILE_NONE) color *= tileNone(st.x, abs(stdx.x) + abs(stdy.x));
+	if (tileY == TILE_NONE) color *= tileNone(st.y, abs(stdx.y) + abs(stdy.y));
 	return color;
 }
 
@@ -441,36 +440,35 @@ vec4 paint (float record, vec2 p, vec2 dpdx, vec2 dpdy, inout bool gradient) {
 	if (type < RECORD_TEXTURE) {
 		gradient = true;
 		float colors = record + 2.0, t, cover = 1.0;
-		bool none = r1.z == TILE_NONE; // Never conic. Footprints are from t's gradient.
+		bool none = r1.z == TILE_NONE;
 		if (type == RECORD_LINEAR) {
 			t = dot(p - r0.xy, r0.zw);
-			if (none) cover = tileNone(t, abs(dot(r0.zw, dpdx)) + abs(dot(r0.zw, dpdy)), false);
+			if (none) cover = tileNone(t, abs(dot(r0.zw, dpdx)) + abs(dot(r0.zw, dpdy)));
 		} else if (type == RECORD_RADIAL) {
 			vec2 d = p - r0.xy;
-			t = length(d) * r0.z;
+			t = length(d) * r0.z - r0.w;
 			if (none) {
 				float d2 = dot(d, d);
-				vec2 dt = d2 > 0.0 ? d * (r0.z * inversesqrt(d2)) : vec2(r0.z, 0.0); // Any direction at the center.
-				cover = tileNone(t, abs(dot(dt, dpdx)) + abs(dot(dt, dpdy)), true);
+				vec2 dt = d2 > 0.0 ? d * (r0.z * inversesqrt(d2)) : vec2(r0.z, 0.0);
+				cover = tileNoneRadial(t, abs(dot(dt, dpdx)) + abs(dot(dt, dpdy)), r0.w);
 			}
 		} else if (type == RECORD_CONIC) {
 			vec2 d = p - r0.xy;
-			t = fract(atan2Fast(det(r0.zw, d), dot(r0.zw, d)) * INV_TWO_PI);
+			t = fract(atan2Turns(det(r0.zw, d), dot(r0.zw, d)));
 		} else {
 			vec4 focal = fetch(colors);
 			colors += 1.0;
 			vec2 d = (p - r0.xy) * r0.z;
 			float de = dot(d, focal.xy), root = sqrt(de * de + dot(d, d) * focal.w);
-			t = (root - de) * focal.z;
+			t = (root - de) * focal.z - r0.w;
 			if (none) {
 				vec2 dt = ((de * focal.xy + focal.w * d) / max(root, 1e-20) - focal.xy) * (focal.z * r0.z);
-				cover = tileNone(t, abs(dot(dt, dpdx)) + abs(dot(dt, dpdy)), true);
+				cover = tileNoneRadial(t, abs(dot(dt, dpdx)) + abs(dot(dt, dpdy)), r0.w);
 			}
 		}
-		color = ramp(tile(t, r1.z), colors, r1.x);
-		if (none) color *= cover;
+		color = ramp(tile(t, r1.z), colors, r1.x) * cover;
 		if (r1.w == 0.0) return color;
-		record += r1.w; // A texture record follows.
+		record += r1.w;
 		r0 = fetch(record);
 		r1 = fetch(record + 1.0);
 	}
@@ -524,7 +522,6 @@ vec4 coverageOutput (vec4 color) {
 	return vec4(vec3(u_flags.z == 3.0 ? color.a - value : value), color.a);
 }
 
-// As raster.frag's PREBLEND.
 vec4 preblendOutput (vec4 color) {
 	#ifdef LINEAR_COLOR
 		if (u_flags.y == SPINE_PREBLEND_MULTIPLY2) color = spineSrgbPma(color);
@@ -532,7 +529,6 @@ vec4 preblendOutput (vec4 color) {
 	return spinePreblend(color, u_flags.y);
 }
 
-// A buffered feather composite.
 vec4 featherColor (vec4 slab) {
 	vec4 mapping = fetch(slab.x);
 	vec4 color = fetch(slab.x + 2.0);
@@ -543,7 +539,6 @@ vec4 featherColor (vec4 slab) {
 	return color * (sample0(u_feather, window() * mapping.xy + mapping.zw).r * clipSample(slab.z));
 }
 
-// Premultiplied with coverage, without the polygon clip.
 vec4 shapeColor (vec4 slab, vec2 dpdx, vec2 dpdy, out bool covered, out bool gradient, out float polygonRecord) {
 	float paintRecord = -1.0, featherRecord = -1.0, aaScale = 1.0;
 	bool dark = false;
@@ -588,7 +583,7 @@ vec4 shapeColor (vec4 slab, vec2 dpdx, vec2 dpdy, out bool covered, out bool gra
 	} else
 		color *= paintColor;
 	#ifdef LINEAR_COLOR
-		color.a *= keep; // After the dark color, which converts with the unscaled alpha.
+		color.a *= keep;
 	#endif
 
 	if (ALPHA_DITHER && alpha < 1.0) alpha = clamp(alpha + dither(gl_FragCoord.xy) * (1.0 / 255.0), 0.0, 1.0);
@@ -605,7 +600,7 @@ void main () {
 	vec4 slab = fetch(slabTexel);
 	bool covered, gradient;
 	float polygonRecord;
-	if (u_flags.z != 0.0) { // Coverage only, in uniform control flow for the remap's derivatives.
+	if (u_flags.z != 0.0) {
 		vec4 color;
 		if (slab.y < 0.0)
 			color = featherColor(slab);
@@ -624,7 +619,7 @@ void main () {
 	}
 	vec4 color = shapeColor(slab, dpdx, dpdy, covered, gradient, polygonRecord);
 	if (!covered) {
-		fragColor = spinePreblend(vec4(0.0), u_flags.y); // The blend's neutral color.
+		fragColor = spinePreblend(vec4(0.0), u_flags.y);
 		return;
 	}
 	if (COLOR_DITHER && gradient && color.a > 254.0 / 255.0)

@@ -35,9 +35,9 @@
 using namespace spine;
 
 spine_style_color_timeline spine_style_color_timeline_create(size_t frameCount, size_t bezierCount, int slotIndex, spine_shape_attachment attachment,
-															 int offset) {
+															 int blockIndex) {
 	return (spine_style_color_timeline) new (__FILE__, __LINE__)
-		StyleColorTimeline(frameCount, bezierCount, slotIndex, *((ShapeAttachment *) attachment), offset);
+		StyleColorTimeline(frameCount, bezierCount, slotIndex, *((ShapeAttachment *) attachment), blockIndex);
 }
 
 void spine_style_color_timeline_dispose(spine_style_color_timeline self) {
@@ -59,9 +59,9 @@ spine_shape_attachment spine_style_color_timeline_get_attachment(spine_style_col
 	return (spine_shape_attachment) &_self->getAttachment();
 }
 
-int spine_style_color_timeline_get_offset(spine_style_color_timeline self) {
+int spine_style_color_timeline_get_block_index(spine_style_color_timeline self) {
 	StyleColorTimeline *_self = (StyleColorTimeline *) self;
-	return _self->getOffset();
+	return _self->getBlockIndex();
 }
 
 void spine_style_color_timeline_set_frame(spine_style_color_timeline self, int frame, float time, float r, float g, float b, float a) {

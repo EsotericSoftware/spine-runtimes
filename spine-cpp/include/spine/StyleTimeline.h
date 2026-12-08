@@ -52,8 +52,7 @@ namespace spine {
 
 		virtual ShapeAttachment &getAttachment() = 0;
 
-		/// The property's offset in the block.
-		virtual int getOffset() = 0;
+		virtual int getBlockIndex() = 0;
 	};
 
 	/// Changes a float property in the SlotPose::getBlock() block of a slot's ShapeAttachment.
@@ -61,8 +60,7 @@ namespace spine {
 		RTTI_DECL
 
 	public:
-		/// @param offset The property's offset in the block.
-		StyleTimeline1(size_t frameCount, size_t bezierCount, int slotIndex, ShapeAttachment &attachment, int offset);
+		StyleTimeline1(size_t frameCount, size_t bezierCount, int slotIndex, ShapeAttachment &attachment, int blockIndex);
 
 		virtual ~StyleTimeline1();
 
@@ -74,8 +72,8 @@ namespace spine {
 			return *_attachment;
 		}
 
-		virtual int getOffset() override {
-			return _offset;
+		virtual int getBlockIndex() override {
+			return _blockIndex;
 		}
 
 		virtual int apply(Skeleton &skeleton, float lastTime, float time, Array<Event *> *events, float alpha, MixFrom from, bool add, bool mixOut,
@@ -84,7 +82,7 @@ namespace spine {
 	private:
 		int applyToSlot(Skeleton &skeleton, Slot &slot, float time, float alpha, MixFrom from, bool constrained, int lastFrame);
 
-		int _slotIndex, _offset;
+		int _slotIndex, _blockIndex;
 		ShapeAttachment *_attachment;
 	};
 
@@ -95,8 +93,8 @@ namespace spine {
 	public:
 		static const int ENTRIES = 5;
 
-		/// @param offset The color's offset in the block.
-		StyleColorTimeline(size_t frameCount, size_t bezierCount, int slotIndex, ShapeAttachment &attachment, int offset);
+		/// @param blockIndex The color's index in the block.
+		StyleColorTimeline(size_t frameCount, size_t bezierCount, int slotIndex, ShapeAttachment &attachment, int blockIndex);
 
 		virtual ~StyleColorTimeline();
 
@@ -108,8 +106,8 @@ namespace spine {
 			return *_attachment;
 		}
 
-		virtual int getOffset() override {
-			return _offset;
+		virtual int getBlockIndex() override {
+			return _blockIndex;
 		}
 
 		/// Sets the time and color for the specified frame.
@@ -123,7 +121,7 @@ namespace spine {
 	private:
 		int applyToSlot(Skeleton &skeleton, Slot &slot, float time, float alpha, MixFrom from, bool constrained, int lastFrame);
 
-		int _slotIndex, _offset;
+		int _slotIndex, _blockIndex;
 		ShapeAttachment *_attachment;
 	};
 
@@ -133,9 +131,9 @@ namespace spine {
 		RTTI_DECL
 
 	public:
-		/// @param offset The offset in the block of the first property.
+		/// @param blockIndex The index in the block of the first property.
 		/// @param count The number of consecutive properties.
-		StyleArrayTimeline(size_t frameCount, size_t bezierCount, int slotIndex, ShapeAttachment &attachment, int offset, int count);
+		StyleArrayTimeline(size_t frameCount, size_t bezierCount, int slotIndex, ShapeAttachment &attachment, int blockIndex, int count);
 
 		virtual ~StyleArrayTimeline();
 
@@ -147,8 +145,8 @@ namespace spine {
 			return *_attachment;
 		}
 
-		virtual int getOffset() override {
-			return _offset;
+		virtual int getBlockIndex() override {
+			return _blockIndex;
 		}
 
 		/// The number of properties the timeline changes.
@@ -173,7 +171,7 @@ namespace spine {
 	private:
 		int applyToSlot(Skeleton &skeleton, Slot &slot, float time, float alpha, MixFrom from, bool constrained, int lastFrame);
 
-		int _slotIndex, _offset, _count;
+		int _slotIndex, _blockIndex, _count;
 		ShapeAttachment *_attachment;
 		Array<Array<float>> _values;
 	};
@@ -185,8 +183,7 @@ namespace spine {
 	public:
 		static const int ENTRIES = 2;
 
-		/// @param offset The property's offset in the block.
-		StyleBoolTimeline(size_t frameCount, int slotIndex, ShapeAttachment &attachment, int offset);
+		StyleBoolTimeline(size_t frameCount, int slotIndex, ShapeAttachment &attachment, int blockIndex);
 
 		virtual ~StyleBoolTimeline();
 
@@ -198,8 +195,8 @@ namespace spine {
 			return *_attachment;
 		}
 
-		virtual int getOffset() override {
-			return _offset;
+		virtual int getBlockIndex() override {
+			return _blockIndex;
 		}
 
 		/// Sets the time and value for the specified frame.
@@ -213,20 +210,20 @@ namespace spine {
 	private:
 		int applyToSlot(Skeleton &skeleton, Slot &slot, float time, MixFrom from, bool mixOut, bool constrained, int lastFrame);
 
-		int _slotIndex, _offset;
+		int _slotIndex, _blockIndex;
 		ShapeAttachment *_attachment;
 	};
 
-	/// Changes the frame index (Style::getSequenceOffset()) for a texture Paint::getSequence() in the SlotPose::getBlock() block of a
-	/// slot's ShapeAttachment.
+	/// Changes the frame index (Style::getBlockTexture() + Style::TEXTURE_SEQUENCE) for a texture Paint::getSequence() in the
+	/// SlotPose::getBlock() block of a slot's ShapeAttachment.
 	class SP_API StyleSequenceTimeline : public Timeline, public StyleTimeline {
 		RTTI_DECL
 
 	public:
 		static const int ENTRIES = 3;
 
-		/// @param offset The sequence frame index's offset in the block.
-		StyleSequenceTimeline(size_t frameCount, int slotIndex, ShapeAttachment &attachment, int offset);
+		/// @param blockIndex The block index of the sequence frame index.
+		StyleSequenceTimeline(size_t frameCount, int slotIndex, ShapeAttachment &attachment, int blockIndex);
 
 		virtual ~StyleSequenceTimeline();
 
@@ -238,8 +235,8 @@ namespace spine {
 			return *_attachment;
 		}
 
-		virtual int getOffset() override {
-			return _offset;
+		virtual int getBlockIndex() override {
+			return _blockIndex;
 		}
 
 		/// Sets the time, mode, index, and frame time for the specified frame.
@@ -256,7 +253,7 @@ namespace spine {
 		int applyToSlot(Skeleton &skeleton, Slot &slot, float time, MixFrom from, bool mixOut, bool constrained, int lastFrame);
 		Sequence *sequence(SlotPose &pose);
 
-		int _slotIndex, _offset;
+		int _slotIndex, _blockIndex;
 		ShapeAttachment *_attachment;
 	};
 }

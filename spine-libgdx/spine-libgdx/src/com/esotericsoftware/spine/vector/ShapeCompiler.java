@@ -420,9 +420,9 @@ abstract class ShapeCompiler {
 				binner.blendMode = (int)state[blends + i];
 				binner.additive = style.blend == null ? additive : 255;
 			}
-			int o = style.offset;
-			if (block[o + Style.VISIBLE] == 0) continue;
-			float sr = block[o + Style.R], sg = block[o + Style.G], sb = block[o + Style.B], sa = block[o + Style.A];
+			int bi = style.blockIndex;
+			if (block[bi + Style.VISIBLE] == 0) continue;
+			float sr = block[bi + Style.R], sg = block[bi + Style.G], sb = block[bi + Style.B], sa = block[bi + Style.A];
 			float fr, fg, fb, fa;
 			if (covering && !coverageColor) {
 				fr = fg = fb = 1;
@@ -457,8 +457,9 @@ abstract class ShapeCompiler {
 		binner.rotated = style.rotated && !paths;
 		Stroke stroke = style instanceof Stroke s ? s : null;
 		Feather feather = style.feather;
-		float featherStrength = feather == null ? 0 : block[style.featherOffset];
-		Paint gradient = style.stopsOffset != -1 ? style.gradient : null, texture = style.texture;
+		float featherStrength = feather == null ? 0 : block[style.blockFeather];
+		Paint gradient = style.gradient, texture = style.texture;
+		if (gradient != null && gradient.stops.length == 0) gradient = null;
 		TextureRegion region = null;
 
 		Space bone = space;
@@ -467,9 +468,9 @@ abstract class ShapeCompiler {
 		boolean hasTrim = false;
 		Trim trim = style.trim;
 		if (trim != null) {
-			trimStart = block[style.trimOffset + Style.TRIM_START];
-			trimEnd = block[style.trimOffset + Style.TRIM_END];
-			trimOffset = block[style.trimOffset + Style.TRIM_OFFSET];
+			trimStart = block[style.blockTrim + Style.TRIM_START];
+			trimEnd = block[style.blockTrim + Style.TRIM_END];
+			trimOffset = block[style.blockTrim + Style.TRIM_OFFSET];
 			hasTrim = Math.min(trimEnd, 1) - Math.max(trimStart, 0) < 1;
 			if (hasTrim && trimEnd <= trimStart) return;
 		}
@@ -480,9 +481,9 @@ abstract class ShapeCompiler {
 			if (bone.degenerate) return;
 		}
 		if (stroke != null) {
-			width = block[style.offset + Stroke.WIDTH];
+			width = block[style.blockIndex + Stroke.WIDTH];
 			if (width <= 0) return;
-			miterLimit = block[style.offset + Stroke.MITER_LIMIT];
+			miterLimit = block[style.blockIndex + Stroke.MITER_LIMIT];
 			if (miterLimit < 1) miterLimit = 1;
 			Align align = stroke.align;
 			float overlap = align != Align.center && !hasTrim && stroke.dash == null && shape.closed(list) //
@@ -532,7 +533,7 @@ abstract class ShapeCompiler {
 
 		if (texture != null) {
 			TextureRegion[] regions = texture.sequence.getRegions();
-			int index = style.sequenceOffset != -1 ? Math.min(Math.max((int)block[style.sequenceOffset], 0), regions.length - 1) : 0;
+			int index = Math.min(Math.max((int)block[style.blockTexture + Style.TEXTURE_SEQUENCE], 0), regions.length - 1);
 			region = regions[index];
 			paintTexture(region.getTexture());
 		}
@@ -595,9 +596,9 @@ abstract class ShapeCompiler {
 				}
 			}
 		}
-		if (gradient != null) paintRecord = paint(gradient, null, world, block, style.stopsOffset);
+		if (gradient != null) paintRecord = paint(gradient, null, world, block, style.blockGradient);
 		if (texture != null) {
-			int textureRecord = paint(texture, region, world, block, -1);
+			int textureRecord = paint(texture, region, world, block, style.blockTexture);
 			paintRecord = paintRecord == -1 ? textureRecord : painter.chain(paintRecord, textureRecord);
 		}
 
@@ -617,7 +618,7 @@ abstract class ShapeCompiler {
 		Taper taper = stroke.taper;
 		boolean tapered = false;
 		if (taper != null) {
-			int t = stroke.taperOffset;
+			int t = stroke.blockTaper;
 			tapered = stroker.taper(width, block[t + Stroke.TAPER_START_LENGTH], block[t + Stroke.TAPER_START_WIDTH],
 				block[t + Stroke.TAPER_START_EASE], block[t + Stroke.TAPER_END_LENGTH], block[t + Stroke.TAPER_END_WIDTH],
 				block[t + Stroke.TAPER_END_EASE], taper.relative, stroke.align != Align.outside, stroke.align != Align.inside);
@@ -625,8 +626,8 @@ abstract class ShapeCompiler {
 		Sink head = stroker;
 		Dash dash = stroke.dash;
 		if (dash != null) {
-			dasher.begin(block, stroke.dashOffset + Stroke.DASH_PATTERN, dash.pattern.length,
-				block[stroke.dashOffset + Stroke.DASH_PHASE], dash.fit, tapered, bone.pixelSize);
+			dasher.begin(block, stroke.blockDash + Stroke.DASH_PATTERN, dash.pattern.length,
+				block[stroke.blockDash + Stroke.DASH_PHASE], dash.fit, tapered, bone.pixelSize);
 			dasher.output = head;
 			head = dasher;
 		}
@@ -742,10 +743,10 @@ abstract class ShapeCompiler {
 		return block;
 	}
 
-	private int paint (Paint paint, @Null TextureRegion region, boolean world, float[] block, int stopsOffset) {
+	private int paint (Paint paint, @Null TextureRegion region, boolean world, float[] block, int blockPaint) {
 		if (world) return painter.paint(paint, region, mapAnchors(anchors, paint.anchor, Painter.anchorLength(paint.type)), 0,
-			block, stopsOffset);
-		return painter.paint(paint, region, anchors, paint.anchor, block, stopsOffset);
+			block, blockPaint);
+		return painter.paint(paint, region, anchors, paint.anchor, block, blockPaint);
 	}
 
 	float[] mapAnchors (float[] points, int anchor, int length) {
@@ -1037,9 +1038,9 @@ abstract class ShapeCompiler {
 		if (style.bone >= 0) key = hashInt(key, style.bone);
 		Trim trim = style.trim;
 		if (trim != null) {
-			key = hash(key, block[style.trimOffset]);
-			key = hash(key, block[style.trimOffset + 1]);
-			key = hash(key, block[style.trimOffset + 2]);
+			key = hash(key, block[style.blockTrim]);
+			key = hash(key, block[style.blockTrim + 1]);
+			key = hash(key, block[style.blockTrim + 2]);
 			key = hashInt(key, trim.sequential ? 1 : 0);
 		}
 		if (feather != null) {
@@ -1055,12 +1056,12 @@ abstract class ShapeCompiler {
 			Dash dash = stroke.dash;
 			if (dash != null) {
 				for (int i = 0, n = dash.pattern.length + 1; i < n; i++)
-					key = hash(key, block[stroke.dashOffset + i]);
+					key = hash(key, block[stroke.blockDash + i]);
 				key = hashInt(key, dash.fit ? 1 : 0);
 			}
 			Taper taper = stroke.taper;
 			if (taper != null) {
-				for (int i = stroke.taperOffset, n = i + Stroke.TAPER_END_EASE + 1; i < n; i++)
+				for (int i = stroke.blockTaper, n = i + Stroke.TAPER_END_EASE + 1; i < n; i++)
 					key = hash(key, block[i]);
 				key = hashInt(key, taper.relative ? 1 : 0);
 			}

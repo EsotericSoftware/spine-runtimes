@@ -37,11 +37,11 @@ import com.badlogic.gdx.utils.Null;
 
 /** A {@link ShapeAttachment} style that strokes the shape's contours. Open contours get caps, closed contours stroke the loop. */
 public class Stroke extends Style {
-	/** Block offsets of the stroke's keyable properties, relative to {@link #getOffset()}, after the common properties. */
+	/** Block indices of the stroke's keyable properties, relative to {@link #getBlockIndex()}, after the common properties. */
 	static public final int WIDTH = 5, MITER_LIMIT = 6;
-	/** Block offsets relative to {@link #getDashOffset()}: the phase, then the pattern lengths. */
+	/** Block indices relative to {@link #getBlockDash()}: the phase, then the pattern lengths. */
 	static public final int DASH_PHASE = 0, DASH_PATTERN = 1;
-	/** Block offsets relative to {@link #getTaperOffset()}: the lengths, then the widths, then the eases. */
+	/** Block indices relative to {@link #getBlockTaper()}: the lengths, then the widths, then the eases. */
 	static public final int TAPER_START_LENGTH = 0, TAPER_END_LENGTH = 1, TAPER_START_WIDTH = 2, TAPER_END_WIDTH = 3,
 		TAPER_START_EASE = 4, TAPER_END_EASE = 5;
 
@@ -53,7 +53,7 @@ public class Stroke extends Style {
 	@Null Dash dash;
 	@Null Taper taper;
 
-	int dashOffset = -1, taperOffset = -1;
+	int blockDash = -1, blockTaper = -1;
 
 	public Stroke () {
 	}
@@ -69,37 +69,37 @@ public class Stroke extends Style {
 		taper = other.taper == null ? null : new Taper(other.taper);
 	}
 
-	int layout (int offset) {
-		super.layout(offset);
-		offset += MITER_LIMIT + 1;
+	int layout (int blockIndex) {
+		super.layout(blockIndex);
+		blockIndex += MITER_LIMIT + 1;
 		if (dash != null) {
-			dashOffset = offset;
-			offset += DASH_PATTERN + dash.pattern.length;
+			blockDash = blockIndex;
+			blockIndex += DASH_PATTERN + dash.pattern.length;
 		} else
-			dashOffset = -1;
+			blockDash = -1;
 		if (taper != null) {
-			taperOffset = offset;
-			offset += TAPER_END_EASE + 1;
+			blockTaper = blockIndex;
+			blockIndex += TAPER_END_EASE + 1;
 		} else
-			taperOffset = -1;
-		return layoutTail(offset);
+			blockTaper = -1;
+		return layoutTail(blockIndex);
 	}
 
 	void write (float[] block) {
 		super.write(block);
-		block[offset + WIDTH] = width;
-		block[offset + MITER_LIMIT] = miterLimit;
-		if (dashOffset != -1) {
-			block[dashOffset + DASH_PHASE] = dash.phase;
-			System.arraycopy(dash.pattern, 0, block, dashOffset + DASH_PATTERN, dash.pattern.length);
+		block[blockIndex + WIDTH] = width;
+		block[blockIndex + MITER_LIMIT] = miterLimit;
+		if (blockDash != -1) {
+			block[blockDash + DASH_PHASE] = dash.phase;
+			System.arraycopy(dash.pattern, 0, block, blockDash + DASH_PATTERN, dash.pattern.length);
 		}
-		if (taperOffset != -1) {
-			block[taperOffset + TAPER_START_LENGTH] = taper.startLength;
-			block[taperOffset + TAPER_END_LENGTH] = taper.endLength;
-			block[taperOffset + TAPER_START_WIDTH] = taper.startWidth;
-			block[taperOffset + TAPER_END_WIDTH] = taper.endWidth;
-			block[taperOffset + TAPER_START_EASE] = taper.startEase;
-			block[taperOffset + TAPER_END_EASE] = taper.endEase;
+		if (blockTaper != -1) {
+			block[blockTaper + TAPER_START_LENGTH] = taper.startLength;
+			block[blockTaper + TAPER_END_LENGTH] = taper.endLength;
+			block[blockTaper + TAPER_START_WIDTH] = taper.startWidth;
+			block[blockTaper + TAPER_END_WIDTH] = taper.endWidth;
+			block[blockTaper + TAPER_START_EASE] = taper.startEase;
+			block[blockTaper + TAPER_END_EASE] = taper.endEase;
 		}
 	}
 
@@ -110,7 +110,7 @@ public class Stroke extends Style {
 
 	public void setWidth (float width) {
 		this.width = width;
-		if (offset != -1) attachment.styleBlock[offset + WIDTH] = width;
+		if (blockIndex != -1) attachment.styleBlock[blockIndex + WIDTH] = width;
 	}
 
 	public Join getJoin () {
@@ -144,7 +144,7 @@ public class Stroke extends Style {
 
 	public void setMiterLimit (float miterLimit) {
 		this.miterLimit = miterLimit;
-		if (offset != -1) attachment.styleBlock[offset + MITER_LIMIT] = miterLimit;
+		if (blockIndex != -1) attachment.styleBlock[blockIndex + MITER_LIMIT] = miterLimit;
 	}
 
 	/** The dash pattern, or null for a solid stroke. */
@@ -167,47 +167,47 @@ public class Stroke extends Style {
 		this.taper = taper;
 	}
 
-	/** The dash properties offset in the style block, or -1. */
-	public int getDashOffset () {
-		return dashOffset;
+	/** The dash properties' index in the style block, or -1. */
+	public int getBlockDash () {
+		return blockDash;
 	}
 
-	/** The taper properties offset in the style block, or -1. */
-	public int getTaperOffset () {
-		return taperOffset;
+	/** The taper properties' index in the style block, or -1. */
+	public int getBlockTaper () {
+		return blockTaper;
 	}
 
 	public void setDashPhase (float phase) {
 		dash.phase = phase;
-		if (dashOffset != -1) attachment.styleBlock[dashOffset + DASH_PHASE] = phase;
+		if (blockDash != -1) attachment.styleBlock[blockDash + DASH_PHASE] = phase;
 	}
 
 	/** Sets a dash length. The pattern count is not keyable. */
 	public void setDashLength (int index, float length) {
 		dash.pattern[index] = length;
-		if (dashOffset != -1) attachment.styleBlock[dashOffset + DASH_PATTERN + index] = length;
+		if (blockDash != -1) attachment.styleBlock[blockDash + DASH_PATTERN + index] = length;
 	}
 
 	public void setTaperStart (float length, float width, float ease) {
 		taper.startLength = length;
 		taper.startWidth = width;
 		taper.startEase = ease;
-		if (taperOffset == -1) return;
+		if (blockTaper == -1) return;
 		float[] block = attachment.styleBlock;
-		block[taperOffset + TAPER_START_LENGTH] = length;
-		block[taperOffset + TAPER_START_WIDTH] = width;
-		block[taperOffset + TAPER_START_EASE] = ease;
+		block[blockTaper + TAPER_START_LENGTH] = length;
+		block[blockTaper + TAPER_START_WIDTH] = width;
+		block[blockTaper + TAPER_START_EASE] = ease;
 	}
 
 	public void setTaperEnd (float length, float width, float ease) {
 		taper.endLength = length;
 		taper.endWidth = width;
 		taper.endEase = ease;
-		if (taperOffset == -1) return;
+		if (blockTaper == -1) return;
 		float[] block = attachment.styleBlock;
-		block[taperOffset + TAPER_END_LENGTH] = length;
-		block[taperOffset + TAPER_END_WIDTH] = width;
-		block[taperOffset + TAPER_END_EASE] = ease;
+		block[blockTaper + TAPER_END_LENGTH] = length;
+		block[blockTaper + TAPER_END_WIDTH] = width;
+		block[blockTaper + TAPER_END_EASE] = ease;
 	}
 
 	static float reach (float width, Join join, float miterLimit) {

@@ -45,6 +45,6 @@ Style *Fill::copy() {
 	return new (__FILE__, __LINE__) Fill(*this);
 }
 
-int Fill::layout(int offset) {
-	return layoutTail(Style::layout(offset));
+int Fill::layout(int blockIndex) {
+	return layoutTail(Style::layout(blockIndex));
 }

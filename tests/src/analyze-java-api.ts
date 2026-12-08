@@ -99,7 +99,8 @@ function analyzeClasses (symbols: SymbolInfo[]): Map<string, ClassInfo> {
 		'Paint.java',
 		'ShapeAttachment.java',
 		'Stroke.java',
-		'Style.java'
+		'Style.java',
+		'Trim.java'
 	]);
 
 	function isInSerializerScope (file: string): boolean {

@@ -48,7 +48,7 @@ namespace spine {
 		RTTI_DECL
 
 	public:
-		/// Block offsets.
+		/// Block indices.
 		static const int WIDTH = 0, HEIGHT = 1;
 
 		explicit ScissorAttachment(const String &name);

@@ -44,10 +44,14 @@ import com.esotericsoftware.spine.vector.Paint.PaintType;
 /** Base fill or stroke style, drawn in attachment order. Setters update setup data and, for keyable values, the style block.
  * {@link SlotPose#setBlockValue(int, float)} writes per-slot values. */
 abstract public class Style {
-	/** Block offsets of the keyable properties common to all styles, relative to {@link #getOffset()}. */
+	/** Block indices of the keyable properties common to all styles, relative to {@link #getBlockIndex()}. */
 	static public final int VISIBLE = 0, R = 1, G = 2, B = 3, A = 4;
-	/** Block offsets relative to {@link #getTrimOffset()}. */
+	/** Block indices relative to {@link #getBlockTrim()}. */
 	static public final int TRIM_START = 0, TRIM_END = 1, TRIM_OFFSET = 2;
+	/** Block indices relative to {@link #getBlockGradient()}. */
+	static public final int GRADIENT_OFFSET = 0, GRADIENT_STOPS = 1;
+	/** Block indices relative to {@link #getBlockTexture()}. */
+	static public final int TEXTURE_OFFSET_X = 0, TEXTURE_OFFSET_Y = 1, TEXTURE_SEQUENCE = 2;
 
 	String name = "";
 	boolean visible = true;
@@ -62,8 +66,8 @@ abstract public class Style {
 	int bone = -1;
 
 	ShapeAttachment attachment;
-	int offset = -1;
-	int trimOffset = -1, featherOffset = -1, stopsOffset = -1, sequenceOffset = -1;
+	int blockIndex = -1;
+	int blockTrim = -1, blockFeather = -1, blockGradient = -1, blockTexture = -1;
 	long contoursHash; // 0 isn't reserved for null: test null separately.
 	final float[] bounds = new float[4];
 
@@ -88,42 +92,53 @@ abstract public class Style {
 		bone = other.bone;
 	}
 
-	int layout (int offset) {
-		this.offset = offset;
-		return offset + A + 1;
+	int layout (int blockIndex) {
+		this.blockIndex = blockIndex;
+		return blockIndex + A + 1;
 	}
 
-	int layoutTail (int offset) {
+	int layoutTail (int blockIndex) {
 		if (trim != null) {
-			trimOffset = offset;
-			offset += TRIM_OFFSET + 1;
+			blockTrim = blockIndex;
+			blockIndex += TRIM_OFFSET + 1;
 		} else
-			trimOffset = -1;
-		featherOffset = feather == null ? -1 : offset++;
-		if (gradient != null && gradient.stops.length > 0) {
-			stopsOffset = offset;
-			offset += gradient.stops.length;
+			blockTrim = -1;
+		blockFeather = feather == null ? -1 : blockIndex++;
+		if (gradient != null) {
+			blockGradient = blockIndex;
+			blockIndex += GRADIENT_STOPS + gradient.stops.length;
 		} else
-			stopsOffset = -1;
-		sequenceOffset = texture == null || texture.sequence == null || !texture.sequence.hasPathSuffix() ? -1 : offset++;
-		return offset;
+			blockGradient = -1;
+		if (texture != null) {
+			blockTexture = blockIndex;
+			blockIndex += TEXTURE_SEQUENCE + 1;
+		} else
+			blockTexture = -1;
+		return blockIndex;
 	}
 
 	void write (float[] block) {
-		int i = offset;
+		int i = blockIndex;
 		block[i + VISIBLE] = visible ? 1 : 0;
 		block[i + R] = color.r;
 		block[i + G] = color.g;
 		block[i + B] = color.b;
 		block[i + A] = color.a;
-		if (trimOffset != -1) {
-			block[trimOffset + TRIM_START] = trim.start;
-			block[trimOffset + TRIM_END] = trim.end;
-			block[trimOffset + TRIM_OFFSET] = trim.offset;
+		if (blockTrim != -1) {
+			block[blockTrim + TRIM_START] = trim.start;
+			block[blockTrim + TRIM_END] = trim.end;
+			block[blockTrim + TRIM_OFFSET] = trim.offset;
 		}
-		if (featherOffset != -1) block[featherOffset] = feather.strength;
-		if (stopsOffset != -1) System.arraycopy(gradient.stops, 0, block, stopsOffset, gradient.stops.length);
-		if (sequenceOffset != -1) block[sequenceOffset] = texture.sequence.getSetupIndex();
+		if (blockFeather != -1) block[blockFeather] = feather.strength;
+		if (blockGradient != -1) {
+			block[blockGradient + GRADIENT_OFFSET] = gradient.offset;
+			System.arraycopy(gradient.stops, 0, block, blockGradient + GRADIENT_STOPS, gradient.stops.length);
+		}
+		if (blockTexture != -1) {
+			block[blockTexture + TEXTURE_OFFSET_X] = texture.offsetX;
+			block[blockTexture + TEXTURE_OFFSET_Y] = texture.offsetY;
+			block[blockTexture + TEXTURE_SEQUENCE] = texture.sequence != null ? texture.sequence.getSetupIndex() : 0;
+		}
 	}
 
 	/** The style name, unique within the attachment. */
@@ -142,7 +157,7 @@ abstract public class Style {
 
 	public void setVisible (boolean visible) {
 		this.visible = visible;
-		if (offset != -1) attachment.styleBlock[offset + VISIBLE] = visible ? 1 : 0;
+		if (blockIndex != -1) attachment.styleBlock[blockIndex + VISIBLE] = visible ? 1 : 0;
 	}
 
 	/** The style's setup color, multiplied by the paints. Mutations don't reach the style block, use
@@ -153,9 +168,9 @@ abstract public class Style {
 
 	public void setColor (float r, float g, float b, float a) {
 		color.set(r, g, b, a);
-		if (offset == -1) return;
+		if (blockIndex == -1) return;
 		float[] block = attachment.styleBlock;
-		int i = offset;
+		int i = blockIndex;
 		block[i + R] = r;
 		block[i + G] = g;
 		block[i + B] = b;
@@ -263,55 +278,69 @@ abstract public class Style {
 		if (attachment != null) attachment.updateStyle(this);
 	}
 
-	/** The style's offset in the attachment style block, assigned by {@link ShapeAttachment#updateStyleBlock()}. */
-	public int getOffset () {
-		return offset;
+	/** The style's index in the attachment style block, assigned by {@link ShapeAttachment#updateStyleBlock()}. */
+	public int getBlockIndex () {
+		return blockIndex;
 	}
 
-	/** The trim properties offset in the style block, or -1. */
-	public int getTrimOffset () {
-		return trimOffset;
+	/** The trim properties' index in the style block, or -1. */
+	public int getBlockTrim () {
+		return blockTrim;
 	}
 
-	/** The feather strength's offset in the style block, or -1 when the style has no feather. */
-	public int getFeatherOffset () {
-		return featherOffset;
+	/** The feather strength's index in the style block, or -1 when the style has no feather. */
+	public int getBlockFeather () {
+		return blockFeather;
 	}
 
-	/** The offset in the style block of the gradient's first stop, or -1 when there is no gradient or it has no stops. Each stop
-	 * is 5 values: position, r, g, b, a. */
-	public int getStopsOffset () {
-		return stopsOffset;
+	/** The gradient properties' index in the style block, or -1 when there is no gradient. */
+	public int getBlockGradient () {
+		return blockGradient;
 	}
 
-	/** The offset in the style block of the texture's sequence frame index, or -1 when the texture has no frame sequence. */
-	public int getSequenceOffset () {
-		return sequenceOffset;
+	/** The texture properties' index in the style block, or -1 when there is no texture. */
+	public int getBlockTexture () {
+		return blockTexture;
 	}
 
 	public void setTrimStart (float start) {
 		trim.start = start;
-		if (trimOffset != -1) attachment.styleBlock[trimOffset + TRIM_START] = start;
+		if (blockTrim != -1) attachment.styleBlock[blockTrim + TRIM_START] = start;
 	}
 
 	public void setTrimEnd (float end) {
 		trim.end = end;
-		if (trimOffset != -1) attachment.styleBlock[trimOffset + TRIM_END] = end;
+		if (blockTrim != -1) attachment.styleBlock[blockTrim + TRIM_END] = end;
 	}
 
 	public void setTrimOffset (float offset) {
 		trim.offset = offset;
-		if (trimOffset != -1) attachment.styleBlock[trimOffset + TRIM_OFFSET] = offset;
+		if (blockTrim != -1) attachment.styleBlock[blockTrim + TRIM_OFFSET] = offset;
 	}
 
 	public void setFeatherStrength (float strength) {
 		feather.strength = strength;
-		if (featherOffset != -1) attachment.styleBlock[featherOffset] = strength;
+		if (blockFeather != -1) attachment.styleBlock[blockFeather] = strength;
+	}
+
+	public void setGradientOffset (float offset) {
+		gradient.offset = offset;
+		if (blockGradient != -1) attachment.styleBlock[blockGradient + GRADIENT_OFFSET] = offset;
+	}
+
+	public void setTextureOffsetX (float offsetX) {
+		texture.offsetX = offsetX;
+		if (blockTexture != -1) attachment.styleBlock[blockTexture + TEXTURE_OFFSET_X] = offsetX;
+	}
+
+	public void setTextureOffsetY (float offsetY) {
+		texture.offsetY = offsetY;
+		if (blockTexture != -1) attachment.styleBlock[blockTexture + TEXTURE_OFFSET_Y] = offsetY;
 	}
 
 	public void setSequenceIndex (int index) {
 		texture.sequence.setSetupIndex(index);
-		if (sequenceOffset != -1) attachment.styleBlock[sequenceOffset] = index;
+		if (blockTexture != -1) attachment.styleBlock[blockTexture + TEXTURE_SEQUENCE] = index;
 	}
 
 	/** Sets a gradient stop. The stop count is not keyable. */
@@ -323,9 +352,9 @@ abstract public class Style {
 		stops[i + 2] = g;
 		stops[i + 3] = b;
 		stops[i + 4] = a;
-		if (stopsOffset == -1) return;
+		if (blockGradient == -1) return;
 		float[] block = attachment.styleBlock;
-		i += stopsOffset;
+		i += blockGradient + GRADIENT_STOPS;
 		block[i] = position;
 		block[i + 1] = r;
 		block[i + 2] = g;

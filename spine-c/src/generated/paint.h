@@ -63,6 +63,25 @@ SPINE_C_API void spine_paint_set_tile_x(spine_paint self, spine_tile tileX);
 SPINE_C_API spine_tile spine_paint_get_tile_y(spine_paint self);
 SPINE_C_API void spine_paint_set_tile_y(spine_paint self, spine_tile tileY);
 /**
+ * Setup shift for a gradient paint before tiling, where 1 is the ramp's length.
+ * Positive is toward the linear end point, outward for radial and focal radial,
+ * and counterclockwise (y up) for conic.
+ */
+SPINE_C_API float spine_paint_get_offset(spine_paint self);
+SPINE_C_API void spine_paint_set_offset(spine_paint self, float offset);
+/**
+ * Setup shift on X for a texture paint before tiling, where 1 is the image's
+ * width. Positive is toward the U axis point.
+ */
+SPINE_C_API float spine_paint_get_offset_x(spine_paint self);
+SPINE_C_API void spine_paint_set_offset_x(spine_paint self, float offsetX);
+/**
+ * Setup shift on Y for a texture paint before tiling, where 1 is the image's
+ * height. Positive is toward the V axis point.
+ */
+SPINE_C_API float spine_paint_get_offset_y(spine_paint self);
+SPINE_C_API void spine_paint_set_offset_y(spine_paint self, float offsetY);
+/**
  * Setup stops of a gradient, up to 16 position,r,g,b,a groups. Positions are 0
  * to 1 and don't decrease.
  */

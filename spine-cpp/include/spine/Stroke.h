@@ -140,11 +140,11 @@ namespace spine {
 		RTTI_DECL
 
 	public:
-		/// Block offsets of the stroke's keyable properties, relative to getOffset(), after the common properties.
+		/// Block indices of the stroke's keyable properties, relative to getBlockIndex(), after the common properties.
 		static const int WIDTH = 5, MITER_LIMIT = 6;
-		/// Block offsets relative to getDashOffset(): the phase, then the pattern lengths.
+		/// Block indices relative to getBlockDash(): the phase, then the pattern lengths.
 		static const int DASH_PHASE = 0, DASH_PATTERN = 1;
-		/// Block offsets relative to getTaperOffset(): the lengths, then the widths, then the eases.
+		/// Block indices relative to getBlockTaper(): the lengths, then the widths, then the eases.
 		static const int TAPER_START_LENGTH = 0, TAPER_END_LENGTH = 1, TAPER_START_WIDTH = 2, TAPER_END_WIDTH = 3, TAPER_START_EASE = 4,
 						 TAPER_END_EASE = 5;
 
@@ -179,11 +179,11 @@ namespace spine {
 		/// Changes the style block layout: call ShapeAttachment::updateStyleBlock() after.
 		void setTaper(Taper *taper);
 
-		/// The dash properties offset in the style block, or -1.
-		int getDashOffset();
+		/// The dash properties' index in the style block, or -1.
+		int getBlockDash();
 
-		/// The taper properties offset in the style block, or -1.
-		int getTaperOffset();
+		/// The taper properties' index in the style block, or -1.
+		int getBlockTaper();
 
 		void setDashPhase(float phase);
 
@@ -198,7 +198,7 @@ namespace spine {
 		static float reach(float width, Join join, float miterLimit);
 
 	protected:
-		virtual int layout(int offset) override;
+		virtual int layout(int blockIndex) override;
 		virtual void write(Array<float> &block) override;
 
 	private:
@@ -209,7 +209,7 @@ namespace spine {
 		float _miterLimit;
 		Dash *_dash;
 		Taper *_taper;
-		int _dashOffset, _taperOffset;
+		int _blockDash, _blockTaper;
 	};
 }
 

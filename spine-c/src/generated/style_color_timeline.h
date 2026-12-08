@@ -42,17 +42,17 @@ extern "C" {
 
 /**
  *
- * @param offset The color's offset in the block.
+ * @param blockIndex The color's index in the block.
  */
 SPINE_C_API spine_style_color_timeline spine_style_color_timeline_create(size_t frameCount, size_t bezierCount, int slotIndex,
-																		 spine_shape_attachment attachment, int offset);
+																		 spine_shape_attachment attachment, int blockIndex);
 
 SPINE_C_API void spine_style_color_timeline_dispose(spine_style_color_timeline self);
 
 SPINE_C_API spine_rtti spine_style_color_timeline_get_rtti(spine_style_color_timeline self);
 SPINE_C_API int spine_style_color_timeline_get_slot_index(spine_style_color_timeline self);
 SPINE_C_API spine_shape_attachment spine_style_color_timeline_get_attachment(spine_style_color_timeline self);
-SPINE_C_API int spine_style_color_timeline_get_offset(spine_style_color_timeline self);
+SPINE_C_API int spine_style_color_timeline_get_block_index(spine_style_color_timeline self);
 /**
  * Sets the time and color for the specified frame.
  *

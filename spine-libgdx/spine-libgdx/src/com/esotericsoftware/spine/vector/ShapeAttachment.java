@@ -57,8 +57,8 @@ import com.esotericsoftware.spine.attachments.VertexAttachment;
  * {@link Stroke.Dash}, {@link Trim}, {@link Stroke.Taper}, {@link Feather}, and {@link Paint} only change the object, written to
  * the block by the next {@link #updateStyleBlock()}.
  * <li>Style structure (styles, paints, feathers, dashes, trims, tapers, stop counts, dash pattern lengths): call
- * {@link #updateStyleBlock()}, then {@link SlotPose#setupPoseBlock()} for slots showing the shape. Style timelines keep the
- * offsets they were created with, and linked shapes must mirror the new structure.
+ * {@link #updateStyleBlock()}, then {@link SlotPose#setupPoseBlock()} for slots showing the shape. Style timelines keep the block
+ * indices they were created with, and linked shapes must mirror the new structure.
  * <li>Vertices or topology: call {@link #modified()}, then on each linked shape of a source shape.
  * <li>A single slot's values: {@link SlotPose#setBlockValue(int, float)}.
  * </ul>
@@ -500,7 +500,7 @@ public class ShapeAttachment extends VertexAttachment {
 		int length = -1;
 		for (int i = 0, n = styles.size; i < n; i++) {
 			Style style = items[i];
-			if (block[style.offset + Style.VISIBLE] == 0) continue;
+			if (block[style.blockIndex + Style.VISIBLE] == 0) continue;
 			if (length == -1) length = controlLength;
 			Feather feather = style.feather;
 			if (feather != null && !feather.inner) length = Math.max(length, feather.anchor + 4);
@@ -520,7 +520,7 @@ public class ShapeAttachment extends VertexAttachment {
 		Style[] items = styles.items;
 		for (int i = 0, n = styles.size; i < n; i++) {
 			Style style = items[i];
-			if (block[style.offset + Style.VISIBLE] == 0) continue;
+			if (block[style.blockIndex + Style.VISIBLE] == 0) continue;
 			Stroke stroke = style instanceof Stroke ? (Stroke)style : null;
 			boolean isLocal = style.local;
 			float fpadX = 0, fpadY = 0;
@@ -542,7 +542,7 @@ public class ShapeAttachment extends VertexAttachment {
 					ox = anchors[2] - anchors[0];
 					oy = anchors[3] - anchors[1];
 				}
-				float strength = Math.max(block[style.featherOffset], 0);
+				float strength = Math.max(block[style.blockFeather], 0);
 				fpadX = strength * (isLocal ? extentX : 1) + Math.abs(ox);
 				fpadY = strength * (isLocal ? extentY : 1) + Math.abs(oy);
 				if (isLocal) {
@@ -555,14 +555,15 @@ public class ShapeAttachment extends VertexAttachment {
 				}
 			}
 			if (stroke != null) {
-				float reach = Stroke.reach(block[style.offset + Stroke.WIDTH], stroke.join, block[style.offset + Stroke.MITER_LIMIT]);
+				int bi = style.blockIndex;
+				float reach = Stroke.reach(block[bi + Stroke.WIDTH], stroke.join, block[bi + Stroke.MITER_LIMIT]);
 				padX = Math.max(padX, reach * (isLocal ? extentX : 1) + fpadX);
 				padY = Math.max(padY, reach * (isLocal ? extentY : 1) + fpadY);
 				if (isLocal) {
 					preX = Math.max(preX, reach * extentX + fpadX);
 					preY = Math.max(preY, reach * extentY + fpadY);
 				} else
-					post = Math.max(post, reach + (feather != null && !feather.inner ? Math.max(block[style.featherOffset], 0) : 0));
+					post = Math.max(post, reach + (feather != null && !feather.inner ? Math.max(block[style.blockFeather], 0) : 0));
 			} else {
 				padX = Math.max(padX, fpadX);
 				padY = Math.max(padY, fpadY);

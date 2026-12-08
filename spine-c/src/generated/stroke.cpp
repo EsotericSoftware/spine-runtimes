@@ -121,14 +121,14 @@ void spine_stroke_set_taper(spine_stroke self, /*@null*/ spine_taper taper) {
 	_self->setTaper((Taper *) taper);
 }
 
-int spine_stroke_get_dash_offset(spine_stroke self) {
+int spine_stroke_get_block_dash(spine_stroke self) {
 	Stroke *_self = (Stroke *) self;
-	return _self->getDashOffset();
+	return _self->getBlockDash();
 }
 
-int spine_stroke_get_taper_offset(spine_stroke self) {
+int spine_stroke_get_block_taper(spine_stroke self) {
 	Stroke *_self = (Stroke *) self;
-	return _self->getTaperOffset();
+	return _self->getBlockTaper();
 }
 
 void spine_stroke_set_dash_phase(spine_stroke self, float phase) {
@@ -300,29 +300,29 @@ void spine_stroke_set_bone(spine_stroke self, int bone) {
 	_self->setBone(bone);
 }
 
-int spine_stroke_get_offset(spine_stroke self) {
+int spine_stroke_get_block_index(spine_stroke self) {
 	Stroke *_self = (Stroke *) self;
-	return _self->getOffset();
+	return _self->getBlockIndex();
 }
 
-int spine_stroke_get_trim_offset(spine_stroke self) {
+int spine_stroke_get_block_trim(spine_stroke self) {
 	Stroke *_self = (Stroke *) self;
-	return _self->getTrimOffset();
+	return _self->getBlockTrim();
 }
 
-int spine_stroke_get_feather_offset(spine_stroke self) {
+int spine_stroke_get_block_feather(spine_stroke self) {
 	Stroke *_self = (Stroke *) self;
-	return _self->getFeatherOffset();
+	return _self->getBlockFeather();
 }
 
-int spine_stroke_get_stops_offset(spine_stroke self) {
+int spine_stroke_get_block_gradient(spine_stroke self) {
 	Stroke *_self = (Stroke *) self;
-	return _self->getStopsOffset();
+	return _self->getBlockGradient();
 }
 
-int spine_stroke_get_sequence_offset(spine_stroke self) {
+int spine_stroke_get_block_texture(spine_stroke self) {
 	Stroke *_self = (Stroke *) self;
-	return _self->getSequenceOffset();
+	return _self->getBlockTexture();
 }
 
 void spine_stroke_set_trim_start(spine_stroke self, float start) {
@@ -343,6 +343,21 @@ void spine_stroke_set_trim_offset(spine_stroke self, float offset) {
 void spine_stroke_set_feather_strength(spine_stroke self, float strength) {
 	Stroke *_self = (Stroke *) self;
 	_self->setFeatherStrength(strength);
+}
+
+void spine_stroke_set_gradient_offset(spine_stroke self, float offset) {
+	Stroke *_self = (Stroke *) self;
+	_self->setGradientOffset(offset);
+}
+
+void spine_stroke_set_texture_offset_x(spine_stroke self, float offsetX) {
+	Stroke *_self = (Stroke *) self;
+	_self->setTextureOffsetX(offsetX);
+}
+
+void spine_stroke_set_texture_offset_y(spine_stroke self, float offsetY) {
+	Stroke *_self = (Stroke *) self;
+	_self->setTextureOffsetY(offsetY);
 }
 
 void spine_stroke_set_sequence_index(spine_stroke self, int index) {

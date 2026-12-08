@@ -1027,6 +1027,7 @@ public class SkeletonBinary extends SkeletonLoader {
 			int paintFlags = input.readByte();
 			paint.setType(PaintType.values[paintFlags & 0b111]);
 			paint.setTile(Tile.values[(paintFlags >> 3) & 0b11]);
+			if ((paintFlags & 32) != 0) paint.setOffset(input.readFloat());
 			paint.setStops(readFloatArray(input, input.readInt(true) * 5, 1));
 			paint.setAnchor(input.readInt(true));
 			style.setGradient(paint);
@@ -1037,6 +1038,8 @@ public class SkeletonBinary extends SkeletonLoader {
 			int paintFlags = input.readByte();
 			paint.setTileX(Tile.values[paintFlags & 0b11]);
 			paint.setTileY(Tile.values[(paintFlags >> 2) & 0b11]);
+			if ((paintFlags & 32) != 0) paint.setOffsetX(input.readFloat());
+			if ((paintFlags & 64) != 0) paint.setOffsetY(input.readFloat());
 			paint.setAnchor(input.readInt(true));
 			paint.setPath(input.readStringRef());
 			paint.setSequence(readSequence(input, (paintFlags & 16) != 0));
@@ -1443,22 +1446,22 @@ public class SkeletonBinary extends SkeletonLoader {
 					case ATTACHMENT_STYLE -> {
 						var shape = (ShapeAttachment)attachment;
 						int styleFlags = input.readByte();
-						int offset = input.readInt(true);
+						int blockIndex = input.readInt(true);
 						float valueScale = (styleFlags & STYLE_SCALED) != 0 ? scale : 1;
 						switch (styleFlags & 7) {
 						case STYLE_VALUE -> readTimeline(input, timelines,
-							new StyleTimeline1(frameCount, input.readInt(true), slotIndex, shape, offset), 1, valueScale);
+							new StyleTimeline1(frameCount, input.readInt(true), slotIndex, shape, blockIndex), 1, valueScale);
 						case STYLE_COLOR -> readColorTimeline(input, timelines,
-							new StyleColorTimeline(frameCount, input.readInt(true), slotIndex, shape, offset), 4);
+							new StyleColorTimeline(frameCount, input.readInt(true), slotIndex, shape, blockIndex), 4);
 						case STYLE_BOOL -> {
-							var timeline = new StyleBoolTimeline(frameCount, slotIndex, shape, offset);
+							var timeline = new StyleBoolTimeline(frameCount, slotIndex, shape, blockIndex);
 							for (int frame = 0; frame < frameCount; frame++)
 								timeline.setFrame(frame, input.readFloat(), input.readBoolean());
 							timelines.add(timeline);
 						}
 						case STYLE_ARRAY -> {
 							int count = input.readInt(true), scaled = (styleFlags & STYLE_SCALED) != 0 ? input.readInt(true) : 0;
-							var timeline = new StyleArrayTimeline(frameCount, input.readInt(true), slotIndex, shape, offset, count);
+							var timeline = new StyleArrayTimeline(frameCount, input.readInt(true), slotIndex, shape, blockIndex, count);
 							float time = input.readFloat();
 							for (int frame = 0, bezier = 0;; frame++) {
 								float[] values = readFloatArray(input, count, 1);
@@ -1476,7 +1479,7 @@ public class SkeletonBinary extends SkeletonLoader {
 							timelines.add(timeline);
 						}
 						case STYLE_SEQUENCE -> {
-							var timeline = new StyleSequenceTimeline(frameCount, slotIndex, shape, offset);
+							var timeline = new StyleSequenceTimeline(frameCount, slotIndex, shape, blockIndex);
 							for (int frame = 0; frame < frameCount; frame++) {
 								float time = input.readFloat();
 								int modeAndIndex = input.readInt();

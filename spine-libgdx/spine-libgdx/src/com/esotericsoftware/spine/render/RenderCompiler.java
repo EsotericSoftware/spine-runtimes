@@ -1479,8 +1479,8 @@ public class RenderCompiler {
 	}
 
 	static private boolean hidden (Style style, float[] block, int offset) {
-		int o = offset + style.getOffset();
-		return block[o + Style.VISIBLE] == 0 || block[o + Style.A] <= 0;
+		int i = offset + style.getBlockIndex();
+		return block[i + Style.VISIBLE] == 0 || block[i + Style.A] <= 0;
 	}
 
 	static private void clipRemap (float[] geometry, int remap, float[] values, int offset) {

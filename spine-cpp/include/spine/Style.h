@@ -54,10 +54,14 @@ namespace spine {
 		RTTI_DECL_NOPARENT
 
 	public:
-		/// Block offsets of the keyable properties common to all styles, relative to getOffset().
+		/// Block indices of the keyable properties common to all styles, relative to getBlockIndex().
 		static const int VISIBLE = 0, R = 1, G = 2, B = 3, A = 4;
-		/// Block offsets relative to getTrimOffset().
+		/// Block indices relative to getBlockTrim().
 		static const int TRIM_START = 0, TRIM_END = 1, TRIM_OFFSET = 2;
+		/// Block indices relative to getBlockGradient().
+		static const int GRADIENT_OFFSET = 0, GRADIENT_STOPS = 1;
+		/// Block indices relative to getBlockTexture().
+		static const int TEXTURE_OFFSET_X = 0, TEXTURE_OFFSET_Y = 1, TEXTURE_SEQUENCE = 2;
 
 		Style();
 		Style(const Style &other);
@@ -132,26 +136,30 @@ namespace spine {
 		int getBone();
 		void setBone(int bone);
 
-		/// The style's offset in the attachment style block, assigned by ShapeAttachment::updateStyleBlock().
-		int getOffset();
+		/// The style's index in the attachment style block, assigned by ShapeAttachment::updateStyleBlock().
+		int getBlockIndex();
 
-		/// The trim properties offset in the style block, or -1.
-		int getTrimOffset();
+		/// The trim properties' index in the style block, or -1.
+		int getBlockTrim();
 
-		/// The feather strength's offset in the style block, or -1 when the style has no feather.
-		int getFeatherOffset();
+		/// The feather strength's index in the style block, or -1 when the style has no feather.
+		int getBlockFeather();
 
-		/// The offset in the style block of the gradient's first stop, or -1 when there is no gradient or it has no stops.
-		int getStopsOffset();
+		/// The gradient properties' index in the style block, or -1 when there is no gradient.
+		int getBlockGradient();
 
-		/// The offset in the style block of the texture's sequence frame index, or -1 when the texture has no frame sequence.
-		int getSequenceOffset();
+		/// The texture properties' index in the style block, or -1 when there is no texture.
+		int getBlockTexture();
 
 		void setTrimStart(float start);
 		void setTrimEnd(float end);
 		void setTrimOffset(float offset);
 
 		void setFeatherStrength(float strength);
+
+		void setGradientOffset(float offset);
+		void setTextureOffsetX(float offsetX);
+		void setTextureOffsetY(float offsetY);
 
 		void setSequenceIndex(int index);
 
@@ -162,8 +170,8 @@ namespace spine {
 		virtual Style *copy() = 0;
 
 	protected:
-		virtual int layout(int offset);
-		int layoutTail(int offset);
+		virtual int layout(int blockIndex);
+		int layoutTail(int blockIndex);
 		virtual void write(Array<float> &block);
 
 		String _name;
@@ -181,8 +189,8 @@ namespace spine {
 		int _bone;
 
 		ShapeAttachment *_attachment;
-		int _offset;
-		int _trimOffset, _featherOffset, _stopsOffset, _sequenceOffset;
+		int _blockIndex;
+		int _blockTrim, _blockFeather, _blockGradient, _blockTexture;
 		float _bounds[4];
 	};
 }

@@ -44,10 +44,7 @@ SPINE_C_API void spine_style_timeline_dispose(spine_style_timeline self);
 
 SPINE_C_API spine_rtti spine_style_timeline_get_rtti(spine_style_timeline self);
 SPINE_C_API spine_shape_attachment spine_style_timeline_get_attachment(spine_style_timeline self);
-/**
- * The property's offset in the block.
- */
-SPINE_C_API int spine_style_timeline_get_offset(spine_style_timeline self);
+SPINE_C_API int spine_style_timeline_get_block_index(spine_style_timeline self);
 /**
  * The Skeleton::getSlots() index of the slot that will be changed when this
  * timeline is applied.

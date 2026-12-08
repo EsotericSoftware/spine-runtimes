@@ -188,16 +188,6 @@ static int tileValueOf(const char *value) {
 	return -1;
 }
 
-/// Returns the index of the first entry that isn't ascending, unique, and below the count, else -1.
-static int invalidContour(Array<int> &contours, int count) {
-	for (int i = 0, previous = -1, n = (int) contours.size(); i < n; i++) {
-		int c = contours[i];
-		if (c <= previous || c >= count) return i;
-		previous = c;
-	}
-	return -1;
-}
-
 static int hexValue(char c) {
 	if (c >= '0' && c <= '9') return c - '0';
 	if (c >= 'a' && c <= 'f') return c - 'a' + 10;
@@ -789,7 +779,8 @@ bool SkeletonJson::readSkeletonData(Json *root, SkeletonData *skeletonData) {
 		ShapeAttachment *source = static_cast<ShapeAttachment *>(sourceAttachment);
 		ShapeAttachment *shape = linked->_shape;
 		shape->setSourceShape(source);
-		if (!validateShape(shape, skeletonData)) return false;
+		String error;
+		if (!validateShape(shape, *skeletonData, error)) JSON_ERROR(error, "");
 		shape->modified();
 		// Shared timelines write the source's style block layout, which a linked shape can extend with more styles: the reference
 		// runtime fails when applying to a smaller block.
@@ -1147,7 +1138,11 @@ Attachment *SkeletonJson::readAttachment(Json *map, Skin *skin, int slotIndex, c
 			}
 
 			shape->updateStyleBlock();
-			if (!validateShape(shape, skeletonData)) break;
+			String error;
+			if (!validateShape(shape, *skeletonData, error)) {
+				setError(error, "");
+				break;
+			}
 			shape->modified();
 			break;
 		}
@@ -1310,6 +1305,7 @@ Style *SkeletonJson::readStyle(Json *map, SkeletonData *skeletonData) {
 		}
 		paint->setType((PaintType) type);
 		paint->setTile((Tile) tile);
+		paint->setOffset(Json::getFloat(paintMap, "offset", 0));
 		Array<float> stops;
 		Json::asFloatArray(Json::getItem(paintMap, "stops"), stops);
 		if (!paint->setStops(stops)) {
@@ -1331,6 +1327,8 @@ Style *SkeletonJson::readStyle(Json *map, SkeletonData *skeletonData) {
 		}
 		paint->setTileX((Tile) tileX);
 		paint->setTileY((Tile) tileY);
+		paint->setOffsetX(Json::getFloat(paintMap, "offsetX", 0));
+		paint->setOffsetY(Json::getFloat(paintMap, "offsetY", 0));
 		paint->setAnchor(Json::getInt(paintMap, "anchor", 0));
 		paint->setPath(Json::getString(paintMap, "path", ""));
 		paint->setSequence(readSequence(Json::getItem(paintMap, "sequence")));
@@ -1878,48 +1876,53 @@ bool SkeletonJson::readStyleTimelines(Json *timelineMap, ShapeAttachment *shape,
 			int frameCount = propMap->_size;
 			const char *propName = propMap->_name;
 			if (equals(propName, "visible")) {
-				int offset = styleOffset(shape, style->getOffset() + Style::VISIBLE, 1);
+				int blockIndex = styleBlockIndex(shape, style->getBlockIndex() + Style::VISIBLE, 1);
 				JSON_CHECK();
-				StyleBoolTimeline *timeline = new (__FILE__, __LINE__) StyleBoolTimeline(frameCount, slotIndex, *shape, offset);
+				StyleBoolTimeline *timeline = new (__FILE__, __LINE__) StyleBoolTimeline(frameCount, slotIndex, *shape, blockIndex);
 				for (int frame = 0; keyMap; keyMap = keyMap->_next, frame++)
 					timeline->setFrame(frame, Json::getFloat(keyMap, "time", 0), Json::getBoolean(keyMap, "value", true));
 				timelines.add(timeline);
 			} else if (equals(propName, "color")) {
-				int offset = styleOffset(shape, style->getOffset() + Style::R, 4);
+				int blockIndex = styleBlockIndex(shape, style->getBlockIndex() + Style::R, 4);
 				JSON_CHECK();
 				readColorTimeline(timelines, keyMap,
-								  new (__FILE__, __LINE__) StyleColorTimeline(frameCount, frameCount << 2, slotIndex, *shape, offset), 4);
+								  new (__FILE__, __LINE__) StyleColorTimeline(frameCount, frameCount << 2, slotIndex, *shape, blockIndex), 4);
 			} else if (equals(propName, "gradient")) {
-				Paint *paint = style->getGradient();
-				if (!paint) JSON_ERROR("Style has no gradient: ", style->getName());
-				int count = (int) paint->getStops().size();
-				int offset = styleOffset(shape, style->getStopsOffset(), count);
+				int blockIndex = group(style, style->getBlockGradient(), "gradient");
 				JSON_CHECK();
-				StyleArrayTimeline *timeline = new (__FILE__, __LINE__) StyleArrayTimeline(frameCount, frameCount, slotIndex, *shape, offset, count);
+				int count = (int) style->getGradient()->getStops().size();
+				blockIndex = styleBlockIndex(shape, blockIndex + Style::GRADIENT_STOPS, count);
+				JSON_CHECK();
+				StyleArrayTimeline *timeline = new (__FILE__, __LINE__)
+					StyleArrayTimeline(frameCount, frameCount, slotIndex, *shape, blockIndex, count);
 				if (!readStyleArrayTimeline(timelines, keyMap, timeline, 0)) return false;
 			} else if (equals(propName, "dashPattern")) {
 				Stroke *s = stroke(style);
 				if (!s) JSON_ERROR("Style is not a stroke: ", style->getName());
 				if (!s->getDash()) JSON_ERROR("Stroke has no dash: ", style->getName());
 				int count = (int) s->getDash()->getPattern().size();
-				int offset = styleOffset(shape, s->getDashOffset() + Stroke::DASH_PATTERN, count);
+				int blockIndex = styleBlockIndex(shape, s->getBlockDash() + Stroke::DASH_PATTERN, count);
 				JSON_CHECK();
-				StyleArrayTimeline *timeline = new (__FILE__, __LINE__) StyleArrayTimeline(frameCount, frameCount, slotIndex, *shape, offset, count);
+				StyleArrayTimeline *timeline = new (__FILE__, __LINE__)
+					StyleArrayTimeline(frameCount, frameCount, slotIndex, *shape, blockIndex, count);
 				if (!readStyleArrayTimeline(timelines, keyMap, timeline, count)) return false;
 			} else if (equals(propName, "taper")) {
 				Stroke *s = stroke(style);
 				if (!s) JSON_ERROR("Style is not a stroke: ", style->getName());
 				if (!s->getTaper()) JSON_ERROR("Stroke has no taper: ", style->getName());
 				int count = Stroke::TAPER_END_EASE + 1;
-				int offset = styleOffset(shape, s->getTaperOffset(), count);
+				int blockIndex = styleBlockIndex(shape, s->getBlockTaper(), count);
 				JSON_CHECK();
-				StyleArrayTimeline *timeline = new (__FILE__, __LINE__) StyleArrayTimeline(frameCount, frameCount, slotIndex, *shape, offset, count);
+				StyleArrayTimeline *timeline = new (__FILE__, __LINE__)
+					StyleArrayTimeline(frameCount, frameCount, slotIndex, *shape, blockIndex, count);
 				if (!readStyleArrayTimeline(timelines, keyMap, timeline, s->getTaper()->getRelative() ? 0 : Stroke::TAPER_END_LENGTH + 1))
 					return false;
 			} else if (equals(propName, "sequenceIndex")) {
-				int offset = styleOffset(shape, style->getSequenceOffset(), 1);
+				int blockIndex = group(style, style->getBlockTexture(), "texture");
 				JSON_CHECK();
-				StyleSequenceTimeline *timeline = new (__FILE__, __LINE__) StyleSequenceTimeline(frameCount, slotIndex, *shape, offset);
+				blockIndex = styleBlockIndex(shape, blockIndex + Style::TEXTURE_SEQUENCE, 1);
+				JSON_CHECK();
+				StyleSequenceTimeline *timeline = new (__FILE__, __LINE__) StyleSequenceTimeline(frameCount, slotIndex, *shape, blockIndex);
 				float lastDelay = 0;
 				for (int frame = 0; keyMap; keyMap = keyMap->_next, frame++) {
 					float delay = Json::getFloat(keyMap, "delay", lastDelay);
@@ -1929,34 +1932,41 @@ bool SkeletonJson::readStyleTimelines(Json *timelineMap, ShapeAttachment *shape,
 				}
 				timelines.add(timeline);
 			} else {
-				int offset;
+				int blockIndex;
 				float valueScale = 1, defaultValue = 0;
 				bool strokeProperty = equals(propName, "width") || equals(propName, "miterLimit") || equals(propName, "dashPhase");
 				Stroke *s = stroke(style);
 				if (strokeProperty && !s) JSON_ERROR("Style is not a stroke: ", style->getName());
 				if (equals(propName, "width")) {
-					offset = s->getOffset() + Stroke::WIDTH;
+					blockIndex = s->getBlockIndex() + Stroke::WIDTH;
 					valueScale = scale;
 				} else if (equals(propName, "miterLimit"))
-					offset = s->getOffset() + Stroke::MITER_LIMIT;
+					blockIndex = s->getBlockIndex() + Stroke::MITER_LIMIT;
 				else if (equals(propName, "dashPhase")) {
-					offset = s->getDashOffset() + Stroke::DASH_PHASE;
+					blockIndex = group(style, s->getBlockDash(), "dash") + Stroke::DASH_PHASE;
 					valueScale = scale;
 				} else if (equals(propName, "trimStart"))
-					offset = style->getTrimOffset() + Style::TRIM_START;
+					blockIndex = group(style, style->getBlockTrim(), "trim") + Style::TRIM_START;
 				else if (equals(propName, "trimEnd")) {
-					offset = style->getTrimOffset() + Style::TRIM_END;
+					blockIndex = group(style, style->getBlockTrim(), "trim") + Style::TRIM_END;
 					defaultValue = 1;
 				} else if (equals(propName, "trimOffset"))
-					offset = style->getTrimOffset() + Style::TRIM_OFFSET;
+					blockIndex = group(style, style->getBlockTrim(), "trim") + Style::TRIM_OFFSET;
 				else if (equals(propName, "featherStrength")) {
-					offset = style->getFeatherOffset();
+					blockIndex = group(style, style->getBlockFeather(), "feather");
 					valueScale = scale;
-				} else
+				} else if (equals(propName, "gradientOffset"))
+					blockIndex = group(style, style->getBlockGradient(), "gradient") + Style::GRADIENT_OFFSET;
+				else if (equals(propName, "textureOffsetX"))
+					blockIndex = group(style, style->getBlockTexture(), "texture") + Style::TEXTURE_OFFSET_X;
+				else if (equals(propName, "textureOffsetY"))
+					blockIndex = group(style, style->getBlockTexture(), "texture") + Style::TEXTURE_OFFSET_Y;
+				else
 					JSON_ERROR("Invalid style property: ", propName);
-				offset = styleOffset(shape, offset, 1);
 				JSON_CHECK();
-				readTimeline(timelines, keyMap, new (__FILE__, __LINE__) StyleTimeline1(frameCount, frameCount, slotIndex, *shape, offset),
+				blockIndex = styleBlockIndex(shape, blockIndex, 1);
+				JSON_CHECK();
+				readTimeline(timelines, keyMap, new (__FILE__, __LINE__) StyleTimeline1(frameCount, frameCount, slotIndex, *shape, blockIndex),
 							 defaultValue, valueScale);
 			}
 		}
@@ -2152,60 +2162,15 @@ void SkeletonJson::addTimelineSlot(Attachment *source, int slotIndex) {
 	slots.add(slotIndex);
 }
 
-/// Fails when shape data is out of range: contours, control length, contour lists, style bones, anchors, or a style block over the
-/// timeline offset limit. Rendering doesn't check them.
-bool SkeletonJson::validateShape(ShapeAttachment *shape, SkeletonData *skeletonData) {
-	const String &name = shape->getName();
-	String suffix = String(", shape: ").append(name);
-	Array<int> &shapeContours = shape->getContours();
-	int count = (int) shapeContours.size(), controlLength = shape->getControlLength(), length = (int) shape->getWorldVerticesLength();
-	if (controlLength < 0 || (controlLength & 1) != 0 || controlLength > length)
-		JSON_ERROR(String("Invalid control length: ").append(controlLength), suffix);
-	for (int i = 0, previous = -1; i < count; i++) {
-		int start = shapeContours[i] >> 1;
-		if (start <= previous || (start & 1) != 0 || start >= controlLength) JSON_ERROR(String("Invalid contour: ").append(shapeContours[i]), suffix);
-		previous = start;
-	}
-	Array<Style *> &styles = shape->getStyles();
-	for (size_t i = 0, n = styles.size(); i < n; i++) {
-		Style *style = styles[i];
-		String styleSuffix = String(", style: ").append(style->getName()).append(suffix);
-		if (style->hasContours()) {
-			Array<int> &contours = style->getContours();
-			int invalid = invalidContour(contours, count);
-			if (invalid != -1) JSON_ERROR(String("Invalid style contour: ").append(contours[invalid]), styleSuffix);
-		}
-		int bone = style->getBone();
-		if (bone < -1 || bone >= (int) skeletonData->_bones.size()) JSON_ERROR(String("Invalid style bone: ").append(bone), styleSuffix);
-		Paint *gradient = style->getGradient();
-		if (gradient && !validateAnchor(gradient->getAnchor(), gradient->getType() == PaintType_FocalRadial ? 6 : 4, length, style, name))
-			return false;
-		Paint *texture = style->getTexture();
-		if (texture && !validateAnchor(texture->getAnchor(), 6, length, style, name)) return false;
-		Feather *feather = style->getFeather();
-		if (feather && !validateAnchor(feather->getAnchor(), 4, length, style, name)) return false;
-	}
-	if (shape->getSetupBlock().size() > 32768)// Timeline property IDs keep 15 bits of offsets.
-		JSON_ERROR(String("Style block too large: ").append((int) shape->getSetupBlock().size()), suffix);
-	Array<int> &rigid = shape->getRigidContours();
-	int invalid = invalidContour(rigid, count);
-	if (invalid != -1) JSON_ERROR(String("Invalid rigid contour: ").append(rigid[invalid]), suffix);
-	Array<int> &split = shape->getSplitContours();
-	invalid = invalidContour(split, count);
-	if (invalid != -1) JSON_ERROR(String("Invalid split contour: ").append(split[invalid]), suffix);
-	return true;
-}
-
-bool SkeletonJson::validateAnchor(int anchor, int floats, int length, Style *style, const String &name) {
-	if (anchor < 0 || (anchor & 1) != 0 || anchor + floats > length)
-		JSON_ERROR(String("Invalid anchor: ").append(anchor), String(", style: ").append(style->getName()).append(", shape: ").append(name));
-	return true;
-}
-
-int SkeletonJson::styleOffset(ShapeAttachment *shape, int offset, int count) {
-	if (offset < 0 || offset + count > (int) shape->getSetupBlock().size()) {
-		setError(String("Invalid style timeline offset: ").append(offset), String(", shape: ").append(shape->getName()));
+int SkeletonJson::styleBlockIndex(ShapeAttachment *shape, int blockIndex, int count) {
+	if (blockIndex < 0 || blockIndex + count > (int) shape->getSetupBlock().size()) {
+		setError(String("Invalid style timeline block index: ").append(blockIndex), String(", shape: ").append(shape->getName()));
 		return -1;
 	}
-	return offset;
+	return blockIndex;
+}
+
+int SkeletonJson::group(Style *style, int blockIndex, const char *name) {
+	if (blockIndex == -1) setError(String("Style has no ").append(name).append(": "), style->getName());
+	return blockIndex;
 }

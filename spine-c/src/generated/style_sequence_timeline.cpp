@@ -34,9 +34,10 @@
 
 using namespace spine;
 
-spine_style_sequence_timeline spine_style_sequence_timeline_create(size_t frameCount, int slotIndex, spine_shape_attachment attachment, int offset) {
+spine_style_sequence_timeline spine_style_sequence_timeline_create(size_t frameCount, int slotIndex, spine_shape_attachment attachment,
+																   int blockIndex) {
 	return (spine_style_sequence_timeline) new (__FILE__, __LINE__)
-		StyleSequenceTimeline(frameCount, slotIndex, *((ShapeAttachment *) attachment), offset);
+		StyleSequenceTimeline(frameCount, slotIndex, *((ShapeAttachment *) attachment), blockIndex);
 }
 
 void spine_style_sequence_timeline_dispose(spine_style_sequence_timeline self) {
@@ -58,9 +59,9 @@ spine_shape_attachment spine_style_sequence_timeline_get_attachment(spine_style_
 	return (spine_shape_attachment) &_self->getAttachment();
 }
 
-int spine_style_sequence_timeline_get_offset(spine_style_sequence_timeline self) {
+int spine_style_sequence_timeline_get_block_index(spine_style_sequence_timeline self) {
 	StyleSequenceTimeline *_self = (StyleSequenceTimeline *) self;
-	return _self->getOffset();
+	return _self->getBlockIndex();
 }
 
 void spine_style_sequence_timeline_set_frame(spine_style_sequence_timeline self, int frame, float time, spine_sequence_mode mode, int index,

@@ -82,13 +82,13 @@ SPINE_C_API /*@null*/ spine_taper spine_stroke_get_taper(spine_stroke self);
  */
 SPINE_C_API void spine_stroke_set_taper(spine_stroke self, /*@null*/ spine_taper taper);
 /**
- * The dash properties offset in the style block, or -1.
+ * The dash properties' index in the style block, or -1.
  */
-SPINE_C_API int spine_stroke_get_dash_offset(spine_stroke self);
+SPINE_C_API int spine_stroke_get_block_dash(spine_stroke self);
 /**
- * The taper properties offset in the style block, or -1.
+ * The taper properties' index in the style block, or -1.
  */
-SPINE_C_API int spine_stroke_get_taper_offset(spine_stroke self);
+SPINE_C_API int spine_stroke_get_block_taper(spine_stroke self);
 SPINE_C_API void spine_stroke_set_dash_phase(spine_stroke self, float phase);
 /**
  * Sets a dash length. The pattern count is not keyable.
@@ -196,33 +196,36 @@ SPINE_C_API void spine_stroke_set_rotated(spine_stroke self, bool rotated);
 SPINE_C_API int spine_stroke_get_bone(spine_stroke self);
 SPINE_C_API void spine_stroke_set_bone(spine_stroke self, int bone);
 /**
- * The style's offset in the attachment style block, assigned by
+ * The style's index in the attachment style block, assigned by
  * ShapeAttachment::updateStyleBlock().
  */
-SPINE_C_API int spine_stroke_get_offset(spine_stroke self);
+SPINE_C_API int spine_stroke_get_block_index(spine_stroke self);
 /**
- * The trim properties offset in the style block, or -1.
+ * The trim properties' index in the style block, or -1.
  */
-SPINE_C_API int spine_stroke_get_trim_offset(spine_stroke self);
+SPINE_C_API int spine_stroke_get_block_trim(spine_stroke self);
 /**
- * The feather strength's offset in the style block, or -1 when the style has no
+ * The feather strength's index in the style block, or -1 when the style has no
  * feather.
  */
-SPINE_C_API int spine_stroke_get_feather_offset(spine_stroke self);
+SPINE_C_API int spine_stroke_get_block_feather(spine_stroke self);
 /**
- * The offset in the style block of the gradient's first stop, or -1 when there
- * is no gradient or it has no stops.
+ * The gradient properties' index in the style block, or -1 when there is no
+ * gradient.
  */
-SPINE_C_API int spine_stroke_get_stops_offset(spine_stroke self);
+SPINE_C_API int spine_stroke_get_block_gradient(spine_stroke self);
 /**
- * The offset in the style block of the texture's sequence frame index, or -1
- * when the texture has no frame sequence.
+ * The texture properties' index in the style block, or -1 when there is no
+ * texture.
  */
-SPINE_C_API int spine_stroke_get_sequence_offset(spine_stroke self);
+SPINE_C_API int spine_stroke_get_block_texture(spine_stroke self);
 SPINE_C_API void spine_stroke_set_trim_start(spine_stroke self, float start);
 SPINE_C_API void spine_stroke_set_trim_end(spine_stroke self, float end);
 SPINE_C_API void spine_stroke_set_trim_offset(spine_stroke self, float offset);
 SPINE_C_API void spine_stroke_set_feather_strength(spine_stroke self, float strength);
+SPINE_C_API void spine_stroke_set_gradient_offset(spine_stroke self, float offset);
+SPINE_C_API void spine_stroke_set_texture_offset_x(spine_stroke self, float offsetX);
+SPINE_C_API void spine_stroke_set_texture_offset_y(spine_stroke self, float offsetY);
 SPINE_C_API void spine_stroke_set_sequence_index(spine_stroke self, int index);
 /**
  * Sets a gradient stop. The stop count is not keyable.

@@ -2364,8 +2364,8 @@ public class SkeletonSerializer {
 		json.writeName("attachment");
 		writeShapeAttachment(obj.getAttachment());
 
-		json.writeName("offset");
-		json.writeValue(obj.getOffset());
+		json.writeName("blockIndex");
+		json.writeValue(obj.getBlockIndex());
 
 		json.writeName("count");
 		json.writeValue(obj.getCount());
@@ -2440,8 +2440,8 @@ public class SkeletonSerializer {
 		json.writeName("attachment");
 		writeShapeAttachment(obj.getAttachment());
 
-		json.writeName("offset");
-		json.writeValue(obj.getOffset());
+		json.writeName("blockIndex");
+		json.writeValue(obj.getBlockIndex());
 
 		json.writeName("propertyIds");
 		json.writeArrayStart();
@@ -2495,8 +2495,8 @@ public class SkeletonSerializer {
 		json.writeName("attachment");
 		writeShapeAttachment(obj.getAttachment());
 
-		json.writeName("offset");
-		json.writeValue(obj.getOffset());
+		json.writeName("blockIndex");
+		json.writeValue(obj.getBlockIndex());
 
 		json.writeName("propertyIds");
 		json.writeArrayStart();
@@ -2550,8 +2550,8 @@ public class SkeletonSerializer {
 		json.writeName("attachment");
 		writeShapeAttachment(obj.getAttachment());
 
-		json.writeName("offset");
-		json.writeValue(obj.getOffset());
+		json.writeName("blockIndex");
+		json.writeValue(obj.getBlockIndex());
 
 		json.writeName("propertyIds");
 		json.writeArrayStart();
@@ -2602,8 +2602,8 @@ public class SkeletonSerializer {
 		json.writeName("attachment");
 		writeShapeAttachment(obj.getAttachment());
 
-		json.writeName("offset");
-		json.writeValue(obj.getOffset());
+		json.writeName("blockIndex");
+		json.writeValue(obj.getBlockIndex());
 
 		json.writeName("frameEntries");
 		json.writeValue(obj.getFrameEntries());
@@ -3763,20 +3763,20 @@ public class SkeletonSerializer {
 		json.writeName("bone");
 		json.writeValue(obj.getBone());
 
-		json.writeName("offset");
-		json.writeValue(obj.getOffset());
+		json.writeName("blockIndex");
+		json.writeValue(obj.getBlockIndex());
 
-		json.writeName("trimOffset");
-		json.writeValue(obj.getTrimOffset());
+		json.writeName("blockTrim");
+		json.writeValue(obj.getBlockTrim());
 
-		json.writeName("featherOffset");
-		json.writeValue(obj.getFeatherOffset());
+		json.writeName("blockFeather");
+		json.writeValue(obj.getBlockFeather());
 
-		json.writeName("stopsOffset");
-		json.writeValue(obj.getStopsOffset());
+		json.writeName("blockGradient");
+		json.writeValue(obj.getBlockGradient());
 
-		json.writeName("sequenceOffset");
-		json.writeValue(obj.getSequenceOffset());
+		json.writeName("blockTexture");
+		json.writeValue(obj.getBlockTexture());
 
 		json.writeObjectEnd();
 	}
@@ -4191,6 +4191,15 @@ public class SkeletonSerializer {
 
 		json.writeName("tileY");
 		json.writeValue(obj.getTileY().name());
+
+		json.writeName("offset");
+		json.writeValue(obj.getOffset());
+
+		json.writeName("offsetX");
+		json.writeValue(obj.getOffsetX());
+
+		json.writeName("offsetY");
+		json.writeValue(obj.getOffsetY());
 
 		json.writeName("stops");
 		json.writeArrayStart();
@@ -5892,11 +5901,11 @@ public class SkeletonSerializer {
 			writeTaper(obj.getTaper());
 		}
 
-		json.writeName("dashOffset");
-		json.writeValue(obj.getDashOffset());
+		json.writeName("blockDash");
+		json.writeValue(obj.getBlockDash());
 
-		json.writeName("taperOffset");
-		json.writeValue(obj.getTaperOffset());
+		json.writeName("blockTaper");
+		json.writeValue(obj.getBlockTaper());
 
 		json.writeName("name");
 		json.writeValue(obj.getName());
@@ -5962,20 +5971,20 @@ public class SkeletonSerializer {
 		json.writeName("bone");
 		json.writeValue(obj.getBone());
 
-		json.writeName("offset");
-		json.writeValue(obj.getOffset());
+		json.writeName("blockIndex");
+		json.writeValue(obj.getBlockIndex());
 
-		json.writeName("trimOffset");
-		json.writeValue(obj.getTrimOffset());
+		json.writeName("blockTrim");
+		json.writeValue(obj.getBlockTrim());
 
-		json.writeName("featherOffset");
-		json.writeValue(obj.getFeatherOffset());
+		json.writeName("blockFeather");
+		json.writeValue(obj.getBlockFeather());
 
-		json.writeName("stopsOffset");
-		json.writeValue(obj.getStopsOffset());
+		json.writeName("blockGradient");
+		json.writeValue(obj.getBlockGradient());
 
-		json.writeName("sequenceOffset");
-		json.writeValue(obj.getSequenceOffset());
+		json.writeName("blockTexture");
+		json.writeValue(obj.getBlockTexture());
 
 		json.writeObjectEnd();
 	}

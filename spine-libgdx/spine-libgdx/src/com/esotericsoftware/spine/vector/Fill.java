@@ -40,7 +40,7 @@ public class Fill extends Style {
 		super(other);
 	}
 
-	int layout (int offset) {
-		return layoutTail(super.layout(offset));
+	int layout (int blockIndex) {
+		return layoutTail(super.layout(blockIndex));
 	}
 }

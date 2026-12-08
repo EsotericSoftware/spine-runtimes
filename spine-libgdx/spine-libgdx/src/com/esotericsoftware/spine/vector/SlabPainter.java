@@ -31,6 +31,7 @@
 
 package com.esotericsoftware.spine.vector;
 
+import static com.esotericsoftware.spine.utils.SpineUtils.*;
 import static com.esotericsoftware.spine.vector.ShapeCompiler.*;
 
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
@@ -50,30 +51,32 @@ class SlabPainter extends Painter {
 		super(binner);
 	}
 
-	int paint (Paint paint, @Null TextureRegion region, float[] points, int anchor, float[] block, int stopsOffset) {
+	int paint (Paint paint, @Null TextureRegion region, float[] points, int anchor, float[] block, int blockPaint) {
 		int p = anchor;
 		float ax = points[p], ay = points[p + 1];
 		return switch (paint.type) {
 		case linear -> {
 			float dx = points[p + 2] - ax, dy = points[p + 3] - ay, len2 = dx * dx + dy * dy;
-			float invLen2 = len2 > E30 ? 1 / len2 : 0;
+			float invLen2 = len2 > E30 ? 1 / len2 : 0, offset = offset(block[blockPaint + Style.GRADIENT_OFFSET], paint.tile);
+			ax += offset * dx;
+			ay += offset * dy;
 			int texel = binner.record();
 			if (binner.rotated)
 				binner.addData(ay, -ax, dy * invLen2, -dx * invLen2);
 			else
 				binner.addData(ax, ay, dx * invLen2, dy * invLen2);
-			stops(RECORD_LINEAR, paint, block, stopsOffset);
+			stops(RECORD_LINEAR, paint, block, blockPaint);
 			yield texel;
 		}
 		case radial -> {
 			float dx = points[p + 2] - ax, dy = points[p + 3] - ay;
-			yield radial(ax, ay, (float)Math.sqrt(dx * dx + dy * dy), paint, block, stopsOffset);
+			yield radial(ax, ay, (float)Math.sqrt(dx * dx + dy * dy), paint, block, blockPaint);
 		}
 		case focalRadial -> {
 			float dx = points[p + 2] - ax, dy = points[p + 3] - ay;
 			float radius = (float)Math.sqrt(dx * dx + dy * dy);
 			float fx = points[p + 4], fy = points[p + 5];
-			if (!(radius > E30) || (fx == ax && fy == ay)) yield radial(ax, ay, radius, paint, block, stopsOffset);
+			if (!(radius > E30) || (fx == ax && fy == ay)) yield radial(ax, ay, radius, paint, block, blockPaint);
 			int texel = binner.record();
 			float invR = 1 / radius;
 			float ex = (ax - fx) * invR, ey = (ay - fy) * invR, e2 = ex * ex + ey * ey;
@@ -85,27 +88,33 @@ class SlabPainter extends Painter {
 				fy = ay - ey * radius;
 				e2 = 1 - E4;
 			}
-			float k = 1 - e2;
+			float k = 1 - e2, offset = offset(block[blockPaint + Style.GRADIENT_OFFSET], paint.tile);
 			if (binner.rotated)
-				binner.addData(fy, -fx, invR, 0);
+				binner.addData(fy, -fx, invR, offset);
 			else
-				binner.addData(fx, fy, invR, 0);
+				binner.addData(fx, fy, invR, offset);
 			binner.addData(stopCount(paint) - 1, RECORD_FOCAL, paint.tile.ordinal(), 0);
 			if (binner.rotated)
 				binner.addData(ey, -ex, 1 / k, k);
 			else
 				binner.addData(ex, ey, 1 / k, k);
-			ramp(block, stopsOffset, stopCount(paint));
+			ramp(block, blockPaint + Style.GRADIENT_STOPS, stopCount(paint));
 			yield texel;
 		}
 		case conic -> {
 			float dx = points[p + 2] - ax, dy = points[p + 3] - ay;
+			float turn = offset(block[blockPaint + Style.GRADIENT_OFFSET], Tile.repeat) * PI2;
+			if (turn != 0) {
+				float cos = cos(turn), sin = sin(turn), x = dx;
+				dx = x * cos - dy * sin;
+				dy = x * sin + dy * cos;
+			}
 			int texel = binner.record();
 			if (binner.rotated)
 				binner.addData(ay, -ax, dy, -dx);
 			else
 				binner.addData(ax, ay, dx, dy);
-			stops(RECORD_CONIC, paint, block, stopsOffset);
+			stops(RECORD_CONIC, paint, block, blockPaint);
 			yield texel;
 		}
 		case texture -> {
@@ -126,20 +135,25 @@ class SlabPainter extends Painter {
 			// V flipped: shape space is y-up, region v is the image top.
 			float u = region.getU(), v = region.getV2(), du = region.getU2() - u, dv = region.getV() - v;
 			int tile = paint.tileX.ordinal() + paint.tileY.ordinal() * 4;
+			float s = offset(block[blockPaint + Style.TEXTURE_OFFSET_X], paint.tileX);
+			float t = offset(block[blockPaint + Style.TEXTURE_OFFSET_Y], paint.tileY);
 			if (rotated(region)) {
-				float t = ia;
+				float temp = ia;
 				ia = ic;
-				ic = t;
-				t = ib;
+				ic = temp;
+				temp = ib;
 				ib = id;
-				id = t;
+				id = temp;
 				u = region.getU2();
 				du = -du;
 				tile = paint.tileY.ordinal() + paint.tileX.ordinal() * 4;
+				temp = s;
+				s = t;
+				t = temp;
 			}
 			int texel = binner.record();
 			binner.addData2(ia, ib, ic, id, tile, RECORD_TEXTURE, u, v);
-			binner.addData(du, dv, -ia * tx - ib * ty, -ic * tx - id * ty);
+			binner.addData(du, dv, -ia * tx - ib * ty - s, -ic * tx - id * ty - t);
 			yield texel;
 		}
 		};
@@ -150,30 +164,30 @@ class SlabPainter extends Painter {
 		return gradient;
 	}
 
-	private int radial (float cx, float cy, float radius, Paint paint, float[] block, int stopsOffset) {
+	private int radial (float cx, float cy, float radius, Paint paint, float[] block, int blockPaint) {
 		int texel = binner.record();
-		float invR = 1 / Math.max(radius, E30);
+		float invR = 1 / Math.max(radius, E30), offset = offset(block[blockPaint + Style.GRADIENT_OFFSET], paint.tile);
 		if (binner.rotated)
-			binner.addData(cy, -cx, invR, 0);
+			binner.addData(cy, -cx, invR, offset);
 		else
-			binner.addData(cx, cy, invR, 0);
-		stops(RECORD_RADIAL, paint, block, stopsOffset);
+			binner.addData(cx, cy, invR, offset);
+		stops(RECORD_RADIAL, paint, block, blockPaint);
 		return texel;
 	}
 
-	private void stops (int type, Paint paint, float[] block, int stopsOffset) {
+	private void stops (int type, Paint paint, float[] block, int blockPaint) {
 		int count = stopCount(paint);
 		// Conic t is always 0 to 1, where every mode is clamp: none must not fade its seam.
 		binner.addData(count - 1, type, type == RECORD_CONIC ? Tile.clamp.ordinal() : paint.tile.ordinal(), 0);
-		ramp(block, stopsOffset, count);
+		ramp(block, blockPaint + Style.GRADIENT_STOPS, count);
 	}
 
-	private void ramp (float[] block, int offset, int count) {
-		float position = unit(block[offset]), a = unit(block[offset + 4]), m = a;
-		float r = unit(block[offset + 1]) * m, g = unit(block[offset + 2]) * m, b = unit(block[offset + 3]) * m;
+	private void ramp (float[] block, int index, int count) {
+		float position = unit(block[index]), a = unit(block[index + 4]), m = a;
+		float r = unit(block[index + 1]) * m, g = unit(block[index + 2]) * m, b = unit(block[index + 3]) * m;
 		binner.addData(r, g, b, a);
 		for (int i = 1; i < count; i++) {
-			int o = offset + i * 5;
+			int o = index + i * 5;
 			float position1 = Math.max(unit(block[o]), position), a1 = unit(block[o + 4]);
 			m = a1;
 			float r1 = unit(block[o + 1]) * m, g1 = unit(block[o + 2]) * m, b1 = unit(block[o + 3]) * m;

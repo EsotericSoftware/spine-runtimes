@@ -41,6 +41,7 @@ import com.esotericsoftware.spine.attachments.Sequence;
 public class Paint {
 	PaintType type = PaintType.linear;
 	Tile tile = Tile.clamp, tileX = Tile.clamp, tileY = Tile.clamp;
+	float offset, offsetX, offsetY;
 	float[] stops = {0, 1, 1, 1, 1, 1, 0, 0, 0, 1};
 	int anchor;
 	@Null String path;
@@ -54,6 +55,9 @@ public class Paint {
 		tile = other.tile;
 		tileX = other.tileX;
 		tileY = other.tileY;
+		offset = other.offset;
+		offsetX = other.offsetX;
+		offsetY = other.offsetY;
 		stops = Arrays.copyOf(other.stops, other.stops.length);
 		anchor = other.anchor;
 		path = other.path;
@@ -99,6 +103,34 @@ public class Paint {
 		this.tileY = tileY;
 	}
 
+	/** Setup shift for a gradient paint before tiling, where 1 is the ramp's length. Positive is toward the linear end point,
+	 * outward for radial and focal radial, and counterclockwise (y up) for conic. */
+	public float getOffset () {
+		return offset;
+	}
+
+	public void setOffset (float offset) {
+		this.offset = offset;
+	}
+
+	/** Setup shift on X for a texture paint before tiling, where 1 is the image's width. Positive is toward the U axis point. */
+	public float getOffsetX () {
+		return offsetX;
+	}
+
+	public void setOffsetX (float offsetX) {
+		this.offsetX = offsetX;
+	}
+
+	/** Setup shift on Y for a texture paint before tiling, where 1 is the image's height. Positive is toward the V axis point. */
+	public float getOffsetY () {
+		return offsetY;
+	}
+
+	public void setOffsetY (float offsetY) {
+		this.offsetY = offsetY;
+	}
+
 	/** Setup stops of a gradient, up to 16 position,r,g,b,a groups. Positions are 0 to 1 and don't decrease. Colors are straight
 	 * alpha. Changing the count changes the style block layout. */
 	public float[] getStops () {
@@ -108,8 +140,8 @@ public class Paint {
 	public void setStops (float[] stops) {
 		if (stops == null) throw new IllegalArgumentException("stops cannot be null.");
 		if (stops.length % 5 != 0) throw new IllegalArgumentException("stops length must be a multiple of 5: " + stops.length);
-		if (stops.length > Painter.GRADIENT_STOPS * 5)
-			throw new IllegalArgumentException("stops cannot exceed " + Painter.GRADIENT_STOPS + ": " + stops.length / 5);
+		if (stops.length > Painter.MAX_GRADIENT_STOPS * 5)
+			throw new IllegalArgumentException("stops cannot exceed " + Painter.MAX_GRADIENT_STOPS + ": " + stops.length / 5);
 		this.stops = stops;
 	}
 

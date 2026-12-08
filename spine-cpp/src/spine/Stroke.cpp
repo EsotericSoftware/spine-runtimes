@@ -135,14 +135,14 @@ void Taper::setRelative(bool relative) {
 RTTI_IMPL(Stroke, Style)
 
 Stroke::Stroke()
-	: Style(), _width(1), _join(Join_Miter), _cap(Cap_Butt), _align(Align_Center), _miterLimit(4), _dash(NULL), _taper(NULL), _dashOffset(-1),
-	  _taperOffset(-1) {
+	: Style(), _width(1), _join(Join_Miter), _cap(Cap_Butt), _align(Align_Center), _miterLimit(4), _dash(NULL), _taper(NULL), _blockDash(-1),
+	  _blockTaper(-1) {
 }
 
 Stroke::Stroke(const Stroke &other)
 	: Style(other), _width(other._width), _join(other._join), _cap(other._cap), _align(other._align), _miterLimit(other._miterLimit),
 	  _dash(other._dash == NULL ? NULL : new(__FILE__, __LINE__) Dash(*other._dash)),
-	  _taper(other._taper == NULL ? NULL : new(__FILE__, __LINE__) Taper(*other._taper)), _dashOffset(-1), _taperOffset(-1) {
+	  _taper(other._taper == NULL ? NULL : new(__FILE__, __LINE__) Taper(*other._taper)), _blockDash(-1), _blockTaper(-1) {
 }
 
 Stroke::~Stroke() {
@@ -154,37 +154,37 @@ Style *Stroke::copy() {
 	return new (__FILE__, __LINE__) Stroke(*this);
 }
 
-int Stroke::layout(int offset) {
-	Style::layout(offset);
-	offset += MITER_LIMIT + 1;
+int Stroke::layout(int blockIndex) {
+	Style::layout(blockIndex);
+	blockIndex += MITER_LIMIT + 1;
 	if (_dash != NULL) {
-		_dashOffset = offset;
-		offset += DASH_PATTERN + (int) _dash->_pattern.size();
+		_blockDash = blockIndex;
+		blockIndex += DASH_PATTERN + (int) _dash->_pattern.size();
 	} else
-		_dashOffset = -1;
+		_blockDash = -1;
 	if (_taper != NULL) {
-		_taperOffset = offset;
-		offset += TAPER_END_EASE + 1;
+		_blockTaper = blockIndex;
+		blockIndex += TAPER_END_EASE + 1;
 	} else
-		_taperOffset = -1;
-	return layoutTail(offset);
+		_blockTaper = -1;
+	return layoutTail(blockIndex);
 }
 
 void Stroke::write(Array<float> &block) {
 	Style::write(block);
-	block[_offset + WIDTH] = _width;
-	block[_offset + MITER_LIMIT] = _miterLimit;
-	if (_dashOffset != -1) {
-		block[_dashOffset + DASH_PHASE] = _dash->_phase;
-		for (size_t i = 0, n = _dash->_pattern.size(); i < n; i++) block[_dashOffset + DASH_PATTERN + i] = _dash->_pattern[i];
+	block[_blockIndex + WIDTH] = _width;
+	block[_blockIndex + MITER_LIMIT] = _miterLimit;
+	if (_blockDash != -1) {
+		block[_blockDash + DASH_PHASE] = _dash->_phase;
+		for (size_t i = 0, n = _dash->_pattern.size(); i < n; i++) block[_blockDash + DASH_PATTERN + i] = _dash->_pattern[i];
 	}
-	if (_taperOffset != -1) {
-		block[_taperOffset + TAPER_START_LENGTH] = _taper->_startLength;
-		block[_taperOffset + TAPER_END_LENGTH] = _taper->_endLength;
-		block[_taperOffset + TAPER_START_WIDTH] = _taper->_startWidth;
-		block[_taperOffset + TAPER_END_WIDTH] = _taper->_endWidth;
-		block[_taperOffset + TAPER_START_EASE] = _taper->_startEase;
-		block[_taperOffset + TAPER_END_EASE] = _taper->_endEase;
+	if (_blockTaper != -1) {
+		block[_blockTaper + TAPER_START_LENGTH] = _taper->_startLength;
+		block[_blockTaper + TAPER_END_LENGTH] = _taper->_endLength;
+		block[_blockTaper + TAPER_START_WIDTH] = _taper->_startWidth;
+		block[_blockTaper + TAPER_END_WIDTH] = _taper->_endWidth;
+		block[_blockTaper + TAPER_START_EASE] = _taper->_startEase;
+		block[_blockTaper + TAPER_END_EASE] = _taper->_endEase;
 	}
 }
 
@@ -194,7 +194,7 @@ float Stroke::getWidth() {
 
 void Stroke::setWidth(float width) {
 	_width = width;
-	if (_offset != -1) _attachment->_styleBlock[_offset + WIDTH] = width;
+	if (_blockIndex != -1) _attachment->_styleBlock[_blockIndex + WIDTH] = width;
 }
 
 Join Stroke::getJoin() {
@@ -227,7 +227,7 @@ float Stroke::getMiterLimit() {
 
 void Stroke::setMiterLimit(float miterLimit) {
 	_miterLimit = miterLimit;
-	if (_offset != -1) _attachment->_styleBlock[_offset + MITER_LIMIT] = miterLimit;
+	if (_blockIndex != -1) _attachment->_styleBlock[_blockIndex + MITER_LIMIT] = miterLimit;
 }
 
 Dash *Stroke::getDash() {
@@ -248,44 +248,44 @@ void Stroke::setTaper(Taper *taper) {
 	_taper = taper;
 }
 
-int Stroke::getDashOffset() {
-	return _dashOffset;
+int Stroke::getBlockDash() {
+	return _blockDash;
 }
 
-int Stroke::getTaperOffset() {
-	return _taperOffset;
+int Stroke::getBlockTaper() {
+	return _blockTaper;
 }
 
 void Stroke::setDashPhase(float phase) {
 	_dash->_phase = phase;
-	if (_dashOffset != -1) _attachment->_styleBlock[_dashOffset + DASH_PHASE] = phase;
+	if (_blockDash != -1) _attachment->_styleBlock[_blockDash + DASH_PHASE] = phase;
 }
 
 void Stroke::setDashLength(int index, float length) {
 	_dash->_pattern[index] = length;
-	if (_dashOffset != -1) _attachment->_styleBlock[_dashOffset + DASH_PATTERN + index] = length;
+	if (_blockDash != -1) _attachment->_styleBlock[_blockDash + DASH_PATTERN + index] = length;
 }
 
 void Stroke::setTaperStart(float length, float width, float ease) {
 	_taper->_startLength = length;
 	_taper->_startWidth = width;
 	_taper->_startEase = ease;
-	if (_taperOffset == -1) return;
+	if (_blockTaper == -1) return;
 	Array<float> &block = _attachment->_styleBlock;
-	block[_taperOffset + TAPER_START_LENGTH] = length;
-	block[_taperOffset + TAPER_START_WIDTH] = width;
-	block[_taperOffset + TAPER_START_EASE] = ease;
+	block[_blockTaper + TAPER_START_LENGTH] = length;
+	block[_blockTaper + TAPER_START_WIDTH] = width;
+	block[_blockTaper + TAPER_START_EASE] = ease;
 }
 
 void Stroke::setTaperEnd(float length, float width, float ease) {
 	_taper->_endLength = length;
 	_taper->_endWidth = width;
 	_taper->_endEase = ease;
-	if (_taperOffset == -1) return;
+	if (_blockTaper == -1) return;
 	Array<float> &block = _attachment->_styleBlock;
-	block[_taperOffset + TAPER_END_LENGTH] = length;
-	block[_taperOffset + TAPER_END_WIDTH] = width;
-	block[_taperOffset + TAPER_END_EASE] = ease;
+	block[_blockTaper + TAPER_END_LENGTH] = length;
+	block[_blockTaper + TAPER_END_WIDTH] = width;
+	block[_blockTaper + TAPER_END_EASE] = ease;
 }
 
 float Stroke::reach(float width, Join join, float miterLimit) {

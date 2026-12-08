@@ -35,10 +35,13 @@ import com.badlogic.gdx.graphics.g2d.TextureAtlas.AtlasRegion;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.Null;
 
+import com.esotericsoftware.spine.vector.Paint.Tile;
+
 /** Writes a style's paint and feather records for {@link Binner}: {@link SlabPainter} into the data page, {@link PathPainter}
  * into the command values. */
 abstract class Painter {
-	static final int GRADIENT_STOPS = 16;
+	static final int MAX_GRADIENT_STOPS = 16;
+	static final float MAX_OFFSET = 1e6f;
 
 	final Binner binner;
 
@@ -46,8 +49,8 @@ abstract class Painter {
 		this.binner = binner;
 	}
 
-	/** @param stopsOffset The gradient's stops, -1 for a texture. */
-	abstract int paint (Paint paint, @Null TextureRegion region, float[] points, int anchor, float[] block, int stopsOffset);
+	/** @param blockPaint The paint's {@link Style#getBlockGradient()} or {@link Style#getBlockTexture()}. */
+	abstract int paint (Paint paint, @Null TextureRegion region, float[] points, int anchor, float[] block, int blockPaint);
 
 	/** Multiplies a gradient's record by the texture record written right after it, returning the style's paint record. */
 	abstract int chain (int gradient, int texture);
@@ -72,8 +75,17 @@ abstract class Painter {
 		return value < 0 ? 0 : value > 1 ? 1 : value;
 	}
 
+	/** Limits a paint offset and wraps periodic modes. */
+	static float offset (float offset, Tile tile) {
+		if (tile == Tile.clamp || tile == Tile.none)
+			return offset != offset ? 0 : Math.max(-MAX_OFFSET, Math.min(offset, MAX_OFFSET));
+		float period = tile == Tile.reflect ? 2 : 1;
+		offset -= (float)Math.floor(offset / period) * period;
+		return offset >= 0 && offset < period ? offset : 0; // NaN from infinity, or rounded up to the period.
+	}
+
 	static int stopCount (Paint paint) {
 		int n = paint.stops.length / 5;
-		return n > GRADIENT_STOPS ? GRADIENT_STOPS : n;
+		return n > MAX_GRADIENT_STOPS ? MAX_GRADIENT_STOPS : n;
 	}
 }

@@ -250,6 +250,8 @@ public class RenderCommands {
 	 * </ul>
 	 */
 	static public final int PAINT_SOLID = 0, PAINT_LINEAR = 1, PAINT_RADIAL = 2, PAINT_FOCAL = 3, PAINT_CONIC = 4, PAINT_IMAGE = 5;
+	/** Max stops for a gradient paint, normally 16 but possibly rewritten for reflect. */
+	static public final int MAX_PAINT_STOPS = 16 * 2 + 2;
 	/** Paint tile modes, {@link com.esotericsoftware.spine.vector.Paint.Tile} ordinals. */
 	static public final int TILE_CLAMP = 0, TILE_REPEAT = 1, TILE_REFLECT = 2, TILE_NONE = 3;
 	/** Gaussian blur sigma per feather strength. */

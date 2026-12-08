@@ -143,8 +143,8 @@ namespace spine {
 		/// Returns property << 58 | index, with index sign extended.
 		static PropertyId propertyId(Property property, int index);
 
-		/// Returns property << 58 | (attachmentId & 0x7FFFFF) << 35 | slotIndex << 15 | offset.
-		static PropertyId propertyId(Property property, int attachmentId, int slotIndex, int offset);
+		/// Returns property << 58 | (attachmentId & 0x7FFFFF) << 35 | slotIndex << 15 | blockIndex.
+		static PropertyId propertyId(Property property, int attachmentId, int slotIndex, int blockIndex);
 
 		/// Returns the pose of the slot to change if the slot's bone is active and the slot's attachment uses the specified timeline
 		/// attachment, else NULL. When constrained is true, the applied pose first becomes a copy of the pose if it isn't one already.

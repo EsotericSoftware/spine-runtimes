@@ -2262,8 +2262,8 @@ namespace spine {
 			_json.writeName("attachment");
 			writeShapeAttachment(obj->getAttachment());
 
-			_json.writeName("offset");
-			_json.writeValue(obj->getOffset());
+			_json.writeName("blockIndex");
+			_json.writeValue(obj->getBlockIndex());
 
 			_json.writeName("count");
 			_json.writeValue(obj->getCount());
@@ -2335,8 +2335,8 @@ namespace spine {
 			_json.writeName("attachment");
 			writeShapeAttachment(obj->getAttachment());
 
-			_json.writeName("offset");
-			_json.writeValue(obj->getOffset());
+			_json.writeName("blockIndex");
+			_json.writeValue(obj->getBlockIndex());
 
 			_json.writeName("propertyIds");
 			_json.writeArrayStart();
@@ -2390,8 +2390,8 @@ namespace spine {
 			_json.writeName("attachment");
 			writeShapeAttachment(obj->getAttachment());
 
-			_json.writeName("offset");
-			_json.writeValue(obj->getOffset());
+			_json.writeName("blockIndex");
+			_json.writeValue(obj->getBlockIndex());
 
 			_json.writeName("propertyIds");
 			_json.writeArrayStart();
@@ -2445,8 +2445,8 @@ namespace spine {
 			_json.writeName("attachment");
 			writeShapeAttachment(obj->getAttachment());
 
-			_json.writeName("offset");
-			_json.writeValue(obj->getOffset());
+			_json.writeName("blockIndex");
+			_json.writeValue(obj->getBlockIndex());
 
 			_json.writeName("propertyIds");
 			_json.writeArrayStart();
@@ -2497,8 +2497,8 @@ namespace spine {
 			_json.writeName("attachment");
 			writeShapeAttachment(obj->getAttachment());
 
-			_json.writeName("offset");
-			_json.writeValue(obj->getOffset());
+			_json.writeName("blockIndex");
+			_json.writeValue(obj->getBlockIndex());
 
 			_json.writeName("frameEntries");
 			_json.writeValue(obj->getFrameEntries());
@@ -3752,20 +3752,20 @@ namespace spine {
 			_json.writeName("bone");
 			_json.writeValue(obj->getBone());
 
-			_json.writeName("offset");
-			_json.writeValue(obj->getOffset());
+			_json.writeName("blockIndex");
+			_json.writeValue(obj->getBlockIndex());
 
-			_json.writeName("trimOffset");
-			_json.writeValue(obj->getTrimOffset());
+			_json.writeName("blockTrim");
+			_json.writeValue(obj->getBlockTrim());
 
-			_json.writeName("featherOffset");
-			_json.writeValue(obj->getFeatherOffset());
+			_json.writeName("blockFeather");
+			_json.writeValue(obj->getBlockFeather());
 
-			_json.writeName("stopsOffset");
-			_json.writeValue(obj->getStopsOffset());
+			_json.writeName("blockGradient");
+			_json.writeValue(obj->getBlockGradient());
 
-			_json.writeName("sequenceOffset");
-			_json.writeValue(obj->getSequenceOffset());
+			_json.writeName("blockTexture");
+			_json.writeValue(obj->getBlockTexture());
 
 			_json.writeObjectEnd();
 		}
@@ -4372,6 +4372,15 @@ namespace spine {
 						return "unknown";
 				}
 			}());
+
+			_json.writeName("offset");
+			_json.writeValue(obj->getOffset());
+
+			_json.writeName("offsetX");
+			_json.writeValue(obj->getOffsetX());
+
+			_json.writeName("offsetY");
+			_json.writeValue(obj->getOffsetY());
 
 			_json.writeName("stops");
 			_json.writeArrayStart();
@@ -6329,11 +6338,11 @@ namespace spine {
 				writeTaper(obj->getTaper());
 			}
 
-			_json.writeName("dashOffset");
-			_json.writeValue(obj->getDashOffset());
+			_json.writeName("blockDash");
+			_json.writeValue(obj->getBlockDash());
 
-			_json.writeName("taperOffset");
-			_json.writeValue(obj->getTaperOffset());
+			_json.writeName("blockTaper");
+			_json.writeValue(obj->getBlockTaper());
 
 			_json.writeName("name");
 			_json.writeValue(obj->getName());
@@ -6460,20 +6469,20 @@ namespace spine {
 			_json.writeName("bone");
 			_json.writeValue(obj->getBone());
 
-			_json.writeName("offset");
-			_json.writeValue(obj->getOffset());
+			_json.writeName("blockIndex");
+			_json.writeValue(obj->getBlockIndex());
 
-			_json.writeName("trimOffset");
-			_json.writeValue(obj->getTrimOffset());
+			_json.writeName("blockTrim");
+			_json.writeValue(obj->getBlockTrim());
 
-			_json.writeName("featherOffset");
-			_json.writeValue(obj->getFeatherOffset());
+			_json.writeName("blockFeather");
+			_json.writeValue(obj->getBlockFeather());
 
-			_json.writeName("stopsOffset");
-			_json.writeValue(obj->getStopsOffset());
+			_json.writeName("blockGradient");
+			_json.writeValue(obj->getBlockGradient());
 
-			_json.writeName("sequenceOffset");
-			_json.writeValue(obj->getSequenceOffset());
+			_json.writeName("blockTexture");
+			_json.writeValue(obj->getBlockTexture());
 
 			_json.writeObjectEnd();
 		}

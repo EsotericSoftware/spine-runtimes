@@ -38,6 +38,8 @@
 namespace spine {
 	class Atlas;
 	class AttachmentLoader;
+	class ShapeAttachment;
+	class SkeletonData;
 
 	/// Base class for loading skeleton data.
 	class SP_API SkeletonLoader : public SpineObject {
@@ -59,6 +61,10 @@ namespace spine {
 	protected:
 		/// Returns false when the version check is enabled and the data was exported by a Spine version whose format differs.
 		bool checkVersion(const String &version) const;
+
+		/// Returns false with the error when shape data is out of range: contours, control length, contour lists, style bones,
+		/// anchors, or a style block over the timeline block index limit. Posing reads them unchecked.
+		static bool validateShape(ShapeAttachment *shape, SkeletonData &skeletonData, String &error);
 
 		AttachmentLoader *_attachmentLoader;
 		float _scale;

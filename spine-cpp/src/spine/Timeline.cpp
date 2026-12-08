@@ -66,9 +66,9 @@ PropertyId Timeline::propertyId(Property property, int index) {
 	return (PropertyId) (((unsigned long long) property << 58) | (unsigned long long) (long long) index);
 }
 
-PropertyId Timeline::propertyId(Property property, int attachmentId, int slotIndex, int offset) {
+PropertyId Timeline::propertyId(Property property, int attachmentId, int slotIndex, int blockIndex) {
 	return (PropertyId) (((unsigned long long) property << 58) | (((unsigned long long) attachmentId & 0x7FFFFFULL) << 35) |
-						 ((unsigned long long) (long long) slotIndex << 15) | (unsigned long long) (long long) offset);
+						 ((unsigned long long) (long long) slotIndex << 15) | (unsigned long long) (long long) blockIndex);
 }
 
 size_t Timeline::getFrameCount() {

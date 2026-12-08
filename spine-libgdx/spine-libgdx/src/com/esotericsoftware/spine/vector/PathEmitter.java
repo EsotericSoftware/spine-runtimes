@@ -271,11 +271,12 @@ public class PathEmitter extends ShapeCompiler {
 
 	static private void matrix (float[] v, int paint, float a, float b, float c, float d, float tx, float ty) {
 		int m = paint + MATRIX;
-		v[m] = a;
-		v[m + 1] = b;
-		v[m + 2] = c;
-		v[m + 3] = d;
-		v[m + 4] = tx;
-		v[m + 5] = ty;
+		float pa = v[m], pb = v[m + 1], pc = v[m + 2], pd = v[m + 3], px = v[m + 4], py = v[m + 5];
+		v[m] = a * pa + b * pc;
+		v[m + 1] = a * pb + b * pd;
+		v[m + 2] = c * pa + d * pc;
+		v[m + 3] = c * pb + d * pd;
+		v[m + 4] = a * px + b * py + tx;
+		v[m + 5] = c * px + d * py + ty;
 	}
 }

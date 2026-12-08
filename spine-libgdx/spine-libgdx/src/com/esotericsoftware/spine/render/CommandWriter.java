@@ -199,17 +199,17 @@ public final class CommandWriter extends RenderCommands { // Ports: use internal
 
 	/** Appends a group color pair, returning its offset. */
 	int colors (float r, float g, float b, float a, float darkR, float darkG, float darkB) {
-		int o = values(COLOR_PAIR_SIZE);
+		int i = values(COLOR_PAIR_SIZE);
 		float[] values = this.values;
-		values[o] = r;
-		values[o + 1] = g;
-		values[o + 2] = b;
-		values[o + 3] = a;
-		values[o + 4] = darkR;
-		values[o + 5] = darkG;
-		values[o + 6] = darkB;
-		values[o + 7] = 0;
-		return o;
+		values[i] = r;
+		values[i + 1] = g;
+		values[i + 2] = b;
+		values[i + 3] = a;
+		values[i + 4] = darkR;
+		values[i + 5] = darkG;
+		values[i + 6] = darkB;
+		values[i + 7] = 0;
+		return i;
 	}
 
 	/** Returns the object's index, adding it unless it is the last. */

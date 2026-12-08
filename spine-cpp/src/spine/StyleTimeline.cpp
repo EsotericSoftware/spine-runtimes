@@ -65,9 +65,9 @@ StyleTimeline::~StyleTimeline() {
 
 RTTI_IMPL_MULTI2(StyleTimeline1, CurveTimeline1, StyleTimeline, SlotTimeline)
 
-StyleTimeline1::StyleTimeline1(size_t frameCount, size_t bezierCount, int slotIndex, ShapeAttachment &attachment, int offset)
-	: CurveTimeline1(frameCount, bezierCount), StyleTimeline(), _slotIndex(slotIndex), _offset(offset), _attachment(&attachment) {
-	PropertyId ids[] = {propertyId(Property_Style, attachment.getId(), slotIndex, offset)};
+StyleTimeline1::StyleTimeline1(size_t frameCount, size_t bezierCount, int slotIndex, ShapeAttachment &attachment, int blockIndex)
+	: CurveTimeline1(frameCount, bezierCount), StyleTimeline(), _slotIndex(slotIndex), _blockIndex(blockIndex), _attachment(&attachment) {
+	PropertyId ids[] = {propertyId(Property_Style, attachment.getId(), slotIndex, blockIndex)};
 	setPropertyIds(ids, 1);
 }
 
@@ -97,7 +97,7 @@ int StyleTimeline1::applyToSlot(Skeleton &skeleton, Slot &slot, float time, floa
 	if (pose == NULL) return lastFrame;
 	float *block = pose->writableBlock().buffer();
 	int frame = this->frame(time, lastFrame);
-	block[_offset] = getAbsoluteValue(time, frame, alpha, from, false, block[_offset], setupBlock(*pose)[_offset]);
+	block[_blockIndex] = getAbsoluteValue(time, frame, alpha, from, false, block[_blockIndex], setupBlock(*pose)[_blockIndex]);
 	return frame < 0 ? lastFrame : frame;
 }
 
@@ -105,9 +105,9 @@ int StyleTimeline1::applyToSlot(Skeleton &skeleton, Slot &slot, float time, floa
 
 RTTI_IMPL_MULTI2(StyleColorTimeline, CurveTimeline, StyleTimeline, SlotTimeline)
 
-StyleColorTimeline::StyleColorTimeline(size_t frameCount, size_t bezierCount, int slotIndex, ShapeAttachment &attachment, int offset)
-	: CurveTimeline(frameCount, ENTRIES, bezierCount), StyleTimeline(), _slotIndex(slotIndex), _offset(offset), _attachment(&attachment) {
-	PropertyId ids[] = {propertyId(Property_Style, attachment.getId(), slotIndex, offset)};
+StyleColorTimeline::StyleColorTimeline(size_t frameCount, size_t bezierCount, int slotIndex, ShapeAttachment &attachment, int blockIndex)
+	: CurveTimeline(frameCount, ENTRIES, bezierCount), StyleTimeline(), _slotIndex(slotIndex), _blockIndex(blockIndex), _attachment(&attachment) {
+	PropertyId ids[] = {propertyId(Property_Style, attachment.getId(), slotIndex, blockIndex)};
 	setPropertyIds(ids, 1);
 }
 
@@ -152,22 +152,22 @@ int StyleColorTimeline::applyToSlot(Skeleton &skeleton, Slot &slot, float time, 
 	if (pose == NULL) return lastFrame;
 	float *setup = setupBlock(*pose);
 	float *block = pose->writableBlock().buffer();
-	int o = _offset;
+	int bi = _blockIndex;
 
 	Array<float> &frames = _frames;
 	if (time < frames[0]) {
 		switch (from) {
 			case MixFrom_Setup:
-				block[o] = setup[o];
-				block[o + 1] = setup[o + 1];
-				block[o + 2] = setup[o + 2];
-				block[o + 3] = setup[o + 3];
+				block[bi] = setup[bi];
+				block[bi + 1] = setup[bi + 1];
+				block[bi + 2] = setup[bi + 2];
+				block[bi + 3] = setup[bi + 3];
 				break;
 			case MixFrom_First:
-				block[o] += (setup[o] - block[o]) * alpha;
-				block[o + 1] += (setup[o + 1] - block[o + 1]) * alpha;
-				block[o + 2] += (setup[o + 2] - block[o + 2]) * alpha;
-				block[o + 3] += (setup[o + 3] - block[o + 3]) * alpha;
+				block[bi] += (setup[bi] - block[bi]) * alpha;
+				block[bi + 1] += (setup[bi + 1] - block[bi + 1]) * alpha;
+				block[bi + 2] += (setup[bi + 2] - block[bi + 2]) * alpha;
+				block[bi + 3] += (setup[bi + 3] - block[bi + 3]) * alpha;
 				break;
 			default:
 				break;
@@ -206,21 +206,21 @@ int StyleColorTimeline::applyToSlot(Skeleton &skeleton, Slot &slot, float time, 
 
 	if (alpha != 1) {
 		if (from == MixFrom_Setup) {
-			r = setup[o] + (r - setup[o]) * alpha;
-			g = setup[o + 1] + (g - setup[o + 1]) * alpha;
-			b = setup[o + 2] + (b - setup[o + 2]) * alpha;
-			a = setup[o + 3] + (a - setup[o + 3]) * alpha;
+			r = setup[bi] + (r - setup[bi]) * alpha;
+			g = setup[bi + 1] + (g - setup[bi + 1]) * alpha;
+			b = setup[bi + 2] + (b - setup[bi + 2]) * alpha;
+			a = setup[bi + 3] + (a - setup[bi + 3]) * alpha;
 		} else {
-			r = block[o] + (r - block[o]) * alpha;
-			g = block[o + 1] + (g - block[o + 1]) * alpha;
-			b = block[o + 2] + (b - block[o + 2]) * alpha;
-			a = block[o + 3] + (a - block[o + 3]) * alpha;
+			r = block[bi] + (r - block[bi]) * alpha;
+			g = block[bi + 1] + (g - block[bi + 1]) * alpha;
+			b = block[bi + 2] + (b - block[bi + 2]) * alpha;
+			a = block[bi + 3] + (a - block[bi + 3]) * alpha;
 		}
 	}
-	block[o] = clamp01(r);
-	block[o + 1] = clamp01(g);
-	block[o + 2] = clamp01(b);
-	block[o + 3] = clamp01(a);
+	block[bi] = clamp01(r);
+	block[bi + 1] = clamp01(g);
+	block[bi + 2] = clamp01(b);
+	block[bi + 3] = clamp01(a);
 	return i;
 }
 
@@ -228,9 +228,10 @@ int StyleColorTimeline::applyToSlot(Skeleton &skeleton, Slot &slot, float time, 
 
 RTTI_IMPL_MULTI2(StyleArrayTimeline, PercentTimeline, StyleTimeline, SlotTimeline)
 
-StyleArrayTimeline::StyleArrayTimeline(size_t frameCount, size_t bezierCount, int slotIndex, ShapeAttachment &attachment, int offset, int count)
-	: PercentTimeline(frameCount, bezierCount), StyleTimeline(), _slotIndex(slotIndex), _offset(offset), _count(count), _attachment(&attachment) {
-	PropertyId ids[] = {propertyId(Property_Style, attachment.getId(), slotIndex, offset)};
+StyleArrayTimeline::StyleArrayTimeline(size_t frameCount, size_t bezierCount, int slotIndex, ShapeAttachment &attachment, int blockIndex, int count)
+	: PercentTimeline(frameCount, bezierCount), StyleTimeline(), _slotIndex(slotIndex), _blockIndex(blockIndex), _count(count),
+	  _attachment(&attachment) {
+	PropertyId ids[] = {propertyId(Property_Style, attachment.getId(), slotIndex, blockIndex)};
 	setPropertyIds(ids, 1);
 	_values.ensureCapacity(frameCount);
 	for (size_t i = 0; i < frameCount; ++i) {
@@ -270,16 +271,16 @@ int StyleArrayTimeline::applyToSlot(Skeleton &skeleton, Slot &slot, float time, 
 	if (pose == NULL) return lastFrame;
 	float *setup = setupBlock(*pose);
 	float *block = pose->writableBlock().buffer();
-	int o = _offset, count = _count;
+	int i = _blockIndex, count = _count;
 
 	Array<float> &frames = _frames;
 	if (time < frames[0]) {
 		switch (from) {
 			case MixFrom_Setup:
-				memcpy(block + o, setup + o, count * sizeof(float));
+				memcpy(block + i, setup + i, count * sizeof(float));
 				break;
 			case MixFrom_First:
-				for (int v = 0; v < count; v++) block[o + v] += (setup[o + v] - block[o + v]) * alpha;
+				for (int v = 0; v < count; v++) block[i + v] += (setup[i + v] - block[i + v]) * alpha;
 				break;
 			default:
 				break;
@@ -303,18 +304,18 @@ int StyleArrayTimeline::applyToSlot(Skeleton &skeleton, Slot &slot, float time, 
 
 	if (alpha == 1) {
 		if (percent == 0)
-			memcpy(block + o, v1, count * sizeof(float));
+			memcpy(block + i, v1, count * sizeof(float));
 		else {
 			for (int v = 0; v < count; v++) {
 				float value = v1[v];
-				block[o + v] = value + (v2[v] - value) * percent;
+				block[i + v] = value + (v2[v] - value) * percent;
 			}
 		}
 	} else {
 		float *baseValues = from == MixFrom_Setup ? setup : block;
 		for (int v = 0; v < count; v++) {
-			float value = v1[v], b = baseValues[o + v];
-			block[o + v] = b + (value + (v2[v] - value) * percent - b) * alpha;
+			float value = v1[v], b = baseValues[i + v];
+			block[i + v] = b + (value + (v2[v] - value) * percent - b) * alpha;
 		}
 	}
 	return frame;
@@ -324,9 +325,9 @@ int StyleArrayTimeline::applyToSlot(Skeleton &skeleton, Slot &slot, float time, 
 
 RTTI_IMPL_MULTI2(StyleBoolTimeline, Timeline, StyleTimeline, SlotTimeline)
 
-StyleBoolTimeline::StyleBoolTimeline(size_t frameCount, int slotIndex, ShapeAttachment &attachment, int offset)
-	: Timeline(frameCount, ENTRIES), StyleTimeline(), _slotIndex(slotIndex), _offset(offset), _attachment(&attachment) {
-	PropertyId ids[] = {propertyId(Property_Style, attachment.getId(), slotIndex, offset)};
+StyleBoolTimeline::StyleBoolTimeline(size_t frameCount, int slotIndex, ShapeAttachment &attachment, int blockIndex)
+	: Timeline(frameCount, ENTRIES), StyleTimeline(), _slotIndex(slotIndex), _blockIndex(blockIndex), _attachment(&attachment) {
+	PropertyId ids[] = {propertyId(Property_Style, attachment.getId(), slotIndex, blockIndex)};
 	setPropertyIds(ids, 1);
 	_instant = true;
 }
@@ -363,11 +364,11 @@ int StyleBoolTimeline::applyToSlot(Skeleton &skeleton, Slot &slot, float time, M
 	SlotPose *pose = timelinePose(skeleton, slot, _attachment, constrained);
 	if (pose == NULL) return lastFrame;
 	if (before) {
-		pose->writableBlock()[_offset] = setupBlock(*pose)[_offset];
+		pose->writableBlock()[_blockIndex] = setupBlock(*pose)[_blockIndex];
 		return lastFrame;
 	}
 	int i = search(_frames, time, ENTRIES, lastFrame);
-	pose->writableBlock()[_offset] = _frames[i + 1];
+	pose->writableBlock()[_blockIndex] = _frames[i + 1];
 	return i;
 }
 
@@ -375,9 +376,9 @@ int StyleBoolTimeline::applyToSlot(Skeleton &skeleton, Slot &slot, float time, M
 
 RTTI_IMPL_MULTI2(StyleSequenceTimeline, Timeline, StyleTimeline, SlotTimeline)
 
-StyleSequenceTimeline::StyleSequenceTimeline(size_t frameCount, int slotIndex, ShapeAttachment &attachment, int offset)
-	: Timeline(frameCount, ENTRIES), StyleTimeline(), _slotIndex(slotIndex), _offset(offset), _attachment(&attachment) {
-	PropertyId ids[] = {propertyId(Property_Style, attachment.getId(), slotIndex, offset)};
+StyleSequenceTimeline::StyleSequenceTimeline(size_t frameCount, int slotIndex, ShapeAttachment &attachment, int blockIndex)
+	: Timeline(frameCount, ENTRIES), StyleTimeline(), _slotIndex(slotIndex), _blockIndex(blockIndex), _attachment(&attachment) {
+	PropertyId ids[] = {propertyId(Property_Style, attachment.getId(), slotIndex, blockIndex)};
 	setPropertyIds(ids, 1);
 	_instant = true;
 }
@@ -416,15 +417,16 @@ int StyleSequenceTimeline::applyToSlot(Skeleton &skeleton, Slot &slot, float tim
 	SlotPose *pose = timelinePose(skeleton, slot, _attachment, constrained);
 	if (pose == NULL) return lastFrame;
 	if (before) {
-		pose->writableBlock()[_offset] = setupBlock(*pose)[_offset];
+		pose->writableBlock()[_blockIndex] = setupBlock(*pose)[_blockIndex];
 		return lastFrame;
 	}
 
 	int i = search(frames, time, ENTRIES, lastFrame);
 	int modeAndIndex = (int) frames[i + MODE];
 	Sequence *seq = sequence(*pose);
-	if (seq == NULL) return i;// No sequence at block offset.
-	pose->writableBlock()[_offset] = (float) seq->indexAt(time, (SequenceMode) (modeAndIndex & 0xf), modeAndIndex >> 4, frames[i], frames[i + DELAY]);
+	if (seq == NULL) return i;// No sequence at the block index.
+	pose->writableBlock()[_blockIndex] = (float) seq->indexAt(time, (SequenceMode) (modeAndIndex & 0xf), modeAndIndex >> 4, frames[i],
+															  frames[i + DELAY]);
 	return i;
 }
 
@@ -432,7 +434,8 @@ Sequence *StyleSequenceTimeline::sequence(SlotPose &pose) {
 	Array<Style *> &styles = static_cast<ShapeAttachment *>(pose.getAttachment())->getStyles();
 	for (size_t i = 0, n = styles.size(); i < n; i++) {
 		Style *style = styles[i];
-		if (style->getSequenceOffset() == _offset) return style->getTexture()->getSequence();
+		int blockTexture = style->getBlockTexture();
+		if (blockTexture != -1 && blockTexture + Style::TEXTURE_SEQUENCE == _blockIndex) return style->getTexture()->getSequence();
 	}
 	return NULL;
 }

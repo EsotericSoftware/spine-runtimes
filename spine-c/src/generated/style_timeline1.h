@@ -40,19 +40,15 @@
 extern "C" {
 #endif
 
-/**
- *
- * @param offset The property's offset in the block.
- */
 SPINE_C_API spine_style_timeline1 spine_style_timeline1_create(size_t frameCount, size_t bezierCount, int slotIndex,
-															   spine_shape_attachment attachment, int offset);
+															   spine_shape_attachment attachment, int blockIndex);
 
 SPINE_C_API void spine_style_timeline1_dispose(spine_style_timeline1 self);
 
 SPINE_C_API spine_rtti spine_style_timeline1_get_rtti(spine_style_timeline1 self);
 SPINE_C_API int spine_style_timeline1_get_slot_index(spine_style_timeline1 self);
 SPINE_C_API spine_shape_attachment spine_style_timeline1_get_attachment(spine_style_timeline1 self);
-SPINE_C_API int spine_style_timeline1_get_offset(spine_style_timeline1 self);
+SPINE_C_API int spine_style_timeline1_get_block_index(spine_style_timeline1 self);
 SPINE_C_API int spine_style_timeline1_apply(spine_style_timeline1 self, spine_skeleton skeleton, float lastTime, float time,
 											/*@null*/ spine_array_event events, float alpha, spine_mix_from from, bool add, bool mixOut,
 											bool constrained, int lastFrame);

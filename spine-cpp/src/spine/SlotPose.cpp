@@ -130,8 +130,8 @@ bool SlotPose::hasBlock() {
 	return _block != NULL;
 }
 
-void SlotPose::setBlockValue(int offset, float value) {
-	writableBlock()[offset] = value;
+void SlotPose::setBlockValue(int blockIndex, float value) {
+	writableBlock()[blockIndex] = value;
 }
 
 Array<float> &SlotPose::writableBlock() {

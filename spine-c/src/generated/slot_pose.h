@@ -105,9 +105,11 @@ SPINE_C_API spine_array_float spine_slot_pose_get_block(spine_slot_pose self);
 SPINE_C_API bool spine_slot_pose_has_block(spine_slot_pose self);
 /**
  * Writes a keyable property for this slot (writableBlock()), overriding the
- * setup value as timelines do.
+ * setup value as timelines do. The block index addresses the property, eg
+ * stroke.getBlockIndex() + Stroke::WIDTH, Style::getBlockFeather(), or
+ * ScissorAttachment::WIDTH.
  */
-SPINE_C_API void spine_slot_pose_set_block_value(spine_slot_pose self, int offset, float value);
+SPINE_C_API void spine_slot_pose_set_block_value(spine_slot_pose self, int blockIndex, float value);
 /**
  * Ensures the block is the slot's own writable copy, copying setup values on
  * first use (copy on write).

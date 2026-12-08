@@ -131,8 +131,10 @@ namespace spine {
 		/// False when the slot has no block, ie the attachment has no keyable properties or there is no attachment.
 		bool hasBlock();
 
-		/// Writes a keyable property for this slot (writableBlock()), overriding the setup value as timelines do.
-		void setBlockValue(int offset, float value);
+		/// Writes a keyable property for this slot (writableBlock()), overriding the setup value as timelines do. The block index
+		/// addresses the property, eg stroke.getBlockIndex() + Stroke::WIDTH, Style::getBlockFeather(), or
+		/// ScissorAttachment::WIDTH.
+		void setBlockValue(int blockIndex, float value);
 
 		/// Ensures the block is the slot's own writable copy, copying setup values on first use (copy on write).
 		Array<float> &writableBlock();

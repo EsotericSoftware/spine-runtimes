@@ -670,6 +670,8 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 		ShapeAttachment *source = static_cast<ShapeAttachment *>(sourceAttachment);
 		ShapeAttachment *shape = linked->_shape;
 		shape->setSourceShape(source);
+		String error;
+		if (!validateShape(shape, *skeletonData, error)) BINARY_ERROR(error, "");
 		shape->modified();
 		// Shared timelines write the source's style block layout, which a linked shape can extend with more styles: the reference
 		// runtime fails when applying to a smaller block.
@@ -1086,8 +1088,13 @@ Attachment *SkeletonBinary::readAttachment(DataInput &input, SkeletonData &skele
 				shape->setCubicWeightedVertexCount(cubicWeighted);
 			}
 			shape->updateStyleBlock();
-			shape->modified();
 			attachment = shape;
+			String error;
+			if (!validateShape(shape, skeletonData, error)) {
+				setError(error, "");
+				break;
+			}
+			shape->modified();
 			break;
 		}
 		case AttachmentType_Clipping: {
@@ -1164,6 +1171,7 @@ Style *SkeletonBinary::readStyle(DataInput &input) {
 		if ((paintFlags & 7) > PaintType_Conic) invalidStyle(input, "Invalid gradient type: ", style->getName());
 		paint->setType((PaintType) (paintFlags & 7));
 		paint->setTile((Tile) ((paintFlags >> 3) & 3));
+		if ((paintFlags & 32) != 0) paint->setOffset(input.readFloat());
 		Array<float> stops;
 		readFloatArray(input, input.readInt(true) * 5, 1, stops);
 		if (!paint->setStops(stops)) invalidStyle(input, "Invalid gradient stops: ", style->getName());
@@ -1176,6 +1184,8 @@ Style *SkeletonBinary::readStyle(DataInput &input) {
 		int paintFlags = input.readByte();
 		paint->setTileX((Tile) (paintFlags & 3));
 		paint->setTileY((Tile) ((paintFlags >> 2) & 3));
+		if ((paintFlags & 32) != 0) paint->setOffsetX(input.readFloat());
+		if ((paintFlags & 64) != 0) paint->setOffsetY(input.readFloat());
 		paint->setAnchor(input.readInt(true));
 		paint->setPath(String(input.readStringRef()));
 		paint->setSequence(readSequence(input, (paintFlags & 16) != 0));
@@ -1749,28 +1759,28 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 							BINARY_ERROR("Style timeline attachment is not a shape: ", attachmentName);
 						ShapeAttachment *shape = static_cast<ShapeAttachment *>(attachment);
 						int styleFlags = input.readByte();
-						int offset = input.readInt(true);
+						int blockIndex = input.readInt(true);
 						float valueScale = (styleFlags & STYLE_SCALED) != 0 ? scale : 1;
-						// The timelines write the shape's style block at the offset: validate it like SkeletonJson's styleOffset.
+						// The timelines write the shape's style block at the index: validate it like SkeletonJson's styleBlockIndex.
 						int blockSize = (int) shape->getSetupBlock().size();
 						if ((styleFlags & 7) != STYLE_ARRAY) {
 							int n = (styleFlags & 7) == STYLE_COLOR ? 4 : 1;
-							if (offset < 0 || offset > blockSize - n) BINARY_ERROR("Invalid style timeline offset: ", attachmentName);
+							if (blockIndex < 0 || blockIndex > blockSize - n) BINARY_ERROR("Invalid style timeline block index: ", attachmentName);
 						}
 						switch (styleFlags & 7) {
 							case STYLE_VALUE:
 								readTimeline(input, timelines,
-											 new (__FILE__, __LINE__) StyleTimeline1(frameCount, readCount(input), slotIndex, *shape, offset), 1,
+											 new (__FILE__, __LINE__) StyleTimeline1(frameCount, readCount(input), slotIndex, *shape, blockIndex), 1,
 											 valueScale);
 								break;
 							case STYLE_COLOR:
 								readColorTimeline(input, timelines,
 												  new (__FILE__, __LINE__)
-													  StyleColorTimeline(frameCount, readCount(input), slotIndex, *shape, offset),
+													  StyleColorTimeline(frameCount, readCount(input), slotIndex, *shape, blockIndex),
 												  4);
 								break;
 							case STYLE_BOOL: {
-								StyleBoolTimeline *timeline = new (__FILE__, __LINE__) StyleBoolTimeline(frameCount, slotIndex, *shape, offset);
+								StyleBoolTimeline *timeline = new (__FILE__, __LINE__) StyleBoolTimeline(frameCount, slotIndex, *shape, blockIndex);
 								timelines.add(timeline);
 								for (int frame = 0; frame < frameCount; frame++) {
 									float time = input.readFloat();
@@ -1780,10 +1790,10 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 							}
 							case STYLE_ARRAY: {
 								int count = input.readInt(true), scaled = (styleFlags & STYLE_SCALED) != 0 ? input.readInt(true) : 0;
-								if (count < 0 || offset < 0 || offset > blockSize - count)
-									BINARY_ERROR("Invalid style timeline offset: ", attachmentName);
+								if (count < 0 || blockIndex < 0 || blockIndex > blockSize - count)
+									BINARY_ERROR("Invalid style timeline block index: ", attachmentName);
 								StyleArrayTimeline *timeline = new (__FILE__, __LINE__)
-									StyleArrayTimeline(frameCount, readCount(input), slotIndex, *shape, offset, count);
+									StyleArrayTimeline(frameCount, readCount(input), slotIndex, *shape, blockIndex, count);
 								timelines.add(timeline);
 								float time = input.readFloat();
 								Array<float> values;
@@ -1808,7 +1818,7 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 							}
 							case STYLE_SEQUENCE: {
 								StyleSequenceTimeline *timeline = new (__FILE__, __LINE__)
-									StyleSequenceTimeline(frameCount, slotIndex, *shape, offset);
+									StyleSequenceTimeline(frameCount, slotIndex, *shape, blockIndex);
 								timelines.add(timeline);
 								for (int frame = 0; frame < frameCount; frame++) {
 									float time = input.readFloat();

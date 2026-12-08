@@ -42,17 +42,17 @@ extern "C" {
 
 /**
  *
- * @param offset The sequence frame index's offset in the block.
+ * @param blockIndex The block index of the sequence frame index.
  */
 SPINE_C_API spine_style_sequence_timeline spine_style_sequence_timeline_create(size_t frameCount, int slotIndex, spine_shape_attachment attachment,
-																			   int offset);
+																			   int blockIndex);
 
 SPINE_C_API void spine_style_sequence_timeline_dispose(spine_style_sequence_timeline self);
 
 SPINE_C_API spine_rtti spine_style_sequence_timeline_get_rtti(spine_style_sequence_timeline self);
 SPINE_C_API int spine_style_sequence_timeline_get_slot_index(spine_style_sequence_timeline self);
 SPINE_C_API spine_shape_attachment spine_style_sequence_timeline_get_attachment(spine_style_sequence_timeline self);
-SPINE_C_API int spine_style_sequence_timeline_get_offset(spine_style_sequence_timeline self);
+SPINE_C_API int spine_style_sequence_timeline_get_block_index(spine_style_sequence_timeline self);
 /**
  * Sets the time, mode, index, and frame time for the specified frame.
  *

@@ -107,9 +107,9 @@ bool spine_slot_pose_has_block(spine_slot_pose self) {
 	return _self->hasBlock();
 }
 
-void spine_slot_pose_set_block_value(spine_slot_pose self, int offset, float value) {
+void spine_slot_pose_set_block_value(spine_slot_pose self, int blockIndex, float value) {
 	SlotPose *_self = (SlotPose *) self;
-	_self->setBlockValue(offset, value);
+	_self->setBlockValue(blockIndex, value);
 }
 
 spine_array_float spine_slot_pose_writable_block(spine_slot_pose self) {

@@ -44,7 +44,7 @@ import com.esotericsoftware.spine.SlotPose;
  * follows the world position of the slot's bone but not its rotation, scale, or shear, and is scaled by the skeleton's scale. The
  * size is keyable: {@link SlotPose#getBlock()} holds the width and height. */
 public class ScissorAttachment extends Attachment {
-	/** Block offsets. */
+	/** Block indices. */
 	static public final int WIDTH = 0, HEIGHT = 1;
 
 	@Null SlotData endSlot;

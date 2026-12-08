@@ -130,11 +130,9 @@ namespace spine {
 
 		static void addTimelineSlot(Attachment *source, int slotIndex);
 
-		bool validateShape(ShapeAttachment *shape, SkeletonData *skeletonData);
+		int styleBlockIndex(ShapeAttachment *shape, int blockIndex, int count);
 
-		bool validateAnchor(int anchor, int floats, int length, Style *style, const String &name);
-
-		int styleOffset(ShapeAttachment *shape, int offset, int count);
+		int group(Style *style, int blockIndex, const char *name);
 
 		void setError(const String &message, const String &value);
 

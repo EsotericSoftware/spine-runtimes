@@ -183,29 +183,29 @@ void spine_style_set_bone(spine_style self, int bone) {
 	_self->setBone(bone);
 }
 
-int spine_style_get_offset(spine_style self) {
+int spine_style_get_block_index(spine_style self) {
 	Style *_self = (Style *) self;
-	return _self->getOffset();
+	return _self->getBlockIndex();
 }
 
-int spine_style_get_trim_offset(spine_style self) {
+int spine_style_get_block_trim(spine_style self) {
 	Style *_self = (Style *) self;
-	return _self->getTrimOffset();
+	return _self->getBlockTrim();
 }
 
-int spine_style_get_feather_offset(spine_style self) {
+int spine_style_get_block_feather(spine_style self) {
 	Style *_self = (Style *) self;
-	return _self->getFeatherOffset();
+	return _self->getBlockFeather();
 }
 
-int spine_style_get_stops_offset(spine_style self) {
+int spine_style_get_block_gradient(spine_style self) {
 	Style *_self = (Style *) self;
-	return _self->getStopsOffset();
+	return _self->getBlockGradient();
 }
 
-int spine_style_get_sequence_offset(spine_style self) {
+int spine_style_get_block_texture(spine_style self) {
 	Style *_self = (Style *) self;
-	return _self->getSequenceOffset();
+	return _self->getBlockTexture();
 }
 
 void spine_style_set_trim_start(spine_style self, float start) {
@@ -226,6 +226,21 @@ void spine_style_set_trim_offset(spine_style self, float offset) {
 void spine_style_set_feather_strength(spine_style self, float strength) {
 	Style *_self = (Style *) self;
 	_self->setFeatherStrength(strength);
+}
+
+void spine_style_set_gradient_offset(spine_style self, float offset) {
+	Style *_self = (Style *) self;
+	_self->setGradientOffset(offset);
+}
+
+void spine_style_set_texture_offset_x(spine_style self, float offsetX) {
+	Style *_self = (Style *) self;
+	_self->setTextureOffsetX(offsetX);
+}
+
+void spine_style_set_texture_offset_y(spine_style self, float offsetY) {
+	Style *_self = (Style *) self;
+	_self->setTextureOffsetY(offsetY);
 }
 
 void spine_style_set_sequence_index(spine_style self, int index) {

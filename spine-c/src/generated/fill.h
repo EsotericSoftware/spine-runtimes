@@ -145,33 +145,36 @@ SPINE_C_API void spine_fill_set_rotated(spine_fill self, bool rotated);
 SPINE_C_API int spine_fill_get_bone(spine_fill self);
 SPINE_C_API void spine_fill_set_bone(spine_fill self, int bone);
 /**
- * The style's offset in the attachment style block, assigned by
+ * The style's index in the attachment style block, assigned by
  * ShapeAttachment::updateStyleBlock().
  */
-SPINE_C_API int spine_fill_get_offset(spine_fill self);
+SPINE_C_API int spine_fill_get_block_index(spine_fill self);
 /**
- * The trim properties offset in the style block, or -1.
+ * The trim properties' index in the style block, or -1.
  */
-SPINE_C_API int spine_fill_get_trim_offset(spine_fill self);
+SPINE_C_API int spine_fill_get_block_trim(spine_fill self);
 /**
- * The feather strength's offset in the style block, or -1 when the style has no
+ * The feather strength's index in the style block, or -1 when the style has no
  * feather.
  */
-SPINE_C_API int spine_fill_get_feather_offset(spine_fill self);
+SPINE_C_API int spine_fill_get_block_feather(spine_fill self);
 /**
- * The offset in the style block of the gradient's first stop, or -1 when there
- * is no gradient or it has no stops.
+ * The gradient properties' index in the style block, or -1 when there is no
+ * gradient.
  */
-SPINE_C_API int spine_fill_get_stops_offset(spine_fill self);
+SPINE_C_API int spine_fill_get_block_gradient(spine_fill self);
 /**
- * The offset in the style block of the texture's sequence frame index, or -1
- * when the texture has no frame sequence.
+ * The texture properties' index in the style block, or -1 when there is no
+ * texture.
  */
-SPINE_C_API int spine_fill_get_sequence_offset(spine_fill self);
+SPINE_C_API int spine_fill_get_block_texture(spine_fill self);
 SPINE_C_API void spine_fill_set_trim_start(spine_fill self, float start);
 SPINE_C_API void spine_fill_set_trim_end(spine_fill self, float end);
 SPINE_C_API void spine_fill_set_trim_offset(spine_fill self, float offset);
 SPINE_C_API void spine_fill_set_feather_strength(spine_fill self, float strength);
+SPINE_C_API void spine_fill_set_gradient_offset(spine_fill self, float offset);
+SPINE_C_API void spine_fill_set_texture_offset_x(spine_fill self, float offsetX);
+SPINE_C_API void spine_fill_set_texture_offset_y(spine_fill self, float offsetY);
 SPINE_C_API void spine_fill_set_sequence_index(spine_fill self, int index);
 /**
  * Sets a gradient stop. The stop count is not keyable.

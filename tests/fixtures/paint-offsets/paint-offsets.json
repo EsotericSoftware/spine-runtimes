@@ -1,0 +1,82 @@
+{
+"skeleton": { "hash": "2Iz7UKyyW2E", "spine": "5.0.00", "images": "./images", "audio": "./audio" },
+"bones": [
+	{ "name": "root" }
+],
+"slots": [
+	{ "name": "s1", "bone": "root", "attachment": "S" }
+],
+"skins": [
+	{
+		"name": "default",
+		"attachments": {
+			"s1": {
+				"S": {
+					"type": "shape",
+					"contours": [ 1 ],
+					"controls": 18,
+					"vertexCount": 14,
+					"vertices": [ 0.0, 0.0, 150.0, 0.0, 300.0, 0.0, 300.0, 150.0, 300.0, 300.0, 150.0, 300.0, 0.0, 300.0, 0.0, 150.0, 0.0, 0.0, 150.0, 150.0, 300.0, 150.0, 0.0, 0.0, 300.0, 0.0, 0.0, 300.0 ],
+					"styles": [
+						{
+							"name": "fill",
+							"gradient": {
+								"type": "radial",
+								"tile": "repeat",
+								"offset": 0.25,
+								"stops": [ 0, 1, 0, 0, 1, 1, 0, 0, 1, 1 ],
+								"anchor": 18
+							},
+							"texture": { "path": "tex", "tileX": "repeat", "tileY": "reflect", "offsetX": -0.5, "offsetY": 1.25, "anchor": 22 }
+						},
+						{ "name": "stroke", "type": "stroke", "color": "ff00ffff", "width": 4 }
+					],
+					"cubics": {
+						"contours": [ 1 ],
+						"splits": [ 1.0, 1.0, 1.0, 1.0 ],
+						"vertexCount": 17,
+						"vertices": [ 0.0, 100.0, 0.0, 0.0, 100.0, 0.0, 200.0, 0.0, 300.0, 0.0, 300.0, 100.0, 300.0, 200.0, 300.0, 300.0, 200.0, 300.0, 100.0, 300.0, 0.0, 300.0, 0.0, 200.0, 150.0, 150.0, 300.0, 150.0, 0.0, 0.0, 300.0, 0.0, 0.0, 300.0 ]
+					}
+				}
+			}
+		}
+	}
+],
+"animations": {
+	"anim": {
+		"attachments": {
+			"default": {
+				"s1": {
+					"S": {
+						"styles": {
+							"fill": {
+								"gradientOffset": [
+									{ "value": 0 },
+									{ "time": 1, "value": 2 }
+								],
+								"textureOffsetX": [
+									{ "value": 0.5 },
+									{ "time": 1, "value": -1 }
+								],
+								"textureOffsetY": [
+									{ "time": 0.5, "value": 3 }
+								]
+							},
+							"stroke": {
+								"color": [
+									{ "color": "ff00ffff" },
+									{ "time": 1, "color": "00ff00ff" }
+								],
+								"width": [
+									{ "value": 4 },
+									{ "time": 1, "value": 10 }
+								]
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+}

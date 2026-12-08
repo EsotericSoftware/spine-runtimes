@@ -33,10 +33,35 @@
 
 #include <spine/AttachmentLoader.h>
 #include <spine/AttachmentLoaderAtlas.h>
+#include <spine/Feather.h>
+#include <spine/Paint.h>
+#include <spine/ShapeAttachment.h>
+#include <spine/SkeletonData.h>
+#include <spine/Style.h>
 
 #include <assert.h>
 
 using namespace spine;
+
+#define SHAPE_ERROR(message, value)                                                                                                                  \
+	do {                                                                                                                                             \
+		error = String(message).append(value);                                                                                                       \
+		return false;                                                                                                                                \
+	} while (0)
+
+/// Returns the index of the first entry that isn't ascending, unique, and below the count, else -1.
+static int invalidContour(Array<int> &contours, int count) {
+	for (int i = 0, previous = -1, n = (int) contours.size(); i < n; i++) {
+		int c = contours[i];
+		if (c <= previous || c >= count) return i;
+		previous = c;
+	}
+	return -1;
+}
+
+static bool validAnchor(int anchor, int floats, int length) {
+	return anchor >= 0 && (anchor & 1) == 0 && anchor + floats <= length;
+}
 
 SkeletonLoader::SkeletonLoader(Atlas &atlas)
 	: _attachmentLoader(new(__FILE__, __LINE__) AttachmentLoaderAtlas(atlas)), _scale(1), _ownsLoader(true), _versionCheck(true) {
@@ -73,4 +98,48 @@ void SkeletonLoader::setVersionCheck(bool versionCheck) {
 
 bool SkeletonLoader::checkVersion(const String &version) const {
 	return !_versionCheck || version.isEmpty() || version.startsWith("5.0.");
+}
+
+bool SkeletonLoader::validateShape(ShapeAttachment *shape, SkeletonData &skeletonData, String &error) {
+	String suffix = String(", shape: ").append(shape->getName());
+	Array<int> &shapeContours = shape->getContours();
+	int count = (int) shapeContours.size(), controlLength = shape->getControlLength(), length = (int) shape->getWorldVerticesLength();
+	if (controlLength < 0 || (controlLength & 1) != 0 || controlLength > length)
+		SHAPE_ERROR(String("Invalid control length: ").append(controlLength), suffix);
+	for (int i = 0, previous = -1; i < count; i++) {
+		int start = shapeContours[i] >> 1;
+		if (start <= previous || (start & 1) != 0 || start >= controlLength)
+			SHAPE_ERROR(String("Invalid contour: ").append(shapeContours[i]), suffix);
+		previous = start;
+	}
+	Array<Style *> &styles = shape->getStyles();
+	for (size_t i = 0, n = styles.size(); i < n; i++) {
+		Style *style = styles[i];
+		String styleSuffix = String(", style: ").append(style->getName()).append(suffix);
+		if (style->hasContours()) {
+			Array<int> &contours = style->getContours();
+			int invalid = invalidContour(contours, count);
+			if (invalid != -1) SHAPE_ERROR(String("Invalid style contour: ").append(contours[invalid]), styleSuffix);
+		}
+		int bone = style->getBone();
+		if (bone < -1 || bone >= (int) skeletonData.getBones().size()) SHAPE_ERROR(String("Invalid style bone: ").append(bone), styleSuffix);
+		Paint *gradient = style->getGradient();
+		if (gradient && !validAnchor(gradient->getAnchor(), gradient->getType() == PaintType_FocalRadial ? 6 : 4, length))
+			SHAPE_ERROR(String("Invalid anchor: ").append(gradient->getAnchor()), styleSuffix);
+		Paint *texture = style->getTexture();
+		if (texture && !validAnchor(texture->getAnchor(), 6, length))
+			SHAPE_ERROR(String("Invalid anchor: ").append(texture->getAnchor()), styleSuffix);
+		Feather *feather = style->getFeather();
+		if (feather && !validAnchor(feather->getAnchor(), 4, length))
+			SHAPE_ERROR(String("Invalid anchor: ").append(feather->getAnchor()), styleSuffix);
+	}
+	if (shape->getSetupBlock().size() > 32768)// Timeline property IDs keep 15 bits of block indices.
+		SHAPE_ERROR(String("Style block too large: ").append((int) shape->getSetupBlock().size()), suffix);
+	Array<int> &rigid = shape->getRigidContours();
+	int invalid = invalidContour(rigid, count);
+	if (invalid != -1) SHAPE_ERROR(String("Invalid rigid contour: ").append(rigid[invalid]), suffix);
+	Array<int> &split = shape->getSplitContours();
+	invalid = invalidContour(split, count);
+	if (invalid != -1) SHAPE_ERROR(String("Invalid split contour: ").append(split[invalid]), suffix);
+	return true;
 }

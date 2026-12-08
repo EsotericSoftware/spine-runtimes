@@ -2163,8 +2163,8 @@ public class Animation {
 		}
 	}
 
-	static private long propertyId (Property property, int attachmentId, int slotIndex, int offset) {
-		return (long)property.ordinal() << 58 | (attachmentId & 0x7FFFFFL) << 35 | (long)slotIndex << 15 | offset;
+	static private long propertyId (Property property, int attachmentId, int slotIndex, int blockIndex) {
+		return (long)property.ordinal() << 58 | (attachmentId & 0x7FFFFFL) << 35 | (long)slotIndex << 15 | blockIndex;
 	}
 
 	/** The setup block of the pose's attachment, which may be a linked shape of the timeline's. */
@@ -2186,21 +2186,19 @@ public class Animation {
 	static public interface StyleTimeline extends SlotTimeline {
 		public ShapeAttachment getAttachment ();
 
-		/** The property's offset in the block. */
-		public int getOffset ();
+		public int getBlockIndex ();
 	}
 
 	/** Changes a float property in the {@link SlotPose#getBlock() block} of a slot's {@link ShapeAttachment}. */
 	static public class StyleTimeline1 extends CurveTimeline1 implements StyleTimeline {
-		final int slotIndex, offset;
+		final int slotIndex, blockIndex;
 		final ShapeAttachment attachment;
 
-		/** @param offset The property's offset in the block. */
-		public StyleTimeline1 (int frameCount, int bezierCount, int slotIndex, ShapeAttachment attachment, int offset) {
-			super(frameCount, bezierCount, propertyId(Property.style, attachment.getId(), slotIndex, offset));
+		public StyleTimeline1 (int frameCount, int bezierCount, int slotIndex, ShapeAttachment attachment, int blockIndex) {
+			super(frameCount, bezierCount, propertyId(Property.style, attachment.getId(), slotIndex, blockIndex));
 			this.slotIndex = slotIndex;
 			this.attachment = attachment;
-			this.offset = offset;
+			this.blockIndex = blockIndex;
 		}
 
 		public int getSlotIndex () {
@@ -2211,8 +2209,8 @@ public class Animation {
 			return attachment;
 		}
 
-		public int getOffset () {
-			return offset;
+		public int getBlockIndex () {
+			return blockIndex;
 		}
 
 		public int apply (Skeleton skeleton, float lastTime, float time, @Null Array<Event> events, float alpha, MixFrom from,
@@ -2232,7 +2230,7 @@ public class Animation {
 			if (pose == null) return lastFrame;
 			float[] block = pose.writableBlock();
 			int frame = frame(time, lastFrame);
-			block[offset] = getAbsoluteValue(time, frame, alpha, from, false, block[offset], setup(pose)[offset]);
+			block[blockIndex] = getAbsoluteValue(time, frame, alpha, from, false, block[blockIndex], setup(pose)[blockIndex]);
 			return frame < 0 ? lastFrame : frame;
 		}
 	}
@@ -2242,15 +2240,15 @@ public class Animation {
 		static public final int ENTRIES = 5;
 		static private final int R = 1, G = 2, B = 3, A = 4;
 
-		final int slotIndex, offset;
+		final int slotIndex, blockIndex;
 		final ShapeAttachment attachment;
 
-		/** @param offset The color's offset in the block. */
-		public StyleColorTimeline (int frameCount, int bezierCount, int slotIndex, ShapeAttachment attachment, int offset) {
-			super(frameCount, bezierCount, propertyId(Property.style, attachment.getId(), slotIndex, offset));
+		/** @param blockIndex The color's index in the block. */
+		public StyleColorTimeline (int frameCount, int bezierCount, int slotIndex, ShapeAttachment attachment, int blockIndex) {
+			super(frameCount, bezierCount, propertyId(Property.style, attachment.getId(), slotIndex, blockIndex));
 			this.slotIndex = slotIndex;
 			this.attachment = attachment;
-			this.offset = offset;
+			this.blockIndex = blockIndex;
 		}
 
 		public int getFrameEntries () {
@@ -2265,8 +2263,8 @@ public class Animation {
 			return attachment;
 		}
 
-		public int getOffset () {
-			return offset;
+		public int getBlockIndex () {
+			return blockIndex;
 		}
 
 		/** Sets the time and color for the specified frame.
@@ -2298,22 +2296,22 @@ public class Animation {
 			if (pose == null) return lastFrame;
 			float[] setup = setup(pose);
 			float[] block = pose.writableBlock();
-			int o = offset;
+			int bi = blockIndex;
 
 			float[] frames = this.frames;
 			if (time < frames[0]) {
 				switch (from) {
 				case setup -> {
-					block[o] = setup[o];
-					block[o + 1] = setup[o + 1];
-					block[o + 2] = setup[o + 2];
-					block[o + 3] = setup[o + 3];
+					block[bi] = setup[bi];
+					block[bi + 1] = setup[bi + 1];
+					block[bi + 2] = setup[bi + 2];
+					block[bi + 3] = setup[bi + 3];
 				}
 				case first -> {
-					block[o] += (setup[o] - block[o]) * alpha;
-					block[o + 1] += (setup[o + 1] - block[o + 1]) * alpha;
-					block[o + 2] += (setup[o + 2] - block[o + 2]) * alpha;
-					block[o + 3] += (setup[o + 3] - block[o + 3]) * alpha;
+					block[bi] += (setup[bi] - block[bi]) * alpha;
+					block[bi + 1] += (setup[bi + 1] - block[bi + 1]) * alpha;
+					block[bi + 2] += (setup[bi + 2] - block[bi + 2]) * alpha;
+					block[bi + 3] += (setup[bi + 3] - block[bi + 3]) * alpha;
 				}
 				}
 				return lastFrame;
@@ -2350,21 +2348,21 @@ public class Animation {
 
 			if (alpha != 1) {
 				if (from == MixFrom.setup) {
-					r = setup[o] + (r - setup[o]) * alpha;
-					g = setup[o + 1] + (g - setup[o + 1]) * alpha;
-					b = setup[o + 2] + (b - setup[o + 2]) * alpha;
-					a = setup[o + 3] + (a - setup[o + 3]) * alpha;
+					r = setup[bi] + (r - setup[bi]) * alpha;
+					g = setup[bi + 1] + (g - setup[bi + 1]) * alpha;
+					b = setup[bi + 2] + (b - setup[bi + 2]) * alpha;
+					a = setup[bi + 3] + (a - setup[bi + 3]) * alpha;
 				} else {
-					r = block[o] + (r - block[o]) * alpha;
-					g = block[o + 1] + (g - block[o + 1]) * alpha;
-					b = block[o + 2] + (b - block[o + 2]) * alpha;
-					a = block[o + 3] + (a - block[o + 3]) * alpha;
+					r = block[bi] + (r - block[bi]) * alpha;
+					g = block[bi + 1] + (g - block[bi + 1]) * alpha;
+					b = block[bi + 2] + (b - block[bi + 2]) * alpha;
+					a = block[bi + 3] + (a - block[bi + 3]) * alpha;
 				}
 			}
-			block[o] = r < 0 ? 0 : (r > 1 ? 1 : r);
-			block[o + 1] = g < 0 ? 0 : (g > 1 ? 1 : g);
-			block[o + 2] = b < 0 ? 0 : (b > 1 ? 1 : b);
-			block[o + 3] = a < 0 ? 0 : (a > 1 ? 1 : a);
+			block[bi] = r < 0 ? 0 : (r > 1 ? 1 : r);
+			block[bi + 1] = g < 0 ? 0 : (g > 1 ? 1 : g);
+			block[bi + 2] = b < 0 ? 0 : (b > 1 ? 1 : b);
+			block[bi + 3] = a < 0 ? 0 : (a > 1 ? 1 : a);
 			return i;
 		}
 	}
@@ -2372,18 +2370,18 @@ public class Animation {
 	/** Changes consecutive float properties in the {@link SlotPose#getBlock() block} of a slot's {@link ShapeAttachment}, such as
 	 * a gradient's stops or a dash pattern. */
 	static public class StyleArrayTimeline extends PercentTimeline implements StyleTimeline {
-		final int slotIndex, offset, count;
+		final int slotIndex, blockIndex, count;
 		final ShapeAttachment attachment;
 		private final float[][] values;
 
-		/** @param offset The offset in the block of the first property.
+		/** @param blockIndex The index in the block of the first property.
 		 * @param count The number of consecutive properties. */
-		public StyleArrayTimeline (int frameCount, int bezierCount, int slotIndex, ShapeAttachment attachment, int offset,
+		public StyleArrayTimeline (int frameCount, int bezierCount, int slotIndex, ShapeAttachment attachment, int blockIndex,
 			int count) {
-			super(frameCount, bezierCount, propertyId(Property.style, attachment.getId(), slotIndex, offset));
+			super(frameCount, bezierCount, propertyId(Property.style, attachment.getId(), slotIndex, blockIndex));
 			this.slotIndex = slotIndex;
 			this.attachment = attachment;
-			this.offset = offset;
+			this.blockIndex = blockIndex;
 			this.count = count;
 			values = new float[frameCount][];
 		}
@@ -2396,8 +2394,8 @@ public class Animation {
 			return attachment;
 		}
 
-		public int getOffset () {
-			return offset;
+		public int getBlockIndex () {
+			return blockIndex;
 		}
 
 		/** The number of properties the timeline changes. */
@@ -2436,15 +2434,15 @@ public class Animation {
 			if (pose == null) return lastFrame;
 			float[] setup = setup(pose);
 			float[] block = pose.writableBlock();
-			int o = offset, count = this.count;
+			int i = blockIndex, count = this.count;
 
 			float[] frames = this.frames;
 			if (time < frames[0]) {
 				switch (from) {
-				case setup -> System.arraycopy(setup, o, block, o, count);
+				case setup -> System.arraycopy(setup, i, block, i, count);
 				case first -> {
 					for (int v = 0; v < count; v++)
-						block[o + v] += (setup[o + v] - block[o + v]) * alpha;
+						block[i + v] += (setup[i + v] - block[i + v]) * alpha;
 				}
 				}
 				return lastFrame;
@@ -2466,18 +2464,18 @@ public class Animation {
 
 			if (alpha == 1) {
 				if (percent == 0)
-					System.arraycopy(v1, 0, block, o, count);
+					System.arraycopy(v1, 0, block, i, count);
 				else {
 					for (int v = 0; v < count; v++) {
 						float value = v1[v];
-						block[o + v] = value + (v2[v] - value) * percent;
+						block[i + v] = value + (v2[v] - value) * percent;
 					}
 				}
 			} else {
 				float[] baseValues = from == MixFrom.setup ? setup : block;
 				for (int v = 0; v < count; v++) {
-					float value = v1[v], b = baseValues[o + v];
-					block[o + v] = b + (value + (v2[v] - value) * percent - b) * alpha;
+					float value = v1[v], b = baseValues[i + v];
+					block[i + v] = b + (value + (v2[v] - value) * percent - b) * alpha;
 				}
 			}
 			return frame;
@@ -2490,15 +2488,14 @@ public class Animation {
 		static public final int ENTRIES = 2;
 		static private final int VALUE = 1;
 
-		final int slotIndex, offset;
+		final int slotIndex, blockIndex;
 		final ShapeAttachment attachment;
 
-		/** @param offset The property's offset in the block. */
-		public StyleBoolTimeline (int frameCount, int slotIndex, ShapeAttachment attachment, int offset) {
-			super(frameCount, propertyId(Property.style, attachment.getId(), slotIndex, offset));
+		public StyleBoolTimeline (int frameCount, int slotIndex, ShapeAttachment attachment, int blockIndex) {
+			super(frameCount, propertyId(Property.style, attachment.getId(), slotIndex, blockIndex));
 			this.slotIndex = slotIndex;
 			this.attachment = attachment;
-			this.offset = offset;
+			this.blockIndex = blockIndex;
 			instant = true;
 		}
 
@@ -2514,8 +2511,8 @@ public class Animation {
 			return attachment;
 		}
 
-		public int getOffset () {
-			return offset;
+		public int getBlockIndex () {
+			return blockIndex;
 		}
 
 		/** Sets the time and value for the specified frame.
@@ -2544,30 +2541,30 @@ public class Animation {
 			SlotPose pose = timelinePose(slot, attachment, constrained);
 			if (pose == null) return lastFrame;
 			if (before) {
-				pose.writableBlock()[offset] = setup(pose)[offset];
+				pose.writableBlock()[blockIndex] = setup(pose)[blockIndex];
 				return lastFrame;
 			}
 			int i = search(frames, time, ENTRIES, lastFrame);
-			pose.writableBlock()[offset] = frames[i + VALUE];
+			pose.writableBlock()[blockIndex] = frames[i + VALUE];
 			return i;
 		}
 	}
 
-	/** Changes the frame index ({@link Style#getSequenceOffset()}) for a texture {@link Paint#getSequence()} in the
-	 * {@link SlotPose#getBlock() block} of a slot's {@link ShapeAttachment}. */
+	/** Changes the frame index ({@link Style#getBlockTexture()} + {@link Style#TEXTURE_SEQUENCE}) for a texture
+	 * {@link Paint#getSequence()} in the {@link SlotPose#getBlock() block} of a slot's {@link ShapeAttachment}. */
 	static public class StyleSequenceTimeline extends Timeline implements StyleTimeline {
 		static public final int ENTRIES = 3;
 		static final int MODE = 1, DELAY = 2;
 
-		final int slotIndex, offset;
+		final int slotIndex, blockIndex;
 		final ShapeAttachment attachment;
 
-		/** @param offset The sequence frame index's offset in the block. */
-		public StyleSequenceTimeline (int frameCount, int slotIndex, ShapeAttachment attachment, int offset) {
-			super(frameCount, propertyId(Property.style, attachment.getId(), slotIndex, offset));
+		/** @param blockIndex The block index of the sequence frame index. */
+		public StyleSequenceTimeline (int frameCount, int slotIndex, ShapeAttachment attachment, int blockIndex) {
+			super(frameCount, propertyId(Property.style, attachment.getId(), slotIndex, blockIndex));
 			this.slotIndex = slotIndex;
 			this.attachment = attachment;
-			this.offset = offset;
+			this.blockIndex = blockIndex;
 			instant = true;
 		}
 
@@ -2583,8 +2580,8 @@ public class Animation {
 			return attachment;
 		}
 
-		public int getOffset () {
-			return offset;
+		public int getBlockIndex () {
+			return blockIndex;
 		}
 
 		/** Sets the time, mode, index, and frame time for the specified frame.
@@ -2615,13 +2612,13 @@ public class Animation {
 			SlotPose pose = timelinePose(slot, attachment, constrained);
 			if (pose == null) return lastFrame;
 			if (before) {
-				pose.writableBlock()[offset] = setup(pose)[offset];
+				pose.writableBlock()[blockIndex] = setup(pose)[blockIndex];
 				return lastFrame;
 			}
 
 			int i = search(frames, time, ENTRIES, lastFrame);
 			int modeAndIndex = (int)frames[i + MODE];
-			pose.writableBlock()[offset] = sequence(pose) //
+			pose.writableBlock()[blockIndex] = sequence(pose) //
 				.indexAt(time, SequenceMode.values[modeAndIndex & 0xf], modeAndIndex >> 4, frames[i], frames[i + DELAY]);
 			return i;
 		}
@@ -2630,10 +2627,11 @@ public class Animation {
 			Array<Style> styles = ((ShapeAttachment)pose.getAttachment()).getStyles();
 			Object[] items = styles.items;
 			for (int i = 0, n = styles.size; i < n; i++) {
-				var style = (Style)items[i];
-				if (style.getSequenceOffset() == offset) return style.getTexture().getSequence();
+				int blockTexture = ((Style)items[i]).getBlockTexture();
+				if (blockTexture != -1 && blockTexture + Style.TEXTURE_SEQUENCE == blockIndex)
+					return ((Style)items[i]).getTexture().getSequence();
 			}
-			throw new IllegalStateException("No sequence at block offset: " + offset);
+			throw new IllegalStateException("No sequence at block index: " + blockIndex);
 		}
 	}
 

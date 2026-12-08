@@ -48,9 +48,9 @@ spine_shape_attachment spine_style_timeline_get_attachment(spine_style_timeline 
 	return (spine_shape_attachment) &_self->getAttachment();
 }
 
-int spine_style_timeline_get_offset(spine_style_timeline self) {
+int spine_style_timeline_get_block_index(spine_style_timeline self) {
 	StyleTimeline *_self = (StyleTimeline *) self;
-	return _self->getOffset();
+	return _self->getBlockIndex();
 }
 
 int spine_style_timeline_get_slot_index(spine_style_timeline self) {

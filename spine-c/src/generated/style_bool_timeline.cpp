@@ -34,8 +34,9 @@
 
 using namespace spine;
 
-spine_style_bool_timeline spine_style_bool_timeline_create(size_t frameCount, int slotIndex, spine_shape_attachment attachment, int offset) {
-	return (spine_style_bool_timeline) new (__FILE__, __LINE__) StyleBoolTimeline(frameCount, slotIndex, *((ShapeAttachment *) attachment), offset);
+spine_style_bool_timeline spine_style_bool_timeline_create(size_t frameCount, int slotIndex, spine_shape_attachment attachment, int blockIndex) {
+	return (spine_style_bool_timeline) new (__FILE__, __LINE__)
+		StyleBoolTimeline(frameCount, slotIndex, *((ShapeAttachment *) attachment), blockIndex);
 }
 
 void spine_style_bool_timeline_dispose(spine_style_bool_timeline self) {
@@ -57,9 +58,9 @@ spine_shape_attachment spine_style_bool_timeline_get_attachment(spine_style_bool
 	return (spine_shape_attachment) &_self->getAttachment();
 }
 
-int spine_style_bool_timeline_get_offset(spine_style_bool_timeline self) {
+int spine_style_bool_timeline_get_block_index(spine_style_bool_timeline self) {
 	StyleBoolTimeline *_self = (StyleBoolTimeline *) self;
-	return _self->getOffset();
+	return _self->getBlockIndex();
 }
 
 void spine_style_bool_timeline_set_frame(spine_style_bool_timeline self, int frame, float time, bool value) {

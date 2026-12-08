@@ -111,12 +111,11 @@ public class SkeletonRenderer {
 	private final RectF bounds = new RectF();
 	private final FloatArray groupBounds = new FloatArray();
 	private final float[] matrixValues = new float[9], colorValues = new float[20];
-	private final int[][] stopColors = new int[17][];
-	private final float[][] stopPositions = new float[17][];
-	private final long[][] stopColorsPacked = new long[17][];
-	// Decal emulation stops by length: up to 16 stops plus 4.
-	private final int[][] decalColors = new int[21][];
-	private final float[][] decalPositions = new float[21][];
+	private final int[][] stopColors = new int[MAX_PAINT_STOPS + 1][];
+	private final float[][] stopPositions = new float[MAX_PAINT_STOPS + 1][];
+	private final long[][] stopColorsPacked = new long[MAX_PAINT_STOPS + 1][];
+	private final int[][] decalColors = new int[MAX_PAINT_STOPS + 5][];
+	private final float[][] decalPositions = new float[MAX_PAINT_STOPS + 5][];
 	private int maskSources;
 	private boolean hardware;
 

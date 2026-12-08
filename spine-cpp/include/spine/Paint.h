@@ -87,13 +87,26 @@ namespace spine {
 		Tile getTileY();
 		void setTileY(Tile tileY);
 
+		/// Setup shift for a gradient paint before tiling, where 1 is the ramp's length. Positive is toward the linear end point,
+		/// outward for radial and focal radial, and counterclockwise (y up) for conic.
+		float getOffset();
+		void setOffset(float offset);
+
+		/// Setup shift on X for a texture paint before tiling, where 1 is the image's width. Positive is toward the U axis point.
+		float getOffsetX();
+		void setOffsetX(float offsetX);
+
+		/// Setup shift on Y for a texture paint before tiling, where 1 is the image's height. Positive is toward the V axis point.
+		float getOffsetY();
+		void setOffsetY(float offsetY);
+
 		/// Setup stops of a gradient, up to 16 position,r,g,b,a groups. Positions are 0 to 1 and don't decrease.
 		Array<float> &getStops();
 		/// Returns false and changes nothing if the length isn't a multiple of 5 or there are more than 16 stops (the reference
 		/// runtime throws).
 		bool setStops(Array<float> &stops);
 
-		static const int GRADIENT_STOPS = 16;
+		static const int MAX_GRADIENT_STOPS = 16;
 
 		/// The offset in the ShapeAttachment world vertices of the paint's first anchor point.
 		int getAnchor();
@@ -110,6 +123,7 @@ namespace spine {
 	private:
 		PaintType _type;
 		Tile _tile, _tileX, _tileY;
+		float _offset, _offsetX, _offsetY;
 		Array<float> _stops;
 		int _anchor;
 		String _path;

@@ -1088,6 +1088,7 @@ public class SkeletonJson extends SkeletonLoader {
 			var paint = new Paint();
 			paint.setType(PaintType.valueOf(paintMap.getString("type", PaintType.linear.name())));
 			paint.setTile(Tile.valueOf(paintMap.getString("tile", Tile.clamp.name())));
+			paint.setOffset(paintMap.getFloat("offset", 0));
 			paint.setStops(paintMap.require("stops").asFloatArray());
 			paint.setAnchor(paintMap.getInt("anchor"));
 			style.setGradient(paint);
@@ -1098,6 +1099,8 @@ public class SkeletonJson extends SkeletonLoader {
 			paint.setType(PaintType.texture);
 			paint.setTileX(Tile.valueOf(paintMap.getString("tileX", Tile.clamp.name())));
 			paint.setTileY(Tile.valueOf(paintMap.getString("tileY", Tile.clamp.name())));
+			paint.setOffsetX(paintMap.getFloat("offsetX", 0));
+			paint.setOffsetY(paintMap.getFloat("offsetY", 0));
 			paint.setAnchor(paintMap.getInt("anchor"));
 			paint.setPath(paintMap.getString("path"));
 			paint.setSequence(readSequence(paintMap.get("sequence")));
@@ -1505,27 +1508,27 @@ public class SkeletonJson extends SkeletonLoader {
 									switch (propMap.name) {
 									case "visible" -> {
 										var timeline = new StyleBoolTimeline(frameCount, slot.index, shape,
-											styleOffset(shape, style.getOffset() + Style.VISIBLE, 1));
+											styleBlockIndex(shape, style.getBlockIndex() + Style.VISIBLE, 1));
 										for (int frame = 0; keyMap != null; keyMap = keyMap.next, frame++)
 											timeline.setFrame(frame, keyMap.getFloat("time", 0), keyMap.getBoolean("value", true));
 										timelines.add(timeline);
 									}
 									case "color" -> readColorTimeline(timelines, keyMap, new StyleColorTimeline(frameCount,
-										frameCount << 2, slot.index, shape, styleOffset(shape, style.getOffset() + Style.R, 4)), 4);
+										frameCount << 2, slot.index, shape, styleBlockIndex(shape, style.getBlockIndex() + Style.R, 4)), 4);
 									case "gradient" -> {
-										Paint paint = style.getGradient();
-										if (paint == null) throw new SerializationException("Style has no gradient: " + style.getName());
-										int count = paint.getStops().length;
-										readStyleArrayTimeline(timelines, keyMap, new StyleArrayTimeline(frameCount, frameCount, slot.index,
-											shape, styleOffset(shape, style.getStopsOffset(), count), count), 0);
+										int blockIndex = group(style, style.getBlockGradient(), "gradient") + Style.GRADIENT_STOPS;
+										int count = style.getGradient().getStops().length;
+										blockIndex = styleBlockIndex(shape, blockIndex, count);
+										readStyleArrayTimeline(timelines, keyMap,
+											new StyleArrayTimeline(frameCount, frameCount, slot.index, shape, blockIndex, count), 0);
 									}
 									case "dashPattern" -> {
 										Stroke stroke = stroke(style);
 										if (stroke.getDash() == null)
 											throw new SerializationException("Stroke has no dash: " + style.getName());
 										int count = stroke.getDash().getPattern().length;
-										int offset = styleOffset(shape, stroke.getDashOffset() + Stroke.DASH_PATTERN, count);
-										var timeline = new StyleArrayTimeline(frameCount, frameCount, slot.index, shape, offset, count);
+										int blockIndex = styleBlockIndex(shape, stroke.getBlockDash() + Stroke.DASH_PATTERN, count);
+										var timeline = new StyleArrayTimeline(frameCount, frameCount, slot.index, shape, blockIndex, count);
 										readStyleArrayTimeline(timelines, keyMap, timeline, count);
 									}
 									case "taper" -> {
@@ -1533,14 +1536,15 @@ public class SkeletonJson extends SkeletonLoader {
 										if (stroke.getTaper() == null)
 											throw new SerializationException("Stroke has no taper: " + style.getName());
 										int count = Stroke.TAPER_END_EASE + 1;
-										int offset = styleOffset(shape, stroke.getTaperOffset(), count);
-										var timeline = new StyleArrayTimeline(frameCount, frameCount, slot.index, shape, offset, count);
+										int blockIndex = styleBlockIndex(shape, stroke.getBlockTaper(), count);
+										var timeline = new StyleArrayTimeline(frameCount, frameCount, slot.index, shape, blockIndex, count);
 										readStyleArrayTimeline(timelines, keyMap, timeline,
 											stroke.getTaper().getRelative() ? 0 : Stroke.TAPER_END_LENGTH + 1);
 									}
 									case "sequenceIndex" -> {
+										int blockIndex = group(style, style.getBlockTexture(), "texture") + Style.TEXTURE_SEQUENCE;
 										var timeline = new StyleSequenceTimeline(frameCount, slot.index, shape,
-											styleOffset(shape, style.getSequenceOffset(), 1));
+											styleBlockIndex(shape, blockIndex, 1));
 										float lastDelay = 0;
 										for (int frame = 0; keyMap != null; keyMap = keyMap.next, frame++) {
 											float delay = keyMap.getFloat("delay", lastDelay);
@@ -1551,33 +1555,39 @@ public class SkeletonJson extends SkeletonLoader {
 										timelines.add(timeline);
 									}
 									default -> {
-										int offset;
+										int blockIndex;
 										float valueScale = 1, defaultValue = 0;
 										switch (propMap.name) {
 										case "width" -> {
-											offset = stroke(style).getOffset() + Stroke.WIDTH;
+											blockIndex = stroke(style).getBlockIndex() + Stroke.WIDTH;
 											valueScale = scale;
 										}
-										case "miterLimit" -> offset = stroke(style).getOffset() + Stroke.MITER_LIMIT;
+										case "miterLimit" -> blockIndex = stroke(style).getBlockIndex() + Stroke.MITER_LIMIT;
 										case "dashPhase" -> {
-											offset = stroke(style).getDashOffset() + Stroke.DASH_PHASE;
+											blockIndex = group(style, stroke(style).getBlockDash(), "dash") + Stroke.DASH_PHASE;
 											valueScale = scale;
 										}
-										case "trimStart" -> offset = style.getTrimOffset() + Style.TRIM_START;
+										case "trimStart" -> blockIndex = group(style, style.getBlockTrim(), "trim") + Style.TRIM_START;
 										case "trimEnd" -> {
-											offset = style.getTrimOffset() + Style.TRIM_END;
+											blockIndex = group(style, style.getBlockTrim(), "trim") + Style.TRIM_END;
 											defaultValue = 1;
 										}
-										case "trimOffset" -> offset = style.getTrimOffset() + Style.TRIM_OFFSET;
+										case "trimOffset" -> blockIndex = group(style, style.getBlockTrim(), "trim") + Style.TRIM_OFFSET;
 										case "featherStrength" -> {
-											offset = style.getFeatherOffset();
+											blockIndex = group(style, style.getBlockFeather(), "feather");
 											valueScale = scale;
 										}
+										case "gradientOffset" -> blockIndex = group(style, style.getBlockGradient(), "gradient")
+											+ Style.GRADIENT_OFFSET;
+										case "textureOffsetX" -> blockIndex = group(style, style.getBlockTexture(), "texture")
+											+ Style.TEXTURE_OFFSET_X;
+										case "textureOffsetY" -> blockIndex = group(style, style.getBlockTexture(), "texture")
+											+ Style.TEXTURE_OFFSET_Y;
 										default -> throw new SerializationException("Invalid style property: " + propMap.name);
 										}
-										readTimeline(timelines, keyMap,
-											new StyleTimeline1(frameCount, frameCount, slot.index, shape, styleOffset(shape, offset, 1)),
-											defaultValue, valueScale);
+										blockIndex = styleBlockIndex(shape, blockIndex, 1);
+										var timeline = new StyleTimeline1(frameCount, frameCount, slot.index, shape, blockIndex);
+										readTimeline(timelines, keyMap, timeline, defaultValue, valueScale);
 									}
 									}
 								}
@@ -1870,7 +1880,7 @@ public class SkeletonJson extends SkeletonLoader {
 	}
 
 	/** Throws when shape data is out of range: contours, control length, contour lists, style bones, anchors, or a style block
-	 * over the timeline offset limit. Rendering doesn't check them. */
+	 * over the timeline block index limit. Rendering doesn't check them. */
 	static private void validateShape (ShapeAttachment shape, SkeletonData skeletonData) {
 		String name = shape.getName();
 		int[] shapeContours = shape.getContours();
@@ -1903,7 +1913,7 @@ public class SkeletonJson extends SkeletonLoader {
 			Feather feather = style.getFeather();
 			if (feather != null) validateAnchor(feather.getAnchor(), 4, length, style, name);
 		}
-		if (shape.getSetupBlock().length > 32768) // Timeline property IDs keep 15 bits of offsets.
+		if (shape.getSetupBlock().length > 32768) // Timeline property IDs keep 15 bits of block indices.
 			throw new SerializationException("Style block too large: " + shape.getSetupBlock().length + ", shape: " + name);
 		int[] rigid = shape.getRigidContours();
 		if (rigid != null) {
@@ -1924,10 +1934,10 @@ public class SkeletonJson extends SkeletonLoader {
 			throw new SerializationException("Invalid anchor: " + anchor + ", style: " + style.getName() + ", shape: " + name);
 	}
 
-	static private int styleOffset (ShapeAttachment shape, int offset, int count) {
-		if (offset < 0 || offset + count > shape.getSetupBlock().length)
-			throw new SerializationException("Invalid style timeline offset: " + offset + ", shape: " + shape.getName());
-		return offset;
+	static private int styleBlockIndex (ShapeAttachment shape, int blockIndex, int count) {
+		if (blockIndex < 0 || blockIndex + count > shape.getSetupBlock().length)
+			throw new SerializationException("Invalid style timeline block index: " + blockIndex + ", shape: " + shape.getName());
+		return blockIndex;
 	}
 
 	/** Returns the index of the first entry that isn't ascending, unique, and below the count, else -1. */
@@ -1938,6 +1948,11 @@ public class SkeletonJson extends SkeletonLoader {
 			previous = c;
 		}
 		return -1;
+	}
+
+	static private int group (Style style, int blockIndex, String name) {
+		if (blockIndex == -1) throw new SerializationException("Style has no " + name + ": " + style.getName());
+		return blockIndex;
 	}
 
 	static private Stroke stroke (Style style) {

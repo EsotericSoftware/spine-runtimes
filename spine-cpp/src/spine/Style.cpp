@@ -43,8 +43,8 @@ RTTI_IMPL_NOPARENT(Style)
 
 Style::Style()
 	: _name(""), _visible(true), _color(1, 1, 1, 1), _blend(BlendMode_Normal), _hasBlend(false), _gradient(NULL), _texture(NULL), _trim(NULL),
-	  _feather(NULL), _local(true), _hasContours(false), _rotated(false), _bone(-1), _attachment(NULL), _offset(-1), _trimOffset(-1),
-	  _featherOffset(-1), _stopsOffset(-1), _sequenceOffset(-1) {
+	  _feather(NULL), _local(true), _hasContours(false), _rotated(false), _bone(-1), _attachment(NULL), _blockIndex(-1), _blockTrim(-1),
+	  _blockFeather(-1), _blockGradient(-1), _blockTexture(-1) {
 	_bounds[0] = _bounds[1] = _bounds[2] = _bounds[3] = 0;
 }
 
@@ -54,8 +54,8 @@ Style::Style(const Style &other)
 	  _texture(other._texture == NULL ? NULL : new(__FILE__, __LINE__) Paint(*other._texture)),
 	  _trim(other._trim == NULL ? NULL : new(__FILE__, __LINE__) Trim(*other._trim)),
 	  _feather(other._feather == NULL ? NULL : new(__FILE__, __LINE__) Feather(*other._feather)), _local(other._local), _contours(other._contours),
-	  _hasContours(other._hasContours), _rotated(other._rotated), _bone(other._bone), _attachment(NULL), _offset(-1), _trimOffset(-1),
-	  _featherOffset(-1), _stopsOffset(-1), _sequenceOffset(-1) {
+	  _hasContours(other._hasContours), _rotated(other._rotated), _bone(other._bone), _attachment(NULL), _blockIndex(-1), _blockTrim(-1),
+	  _blockFeather(-1), _blockGradient(-1), _blockTexture(-1) {
 	_bounds[0] = _bounds[1] = _bounds[2] = _bounds[3] = 0;
 }
 
@@ -66,45 +66,54 @@ Style::~Style() {
 	delete _feather;
 }
 
-int Style::layout(int offset) {
-	_offset = offset;
-	return offset + A + 1;
+int Style::layout(int blockIndex) {
+	_blockIndex = blockIndex;
+	return blockIndex + A + 1;
 }
 
-int Style::layoutTail(int offset) {
+int Style::layoutTail(int blockIndex) {
 	if (_trim != NULL) {
-		_trimOffset = offset;
-		offset += TRIM_OFFSET + 1;
+		_blockTrim = blockIndex;
+		blockIndex += TRIM_OFFSET + 1;
 	} else
-		_trimOffset = -1;
-	_featherOffset = _feather == NULL ? -1 : offset++;
-	if (_gradient != NULL && _gradient->_stops.size() > 0) {
-		_stopsOffset = offset;
-		offset += (int) _gradient->_stops.size();
+		_blockTrim = -1;
+	_blockFeather = _feather == NULL ? -1 : blockIndex++;
+	if (_gradient != NULL) {
+		_blockGradient = blockIndex;
+		blockIndex += GRADIENT_STOPS + (int) _gradient->_stops.size();
 	} else
-		_stopsOffset = -1;
-	_sequenceOffset = _texture == NULL || _texture->_sequence == NULL || !_texture->_sequence->hasPathSuffix() ? -1 : offset++;
-	return offset;
+		_blockGradient = -1;
+	if (_texture != NULL) {
+		_blockTexture = blockIndex;
+		blockIndex += TEXTURE_SEQUENCE + 1;
+	} else
+		_blockTexture = -1;
+	return blockIndex;
 }
 
 void Style::write(Array<float> &block) {
-	int i = _offset;
+	int i = _blockIndex;
 	block[i + VISIBLE] = _visible ? 1.0f : 0.0f;
 	block[i + R] = _color.r;
 	block[i + G] = _color.g;
 	block[i + B] = _color.b;
 	block[i + A] = _color.a;
-	if (_trimOffset != -1) {
-		block[_trimOffset + TRIM_START] = _trim->_start;
-		block[_trimOffset + TRIM_END] = _trim->_end;
-		block[_trimOffset + TRIM_OFFSET] = _trim->_offset;
+	if (_blockTrim != -1) {
+		block[_blockTrim + TRIM_START] = _trim->_start;
+		block[_blockTrim + TRIM_END] = _trim->_end;
+		block[_blockTrim + TRIM_OFFSET] = _trim->_offset;
 	}
-	if (_featherOffset != -1) block[_featherOffset] = _feather->_strength;
-	if (_stopsOffset != -1) {
+	if (_blockFeather != -1) block[_blockFeather] = _feather->_strength;
+	if (_blockGradient != -1) {
+		block[_blockGradient + GRADIENT_OFFSET] = _gradient->_offset;
 		Array<float> &stops = _gradient->_stops;
-		for (size_t ii = 0, n = stops.size(); ii < n; ii++) block[_stopsOffset + ii] = stops[ii];
+		for (size_t ii = 0, n = stops.size(); ii < n; ii++) block[_blockGradient + GRADIENT_STOPS + ii] = stops[ii];
 	}
-	if (_sequenceOffset != -1) block[_sequenceOffset] = (float) _texture->_sequence->getSetupIndex();
+	if (_blockTexture != -1) {
+		block[_blockTexture + TEXTURE_OFFSET_X] = _texture->_offsetX;
+		block[_blockTexture + TEXTURE_OFFSET_Y] = _texture->_offsetY;
+		block[_blockTexture + TEXTURE_SEQUENCE] = _texture->_sequence != NULL ? (float) _texture->_sequence->getSetupIndex() : 0.0f;
+	}
 }
 
 const String &Style::getName() {
@@ -121,7 +130,7 @@ bool Style::getVisible() {
 
 void Style::setVisible(bool visible) {
 	_visible = visible;
-	if (_offset != -1) _attachment->_styleBlock[_offset + VISIBLE] = visible ? 1.0f : 0.0f;
+	if (_blockIndex != -1) _attachment->_styleBlock[_blockIndex + VISIBLE] = visible ? 1.0f : 0.0f;
 }
 
 Color &Style::getColor() {
@@ -130,9 +139,9 @@ Color &Style::getColor() {
 
 void Style::setColor(float r, float g, float b, float a) {
 	_color.set(r, g, b, a);
-	if (_offset == -1) return;
+	if (_blockIndex == -1) return;
 	Array<float> &block = _attachment->_styleBlock;
-	int i = _offset;
+	int i = _blockIndex;
 	block[i + R] = r;
 	block[i + G] = g;
 	block[i + B] = b;
@@ -246,49 +255,64 @@ void Style::setBone(int bone) {
 	if (_attachment != NULL) _attachment->updateStyle(*this);
 }
 
-int Style::getOffset() {
-	return _offset;
+int Style::getBlockIndex() {
+	return _blockIndex;
 }
 
-int Style::getTrimOffset() {
-	return _trimOffset;
+int Style::getBlockTrim() {
+	return _blockTrim;
 }
 
-int Style::getFeatherOffset() {
-	return _featherOffset;
+int Style::getBlockFeather() {
+	return _blockFeather;
 }
 
-int Style::getStopsOffset() {
-	return _stopsOffset;
+int Style::getBlockGradient() {
+	return _blockGradient;
 }
 
-int Style::getSequenceOffset() {
-	return _sequenceOffset;
+int Style::getBlockTexture() {
+	return _blockTexture;
 }
 
 void Style::setTrimStart(float start) {
 	_trim->_start = start;
-	if (_trimOffset != -1) _attachment->_styleBlock[_trimOffset + TRIM_START] = start;
+	if (_blockTrim != -1) _attachment->_styleBlock[_blockTrim + TRIM_START] = start;
 }
 
 void Style::setTrimEnd(float end) {
 	_trim->_end = end;
-	if (_trimOffset != -1) _attachment->_styleBlock[_trimOffset + TRIM_END] = end;
+	if (_blockTrim != -1) _attachment->_styleBlock[_blockTrim + TRIM_END] = end;
 }
 
 void Style::setTrimOffset(float offset) {
 	_trim->_offset = offset;
-	if (_trimOffset != -1) _attachment->_styleBlock[_trimOffset + TRIM_OFFSET] = offset;
+	if (_blockTrim != -1) _attachment->_styleBlock[_blockTrim + TRIM_OFFSET] = offset;
 }
 
 void Style::setFeatherStrength(float strength) {
 	_feather->_strength = strength;
-	if (_featherOffset != -1) _attachment->_styleBlock[_featherOffset] = strength;
+	if (_blockFeather != -1) _attachment->_styleBlock[_blockFeather] = strength;
+}
+
+void Style::setGradientOffset(float offset) {
+	_gradient->_offset = offset;
+	if (_blockGradient != -1) _attachment->_styleBlock[_blockGradient + GRADIENT_OFFSET] = offset;
+}
+
+void Style::setTextureOffsetX(float offsetX) {
+	_texture->_offsetX = offsetX;
+	if (_blockTexture != -1) _attachment->_styleBlock[_blockTexture + TEXTURE_OFFSET_X] = offsetX;
+}
+
+void Style::setTextureOffsetY(float offsetY) {
+	_texture->_offsetY = offsetY;
+	if (_blockTexture != -1) _attachment->_styleBlock[_blockTexture + TEXTURE_OFFSET_Y] = offsetY;
 }
 
 void Style::setSequenceIndex(int index) {
 	_texture->_sequence->setSetupIndex(index);
-	if (_sequenceOffset != -1) _attachment->_styleBlock[_sequenceOffset] = (float) index;
+	if (_blockTexture != -1) _attachment->_styleBlock[_blockTexture + TEXTURE_SEQUENCE] = (float) index;
 }
 
 void Style::setStop(int index, float position, float r, float g, float b, float a) {
@@ -299,9 +323,9 @@ void Style::setStop(int index, float position, float r, float g, float b, float 
 	stops[i + 2] = g;
 	stops[i + 3] = b;
 	stops[i + 4] = a;
-	if (_stopsOffset == -1) return;
+	if (_blockGradient == -1) return;
 	Array<float> &block = _attachment->_styleBlock;
-	i += _stopsOffset;
+	i += _blockGradient + GRADIENT_STOPS;
 	block[i] = position;
 	block[i + 1] = r;
 	block[i + 2] = g;

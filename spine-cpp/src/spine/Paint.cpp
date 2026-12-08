@@ -35,14 +35,17 @@
 
 using namespace spine;
 
-Paint::Paint() : _type(PaintType_Linear), _tile(Tile_Clamp), _tileX(Tile_Clamp), _tileY(Tile_Clamp), _anchor(0), _sequence(NULL) {
+Paint::Paint()
+	: _type(PaintType_Linear), _tile(Tile_Clamp), _tileX(Tile_Clamp), _tileY(Tile_Clamp), _offset(0), _offsetX(0), _offsetY(0), _anchor(0),
+	  _sequence(NULL) {
 	float stops[] = {0, 1, 1, 1, 1, 1, 0, 0, 0, 1};
 	for (int i = 0; i < 10; i++) _stops.add(stops[i]);
 }
 
 Paint::Paint(const Paint &other)
-	: SpineObject(), _type(other._type), _tile(other._tile), _tileX(other._tileX), _tileY(other._tileY), _stops(other._stops), _anchor(other._anchor),
-	  _path(other._path), _sequence(other._sequence == NULL ? NULL : new(__FILE__, __LINE__) Sequence(*other._sequence)) {
+	: SpineObject(), _type(other._type), _tile(other._tile), _tileX(other._tileX), _tileY(other._tileY), _offset(other._offset),
+	  _offsetX(other._offsetX), _offsetY(other._offsetY), _stops(other._stops), _anchor(other._anchor), _path(other._path),
+	  _sequence(other._sequence == NULL ? NULL : new(__FILE__, __LINE__) Sequence(*other._sequence)) {
 }
 
 Paint::~Paint() {
@@ -81,12 +84,36 @@ void Paint::setTileY(Tile tileY) {
 	_tileY = tileY;
 }
 
+float Paint::getOffset() {
+	return _offset;
+}
+
+void Paint::setOffset(float offset) {
+	_offset = offset;
+}
+
+float Paint::getOffsetX() {
+	return _offsetX;
+}
+
+void Paint::setOffsetX(float offsetX) {
+	_offsetX = offsetX;
+}
+
+float Paint::getOffsetY() {
+	return _offsetY;
+}
+
+void Paint::setOffsetY(float offsetY) {
+	_offsetY = offsetY;
+}
+
 Array<float> &Paint::getStops() {
 	return _stops;
 }
 
 bool Paint::setStops(Array<float> &stops) {
-	if (stops.size() % 5 != 0 || stops.size() > GRADIENT_STOPS * 5) return false;
+	if (stops.size() % 5 != 0 || stops.size() > MAX_GRADIENT_STOPS * 5) return false;
 	_stops.clearAndAddAll(stops);
 	return true;
 }

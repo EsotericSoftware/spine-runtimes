@@ -391,7 +391,7 @@ int ShapeAttachment::visibleLength(Slot &slot) {
 	int length = -1;
 	for (size_t i = 0, n = _styles.size(); i < n; i++) {
 		Style *style = _styles[i];
-		if (block[style->_offset + Style::VISIBLE] == 0) continue;
+		if (block[style->_blockIndex + Style::VISIBLE] == 0) continue;
 		if (length == -1) length = _controlLength;
 		Feather *feather = style->_feather;
 		if (feather != NULL && !feather->_inner) length = MathUtil::max(length, feather->_anchor + 4);
@@ -408,7 +408,7 @@ bool ShapeAttachment::pad(Skeleton *skeleton, Slot &slot, float *world, float *l
 	float padX = 0, padY = 0;
 	for (size_t i = 0, n = _styles.size(); i < n; i++) {
 		Style *style = _styles[i];
-		if (block[style->_offset + Style::VISIBLE] == 0) continue;
+		if (block[style->_blockIndex + Style::VISIBLE] == 0) continue;
 		Stroke *stroke = style->getRTTI().instanceOf(Stroke::rtti) ? static_cast<Stroke *>(style) : NULL;
 		bool isLocal = style->getLocal();
 		float fpadX = 0, fpadY = 0;
@@ -431,12 +431,13 @@ bool ShapeAttachment::pad(Skeleton *skeleton, Slot &slot, float *world, float *l
 				ox = anchors[2] - anchors[0];
 				oy = anchors[3] - anchors[1];
 			}
-			float strength = MathUtil::max(block[style->_featherOffset], 0.0f);
+			float strength = MathUtil::max(block[style->_blockFeather], 0.0f);
 			fpadX = strength * (isLocal ? extentX : 1) + MathUtil::abs(ox);
 			fpadY = strength * (isLocal ? extentY : 1) + MathUtil::abs(oy);
 		}
 		if (stroke != NULL) {
-			float reach = Stroke::reach(block[style->_offset + Stroke::WIDTH], stroke->getJoin(), block[style->_offset + Stroke::MITER_LIMIT]);
+			float reach = Stroke::reach(block[style->_blockIndex + Stroke::WIDTH], stroke->getJoin(),
+										block[style->_blockIndex + Stroke::MITER_LIMIT]);
 			padX = MathUtil::max(padX, reach * (isLocal ? extentX : 1) + fpadX);
 			padY = MathUtil::max(padY, reach * (isLocal ? extentY : 1) + fpadY);
 		} else {

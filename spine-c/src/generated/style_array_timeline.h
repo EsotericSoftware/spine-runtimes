@@ -42,18 +42,18 @@ extern "C" {
 
 /**
  *
- * @param offset The offset in the block of the first property.
+ * @param blockIndex The index in the block of the first property.
  * @param count The number of consecutive properties.
  */
 SPINE_C_API spine_style_array_timeline spine_style_array_timeline_create(size_t frameCount, size_t bezierCount, int slotIndex,
-																		 spine_shape_attachment attachment, int offset, int count);
+																		 spine_shape_attachment attachment, int blockIndex, int count);
 
 SPINE_C_API void spine_style_array_timeline_dispose(spine_style_array_timeline self);
 
 SPINE_C_API spine_rtti spine_style_array_timeline_get_rtti(spine_style_array_timeline self);
 SPINE_C_API int spine_style_array_timeline_get_slot_index(spine_style_array_timeline self);
 SPINE_C_API spine_shape_attachment spine_style_array_timeline_get_attachment(spine_style_array_timeline self);
-SPINE_C_API int spine_style_array_timeline_get_offset(spine_style_array_timeline self);
+SPINE_C_API int spine_style_array_timeline_get_block_index(spine_style_array_timeline self);
 /**
  * The number of properties the timeline changes.
  */
