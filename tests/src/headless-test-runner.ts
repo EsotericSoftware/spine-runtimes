@@ -250,8 +250,8 @@ function validateArgs (): { language: string; files?: SkeletonFiles; skeletonPat
 	if (args.length < 2) {
 		log_detail('Usage: headless-test-runner <target-language> -s <skeleton-name> [animation-name] [-f]');
 		log_detail('       headless-test-runner <target-language> <skeleton-path> <atlas-path> [animation-name] [-f]');
-		log_detail('Target languages: cpp');
-		log_detail('Flags: -f (fix floats and propertyIds to match Java values)');
+		log_detail('Target languages: cpp, haxe, ts');
+		log_detail('Flags: -f (fix floats to match Java values within epsilon; propertyIds too for cpp and haxe, ts relabels them)');
 		process.exit(1);
 	}
 
@@ -261,8 +261,8 @@ function validateArgs (): { language: string; files?: SkeletonFiles; skeletonPat
 
 	const [language, ...restArgs] = filteredArgs;
 
-	if (!['cpp', 'haxe'].includes(language)) {
-		log_detail(`Invalid target language: ${language}. Must be cpp or haxe`);
+	if (!['cpp', 'haxe', 'ts'].includes(language)) {
+		log_detail(`Invalid target language: ${language}. Must be cpp, haxe, or ts`);
 		process.exit(1);
 	}
 
@@ -493,6 +493,69 @@ function executeHaxe (args: TestArgs): string {
 	}
 }
 
+function executeTs (args: TestArgs): string {
+	const headlessTest = join(SPINE_ROOT, 'spine-ts', 'spine-core', 'tests', 'HeadlessTest.ts');
+	if (!existsSync(headlessTest)) {
+		log_detail(`TypeScript HeadlessTest not found: ${headlessTest}`);
+		process.exit(1);
+	}
+
+	const testArgs = [args.skeletonPath, args.atlasPath];
+	if (args.animationName) testArgs.push(args.animationName);
+	if (args.animationName2) testArgs.push(args.animationName2);
+
+	// tsx runs the sources directly, no build step: it doesn't type check, so this runs while spine-core doesn't compile.
+	log_action('Running TypeScript HeadlessTest');
+	try {
+		const output = execSync(`npx tsx "${headlessTest}" ${testArgs.map(a => `"${a}"`).join(' ')}`, {
+			cwd: join(SPINE_ROOT, 'tests'),
+			encoding: 'utf8',
+			maxBuffer: 200 * 1024 * 1024, // 200MB buffer for dense frame output
+			stdio: ['ignore', 'pipe', 'pipe']
+		});
+		log_ok();
+		return output;
+	} catch (error: any) {
+		log_fail();
+		log_detail(`TypeScript execution failed: ${error.message}`);
+		process.exit(1);
+	}
+}
+
+/** Replaces every property ID by its index of first appearance, in document order. Applied to both Java and TS outputs, so
+ * IDs compare by which timelines share them, not by their encoding (Java packs a long, spine-ts builds a string). The labels
+ * are shared across the given sections in order (skeleton data first), as AnimationState compares IDs across animations. */
+function relabelPropertyIds (sections: any[]): void {
+	const labels = new Map<string, string>();
+	const visit = (node: any) => {
+		if (Array.isArray(node)) {
+			for (const item of node) visit(item);
+		} else if (node !== null && typeof node === 'object') {
+			for (const key of Object.keys(node)) {
+				if (key === 'propertyIds' && Array.isArray(node[key])) {
+					node[key] = node[key].map((id: any) => {
+						const k = String(id);
+						let label = labels.get(k);
+						if (label === undefined) {
+							label = `#${labels.size}`;
+							labels.set(k, label);
+						}
+						return label;
+					});
+				} else
+					visit(node[key]);
+			}
+		}
+	};
+	for (const section of sections) if (section != null) visit(section);
+}
+
+/** Quotes integers of 16 or more digits (Java long property IDs), so JSON.parse keeps them exact: as numbers they would lose
+ * bits above 2^53, and IDs that differ would be relabelled as one. */
+function quoteLongs (output: string): string {
+	return output.replace(/(:\s*|[[,]\s*)(-?\d{16,})(?=\s*[,\]}\n])/g, '$1"$2"');
+}
+
 function parseOutput (output: string): { skeletonData: any, skeletonState: any, animationState?: any, animationFrames?: any[], transitionFrames?: any[] } {
 	// Split output by section headers, keeping the headers
 	const headerRegex = /=== ([A-Z 0-9]+?) ===/g;
@@ -573,8 +636,8 @@ function fixFloatsAndPropertyIds (target: any, reference: any, path: string = ''
 			if (target.hasOwnProperty(key)) {
 				if (reference.hasOwnProperty(key)) {
 					// Special cases where we always use Java value
-					if (key === 'propertyIds') {
-						// PropertyIds are encoded differently across all languages
+					if (key === 'propertyIds' && targetLanguage !== 'ts') {
+						// PropertyIds are encoded differently across all languages. ts compares relabelled IDs instead.
 						result[key] = reference[key];
 					} else if (targetLanguage === 'cpp' && (
 						(reference[key] === null && target[key] === '') ||
@@ -684,7 +747,8 @@ function runTestsForFiles (language: string, skeletonPath: string, atlasPath: st
 
 	// Always run Java first (reference implementation)
 	const javaOutput = executeJava(testArgs);
-	const javaParsed = parseOutput(javaOutput);
+	const javaParsed = parseOutput(language === 'ts' ? quoteLongs(javaOutput) : javaOutput);
+	if (language === 'ts') relabelPropertyIds([javaParsed.skeletonData, javaParsed.skeletonState, javaParsed.animationState]);
 	saveJsonFiles({ ...testArgs, language: 'java' }, javaParsed);
 
 	// Run target language
@@ -693,12 +757,15 @@ function runTestsForFiles (language: string, skeletonPath: string, atlasPath: st
 		targetOutput = executeCpp(testArgs);
 	} else if (language === 'haxe') {
 		targetOutput = executeHaxe(testArgs);
+	} else if (language === 'ts') {
+		targetOutput = executeTs(testArgs);
 	} else {
 		log_detail(`Unsupported target language: ${language}`);
 		process.exit(1);
 	}
 
-	const targetParsed = parseOutput(targetOutput);
+	const targetParsed = parseOutput(language === 'ts' ? quoteLongs(targetOutput) : targetOutput);
+	if (language === 'ts') relabelPropertyIds([targetParsed.skeletonData, targetParsed.skeletonState, targetParsed.animationState]);
 	saveJsonFiles(testArgs, targetParsed, javaParsed, fixFloats);
 }
 

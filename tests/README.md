@@ -31,7 +31,9 @@ This process:
 3. **Generates Serializers**: Language-specific generators create serializers from the IR:
    - `generate-java-serializer.ts` → `spine-libgdx/spine-libgdx-tests/src/com/esotericsoftware/spine/utils/SkeletonSerializer.java`
    - `generate-cpp-serializer.ts` → `spine-cpp/tests/SkeletonSerializer.h`
-   - C, C#, Dart, Haxe, Swift and TypeScript TBD
+   - `generate-haxe-serializer.ts` → `spine-haxe/spine-haxe/spine/utils/SkeletonSerializer.hx`
+   - `generate-ts-serializer.ts` → `spine-ts/spine-core/tests/SkeletonSerializer.ts` (reads properties by reflection, mapping Java getters to TS fields, and reports members spine-ts doesn't have on stderr; `ts` comparisons relabel property IDs by first appearance instead of copying Java's)
+   - C, C#, Dart and Swift TBD
 
 The IR contains everything needed to generate identical serializers across languages:
 - Type hierarchies and inheritance chains
@@ -151,6 +153,7 @@ tests/
 │   ├── generate-serializer-ir.ts # IR generator
 │   ├── generate-java-serializer.ts # Java serializer generator
 │   ├── generate-cpp-serializer.ts  # C++ serializer generator
+│   ├── generate-ts-serializer.ts   # TypeScript serializer generator
 │   └── types.ts                  # Shared TypeScript types
 ├── test.sh                       # Main test script
 ├── generate-serializers.sh       # Regenerate all serializers

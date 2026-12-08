@@ -54,6 +54,15 @@ else
 fi
 ../formatters/format-java.sh
 
+log_action "Generating TypeScript SkeletonSerializer"
+if output=$(npx -y tsx src/generate-ts-serializer.ts 2>&1); then
+    log_ok
+else
+    log_fail "Failed to generate TypeScript serializer"
+    log_detail "$output"
+    exit 1
+fi
+
 log_action "Generating C++ SkeletonSerializer"
 if output=$(npx -y tsx src/generate-cpp-serializer.ts 2>&1); then
     log_ok
