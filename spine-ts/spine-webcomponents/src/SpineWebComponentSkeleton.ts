@@ -44,6 +44,7 @@ import {
 	RegionAttachment,
 	Skeleton,
 	SkeletonBinary,
+	SkeletonClipper,
 	type SkeletonData,
 	SkeletonJson,
 	Skin,
@@ -1162,9 +1163,9 @@ export class SpineWebComponentSkeleton extends HTMLElement implements Disposable
 
 			// we could probably cache the vertices from rendering if interaction with this slot is enabled
 			if (attachment instanceof RegionAttachment) {
-				attachment.computeWorldVertices(slot, attachment.getOffsets(slot.appliedPose), vertices, 0, 2);
+				attachment.computeWorldVertices(slot, attachment.getOffsets(slot.appliedPose), vertices, 0);
 			} else if (attachment instanceof MeshAttachment) {
-				attachment.computeWorldVertices(this.skeleton as Skeleton, slot, 0, attachment.worldVerticesLength, vertices, 0, 2);
+				attachment.computeWorldVertices(this.skeleton as Skeleton, slot, 0, attachment.worldVerticesLength, vertices, 0);
 				hullLength = attachment.hullLength;
 			}
 
@@ -1261,16 +1262,15 @@ export class SpineWebComponentSkeleton extends HTMLElement implements Disposable
 	}
 
 	private calculateAnimationViewport (animation?: Animation): Rectangle {
-		const renderer = this.overlay.renderer;
 		const { skeleton } = this;
 		if (!skeleton) return { x: 0, y: 0, width: 0, height: 0 };
 		skeleton.setupPose();
 
 		const offset = new Vector2(), size = new Vector2();
-		const tempArray = [0, 0];
+		const tempArray = [0, 0], clipper = new SkeletonClipper();
 		if (!animation) {
 			skeleton.updateWorldTransform(Physics.update);
-			skeleton.getBounds(offset, size, tempArray, renderer.skeletonRenderer.getSkeletonClipping());
+			skeleton.getBounds(offset, size, tempArray, clipper);
 			return {
 				x: offset.x,
 				y: offset.y,
@@ -1284,16 +1284,14 @@ export class SpineWebComponentSkeleton extends HTMLElement implements Disposable
 		for (let i = 0; i < steps; i++, time += stepTime) {
 			animation.apply(skeleton, time, time, false, [], 1, MixFrom.setup, false, false, false);
 			skeleton.updateWorldTransform(Physics.update);
-			skeleton.getBounds(offset, size, tempArray, renderer.skeletonRenderer.getSkeletonClipping());
+			skeleton.getBounds(offset, size, tempArray, clipper);
 
-			if (Number.isFinite(offset.x) && Number.isFinite(offset.y) && Number.isFinite(size.x) && Number.isFinite(size.y) &&
-				Number.isFinite(minX) && Number.isFinite(minY) && Number.isFinite(maxX) && Number.isFinite(maxY)) {
+			// Without visible attachments the size is negative.
+			if (Number.isFinite(offset.x) && Number.isFinite(offset.y) && size.x >= 0 && size.y >= 0) {
 				minX = Math.min(offset.x, minX);
 				maxX = Math.max(offset.x + size.x, maxX);
 				minY = Math.min(offset.y, minY);
 				maxY = Math.max(offset.y + size.y, maxY);
-			} else {
-				return { x: 0, y: 0, width: -1, height: -1 };
 			}
 		}
 

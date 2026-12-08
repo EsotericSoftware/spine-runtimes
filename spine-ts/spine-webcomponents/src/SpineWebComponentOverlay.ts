@@ -29,7 +29,7 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-import { AssetCache, AssetManager, type Bone, Color, type Disposable, Input, LoadingScreen, ManagedWebGLRenderingContext, Physics, SceneRenderer, type Skeleton, TimeKeeper, Vector2, Vector3 } from "@esotericsoftware/spine-webgl"
+import { Affine2, AssetCache, AssetManager, type Bone, Color, type Disposable, Input, LoadingScreen, ManagedWebGLRenderingContext, Physics, SceneRenderer, type Skeleton, TimeKeeper, Vector2, Vector3 } from "@esotericsoftware/spine-webgl"
 import type { SpineWebComponentSkeleton } from "./SpineWebComponentSkeleton.js"
 import { type AttributeTypes, castValue, type Point, type Rectangle } from "./wcUtils.js"
 
@@ -500,6 +500,7 @@ export class SpineWebComponentOverlay extends HTMLElement implements OverlayAttr
 			}
 
 			const tempVector = new Vector3();
+			const transform = new Affine2();
 			for (const widget of this.widgets) {
 				const { skeleton, bounds, debug, offsetX, offsetY, dragX, dragY, fit, spinner, loading, clip, drag } = widget;
 
@@ -616,12 +617,9 @@ export class SpineWebComponentOverlay extends HTMLElement implements OverlayAttr
 					widget.worldX = worldOffsetX;
 					widget.worldY = worldOffsetY;
 
-					renderer.drawSkeleton(skeleton, -1, -1, (vertices, size, vertexSize) => {
-						for (let i = 0; i < size; i += vertexSize) {
-							vertices[i] = vertices[i] + worldOffsetX;
-							vertices[i + 1] = vertices[i + 1] + worldOffsetY;
-						}
-					});
+					transform.m02 = worldOffsetX;
+					transform.m12 = worldOffsetY;
+					renderer.drawSkeleton(skeleton, transform);
 
 					// drawing debug stuff
 					if (debug) {

@@ -1090,7 +1090,7 @@ async function updateCelesteAnimations() {
                     animation="animation"
                     raw-data='{
                         "inline.atlas":"aW5saW5lLnBuZwpzaXplOjE2LDE2CmZpbHRlcjpMaW5lYXIsTGluZWFyCnBtYTp0cnVlCmRvdApib3VuZHM6MCwwLDEsMQo=",
-                        "inline.skel":"p5UM+OJCDPwHMC4wLjAwwkgAAMJIAABCyAAAQsgAAELIAAABQfAAAAouL2ltYWdlcy8ILi9hdWRpbwEEZG90AgVyb290AAAAAAAAAAAAAAAAP4AAAD+AAAAAAAAAAAAAAAAAAAAAAJubm/8AAARkb3QAAAAAAAAAAAAAAAAAQsgAAELIAAAAAAAAAAAAAAAAAAAAAJubm/8AAAEEZG90Af//////////AQABAAEAAQEAJbB91wAAAAA/gAAAP4AAAD+AAAA/gAAAAAABCmFuaW1hdGlvbgEBAAEBAwAAAAAA/////z+AAAD/AAD/AEAAAAD/////AAAAAAAAAAAAAA==",
+                        "inline.skel":"wTSuuRD2bL0MNS4wLjAwLWJldGHCSAAAwkgAAELIAABCyAAAQsgAAAABBGRvdAIFcm9vdAAAAAAAAAAAAAAAAD+AAAA/gAAAAAAAAAAAAAAAAAAAAAAEZG90AAAAAAAAAAAAAAAAAELIAABCyAAAAAAAAAAAAAAAAAAAAAAAAQRkb3QB//////////8BAAAAAQABAQAAAAAAAAAAAD+AAAA/gAAAP4AAAD+AAAAAAAABCmFuaW1hdGlvbgEBAAEBAwAAAAAA/////z+AAAD/AAD/AEAAAAD/////AAAAAAAAAAAAAAAAAA==",
                         "inline.png":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQMAAAAl21bKAAAAAXNSR0IB2cksfwAAAAlwSFlzAAALEwAACxMBAJqcGAAAAANQTFRF////p8QbyAAAAApJREFUeJxjZAAAAAQAAiFkrWoAAAAASUVORK5CYII="
                     }'
                 ></spine-skeleton>
@@ -1106,7 +1106,7 @@ async function updateCelesteAnimations() {
     animation="animation"
     raw-data='{
         "/assets/inline.atlas":"aW5saW5lLnBuZwpzaXplOjE2LDE2CmZpbHRlcjpMaW5lYXIsTGluZWFyCnBtYTp0cnVlCmRvdApib3VuZHM6MCwwLDEsMQo=",
-        "/assets/inline.skel":"/B8S/IqaXgYHNC4yLjM5wkgAAMJIAABCyAAAQsgAAELIAAAAAQRkb3QCBXJvb3QAAAAAAAAAAAAAAAA/gAAAP4AAAAAAAAAAAAAAAAAAAAAABGRvdAAAAAAAAAAAAAAAAABCyAAAQsgAAAAAAAAAAAAAAAAAAAAAAQRkb3QB//////////8BAAAAAAABAAEBACWwfdcAAAAAP4AAAD+AAAA/gAAAP4AAAAAAAQphbmltYXRpb24BAQABAQMAAAAAAP////8/gAAA/wAA/wBAAAAA/////wAAAAAAAAAAAA==",
+        "/assets/inline.skel":"wTSuuRD2bL0MNS4wLjAwLWJldGHCSAAAwkgAAELIAABCyAAAQsgAAAABBGRvdAIFcm9vdAAAAAAAAAAAAAAAAD+AAAA/gAAAAAAAAAAAAAAAAAAAAAAEZG90AAAAAAAAAAAAAAAAAELIAABCyAAAAAAAAAAAAAAAAAAAAAAAAQRkb3QB//////////8BAAAAAQABAQAAAAAAAAAAAD+AAAA/gAAAP4AAAD+AAAAAAAABCmFuaW1hdGlvbgEBAAEBAwAAAAAA/////z+AAAD/AAD/AEAAAAD/////AAAAAAAAAAAAAAAAAA==",
         "/assets/inline.png":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQMAAAAl21bKAAAAAXNSR0IB2cksfwAAAAlwSFlzAAALEwAACxMBAJqcGAAAAANQTFRF////p8QbyAAAAApJREFUeJxjZAAAAAQAAiFkrWoAAAAASUVORK5CYII="
     }'
 ></spine-skeleton>`
@@ -2906,8 +2906,8 @@ const updateControl = (widget, controlBone, mouseX, mouseY, tempVector) => {
         y = y / widget.overlay.canvas.height * 30;
     }
 
-    controlBone.pose.x = controlBone.data.setup.x + mouseX(x);
-    controlBone.pose.y = controlBone.data.setup.y + mouseY(y);
+    controlBone.pose.x = controlBone.data.setupPose.x + mouseX(x);
+    controlBone.pose.y = controlBone.data.setupPose.y + mouseY(y);
 }
     </script>
 
@@ -3033,11 +3033,11 @@ const darkPicker = document.getElementById("dark-picker");
 
     const tempColor = new spine.Color();
     const slot = widget.skeleton.findSlot("head-base");
-    slot.darkColor = new spine.Color(0, 0, 0, 1);
+    slot.pose.darkColor = new spine.Color(0, 0, 0, 1);
     widget.addPointerSlotEventCallback(slot, (slot, event) => {
         if (event === "down") {
-            slot.darkColor.setFromColor(spine.Color.fromString(darkPicker.value, tempColor));
-            slot.color.setFromColor(spine.Color.fromString(colorPicker.value, tempColor));
+            slot.pose.darkColor.setFromColor(spine.Color.fromString(darkPicker.value, tempColor));
+            slot.pose.color.setFromColor(spine.Color.fromString(colorPicker.value, tempColor));
         }
     });
 })`
