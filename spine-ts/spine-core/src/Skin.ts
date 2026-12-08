@@ -35,20 +35,23 @@ import type { BoneData } from "./BoneData.js";
 import type { ConstraintData } from "./ConstraintData.js";
 import type { Skeleton } from "./Skeleton.js";
 import type { SkeletonData } from "./SkeletonData.js";
-import { Color, type StringMap } from "./Utils.js";
+import { Color } from "./Utils.js";
 
-/** Stores an entry in the skin consisting of the slot index, name, and attachment **/
+/** Stores an entry in the skin consisting of the slot index and placeholder name. */
 export class SkinEntry {
-
 	/** The {@link Skeleton.slots} index. */
-	slotIndex: number = 0;
+	slotIndex: number;
 
+	/** The placeholder name that the attachment is associated with. */
 	placeholder: string;
 
 	/** The attachment for this skin entry. */
-	attachment: Attachment
+	attachment: Attachment;
 
-	constructor (slotIndex: number = 0, placeholder: string, attachment: Attachment) {
+	/** @internal */
+	constructor (slotIndex: number, placeholder: string, attachment: Attachment) {
+		if (slotIndex < 0) throw new Error("slotIndex must be >= 0.");
+		if (placeholder == null) throw new Error("placeholder cannot be null.");
 		this.slotIndex = slotIndex;
 		this.placeholder = placeholder;
 		this.attachment = attachment;
@@ -58,172 +61,144 @@ export class SkinEntry {
 /** Stores attachments by slot index and placeholder name. Multiple {@link Skeleton} instances can use the same skins.
  *
  * See {@link SkeletonData.defaultSkin}, {@link Skeleton.skin}, and
- * [Runtime skins](http://esotericsoftware.com/spine-runtime-skins) in the Spine Runtimes Guide. */
+ * [Runtime skins](https://esotericsoftware.com/spine-runtime-skins) in the Spine Runtimes Guide. */
 export class Skin {
 	/** The skin's name, unique across all skins in the skeleton.
 	 *
 	 * See {@link SkeletonData.findSkin}. */
-	name: string;
+	readonly name: string;
 
-	attachments = [] as StringMap<Attachment>[];
-	bones = [] as BoneData[];
+	/** All attachments in this skin. Use {@link setAttachment} and {@link removeAttachment} to change them. */
+	readonly attachments: SkinEntry[] = [];
+
+	/** The entries by placeholder name, for each slot index. */
+	private readonly table: (Map<string, SkinEntry> | undefined)[] = [];
+
+	readonly bones = [] as BoneData[];
 	// biome-ignore lint/suspicious/noExplicitAny: reference runtime does not restrict to specific types
-	constraints = [] as ConstraintData<any, any>[];
+	readonly constraints = [] as ConstraintData<any, any>[];
 
+	// Nonessential.
 	/** The color of the skin as it was in Spine, or a default color if nonessential data was not exported. */
-	color = new Color(0.99607843, 0.61960787, 0.30980393, 1); // fe9e4fff
+	readonly color = new Color(0.99607843, 0.61960787, 0.30980393, 1); // fe9e4fff
 
 	constructor (name: string) {
-		if (!name) throw new Error("name cannot be null.");
+		if (name == null) throw new Error("name cannot be null.");
 		this.name = name;
 	}
 
-	/** Adds an attachment to the skin for the specified slot index and name. */
+	/** Adds an attachment to the skin for the specified slot index and placeholder name. */
 	setAttachment (slotIndex: number, placeholder: string, attachment: Attachment) {
-		if (!attachment) throw new Error("attachment cannot be null.");
-		const attachments = this.attachments;
-		if (slotIndex >= attachments.length) attachments.length = slotIndex + 1;
-		if (!attachments[slotIndex]) attachments[slotIndex] = {};
-		attachments[slotIndex][placeholder] = attachment;
+		if (attachment == null) throw new Error("attachment cannot be null.");
+		const entry = this.find(slotIndex, placeholder);
+		if (entry != null)
+			entry.attachment = attachment;
+		else
+			this.add(new SkinEntry(slotIndex, placeholder, attachment));
 	}
 
 	/** Adds all attachments, bones, and constraints from the specified skin to this skin. */
 	addSkin (skin: Skin) {
-		for (let i = 0; i < skin.bones.length; i++) {
-			const bone = skin.bones[i];
-			let contained = false;
-			for (let ii = 0; ii < this.bones.length; ii++) {
-				if (this.bones[ii] === bone) {
-					contained = true;
-					break;
-				}
-			}
-			if (!contained) this.bones.push(bone);
-		}
-
-		for (let i = 0; i < skin.constraints.length; i++) {
-			const constraint = skin.constraints[i];
-			let contained = false;
-			for (let ii = 0; ii < this.constraints.length; ii++) {
-				if (this.constraints[ii] === constraint) {
-					contained = true;
-					break;
-				}
-			}
-			if (!contained) this.constraints.push(constraint);
-		}
-
-		const attachments = skin.getAttachments();
-		for (let i = 0; i < attachments.length; i++) {
-			const attachment = attachments[i];
-			this.setAttachment(attachment.slotIndex, attachment.placeholder, attachment.attachment);
+		if (skin == null) throw new Error("skin cannot be null.");
+		this.addBonesAndConstraints(skin);
+		const entries = skin.attachments;
+		for (let i = 0, n = entries.length; i < n; i++) {
+			const entry = entries[i];
+			this.setAttachment(entry.slotIndex, entry.placeholder, entry.attachment);
 		}
 	}
 
 	/** Adds all bones and constraints and copies of all attachments from the specified skin to this skin. Mesh attachments are not
 	 * copied, instead a new linked mesh is created. The attachment copies can be modified without affecting the originals. */
 	copySkin (skin: Skin) {
-		for (let i = 0; i < skin.bones.length; i++) {
-			const bone = skin.bones[i];
-			let contained = false;
-			for (let ii = 0; ii < this.bones.length; ii++) {
-				if (this.bones[ii] === bone) {
-					contained = true;
-					break;
-				}
-			}
-			if (!contained) this.bones.push(bone);
-		}
-
-		for (let i = 0; i < skin.constraints.length; i++) {
-			const constraint = skin.constraints[i];
-			let contained = false;
-			for (let ii = 0; ii < this.constraints.length; ii++) {
-				if (this.constraints[ii] === constraint) {
-					contained = true;
-					break;
-				}
-			}
-			if (!contained) this.constraints.push(constraint);
-		}
-
-		const attachments = skin.getAttachments();
-		for (let i = 0; i < attachments.length; i++) {
-			const attachment = attachments[i];
-			if (!attachment.attachment) continue;
-			if (attachment.attachment instanceof MeshAttachment) {
-				attachment.attachment = attachment.attachment.newLinkedMesh();
-				this.setAttachment(attachment.slotIndex, attachment.placeholder, attachment.attachment);
-			} else {
-				attachment.attachment = attachment.attachment.copy();
-				this.setAttachment(attachment.slotIndex, attachment.placeholder, attachment.attachment);
-			}
+		if (skin == null) throw new Error("skin cannot be null.");
+		this.addBonesAndConstraints(skin);
+		const entries = skin.attachments;
+		for (let i = 0, n = entries.length; i < n; i++) {
+			const entry = entries[i];
+			if (entry.attachment instanceof MeshAttachment)
+				this.setAttachment(entry.slotIndex, entry.placeholder, entry.attachment.newLinkedMesh());
+			else
+				this.setAttachment(entry.slotIndex, entry.placeholder, entry.attachment.copy());
 		}
 	}
 
-	/** Returns the attachment for the specified slot index and placeholder, or null. */
+	private addBonesAndConstraints (skin: Skin) {
+		const bones = skin.bones;
+		for (let i = 0, n = bones.length; i < n; i++)
+			if (!this.bones.includes(bones[i])) this.bones.push(bones[i]);
+		const constraints = skin.constraints;
+		for (let i = 0, n = constraints.length; i < n; i++)
+			if (!this.constraints.includes(constraints[i])) this.constraints.push(constraints[i]);
+	}
+
+	/** Returns the attachment for the specified slot index and placeholder name, or null. */
 	getAttachment (slotIndex: number, placeholder: string): Attachment | null {
-		const dictionary = this.attachments[slotIndex];
-		return dictionary ? dictionary[placeholder] : null;
+		const entry = this.find(slotIndex, placeholder);
+		return entry != null ? entry.attachment : null;
 	}
 
-	/** Removes the attachment in the skin for the specified slot index and placeholder, if any. */
+	/** Removes the attachment in the skin for the specified slot index and placeholder name, if any. */
 	removeAttachment (slotIndex: number, placeholder: string) {
-		const dictionary = this.attachments[slotIndex];
-		if (dictionary) delete dictionary[placeholder];
+		const slotEntries = this.table[slotIndex];
+		if (slotEntries == null) return;
+		const entry = slotEntries.get(placeholder);
+		if (entry == null) return;
+		slotEntries.delete(placeholder);
+		// The entries are unordered: the last entry replaces the removed entry.
+		const attachments = this.attachments;
+		// biome-ignore lint/style/noNonNullAssertion: the entry is in the array, so it is not empty
+		const last = attachments.pop()!;
+		if (last !== entry) attachments[attachments.indexOf(entry)] = last;
 	}
 
 	/** Returns all attachments in this skin. */
 	getAttachments (): Array<SkinEntry> {
-		const entries: SkinEntry[] = [];
-		for (let i = 0; i < this.attachments.length; i++) {
-			const slotAttachments = this.attachments[i];
-			if (slotAttachments) {
-				for (const name in slotAttachments) {
-					const attachment = slotAttachments[name];
-					if (attachment) entries.push(new SkinEntry(i, name, attachment));
-				}
-			}
-		}
-		return entries;
+		return this.attachments;
 	}
 
 	/** Returns all attachments in this skin for the specified slot index. */
 	getAttachmentsForSlot (slotIndex: number, attachments: Array<SkinEntry>) {
-		const slotAttachments = this.attachments[slotIndex];
-		if (slotAttachments) {
-			for (const name in slotAttachments) {
-				const attachment = slotAttachments[name];
-				if (attachment) attachments.push(new SkinEntry(slotIndex, name, attachment));
-			}
-		}
+		if (slotIndex < 0) throw new Error("slotIndex must be >= 0.");
+		if (attachments == null) throw new Error("attachments cannot be null.");
+		const entries = this.attachments;
+		for (let i = 0, n = entries.length; i < n; i++)
+			if (entries[i].slotIndex === slotIndex) attachments.push(entries[i]);
 	}
 
 	/** Clears all attachments, bones, and constraints. */
 	clear () {
 		this.attachments.length = 0;
+		this.table.length = 0;
 		this.bones.length = 0;
 		this.constraints.length = 0;
 	}
 
-	/** Attach each attachment in this skin if the corresponding attachment in the old skin is currently attached. */
+	private find (slotIndex: number, placeholder: string): SkinEntry | null {
+		const slotEntries = this.table[slotIndex];
+		if (slotEntries == null) return null;
+		return slotEntries.get(placeholder) ?? null;
+	}
+
+	private add (entry: SkinEntry) {
+		this.attachments.push(entry);
+		let slotEntries = this.table[entry.slotIndex];
+		if (slotEntries == null) this.table[entry.slotIndex] = slotEntries = new Map();
+		slotEntries.set(entry.placeholder, entry);
+	}
+
+	/** Attach each attachment in this skin if the corresponding attachment in the old skin is currently attached.
+	 * @internal */
 	attachAll (skeleton: Skeleton, oldSkin: Skin) {
-		let slotIndex = 0;
-		for (let i = 0; i < skeleton.slots.length; i++) {
-			const slot = skeleton.slots[i];
-			const slotAttachment = slot.pose.getAttachment();
-			if (slotAttachment && slotIndex < oldSkin.attachments.length) {
-				const dictionary = oldSkin.attachments[slotIndex];
-				for (const placeholder in dictionary) {
-					const skinAttachment: Attachment = dictionary[placeholder];
-					if (slotAttachment === skinAttachment) {
-						const attachment = this.getAttachment(slotIndex, placeholder);
-						if (attachment) slot.pose.setAttachment(attachment);
-						break;
-					}
-				}
+		const slots = skeleton.slots;
+		const entries = oldSkin.attachments;
+		for (let i = 0, n = entries.length; i < n; i++) {
+			const entry = entries[i];
+			const slot = slots[entry.slotIndex].pose;
+			if (slot.attachment === entry.attachment) {
+				const attachment = this.getAttachment(entry.slotIndex, entry.placeholder);
+				if (attachment != null) slot.setAttachment(attachment);
 			}
-			slotIndex++;
 		}
 	}
 }

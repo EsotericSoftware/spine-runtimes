@@ -29,7 +29,7 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-import { SkeletonRenderer as CanvasSkeletonRenderer, MeshAttachment, RegionAttachment } from '@esotericsoftware/spine-canvas';
+import { BlendMode, SkeletonRenderer as CanvasSkeletonRenderer, MeshAttachment, RegionAttachment } from '@esotericsoftware/spine-canvas';
 import {
 	type BLEND_MODES,
 	type CanvasRenderer,
@@ -44,10 +44,10 @@ import { BatchableSpineSlot } from './BatchableSpineSlot.js';
 import type { Spine } from './Spine.js';
 
 const spineBlendModeMap: Record<number, BLEND_MODES> = {
-	0: 'normal',
-	1: 'add',
-	2: 'multiply',
-	3: 'screen'
+	[BlendMode.Normal]: 'normal',
+	[BlendMode.Additive]: 'add',
+	[BlendMode.Multiply]: 'multiply',
+	[BlendMode.Screen]: 'screen'
 };
 
 type GpuSpineDataElement = { slotBatches: Record<string, BatchableSpineSlot | undefined> };
@@ -168,7 +168,7 @@ export class SpinePipe implements RenderPipe<Spine> {
 			if (!slot.bone.active) continue;
 
 			const attachment = slot.appliedPose.attachment;
-			const blendMode = spineBlendModeMap[slot.data.blendMode];
+			const blendMode = spineBlendModeMap[slot.appliedPose.blendMode];
 			let skipRender = false;
 
 			if (attachment instanceof RegionAttachment || attachment instanceof MeshAttachment) {

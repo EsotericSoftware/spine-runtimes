@@ -32,8 +32,8 @@
 import {
 	AnimationState,
 	AnimationStateData,
-	AtlasAttachmentLoader,
 	type Attachment,
+	AttachmentLoaderAtlas,
 	type Bone,
 	ClippingAttachment,
 	Color,
@@ -97,7 +97,7 @@ export interface SpineFromOptions {
 	/** The bounds provider to use. If undefined the bounds will be dynamic, calculated when requested and based on the current frame. */
 	boundsProvider?: SpineBoundsProvider,
 
-	/** Set {@link AtlasAttachmentLoader.allowMissingRegions} property on the AtlasAttachmentLoader. */
+	/** Set {@link AttachmentLoaderAtlas.allowMissingRegions} property on the AttachmentLoaderAtlas. */
 	allowMissingRegions?: boolean;
 
 	/** The ticker to use when {@link autoUpdate} is `true`. Defaults to {@link Ticker.shared}. */
@@ -1280,7 +1280,7 @@ export class Spine extends ViewContainer {
 		}
 
 		const atlasAsset = Assets.get<TextureAtlas>(atlas);
-		const attachmentLoader = new AtlasAttachmentLoader(atlasAsset, allowMissingRegions);
+		const attachmentLoader = new AttachmentLoaderAtlas(atlasAsset, allowMissingRegions);
 
 		// biome-ignore lint/suspicious/noExplicitAny: json skeleton data is any
 		const skeletonAsset = Assets.get<any | Uint8Array>(skeleton);

@@ -29,9 +29,10 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-import type { SlotPose } from "../SlotPose.js";
 import type { Slot } from "../Slot.js";
+import type { SlotPose } from "../SlotPose.js";
 import type { TextureRegion } from "../Texture.js";
+import { TextureAtlasRegion } from "../TextureAtlas.js";
 import { Color, MathUtils, type NumberArrayLike } from "../Utils.js";
 import { Attachment } from "./Attachment.js";
 import type { HasSequence } from "./HasSequence.js";
@@ -41,6 +42,13 @@ import type { Sequence } from "./Sequence.js";
  *
  * See [Region attachments](http://esotericsoftware.com/spine-regions) in the Spine User Guide. */
 export class RegionAttachment extends Attachment implements HasSequence {
+	static readonly BLX = 0; static readonly BLY = 1;
+	static readonly ULX = 2; static readonly ULY = 3;
+	static readonly URX = 4; static readonly URY = 5;
+	static readonly BRX = 6; static readonly BRY = 7;
+	/** The triangle indices of the world vertices, in {@link computeWorldVertices} order. */
+	static readonly QUAD_TRIANGLES = [0, 1, 2, 2, 3, 0];
+
 	readonly sequence: Sequence;
 
 	/** The local x translation. */
@@ -55,7 +63,7 @@ export class RegionAttachment extends Attachment implements HasSequence {
 	/** The local scaleY. */
 	scaleY = 1;
 
-	/** The local rotation in degrees, counter clockwise. */
+	/** The local rotation in degrees, counterclockwise. */
 	rotation = 0;
 
 	/** The width of the region attachment in Spine. */
@@ -74,11 +82,14 @@ export class RegionAttachment extends Attachment implements HasSequence {
 
 	constructor (name: string, sequence: Sequence) {
 		super(name);
+		if (sequence == null) throw new Error("sequence cannot be null.");
 		this.sequence = sequence;
 	}
 
+	/** Returns a copy of this attachment. */
 	copy (): Attachment {
 		const copy = new RegionAttachment(this.name, this.sequence.copy());
+		this.copyAttachmentTo(copy);
 		copy.path = this.path;
 		copy.x = this.x;
 		copy.y = this.y;
@@ -93,44 +104,39 @@ export class RegionAttachment extends Attachment implements HasSequence {
 
 	/** Transforms the attachment's four vertices to world coordinates.
 	 *
-	 * See <a href="http://esotericsoftware.com/spine-runtime-skeletons#World-transforms">World transforms</a> in the Spine
-	 * Runtimes Guide.
+	 * See [World transforms](https://esotericsoftware.com/spine-runtime-skeletons#World-transforms) in the Spine Runtimes Guide.
+	 * @param vertexOffsets The vertex {@link Sequence.getOffsets | offsets}.
 	 * @param worldVertices The output world vertices. Must have a length >= `offset` + 8.
-	 * @param offset The `worldVertices` index to begin writing values.
-	 * @param stride The number of `worldVertices` entries between the value pairs written. */
-	computeWorldVertices (slot: Slot, vertexOffsets: NumberArrayLike, worldVertices: NumberArrayLike, offset: number, stride: number) {
-
+	 * @param offset The `worldVertices` index to begin writing values. */
+	computeWorldVertices (slot: Slot, vertexOffsets: NumberArrayLike, worldVertices: NumberArrayLike, offset: number) {
 		const bone = slot.bone.appliedPose;
 		const x = bone.worldX, y = bone.worldY;
 		const a = bone.a, b = bone.b, c = bone.c, d = bone.d;
 
-		let offsetX = vertexOffsets[0];
-		let offsetY = vertexOffsets[1];
+		let offsetX = vertexOffsets[RegionAttachment.BRX];
+		let offsetY = vertexOffsets[RegionAttachment.BRY];
 		worldVertices[offset] = offsetX * a + offsetY * b + x; // br
 		worldVertices[offset + 1] = offsetX * c + offsetY * d + y;
-		offset += stride;
 
-		offsetX = vertexOffsets[2];
-		offsetY = vertexOffsets[3];
-		worldVertices[offset] = offsetX * a + offsetY * b + x; // bl
-		worldVertices[offset + 1] = offsetX * c + offsetY * d + y;
-		offset += stride;
+		offsetX = vertexOffsets[RegionAttachment.BLX];
+		offsetY = vertexOffsets[RegionAttachment.BLY];
+		worldVertices[offset + 2] = offsetX * a + offsetY * b + x; // bl
+		worldVertices[offset + 3] = offsetX * c + offsetY * d + y;
 
-		offsetX = vertexOffsets[4];
-		offsetY = vertexOffsets[5];
-		worldVertices[offset] = offsetX * a + offsetY * b + x; // ul
-		worldVertices[offset + 1] = offsetX * c + offsetY * d + y;
-		offset += stride;
+		offsetX = vertexOffsets[RegionAttachment.ULX];
+		offsetY = vertexOffsets[RegionAttachment.ULY];
+		worldVertices[offset + 4] = offsetX * a + offsetY * b + x; // ul
+		worldVertices[offset + 5] = offsetX * c + offsetY * d + y;
 
-		offsetX = vertexOffsets[6];
-		offsetY = vertexOffsets[7];
-		worldVertices[offset] = offsetX * a + offsetY * b + x; // ur
-		worldVertices[offset + 1] = offsetX * c + offsetY * d + y;
+		offsetX = vertexOffsets[RegionAttachment.URX];
+		offsetY = vertexOffsets[RegionAttachment.URY];
+		worldVertices[offset + 6] = offsetX * a + offsetY * b + x; // ur
+		worldVertices[offset + 7] = offsetX * c + offsetY * d + y;
 	}
 
-	getOffsets (pose: SlotPose): number[] {
-		// biome-ignore lint/style/noNonNullAssertion: offsets are always defined after updateSequence
-		return this.sequence.offsets![this.sequence.resolveIndex(pose)];
+	/** Returns the vertex {@link Sequence.getOffsets | offsets} for the specified slot pose. */
+	getOffsets (pose: SlotPose): NumberArrayLike {
+		return this.sequence.getOffsets(this.sequence.resolveIndex(pose));
 	}
 
 	updateSequence () {
@@ -141,18 +147,30 @@ export class RegionAttachment extends Attachment implements HasSequence {
 	 * @param uvs Output array for the computed UVs, length of 8.
 	 * @param offset Output array for the computed vertex offsets, length of 8. */
 	static computeUVs (region: TextureRegion | null, x: number, y: number, scaleX: number, scaleY: number, rotation: number, width: number,
-		height: number, offset: number[], uvs: NumberArrayLike): void {
-
-		if (!region) throw new Error("Region not set.");
-		const regionScaleX = width / region.originalWidth * scaleX;
-		const regionScaleY = height / region.originalHeight * scaleY;
-		const localX = -width / 2 * scaleX + region.offsetX * regionScaleX;
-		const localY = -height / 2 * scaleY + region.offsetY * regionScaleY;
-		const localX2 = localX + region.width * regionScaleX;
-		const localY2 = localY + region.height * regionScaleY;
-		const radians = rotation * MathUtils.degRad;
-		const cos = Math.cos(radians);
-		const sin = Math.sin(radians);
+		height: number, offset: NumberArrayLike, uvs: NumberArrayLike): void {
+		let localX2 = width / 2, localY2 = height / 2;
+		let localX = -localX2, localY = -localY2;
+		let rotated = false;
+		if (region instanceof TextureAtlasRegion) {
+			// The atlas bounds are the unrotated size: the packed size on the texture swaps them when rotated 90 degrees.
+			const rotate = region.degrees === 90;
+			const packedWidth = rotate ? region.height : region.width, packedHeight = rotate ? region.width : region.height;
+			localX += region.offsetX / region.originalWidth * width;
+			localY += region.offsetY / region.originalHeight * height;
+			if (rotate) {
+				rotated = true;
+				localX2 -= (region.originalWidth - region.offsetX - packedHeight) / region.originalWidth * width;
+				localY2 -= (region.originalHeight - region.offsetY - packedWidth) / region.originalHeight * height;
+			} else {
+				localX2 -= (region.originalWidth - region.offsetX - packedWidth) / region.originalWidth * width;
+				localY2 -= (region.originalHeight - region.offsetY - packedHeight) / region.originalHeight * height;
+			}
+		}
+		localX *= scaleX;
+		localY *= scaleY;
+		localX2 *= scaleX;
+		localY2 *= scaleY;
+		const r = rotation * MathUtils.degRad, cos = Math.cos(r), sin = Math.sin(r);
 		const localXCos = localX * cos + x;
 		const localXSin = localX * sin;
 		const localYCos = localY * cos + y;
@@ -161,39 +179,38 @@ export class RegionAttachment extends Attachment implements HasSequence {
 		const localX2Sin = localX2 * sin;
 		const localY2Cos = localY2 * cos + y;
 		const localY2Sin = localY2 * sin;
-		offset[0] = localXCos - localYSin;
-		offset[1] = localYCos + localXSin;
-		offset[2] = localXCos - localY2Sin;
-		offset[3] = localY2Cos + localXSin;
-		offset[4] = localX2Cos - localY2Sin;
-		offset[5] = localY2Cos + localX2Sin;
-		offset[6] = localX2Cos - localYSin;
-		offset[7] = localYCos + localX2Sin;
-
+		offset[RegionAttachment.BLX] = localXCos - localYSin;
+		offset[RegionAttachment.BLY] = localYCos + localXSin;
+		offset[RegionAttachment.ULX] = localXCos - localY2Sin;
+		offset[RegionAttachment.ULY] = localY2Cos + localXSin;
+		offset[RegionAttachment.URX] = localX2Cos - localY2Sin;
+		offset[RegionAttachment.URY] = localY2Cos + localX2Sin;
+		offset[RegionAttachment.BRX] = localX2Cos - localYSin;
+		offset[RegionAttachment.BRY] = localYCos + localX2Sin;
 		if (region == null) {
-			uvs[0] = 0;
-			uvs[1] = 0;
-			uvs[2] = 0;
-			uvs[3] = 1;
-			uvs[4] = 1;
-			uvs[5] = 1;
-			uvs[6] = 1;
-			uvs[7] = 0;
+			uvs[RegionAttachment.BLX] = 0;
+			uvs[RegionAttachment.BLY] = 0;
+			uvs[RegionAttachment.ULX] = 0;
+			uvs[RegionAttachment.ULY] = 1;
+			uvs[RegionAttachment.URX] = 1;
+			uvs[RegionAttachment.URY] = 1;
+			uvs[RegionAttachment.BRX] = 1;
+			uvs[RegionAttachment.BRY] = 0;
 		} else {
-			uvs[1] = region.v2;
-			uvs[2] = region.u;
-			uvs[5] = region.v;
-			uvs[6] = region.u2;
-			if (region.degrees === 90) {
-				uvs[0] = region.u2;
-				uvs[3] = region.v2;
-				uvs[4] = region.u;
-				uvs[7] = region.v;
+			uvs[RegionAttachment.BLX] = region.u2;
+			uvs[RegionAttachment.ULY] = region.v2;
+			uvs[RegionAttachment.URX] = region.u;
+			uvs[RegionAttachment.BRY] = region.v;
+			if (rotated) {
+				uvs[RegionAttachment.BLY] = region.v;
+				uvs[RegionAttachment.ULX] = region.u2;
+				uvs[RegionAttachment.URY] = region.v2;
+				uvs[RegionAttachment.BRX] = region.u;
 			} else {
-				uvs[0] = region.u;
-				uvs[3] = region.v;
-				uvs[4] = region.u2;
-				uvs[7] = region.v2;
+				uvs[RegionAttachment.BLY] = region.v2;
+				uvs[RegionAttachment.ULX] = region.u;
+				uvs[RegionAttachment.URY] = region.v;
+				uvs[RegionAttachment.BRX] = region.u2;
 			}
 		}
 	}

@@ -37,24 +37,26 @@ import { RegionAttachment } from "./attachments/RegionAttachment.js";
 import { Bone } from "./Bone.js";
 import type { Constraint } from "./Constraint.js";
 import { DrawOrder } from "./DrawOrder.js";
+import { Group } from "./Group.js";
 import type { Physics } from "./Physics.js";
 import { PhysicsConstraint } from "./PhysicsConstraint.js";
 import type { PhysicsConstraintPose } from "./PhysicsConstraintPose.js";
 import type { Posed } from "./Posed.js";
-import type { SkeletonClipping } from "./SkeletonClipping.js";
+import type { SkeletonClipper } from "./SkeletonClipper.js";
 import type { SkeletonData } from "./SkeletonData.js";
 import type { Skin } from "./Skin.js";
 import { Slot } from "./Slot.js";
+import type { SlotPose } from "./SlotPose.js";
 import { Color, type NumberArrayLike, Utils, Vector2 } from "./Utils.js";
+import { ShapeAttachment } from "./vector/ShapeAttachment.js";
 
 /** Stores bones and slots to be posed by animations and application code. Multiple skeleton instances can share the same
  * {@link SkeletonData}, including animations, attachments, and skins.
  *
  * After posing, call {@link updateWorldTransform} to apply constraints and compute world transforms for rendering.
  *
- * See [Instance objects](http://esotericsoftware.com/spine-runtime-architecture#Instance-objects) in the Spine Runtimes Guide. */
+ * See [Instance objects](https://esotericsoftware.com/spine-runtime-architecture#Instance-objects) in the Spine Runtimes Guide. */
 export class Skeleton {
-	private static quadTriangles = [0, 1, 2, 2, 3, 0];
 	static yDown = false;
 	static get yDir (): number {
 		return Skeleton.yDown ? -1 : 1;
@@ -66,7 +68,11 @@ export class Skeleton {
 	/** The skeleton's bones, sorted parent first. The root bone is always the first bone. */
 	readonly bones: Array<Bone>;
 
-	/** The skeleton's slots. To add a slot, also add it to {@link DrawOrder.pose}. */
+	/** The skeleton's groups. */
+	readonly groups: Array<Group>;
+
+	/** The skeleton's slots in setup pose order. To change the order use {@link DrawOrder.pose}. For rendering use
+	 * {@link DrawOrder.appliedPose}. */
 	readonly slots: Array<Slot>;
 
 	/** The skeleton's draw order. Use {@link DrawOrder.appliedPose} for rendering and {@link DrawOrder.pose} for changing the draw
@@ -80,12 +86,19 @@ export class Skeleton {
 	/** The skeleton's physics constraints. */
 	readonly physics: Array<PhysicsConstraint>;
 
-	/** The list of bones and constraints, sorted in the order they should be updated, as computed by {@link updateCache}. */
-	// biome-ignore lint/suspicious/noExplicitAny: reference runtime does not restrict to specific types
-	readonly _updateCache = [] as any[];
+	/** The active bones, see {@link updateActive}.
+	 * @internal */
+	readonly activeBones = [] as Bone[];
 
+	/** The active constraints, see {@link updateActive}.
+	 * @internal */
 	// biome-ignore lint/suspicious/noExplicitAny: reference runtime does not restrict to specific types
-	readonly resetCache: Array<Posed<any, any>> = [];
+	readonly activeConstraints = [] as Constraint<any, any, any>[];
+
+	/** The objects whose applied pose is their constrained pose, see {@link Posed.constrain}.
+	 * @internal */
+	// biome-ignore lint/suspicious/noExplicitAny: reference runtime does not restrict to specific types
+	readonly constrained: Array<Posed<any, any>> = [];
 
 	/** The skeleton's current skin. May be null. */
 	skin: Skin | null = null;
@@ -123,7 +136,7 @@ export class Skeleton {
 
 	/** Returns the skeleton's time, is used for time-based manipulations, such as {@link PhysicsConstraint}.
 	 *
-	 * See {@link _update}. */
+	 * See {@link update}. */
 	time = 0;
 
 	/** The x component of a vector that defines the direction {@link PhysicsConstraintPose.wind} is applied. */
@@ -138,145 +151,222 @@ export class Skeleton {
 	/** The y component of a vector that defines the direction {@link PhysicsConstraintPose.gravity} is applied. */
 	gravityY = 1;
 
-	_update = 0;
+	/** Scratch for {@link getBounds}. */
+	private readonly shapeBounds = [0, 0, 0, 0];
 
-	constructor (data: SkeletonData) {
-		if (!data) throw new Error("data cannot be null.");
-		this.data = data;
+	/** Incremented by {@link updateWorldTransform}. Never 0, which {@link BonePose} stamps use for a stale world and valid local
+	 * transform.
+	 * @internal */
+	_update = 1;
 
+	/** True while constraints are applied.
+	 * @internal */
+	applying = false;
+
+	/** @internal */
+	activeChanged = false;
+
+	/** @internal */
+	skinChanged = false;
+
+	/** @internal */
+	newSkin: Skin | null = null;
+
+	constructor (data: SkeletonData);
+
+	/** Copy constructor. See {@link copy}.
+	 * @internal */
+	constructor (skeleton: Skeleton);
+
+	constructor (dataOrSkeleton: SkeletonData | Skeleton) {
+		if (!dataOrSkeleton) throw new Error("data cannot be null.");
 		this.bones = [] as Bone[];
-		for (let i = 0; i < data.bones.length; i++) {
-			const boneData = data.bones[i];
-			let bone: Bone;
-			if (!boneData.parent)
-				bone = new Bone(boneData, null);
-			else {
-				const parent = this.bones[boneData.parent.index];
-				bone = new Bone(boneData, parent);
-				parent.children.push(bone);
-			}
-			this.bones.push(bone);
-		}
-
+		this.groups = [] as Group[];
 		this.slots = [] as Slot[];
-		for (const slotData of this.data.slots)
-			this.slots.push(new Slot(slotData, this));
-		this.drawOrder = new DrawOrder(this.slots);
-
 		this.physics = [] as PhysicsConstraint[];
 		// biome-ignore lint/suspicious/noExplicitAny: reference runtime does not restrict to specific types
 		this.constraints = [] as Constraint<any, any, any>[];
-		for (const constraintData of this.data.constraints) {
-			const constraint = constraintData.create(this);
-			if (constraint instanceof PhysicsConstraint) this.physics.push(constraint);
-			this.constraints.push(constraint);
+
+		if (dataOrSkeleton instanceof Skeleton) {
+			const skeleton = dataOrSkeleton;
+			this.data = skeleton.data;
+
+			const copyBones = skeleton.bones;
+			for (let i = 0, n = copyBones.length; i < n; i++) {
+				const bone = copyBones[i];
+				let newBone: Bone;
+				if (bone.parent == null)
+					newBone = bone.copy(null);
+				else {
+					const parent = this.bones[bone.parent.data.index];
+					newBone = bone.copy(parent);
+					parent.children.push(newBone);
+				}
+				this.bones.push(newBone);
+			}
+
+			const copyGroups = skeleton.groups;
+			for (let i = 0, n = copyGroups.length; i < n; i++)
+				this.groups.push(copyGroups[i].copy());
+
+			const copySlots = skeleton.slots;
+			for (let i = 0, n = copySlots.length; i < n; i++) {
+				const slot = copySlots[i];
+				this.slots.push(slot.copy(this.bones[slot.bone.data.index], this));
+			}
+
+			this.drawOrder = new DrawOrder(this.slots);
+			this.drawOrder.pose.length = 0;
+			const order = skeleton.drawOrder.pose;
+			for (let i = 0, n = order.length; i < n; i++)
+				this.drawOrder.pose.push(this.slots[order[i].data.index]);
+
+			const copyConstraints = skeleton.constraints;
+			for (let i = 0, n = copyConstraints.length; i < n; i++) {
+				const constraint = copyConstraints[i].copy(this);
+				if (constraint instanceof PhysicsConstraint) this.physics.push(constraint);
+				this.constraints.push(constraint);
+			}
+
+			this.skin = skeleton.skin;
+			this.skinChanged = skeleton.skinChanged;
+			this.newSkin = skeleton.newSkin;
+			this.color = new Color().setFromColor(skeleton.color);
+			this.x = skeleton.x;
+			this.y = skeleton.y;
+			this.scaleX = skeleton.scaleX;
+			this._scaleY = skeleton._scaleY;
+			this.time = skeleton.time;
+			this.windX = skeleton.windX;
+			this.windY = skeleton.windY;
+			this.gravityX = skeleton.gravityX;
+			this.gravityY = skeleton.gravityY;
+		} else {
+			const data = dataOrSkeleton;
+			this.data = data;
+
+			const dataBones = data.bones;
+			for (let i = 0, n = dataBones.length; i < n; i++) {
+				const boneData = dataBones[i];
+				let bone: Bone;
+				if (boneData.parent == null)
+					bone = new Bone(boneData, null);
+				else {
+					const parent = this.bones[boneData.parent.index];
+					bone = new Bone(boneData, parent);
+					parent.children.push(bone);
+				}
+				this.bones.push(bone);
+			}
+
+			const dataGroups = data.groups;
+			for (let i = 0, n = dataGroups.length; i < n; i++)
+				this.groups.push(new Group(dataGroups[i]));
+
+			const dataSlots = data.slots;
+			for (let i = 0, n = dataSlots.length; i < n; i++)
+				this.slots.push(new Slot(dataSlots[i], this));
+			this.drawOrder = new DrawOrder(this.slots);
+
+			const dataConstraints = data.constraints;
+			for (let i = 0, n = dataConstraints.length; i < n; i++) {
+				const constraint = dataConstraints[i].create(this);
+				if (constraint instanceof PhysicsConstraint) this.physics.push(constraint);
+				this.constraints.push(constraint);
+			}
+
+			this.color = new Color(1, 1, 1, 1);
 		}
 
-		this.color = new Color(1, 1, 1, 1);
-
-		this.updateCache();
+		this.updateActive();
 	}
 
-	/** Caches information about bones and constraints. Must be called if the {@link skin} is modified or if bones, constraints,
-	 * or weighted path attachments are added or removed. */
-	updateCache () {
-		this._updateCache.length = 0;
-		this.resetCache.length = 0;
+	/** Returns a copy of this skeleton: a new skeleton with the same data, poses, skin, color, position, scale, time, wind, and
+	 * gravity. */
+	copy (): Skeleton {
+		return new Skeleton(this);
+	}
 
-		this.drawOrder.unconstrained();
-		const slots = this.slots;
-		for (let i = 0, n = slots.length; i < n; i++)
-			slots[i].unconstrained();
+	/** Determines which bones and constraints are active. Must be called if the {@link skin} is modified or if bones or
+	 * constraints are added or removed. When called while constraints are applied, eg by a constraint, it takes effect at the
+	 * start of the next {@link updateWorldTransform}. */
+	updateActive () {
+		if (this.applying) {
+			this.activeChanged = true;
+			return;
+		}
+		this.activeChanged = false;
 
 		const bones = this.bones;
 		const boneCount = bones.length;
-		for (let i = 0, n = boneCount; i < n; i++) {
+		for (let i = 0; i < boneCount; i++) {
 			const bone = bones[i];
-			bone.sorted = bone.data.skinRequired;
-			bone.active = !bone.sorted;
-			bone.unconstrained();
+			bone.active = !bone.data.skinRequired;
 		}
-		if (this.skin) {
-			const skinBones = this.skin.bones;
-			for (let i = 0, n = this.skin.bones.length; i < n; i++) {
-				let bone: Bone | null = this.bones[skinBones[i].index];
+		const skin = this.skin;
+		if (skin != null) {
+			const skinBones = skin.bones;
+			for (let i = 0, n = skinBones.length; i < n; i++) {
+				let bone: Bone | null = bones[skinBones[i].index];
 				do {
-					bone.sorted = false;
 					bone.active = true;
 					bone = bone.parent;
-				} while (bone);
+				} while (bone != null);
 			}
 		}
+		const activeBones = this.activeBones;
+		activeBones.length = 0;
+		for (let i = 0; i < boneCount; i++)
+			if (bones[i].active) activeBones.push(bones[i]);
 
+		const activeConstraints = this.activeConstraints;
+		activeConstraints.length = 0;
 		const constraints = this.constraints;
-		let n = this.constraints.length;
-		for (let i = 0; i < n; i++)
-			constraints[i].unconstrained();
-		for (let i = 0; i < n; i++) {
+		for (let i = 0, n = constraints.length; i < n; i++) {
 			const constraint = constraints[i];
 			constraint.active = constraint.isSourceActive()
 				// biome-ignore lint/complexity/useOptionalChain: changing to this might return undefined
-				&& (!constraint.data.skinRequired || (this.skin != null && this.skin.constraints.includes(constraint.data)));
-			if (constraint.active) constraint.sort(this);
-		}
-
-		for (let i = 0; i < boneCount; i++)
-			this.sortBone(bones[i]);
-
-		n = this._updateCache.length;
-		for (let i = 0; i < n; i++) {
-			const updateable = this._updateCache[i];
-			if (updateable instanceof Bone) this._updateCache[i] = updateable.appliedPose;
-		}
-
-	}
-
-	// biome-ignore lint/suspicious/noExplicitAny: reference runtime does not restrict to specific types
-	constrained (object: Posed<any, any>) {
-		if (object.pose === object.appliedPose) {
-			object.constrained();
-			this.resetCache.push(object);
-		}
-	}
-
-	sortBone (bone: Bone) {
-		if (bone.sorted || !bone.active) return;
-		const parent = bone.parent;
-		if (parent) this.sortBone(parent);
-		bone.sorted = true;
-		this._updateCache.push(bone);
-	}
-
-	sortReset (bones: Array<Bone>) {
-		for (let i = 0, n = bones.length; i < n; i++) {
-			const bone = bones[i];
-			if (bone.active) {
-				if (bone.sorted) this.sortReset(bone.children);
-				bone.sorted = false;
-			}
+				&& (!constraint.data.skinRequired || (skin != null && skin.constraints.includes(constraint.data)));
+			if (constraint.active) activeConstraints.push(constraint);
 		}
 	}
 
 	/** Updates the world transform for each bone and applies all constraints.
 	 *
-	 * See <a href="https://esotericsoftware.com/spine-runtime-skeletons#World-transforms">World transforms</a> in the Spine
-	 * Runtimes Guide. */
+	 * See [World transforms](https://esotericsoftware.com/spine-runtime-skeletons#World-transforms) in the Spine Runtimes
+	 * Guide. */
 	updateWorldTransform (physics: Physics): void {
-		this._update++;
+		const update = ++this._update;
 
-		if (this.drawOrder.appliedPose === this.drawOrder.constrainedPose) this.drawOrder.resetConstrained();
-		const resetCache = this.resetCache;
-		for (let i = 0, n = this.resetCache.length; i < n; i++)
-			resetCache[i].resetConstrained();
+		if (this.skinChanged) this.setSkin(this.newSkin); // Requested while constraints were applied.
+		if (this.activeChanged) this.updateActive();
 
-		const updateCache = this._updateCache;
-		for (let i = 0, n = this._updateCache.length; i < n; i++)
-			updateCache[i].update(this, physics);
+		const constrained = this.constrained;
+		for (let i = 0, n = constrained.length; i < n; i++)
+			constrained[i].unconstrained();
+		constrained.length = 0;
+		this.drawOrder.unconstrained();
+
+		this.applying = true;
+		try {
+			const constraints = this.activeConstraints;
+			for (let i = 0, n = constraints.length; i < n; i++)
+				constraints[i].apply(this, physics);
+		} finally {
+			this.applying = false;
+		}
+
+		const bones = this.activeBones;
+		for (let i = 0, n = bones.length; i < n; i++) {
+			const pose = bones[i].appliedPose;
+			if (pose.world !== update) pose.updateWorldTransform(this);
+		}
 	}
 
-	/** Sets the bones, constraints, and slots to their setup pose values. */
+	/** Sets bones, groups, constraints, slots, and draw order to their setup pose values. */
 	setupPose () {
 		this.setupPoseBones();
+		this.setupPoseGroups();
 		this.setupPoseSlots();
 	}
 
@@ -289,6 +379,13 @@ export class Skeleton {
 		const constraints = this.constraints;
 		for (let i = 0, n = constraints.length; i < n; i++)
 			constraints[i].setupPose();
+	}
+
+	/** Sets the groups to their setup pose values. */
+	setupPoseGroups () {
+		const groups = this.groups;
+		for (let i = 0, n = groups.length; i < n; i++)
+			groups[i].setupPose();
 	}
 
 	/** Sets the slots and draw order to their setup pose values. */
@@ -315,6 +412,16 @@ export class Skeleton {
 		return null;
 	}
 
+	/** Finds a group by comparing each group's name. It is more efficient to cache the results of this method than to call it
+	 * repeatedly. */
+	findGroup (groupName: string) {
+		if (!groupName) throw new Error("groupName cannot be null.");
+		const groups = this.groups;
+		for (let i = 0, n = groups.length; i < n; i++)
+			if (groups[i].data.name === groupName) return groups[i];
+		return null;
+	}
+
 	/** Finds a slot by comparing each slot's name. It is more efficient to cache the results of this method than to call it
 	 * repeatedly. */
 	findSlot (slotName: string) {
@@ -331,14 +438,18 @@ export class Skeleton {
 	setSkin (skinName: string): void;
 
 	/** Sets the skin used to look up attachments before looking in {@link SkeletonData.defaultSkin}. If the skin is changed,
-	 * {@link updateCache} is called.
+	 * {@link updateActive} is called.
 	 *
 	 * Attachments from the new skin are attached if the corresponding attachment from the old skin was attached. If there was no
 	 * old skin, each slot's setup mode attachment is attached from the new skin.
 	 *
 	 * After changing the skin, the visible attachments can be reset to those attached in the setup pose by calling
 	 * {@link setupPoseSlots}. Also, often {@link AnimationState.apply} is called before the next time the skeleton is
-	 * rendered to allow any attachment keys in the current animation(s) to hide or show attachments from the new skin. */
+	 * rendered to allow any attachment keys in the current animation(s) to hide or show attachments from the new skin.
+	 *
+	 * When called while constraints are applied, eg by a constraint, the skin is changed at the start of the next
+	 * {@link updateWorldTransform}, before constraints are applied. The current update and its rendering then use the old skin's
+	 * attachments and active bones consistently, including for slots constraints modified. */
 	setSkin (newSkin: Skin | null): void;
 
 	setSkin (newSkin: Skin | null | string): void {
@@ -355,6 +466,13 @@ export class Skeleton {
 	}
 
 	private setSkinBySkin (newSkin: Skin | null) {
+		if (this.applying) {
+			this.newSkin = newSkin;
+			this.skinChanged = true;
+			return;
+		}
+		this.skinChanged = false; // A newer skin overrides one requested by a constraint.
+		this.newSkin = null;
 		if (newSkin === this.skin) return;
 		if (newSkin) {
 			if (this.skin)
@@ -372,7 +490,7 @@ export class Skeleton {
 			}
 		}
 		this.skin = newSkin;
-		this.updateCache();
+		this.updateActive();
 	}
 
 	/** Finds an attachment by looking in the {@link skin} and {@link SkeletonData.defaultSkin} using the slot name and attachment
@@ -420,7 +538,7 @@ export class Skeleton {
 	}
 
 	/** A convenience method to set an attachment by finding the slot with {@link findSlot}, finding the attachment with
-	 * {@link getAttachment}, then setting the slot's {@link Slot.attachment}.
+	 * {@link getAttachment}, then setting the slot's {@link SlotPose.attachment}.
 	 * @param placeholder May be null to clear the slot's attachment. */
 	setAttachment (slotName: string, placeholder: string | null) {
 		if (!slotName) throw new Error("slotName cannot be null.");
@@ -449,58 +567,69 @@ export class Skeleton {
 		return null;
 	}
 
-	/** Returns the axis aligned bounding box (AABB) of the region and mesh attachments for the applied pose.
-	 * @param offset An output value, the distance from the skeleton origin to the bottom left corner of the AABB.
-	 * @param size An output value, the width and height of the AABB.
-	 * @param temp Working memory to temporarily store attachments' computed world vertices. */
-	getBoundsRect (clipper?: SkeletonClipping) {
+	/** Returns the axis aligned bounding box (AABB) of the region, mesh, and shape attachments for the applied pose, see
+	 * {@link getBounds}. */
+	getBoundsRect (clipper?: SkeletonClipper) {
 		const offset = new Vector2();
 		const size = new Vector2();
 		this.getBounds(offset, size, undefined, clipper);
 		return { x: offset.x, y: offset.y, width: size.x, height: size.y };
 	}
 
-	/** Returns the axis aligned bounding box (AABB) of the region and mesh attachments for the applied pose. Optionally applies
-	 * clipping.
+	/** Returns the axis aligned bounding box (AABB) of the region, mesh, and shape attachments for the applied pose, except those
+	 * that are {@link Slot.isHidden | hidden}. Optionally applies clipping.
 	 * @param offset An output value, the distance from the skeleton origin to the bottom left corner of the AABB.
 	 * @param size An output value, the width and height of the AABB.
 	 * @param temp Working memory to temporarily store attachments' computed world vertices.
-	 * @param clipper {@link SkeletonClipping} to use. If `null`, no clipping is applied. */
-	getBounds (offset: Vector2, size: Vector2, temp: Array<number> = new Array<number>(2), clipper: SkeletonClipping | null = null) {
+	 * @param clipper {@link SkeletonClipper} to use. If `null`, no clipping is applied. */
+	getBounds (offset: Vector2, size: Vector2, temp: Array<number> = new Array<number>(2), clipper: SkeletonClipper | null = null) {
 		if (!offset) throw new Error("offset cannot be null.");
 		if (!size) throw new Error("size cannot be null.");
+		if (!temp) throw new Error("temp cannot be null.");
 		const drawOrder = this.drawOrder.appliedPose;
 		const slots = drawOrder;
-		let minX = Number.POSITIVE_INFINITY, minY = Number.POSITIVE_INFINITY, maxX = Number.NEGATIVE_INFINITY, maxY = Number.NEGATIVE_INFINITY;
+		// The int range as floats: without bounded attachments the bounds are finite.
+		let minX = 2147483648, minY = 2147483648, maxX = -2147483648, maxY = -2147483648;
 		for (let i = 0, n = drawOrder.length; i < n; i++) {
 			const slot = slots[i];
-			if (!slot.bone.active) continue;
+			const attachment = slot.appliedPose.attachment;
+			if (!slot.bone.active || (slot.isHidden() && !(attachment instanceof ClippingAttachment))) {
+				if (clipper != null) clipper.clipEnd(slot);
+				continue;
+			}
 			let verticesLength = 0;
 			let vertices: NumberArrayLike | null = null;
 			let triangles: NumberArrayLike | null = null;
-			const attachment = slot.appliedPose.attachment;
-			if (attachment) {
+			if (attachment != null) {
 				if (attachment instanceof RegionAttachment) {
 					verticesLength = 8;
-					vertices = Utils.setArraySize(temp, verticesLength, 0);
-					attachment.computeWorldVertices(slot, attachment.getOffsets(slot.appliedPose), vertices, 0, 2);
-					triangles = Skeleton.quadTriangles;
+					vertices = Utils.setArraySize(temp, 8, 0);
+					attachment.computeWorldVertices(slot, attachment.getOffsets(slot.appliedPose), vertices, 0);
+					triangles = RegionAttachment.QUAD_TRIANGLES;
 				} else if (attachment instanceof MeshAttachment) {
 					verticesLength = attachment.worldVerticesLength;
 					vertices = Utils.setArraySize(temp, verticesLength, 0);
-					attachment.computeWorldVertices(this, slot, 0, verticesLength, vertices, 0, 2);
+					attachment.computeWorldVertices(this, slot, vertices, 0);
 					triangles = attachment.triangles;
-				} else if (attachment instanceof ClippingAttachment && clipper) {
+				} else if (attachment instanceof ShapeAttachment) {
+					const bounds = this.shapeBounds;
+					if (attachment.getWorldBounds(this, slot, bounds, temp)) {
+						minX = Math.min(minX, bounds[0]);
+						minY = Math.min(minY, bounds[1]);
+						maxX = Math.max(maxX, bounds[2]);
+						maxY = Math.max(maxY, bounds[3]);
+					}
+				} else if (attachment instanceof ClippingAttachment && clipper != null) {
 					clipper.clipEnd(slot);
 					clipper.clipStart(this, slot, attachment);
 					continue;
 				}
-				if (vertices && triangles) {
+				if (vertices != null && triangles != null) {
 					if (clipper?.isClipping() && clipper.clipTriangles(vertices, triangles, triangles.length)) {
 						vertices = clipper.clippedVertices;
 						verticesLength = clipper.clippedVertices.length;
 					}
-					for (let ii = 0, nn = vertices.length; ii < nn; ii += 2) {
+					for (let ii = 0; ii < verticesLength; ii += 2) {
 						const x = vertices[ii], y = vertices[ii + 1];
 						minX = Math.min(minX, x);
 						minY = Math.min(minY, y);
@@ -509,9 +638,9 @@ export class Skeleton {
 					}
 				}
 			}
-			if (clipper) clipper.clipEnd(slot);
+			if (clipper != null) clipper.clipEnd(slot);
 		}
-		if (clipper) clipper.clipEnd();
+		if (clipper != null) clipper.clipEnd();
 		offset.set(minX, minY);
 		size.set(maxX - minX, maxY - minY);
 	}

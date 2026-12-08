@@ -31,7 +31,8 @@
 
 import type { SkeletonBounds } from "../SkeletonBounds.js";
 import { Color } from "../Utils.js";
-import { type Attachment, VertexAttachment } from "./Attachment.js";
+import type { Attachment } from "./Attachment.js";
+import { VertexAttachment } from "./VertexAttachment.js";
 
 /** An attachment with vertices that make up a polygon. Can be used for hit detection, creating physics bodies, spawning particle
  * effects, and more.
@@ -39,12 +40,16 @@ import { type Attachment, VertexAttachment } from "./Attachment.js";
  * See {@link SkeletonBounds} and [Bounding Boxes](http://esotericsoftware.com/spine-bounding-boxes) in the Spine User
  * Guide. */
 export class BoundingBoxAttachment extends VertexAttachment {
+	// Nonessential.
+	/** The color of the bounding box as it was in Spine, or a default color if nonessential data was not exported. Bounding boxes
+	 * are not usually rendered at runtime. */
 	color = new Color(0.3765, 0.9412, 0, 1); // 60f000ff
 
 	constructor (name: string) {
 		super(name);
 	}
 
+	/** Returns a copy of this attachment. */
 	copy (): Attachment {
 		const copy = new BoundingBoxAttachment(this.name);
 		this.copyTo(copy);

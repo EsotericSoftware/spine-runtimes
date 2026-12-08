@@ -30,34 +30,118 @@
  *****************************************************************************/
 
 import type { Skin } from "../Skin.js";
-import type { BoundingBoxAttachment } from "./BoundingBoxAttachment.js";
-import type { ClippingAttachment } from "./ClippingAttachment.js";
-import type { MeshAttachment } from "./MeshAttachment.js";
-import type { PathAttachment } from "./PathAttachment.js";
-import type { PointAttachment } from "./PointAttachment.js";
-import type { RegionAttachment } from "./RegionAttachment.js";
+import type { Paint } from "../vector/Paint.js";
+import { ShapeAttachment } from "../vector/ShapeAttachment.js";
+import type { Style } from "../vector/Style.js";
+import { BoundingBoxAttachment } from "./BoundingBoxAttachment.js";
+import { ClippingAttachment } from "./ClippingAttachment.js";
+import { MeshAttachment } from "./MeshAttachment.js";
+import { PathAttachment } from "./PathAttachment.js";
+import { PointAttachment } from "./PointAttachment.js";
+import { RegionAttachment } from "./RegionAttachment.js";
+import { ScissorAttachment } from "./ScissorAttachment.js";
 import type { Sequence } from "./Sequence.js";
 
 /** The interface which can be implemented to customize creating and populating attachments.
  *
- * See [Loading skeleton data](http://esotericsoftware.com/spine-loading-skeleton-data#AttachmentLoader) in the Spine
+ * See [Loading skeleton data](https://esotericsoftware.com/spine-loading-skeleton-data#AttachmentLoader) in the Spine
  * Runtimes Guide. */
 export interface AttachmentLoader {
-	/** @return May be null to not load an attachment. */
-	newRegionAttachment (skin: Skin, placeholder: string, name: string, path: string, sequence: Sequence): RegionAttachment;
+	/** @param sequence The {@link Sequence.regions} may be resolved.
+	 * @return May be null to not load the attachment. */
+	newRegionAttachment (skin: Skin, placeholder: string, name: string, path: string, sequence: Sequence): RegionAttachment | null;
 
-	/** @return May be null to not load an attachment. */
-	newMeshAttachment (skin: Skin, placeholder: string, name: string, path: string, sequence: Sequence): MeshAttachment;
+	/** @param sequence The {@link Sequence.regions} may be resolved.
+	 * @return May be null to not load the attachment. In that case null should also be returned for child meshes. */
+	newMeshAttachment (skin: Skin, placeholder: string, name: string, path: string, sequence: Sequence): MeshAttachment | null;
 
-	/** @return May be null to not load an attachment. */
-	newBoundingBoxAttachment (skin: Skin, placeholder: string, name: string): BoundingBoxAttachment;
+	/** @return May be null to not load the attachment. */
+	newBoundingBoxAttachment (skin: Skin, placeholder: string, name: string): BoundingBoxAttachment | null;
 
-	/** @return May be null to not load an attachment */
-	newPathAttachment (skin: Skin, placeholder: string, name: string): PathAttachment;
+	/** @return May be null to not load the attachment. */
+	newClippingAttachment (skin: Skin, placeholder: string, name: string): ClippingAttachment | null;
 
-	/** @return May be null to not load an attachment */
-	newPointAttachment (skin: Skin, placeholder: string, name: string): PointAttachment;
+	/** @return May be null to not load the attachment. */
+	newPathAttachment (skin: Skin, placeholder: string, name: string): PathAttachment | null;
 
-	/** @return May be null to not load an attachment */
-	newClippingAttachment (skin: Skin, placeholder: string, name: string): ClippingAttachment;
+	/** @return May be null to not load the attachment. */
+	newPointAttachment (skin: Skin, placeholder: string, name: string): PointAttachment | null;
+
+	/** @param styles The {@link Sequence.regions} for each texture {@link Paint} may be resolved.
+	 * @return A shape constructed with the styles, or null to not load the attachment. In that case null should also be returned
+	 *         for linked shapes. */
+	newShapeAttachment (skin: Skin, placeholder: string, name: string, styles: Style[]): ShapeAttachment | null;
+
+	/** @return May be null to not load the attachment. */
+	newScissorAttachment (skin: Skin, placeholder: string, name: string): ScissorAttachment | null;
+}
+
+/** An attachment loader that loads attachments but does not set regions. */
+export class AttachmentLoaderBase implements AttachmentLoader {
+	newRegionAttachment (skin: Skin, placeholder: string, name: string, path: string, sequence: Sequence): RegionAttachment {
+		return new RegionAttachment(name, sequence);
+	}
+
+	newMeshAttachment (skin: Skin, placeholder: string, name: string, path: string, sequence: Sequence): MeshAttachment {
+		return new MeshAttachment(name, sequence);
+	}
+
+	newBoundingBoxAttachment (skin: Skin, placeholder: string, name: string): BoundingBoxAttachment {
+		return new BoundingBoxAttachment(name);
+	}
+
+	newClippingAttachment (skin: Skin, placeholder: string, name: string): ClippingAttachment {
+		return new ClippingAttachment(name);
+	}
+
+	newPathAttachment (skin: Skin, placeholder: string, name: string): PathAttachment {
+		return new PathAttachment(name);
+	}
+
+	newPointAttachment (skin: Skin, placeholder: string, name: string): PointAttachment {
+		return new PointAttachment(name);
+	}
+
+	newShapeAttachment (skin: Skin, placeholder: string, name: string, styles: Style[]): ShapeAttachment {
+		return new ShapeAttachment(name, styles);
+	}
+
+	newScissorAttachment (skin: Skin, placeholder: string, name: string): ScissorAttachment {
+		return new ScissorAttachment(name);
+	}
+}
+
+/** An attachment loader that does not load attachments. */
+export class AttachmentLoaderNull implements AttachmentLoader {
+	newRegionAttachment (skin: Skin, placeholder: string, name: string, path: string, sequence: Sequence): RegionAttachment | null {
+		return null;
+	}
+
+	newMeshAttachment (skin: Skin, placeholder: string, name: string, path: string, sequence: Sequence): MeshAttachment | null {
+		return null;
+	}
+
+	newBoundingBoxAttachment (skin: Skin, placeholder: string, name: string): BoundingBoxAttachment | null {
+		return null;
+	}
+
+	newClippingAttachment (skin: Skin, placeholder: string, name: string): ClippingAttachment | null {
+		return null;
+	}
+
+	newPathAttachment (skin: Skin, placeholder: string, name: string): PathAttachment | null {
+		return null;
+	}
+
+	newPointAttachment (skin: Skin, placeholder: string, name: string): PointAttachment | null {
+		return null;
+	}
+
+	newShapeAttachment (skin: Skin, placeholder: string, name: string, styles: Style[]): ShapeAttachment | null {
+		return null;
+	}
+
+	newScissorAttachment (skin: Skin, placeholder: string, name: string): ScissorAttachment | null {
+		return null;
+	}
 }

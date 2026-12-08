@@ -31,7 +31,8 @@
 
 import type { PathConstraint } from "../PathConstraint.js";
 import { Color, Utils } from "../Utils.js";
-import { type Attachment, VertexAttachment } from "./Attachment.js";
+import type { Attachment } from "./Attachment.js";
+import { VertexAttachment } from "./VertexAttachment.js";
 
 /** An attachment whose vertices make up a composite Bezier curve.
  *
@@ -39,7 +40,11 @@ import { type Attachment, VertexAttachment } from "./Attachment.js";
 export class PathAttachment extends VertexAttachment {
 
 	/** The lengths along the path in the setup pose from the start of the path to the end of each Bezier curve. */
-	lengths: Array<number> = [];
+	lengths: number[] = [];
+
+	/** The distinct {@link getBones} indices in ascending order, or null when there are no weighted vertices. Derived by
+	 * {@link setBones}. */
+	influenceBones: number[] | null = null;
 
 	/** If true, the start and end knots are connected. */
 	closed = false;
@@ -59,11 +64,39 @@ export class PathAttachment extends VertexAttachment {
 	copy (): Attachment {
 		const copy = new PathAttachment(this.name);
 		this.copyTo(copy);
+
 		copy.lengths = [];
 		Utils.arrayCopy(this.lengths, 0, copy.lengths, 0, this.lengths.length);
+
+		if (this.influenceBones !== null) {
+			copy.influenceBones = [];
+			Utils.arrayCopy(this.influenceBones, 0, copy.influenceBones, 0, this.influenceBones.length);
+		}
+
 		copy.closed = this.closed;
 		copy.constantSpeed = this.constantSpeed;
 		copy.color.setFromColor(this.color);
 		return copy;
+	}
+
+	override setBones (bones: number[] | null) {
+		super.setBones(bones);
+		if (bones === null) {
+			this.influenceBones = null;
+			return;
+		}
+		const unique: number[] = [];
+		let count = 0;
+		for (let i = 0, n = bones.length; i < n;) {
+			for (let nn = bones[i++] + i; i < nn; i++) {
+				const bone = bones[i];
+				let ii = 0;
+				while (ii < count && unique[ii] !== bone)
+					ii++;
+				if (ii === count) unique[count++] = bone;
+			}
+		}
+		unique.sort((a, b) => a - b);
+		this.influenceBones = unique;
 	}
 }

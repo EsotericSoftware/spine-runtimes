@@ -29,6 +29,8 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
+import type { Attachment } from "./attachments/Attachment.js";
+import { BlendMode } from "./BlendMode.js";
 import type { Bone } from "./Bone.js";
 import { Posed } from "./Posed.js";
 import type { Skeleton } from "./Skeleton.js";
@@ -46,7 +48,7 @@ export class Slot extends Posed<SlotData, SlotPose> {
 	/** The bone this slot belongs to. */
 	readonly bone: Bone;
 
-	attachmentState: number = 0;
+	attachmentVersion: number = 0;
 
 	constructor (data: SlotData, skeleton: Skeleton) {
 		super(data, new SlotPose(), new SlotPose());
@@ -60,15 +62,34 @@ export class Slot extends Posed<SlotData, SlotPose> {
 		this.setupPose();
 	}
 
-	/** Copy constructor. */
-	public copy (slot: Slot, bone: Bone, skeleton: Skeleton) {
-		const copy = new Slot(slot.data, this.skeleton);
-		if (this.data.setupPose.darkColor != null) {
-			copy.pose.darkColor = new Color();
-			copy.constrainedPose.darkColor = new Color();
-		}
-		copy.pose.set(slot.pose);
+	/** Returns a slot for the specified skeleton and bone with this slot's pose. */
+	public copy (bone: Bone, skeleton: Skeleton): Slot {
+		if (bone == null) throw new Error("bone cannot be null.");
+		if (skeleton == null) throw new Error("skeleton cannot be null.");
+		// The constructor allocates the dark colors and sets the setup pose, which the pose copy then replaces.
+		const copy = new Slot(this.data, skeleton);
+		(copy as { bone: Bone }).bone = bone;
+		copy.pose.set(this.pose);
 		return copy;
+	}
+
+	/** True if the slot's attachment isn't drawn because the applied blend mode of the slot, or of a group the attachment is in,
+	 * is {@link BlendMode.Hidden}. The groups are the attachment's {@link Attachment.groups | own}, else the
+	 * {@link SlotData.groups | slot's}. */
+	isHidden (): boolean {
+		const pose = this.appliedPose;
+		if (pose.blendMode === BlendMode.Hidden) return true;
+		let groups = pose.attachment != null ? pose.attachment.groups : null;
+		if (groups == null) groups = this.data.groups;
+		const skeletonGroups = this.skeleton.groups;
+		for (let i = 0, n = groups.length; i < n; i++)
+			if (skeletonGroups[groups[i].index].appliedPose.blendMode === BlendMode.Hidden) return true;
+		return false;
+	}
+
+	/** @internal */
+	resetConstrained (skeleton: Skeleton) {
+		this.constrainedPose.set(this.pose, false);
 	}
 
 	setupPose () {
@@ -76,6 +97,7 @@ export class Slot extends Posed<SlotData, SlotPose> {
 		// biome-ignore lint/style/noNonNullAssertion: reference runtime
 		if (this.pose.darkColor) this.pose.darkColor.setFromColor(this.data.setupPose.darkColor!);
 		this.pose.sequenceIndex = this.data.setupPose.sequenceIndex;
+		this.pose.setBlend(this.data.setupPose);
 		if (!this.data.attachmentName)
 			this.pose.setAttachment(null);
 		else {

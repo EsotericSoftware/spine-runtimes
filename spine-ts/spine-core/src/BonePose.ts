@@ -31,22 +31,24 @@
 
 import type { Bone } from "./Bone.js";
 import { Inherit } from "./BoneData.js";
-import type { Physics } from "./Physics.js";
 import type { Pose } from "./Pose.js";
 import type { Skeleton } from "./Skeleton.js";
-import type { Update } from "./Update.js";
 import { MathUtils, type Vector2 } from "./Utils.js";
 
-/** The applied local pose and world transform for a bone. This is the {@link Bone.getPose} with constraints applied and the
- * world transform computed by {@link Skeleton.updateWorldTransform} and {@link updateWorldTransform}.
+/** The applied local pose and world transform for a bone. This is the {@link Bone.pose} with constraints applied and the world
+ * transform computed by {@link Skeleton.updateWorldTransform} and {@link updateWorldTransform}.
  *
  * If the world transform is changed, call {@link updateLocalTransform} before using the local transform. The local
  * transform may be needed by other code (eg to apply another constraint).
  *
- * After changing the world transform, call {@link updateWorldTransform} on every descendant bone. It may be more
- * convenient to modify the local transform instead, then call {@link Skeleton.updateWorldTransform} to update the world
- * transforms for all bones and apply constraints. */
-export class BonePose implements Pose<BonePose>, Update {
+ * Constraints that write the world transform leave the local transform stale. After {@link Skeleton.updateWorldTransform},
+ * call {@link validateLocalTransform} before reading or changing local values.
+ *
+ * To change the world transform, first call {@link validateLocalTransform} on every descendant bone, then after the change
+ * call {@link updateWorldTransform} on each of them, parents first. It may be more convenient to modify the local transform
+ * instead, then call {@link Skeleton.updateWorldTransform} to update the world transforms for all bones and apply
+ * constraints. */
+export class BonePose implements Pose<BonePose> {
 	bone!: Bone;
 
 	/** The local x translation. */
@@ -55,7 +57,7 @@ export class BonePose implements Pose<BonePose>, Update {
 	/** The local y translation. */
 	y = 0;
 
-	/** The local rotation in degrees, counter clockwise. */
+	/** The local rotation in degrees, counterclockwise. */
 	rotation = 0;
 
 	/** The local scaleX. */
@@ -91,7 +93,7 @@ export class BonePose implements Pose<BonePose>, Update {
 	worldX = 0;
 
 	world = 0;
-	local = 0;
+	localStale = 0;
 
 	set (pose: BonePose): void {
 		if (pose == null) throw new Error("pose cannot be null.");
@@ -127,18 +129,24 @@ export class BonePose implements Pose<BonePose>, Update {
 		this.inherit = inherit;
 	}
 
-	/** Called by {@link Skeleton.updateCache} to compute the world transform, if needed. */
-	public update (skeleton: Skeleton, physics: Physics): void {
-		if (this.world !== skeleton._update) this.updateWorldTransform(skeleton);
+	/** Computes the world transform if it is not current, first computing parent world transforms as needed. Must be called on the
+	 * applied pose. Does nothing for an inactive bone. */
+	public validateWorldTransform (skeleton: Skeleton): void {
+		if (this.world !== skeleton._update && this.bone.active) {
+			const parent = this.bone.parent;
+			if (parent) parent.appliedPose.validateWorldTransform(skeleton);
+			this.updateWorldTransform(skeleton);
+		}
 	}
 
 	/** Computes the world transform using the parent bone's world transform and this applied local pose. Child bones are not
-	 * updated.
+	 * updated. If the local transform is stale because a constraint wrote the world transform, it is first computed from the world
+	 * transform, so the world transform is kept.
 	 *
 	 * See <a href="https://esotericsoftware.com/spine-runtime-skeletons#World-transforms">World transforms</a> in the Spine
 	 * Runtimes Guide. */
 	updateWorldTransform (skeleton: Skeleton): void {
-		if (this.local === skeleton._update)
+		if (this.localStale === skeleton._update)
 			this.updateLocalTransform(skeleton);
 		else
 			this.world = skeleton._update;
@@ -256,7 +264,7 @@ export class BonePose implements Pose<BonePose>, Update {
 	 * Some information is ambiguous in the world transform, such as -1,-1 scale versus 180 rotation. The local transform after
 	 * calling this method is equivalent to the local transform used to compute the world transform, but may not be identical. */
 	public updateLocalTransform (skeleton: Skeleton): void {
-		this.local = 0;
+		this.localStale = 0;
 		this.world = skeleton._update;
 
 		const sx = skeleton.scaleX, sy = skeleton.scaleY;
@@ -375,20 +383,37 @@ export class BonePose implements Pose<BonePose>, Update {
 	 * {@link updateLocalTransform} is called. Call this after {@link Skeleton.updateWorldTransform} before
 	 * using the applied local transform. */
 	public validateLocalTransform (skeleton: Skeleton): void {
-		if (this.local === skeleton._update) this.updateLocalTransform(skeleton);
+		if (this.localStale === skeleton._update) this.updateLocalTransform(skeleton);
 	}
 
+	/** Validates the local transform and marks the world transform of this bone and its descendants as not current. Must be called
+	 * on the applied pose before writing local values.
+	 * @internal */
 	modifyLocal (skeleton: Skeleton): void {
-		if (this.local === skeleton._update) this.updateLocalTransform(skeleton);
-		this.world = 0;
-		this.resetWorld(skeleton, skeleton._update);
+		const update = skeleton._update;
+		if (this.world === update) { // Otherwise the local transform is valid and descendant world transforms are not current.
+			if (this.localStale === update) this.updateLocalTransform(skeleton);
+			this.world = 0;
+			this.resetWorld(skeleton, update);
+		}
 	}
 
+	/** Validates the parent world transform, marks the local transform stale and the world transforms of descendants as not
+	 * current. Must be called on the applied pose before writing world values. World values that are not written must be current.
+	 * For bones that may be descendants of each other, use the static {@link BonePose.modifyWorld}.
+	 * @internal */
 	modifyWorld (skeleton: Skeleton): void {
+		this.validateParent(skeleton);
 		const update = skeleton._update;
-		this.local = update;
+		this.localStale = update;
 		this.world = update;
 		this.resetWorld(skeleton, update);
+	}
+
+	/** A bone's modified world transform is current, so its ancestors must be too. */
+	private validateParent (skeleton: Skeleton) {
+		const parent = this.bone.parent;
+		if (parent) parent.appliedPose.validateWorldTransform(skeleton);
 	}
 
 	private resetWorld (skeleton: Skeleton, update: number): void {
@@ -396,7 +421,7 @@ export class BonePose implements Pose<BonePose>, Update {
 		for (let i = 0, n = children.length; i < n; i++) {
 			const child = children[i].appliedPose;
 			if (child.world === update) {
-				if (child.local === update) child.updateLocalTransform(skeleton);
+				if (child.localStale === update) child.updateLocalTransform(skeleton);
 				child.world = 0;
 				child.resetWorld(skeleton, update);
 			}
@@ -423,21 +448,6 @@ export class BonePose implements Pose<BonePose>, Update {
 	public getWorldScaleY (): number {
 		return Math.sqrt(this.b * this.b + this.d * this.d);
 	}
-
-	// public Matrix3 getWorldTransform (Matrix3 worldTransform) {
-	// 	if (worldTransform == null) throw new IllegalArgumentException("worldTransform cannot be null.");
-	// 	float[] val = worldTransform.val;
-	// 	val[M00] = a;
-	// 	val[M01] = b;
-	// 	val[M10] = c;
-	// 	val[M11] = d;
-	// 	val[M02] = worldX;
-	// 	val[M12] = worldY;
-	// 	val[M20] = 0;
-	// 	val[M21] = 0;
-	// 	val[M22] = 1;
-	// 	return worldTransform;
-	// }
 
 	/** Transforms a point from world coordinates to the bone's local coordinates. */
 	public worldToLocal (world: Vector2): Vector2 {
@@ -488,10 +498,36 @@ export class BonePose implements Pose<BonePose>, Update {
 	rotateWorld (degrees: number) {
 		degrees *= MathUtils.degRad;
 		const sin = Math.sin(degrees), cos = Math.cos(degrees);
-		const ra = this.a, rb = this.b;
-		this.a = cos * ra - sin * this.c;
-		this.b = cos * rb - sin * this.d;
-		this.c = sin * ra + cos * this.c;
-		this.d = sin * rb + cos * this.d;
+		const ra = this.a, rb = this.b, rc = this.c, rd = this.d;
+		this.a = cos * ra - sin * rc;
+		this.b = cos * rb - sin * rd;
+		this.c = sin * ra + cos * rc;
+		this.d = sin * rb + cos * rd;
+	}
+
+	/** {@link modifyWorld} for bones that may be descendants of each other, so a bone's new world transform isn't discarded when
+	 * an ancestor is modified after it. Each bone must be constrained and its world transform current. Call
+	 * {@link validateParents} after writing world values.
+	 * @internal */
+	static modifyWorld (skeleton: Skeleton, bones: Bone[], count: number) {
+		const update = skeleton._update;
+		for (let i = 0; i < count; i++)
+			bones[i].appliedPose.localStale = 0; // Not decomposed when an ancestor resets it, the world transform will be written.
+		for (let i = 0; i < count; i++)
+			bones[i].appliedPose.resetWorld(skeleton, update);
+		for (let i = 0; i < count; i++) {
+			const pose = bones[i].appliedPose;
+			pose.localStale = update;
+			pose.world = update;
+		}
+	}
+
+	/** Computes stale bones between bones whose world values were written after the static {@link BonePose.modifyWorld}.
+	 * @internal */
+	static validateParents (skeleton: Skeleton, bones: Bone[], count: number) {
+		if (count > 1) {
+			for (let i = 0; i < count; i++)
+				bones[i].appliedPose.validateParent(skeleton);
+		}
 	}
 }

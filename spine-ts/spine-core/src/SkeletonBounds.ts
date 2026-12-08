@@ -87,22 +87,24 @@ export class SkeletonBounds {
 					polygon = Utils.newFloatArray(attachment.worldVerticesLength);
 				}
 				polygons.push(polygon);
-				attachment.computeWorldVertices(skeleton, slot, 0, attachment.worldVerticesLength, polygon, 0, 2);
+				attachment.computeWorldVertices(skeleton, slot, polygon, 0);
 			}
 		}
 
 		if (updateAabb) {
 			this.aabbCompute();
 		} else {
-			this.minX = Number.POSITIVE_INFINITY;
-			this.minY = Number.POSITIVE_INFINITY;
-			this.maxX = Number.NEGATIVE_INFINITY;
-			this.maxY = Number.NEGATIVE_INFINITY;
+			// The int range as floats: the AABB methods return true.
+			this.minX = -2147483648;
+			this.minY = -2147483648;
+			this.maxX = 2147483648;
+			this.maxY = 2147483648;
 		}
 	}
 
 	aabbCompute () {
-		let minX = Number.POSITIVE_INFINITY, minY = Number.POSITIVE_INFINITY, maxX = Number.NEGATIVE_INFINITY, maxY = Number.NEGATIVE_INFINITY;
+		// The int range as floats: without polygons the AABB is inverted, finite.
+		let minX = 2147483648, minY = 2147483648, maxX = -2147483648, maxY = -2147483648;
 		const polygons = this.polygons;
 		for (let i = 0, n = polygons.length; i < n; i++) {
 			const polygon = polygons[i];

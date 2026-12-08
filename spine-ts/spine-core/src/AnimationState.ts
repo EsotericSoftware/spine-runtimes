@@ -44,7 +44,7 @@ import { Interpolation, MathUtils, Pool, Utils } from "./Utils.js";
  *
  * See [Applying Animations](http://esotericsoftware.com/spine-applying-animations#AnimationState-API) in the Spine Runtimes Guide. */
 export class AnimationState {
-	static readonly emptyAnimation = new Animation("<empty>", [], 0);
+	static readonly EMPTY = new Animation("<empty>", [], 0);
 
 	/** The AnimationStateData to look up mix durations. */
 	data: AnimationStateData;
@@ -57,7 +57,7 @@ export class AnimationState {
 	 *
 	 * See {@link TrackEntry.timeScale} to affect a single animation. */
 	timeScale = 1;
-	unkeyedState = 0;
+	unkeyedVersion = 0;
 
 	readonly events = [] as Event[];
 	readonly listeners = [] as AnimationStateListener[];
@@ -173,24 +173,27 @@ export class AnimationState {
 			applied = true;
 
 			// Apply mixing from entries first.
-			let alpha = current.alpha, out = false;
+			let alpha = current.alpha, mixOut = false;
 			if (current.mixingFrom)
 				alpha *= this.applyMixingFrom(current, skeleton);
 			else if (current.trackTime >= current.trackEnd && !current.next) {
-				alpha = 0;
-				out = true;
+				alpha = 0; // Set to setup pose the last time the entry will be applied.
+				mixOut = true;
 			}
-			current.mixedOut = out;
+			current.mixedOut = mixOut;
 
 			// Apply current entry.
 			let animationLast = current.animationLast, animationTime = current.getAnimationTime(), applyTime = animationTime;
 			let applyEvents: Event[] | null = events;
-			if (current.reverse) {
-				applyTime = current.animation!.duration - applyTime;
+			const animation = current.animation!;
+			const reverse = current.reverse;
+			if (reverse) {
+				applyTime = animation.duration - applyTime;
 				applyEvents = null;
 			}
-			const timelines = current.animation!.timelines;
+			const timelines = animation.timelines;
 			const timelineCount = timelines.length;
+			const lastFrames = current.lastFrames;
 			if ((i === 0 && alpha === 1)) {
 				for (let ii = 0; ii < timelineCount; ii++) {
 					// Fixes issue #302 on IOS9 where mix, blend sometimes became undefined and caused assets
@@ -198,14 +201,17 @@ export class AnimationState {
 					// (https://github.com/pixijs/pixi-spine/issues/302)
 					Utils.webkit602BugfixHelper(alpha);
 					const timeline = timelines[ii];
-					if (timeline instanceof AttachmentTimeline)
-						this.applyAttachmentTimeline(timeline, skeleton, applyTime, MixFrom.setup, true);
-					else
-						timeline.apply(skeleton, animationLast, applyTime, applyEvents, alpha, MixFrom.setup, false, false, false);
+					if (timeline instanceof AttachmentTimeline) {
+						lastFrames[ii] = this.applyAttachmentTimeline(timeline, skeleton, applyTime, MixFrom.setup, true,
+							lastFrames[ii]);
+					} else {
+						lastFrames[ii] = timeline.apply(skeleton, animationLast, applyTime, applyEvents, alpha, MixFrom.setup, false,
+							false, false, lastFrames[ii]);
+					}
 				}
 			} else {
 				const timelineMode = current.timelineMode;
-				const retainAttachments = !out && alpha >= current.alphaAttachmentThreshold;
+				const retainAttachments = !mixOut && alpha >= current.alphaAttachmentThreshold;
 				const add = current.additive, shortestRotation = add || current.shortestRotation;
 				const firstFrame = !shortestRotation && current.timelinesRotation.length !== timelineCount << 1;
 				if (firstFrame) current.timelinesRotation.length = timelineCount << 1;
@@ -214,17 +220,20 @@ export class AnimationState {
 					const timeline = timelines[ii];
 					const from = timelineMode[ii] & MODE;
 					if (!shortestRotation && timeline instanceof RotateTimeline) {
-						this.applyRotateTimeline(timeline, skeleton, applyTime, alpha, from, current.timelinesRotation, ii << 1, firstFrame);
+						lastFrames[ii] = this.applyRotateTimeline(timeline, skeleton, applyTime, alpha, from, current.timelinesRotation,
+							ii << 1, firstFrame, lastFrames[ii]);
 					} else if (timeline instanceof AttachmentTimeline) {
-						this.applyAttachmentTimeline(timeline, skeleton, applyTime, from, retainAttachments);
+						lastFrames[ii] = this.applyAttachmentTimeline(timeline, skeleton, applyTime, from, retainAttachments,
+							lastFrames[ii]);
 					} else {
 						// This fixes the WebKit 602 specific issue described at https://esotericsoftware.com/forum/d/10109-ios-10-disappearing-graphics
 						Utils.webkit602BugfixHelper(alpha);
-						timeline.apply(skeleton, animationLast, applyTime, applyEvents, alpha, from, add, out, false);
+						lastFrames[ii] = timeline.apply(skeleton, animationLast, applyTime, applyEvents, alpha, from, add, mixOut,
+							false, lastFrames[ii]);
 					}
 				}
 			}
-			if (current.reverse) this.eventsReverse(current, animationLast, animationTime);
+			if (reverse) this.eventsReverse(current, animationLast, animationTime);
 			this.queueEvents(current, animationTime);
 			events.length = 0;
 			current.nextAnimationLast = animationTime;
@@ -232,16 +241,16 @@ export class AnimationState {
 		}
 
 		// Set slot attachments to the setup pose if they were set temporarily to apply deform timelines.
-		const setupState = this.unkeyedState + ATTACH_SETUP;
+		const setupVersion = this.unkeyedVersion + ATTACH_SETUP;
 		const slots = skeleton.slots;
 		for (let i = 0, n = skeleton.slots.length; i < n; i++) {
 			const slot = slots[i];
-			if (slot.attachmentState === setupState) {
+			if (slot.attachmentVersion === setupVersion) {
 				const attachmentName = slot.data.attachmentName;
 				slot.pose.setAttachment(!attachmentName ? null : skeleton.getAttachment(slot.data.index, attachmentName));
 			}
 		}
-		this.unkeyedState += 2; // Reset.
+		this.unkeyedVersion += 2; // Reset.
 
 		this.queue.drain();
 		return applied;
@@ -255,7 +264,8 @@ export class AnimationState {
 		const a = from.alpha * fromMix, keep = 1 - mix * to.alpha;
 		const alphaMix = a * (1 - mix), alphaHold = keep > 0 ? alphaMix / keep : a;
 
-		const timelines = from.animation!.timelines;
+		const animation = from.animation!;
+		const timelines = animation.timelines;
 		const timelineCount = timelines.length;
 		const timelineMode = from.timelineMode;
 		const timelineHoldMix = from.timelineHoldMix;
@@ -266,14 +276,16 @@ export class AnimationState {
 		if (firstFrame) from.timelinesRotation.length = timelineCount << 1;
 		const timelinesRotation = from.timelinesRotation;
 
+		const reverse = from.reverse, fireEvents = mix < from.eventThreshold;
 		let animationLast = from.animationLast, animationTime = from.getAnimationTime(), applyTime = animationTime;
 		let events = null;
-		if (from.reverse)
-			applyTime = from.animation!.duration - applyTime;
-		else if (mix < from.eventThreshold) //
+		if (reverse)
+			applyTime = animation.duration - applyTime;
+		else if (fireEvents) //
 			events = this.events;
 
-		from.totalAlpha = 0;
+		let totalAlpha = 0;
+		const lastFrames = from.lastFrames;
 
 		for (let i = 0; i < timelineCount; i++) {
 			const timeline = timelines[i];
@@ -284,22 +296,27 @@ export class AnimationState {
 				const holdMix = timelineHoldMix[i];
 				alpha = holdMix == null ? alphaHold : alphaHold * (1 - holdMix.mix());
 			} else {
-				if (!drawOrder && timeline instanceof DrawOrderTimeline && mixFrom === MixFrom.current) continue;
+				if (!drawOrder && (timeline instanceof DrawOrderTimeline || timeline instanceof DrawOrderFolderTimeline)
+					&& mixFrom === MixFrom.current) continue;
 				alpha = alphaMix;
 			}
-			from.totalAlpha += alpha;
+			totalAlpha += alpha;
 			if (!shortestRotation && timeline instanceof RotateTimeline) {
-				this.applyRotateTimeline(timeline, skeleton, applyTime, alpha, mixFrom, timelinesRotation, i << 1, firstFrame);
+				lastFrames[i] = this.applyRotateTimeline(timeline, skeleton, applyTime, alpha, mixFrom, timelinesRotation, i << 1,
+					firstFrame, lastFrames[i]);
 			} else if (timeline instanceof AttachmentTimeline)
-				this.applyAttachmentTimeline(timeline, skeleton, applyTime, mixFrom,
-					retainAttachments && alpha >= from.alphaAttachmentThreshold);
+				lastFrames[i] = this.applyAttachmentTimeline(timeline, skeleton, applyTime, mixFrom,
+					retainAttachments && alpha >= from.alphaAttachmentThreshold, lastFrames[i]);
 			else {
-				const out = !drawOrder || !(timeline instanceof DrawOrderTimeline) || mixFrom === MixFrom.current;
-				timeline.apply(skeleton, animationLast, applyTime, events, alpha, mixFrom, add, out, false);
+				const mixOut = !drawOrder || !(timeline instanceof DrawOrderTimeline || timeline instanceof DrawOrderFolderTimeline)
+					|| mixFrom === MixFrom.current;
+				lastFrames[i] = timeline.apply(skeleton, animationLast, applyTime, events, alpha, mixFrom, add, mixOut, false,
+					lastFrames[i]);
 			}
 		}
+		from.totalAlpha = totalAlpha;
 
-		if (from.reverse && mix < from.eventThreshold) this.eventsReverse(from, animationLast, animationTime);
+		if (reverse && fireEvents) this.eventsReverse(from, animationLast, animationTime);
 		if (to.mixDuration > 0) this.queueEvents(from, animationTime);
 		this.events.length = 0;
 
@@ -309,62 +326,65 @@ export class AnimationState {
 		return mix;
 	}
 
-	/** Applies the attachment timeline and sets {@link Slot.attachmentState}.
+	/** Applies the attachment timeline and sets {@link Slot.attachmentVersion}.
 	 * @param retain True if the attachment remains after apply, false if temporary for deform timelines. */
-	applyAttachmentTimeline (timeline: AttachmentTimeline, skeleton: Skeleton, time: number, from: MixFrom, retain: boolean) {
+	applyAttachmentTimeline (timeline: AttachmentTimeline, skeleton: Skeleton, time: number, from: MixFrom, retain: boolean,
+		lastFrame: number): number {
 		const slot = skeleton.slots[timeline.slotIndex];
-		if (!slot.bone.active) return;
-		if (!retain && slot.attachmentState === this.unkeyedState + ATTACH_RETAIN) return;
+		if (!slot.bone.active) return lastFrame;
+		if (!retain && slot.attachmentVersion === this.unkeyedVersion + ATTACH_RETAIN) return lastFrame;
 
+		let frame = lastFrame;
 		let setup = time < timeline.frames[0];
 		let name = null;
 		if (!setup) {
-			name = timeline.attachmentNames[Timeline.search(timeline.frames, time)];
+			frame = Timeline.search(timeline.frames, time, lastFrame);
+			name = timeline.attachmentNames[frame];
 			setup = !retain && name == null;
 		}
 		if (setup) {
-			if (from === MixFrom.current) return;
+			if (from === MixFrom.current) return frame;
 			name = slot.data.attachmentName;
 		}
 		slot.pose.setAttachment(name == null ? null : skeleton.getAttachment(slot.data.index, name));
 		if (retain)
-			slot.attachmentState = this.unkeyedState + ATTACH_RETAIN;
+			slot.attachmentVersion = this.unkeyedVersion + ATTACH_RETAIN;
 		else if (!setup) //
-			slot.attachmentState = this.unkeyedState + ATTACH_SETUP;
+			slot.attachmentVersion = this.unkeyedVersion + ATTACH_SETUP;
+		return frame;
 	}
 
 	/** Applies the rotate timeline, mixing with the current pose while keeping the same rotation direction chosen as the shortest
 	 * the first time the mixing was applied. */
 	applyRotateTimeline (timeline: RotateTimeline, skeleton: Skeleton, time: number, alpha: number, from: MixFrom,
-		timelinesRotation: Array<number>, i: number, firstFrame: boolean) {
+		timelinesRotation: Array<number>, i: number, firstFrame: boolean, lastFrame: number): number {
 
 		if (firstFrame) timelinesRotation[i] = 0;
 
-		if (alpha === 1) {
-			timeline.apply(skeleton, 0, time, null, 1, from, false, false, false);
-			return;
-		}
+		if (alpha === 1) return timeline.apply(skeleton, 0, time, null, 1, from, false, false, false, lastFrame);
 
 		const bone = skeleton.bones[timeline.boneIndex];
-		if (!bone.active) return;
+		if (!bone.active) return lastFrame;
 		const pose = bone.pose, setup = bone.data.setupPose;
 		const frames = timeline.frames;
 		let r1: number, r2: number;
+		let frame = lastFrame;
 		if (time < frames[0]) {
 			switch (from) {
 				case MixFrom.setup: {
 					pose.rotation = setup.rotation;
-					return;
+					return lastFrame;
 				}
 				case MixFrom.current: {
-					return;
+					return lastFrame;
 				}
 			}
 			r1 = pose.rotation;
 			r2 = setup.rotation;
 		} else {
 			r1 = from === MixFrom.setup ? setup.rotation : pose.rotation;
-			r2 = setup.rotation + timeline.getCurveValue(time);
+			frame = Timeline.search(frames, time, 2/*CurveTimeline1.ENTRIES*/, lastFrame);
+			r2 = setup.rotation + timeline.getCurveValue(time, frame);
 		}
 
 		// Mix between rotations using the direction of the shortest route on the first frame while detecting crosses.
@@ -399,6 +419,7 @@ export class AnimationState {
 		}
 		timelinesRotation[i + 1] = diff;
 		pose.rotation = r1 + total * alpha;
+		return frame;
 	}
 
 	queueEvents (entry: TrackEntry, animationTime: number) {
@@ -656,7 +677,7 @@ export class AnimationState {
 	 * See <a href='https://esotericsoftware.com/spine-applying-animations#Empty-animations'>Empty animations</a> in the Spine
 	 * Runtimes Guide. */
 	setEmptyAnimation (trackIndex: number, mixDuration: number = 0) {
-		const entry = this.setAnimation(trackIndex, AnimationState.emptyAnimation, false);
+		const entry = this.setAnimation(trackIndex, AnimationState.EMPTY, false);
 		entry.mixDuration = mixDuration;
 		entry.trackEnd = mixDuration;
 		return entry;
@@ -676,7 +697,7 @@ export class AnimationState {
 	 * @return A track entry to allow further customization of animation playback. References to the track entry must not be kept
 	 *         after the {@link AnimationStateListener.dispose} event occurs. */
 	addEmptyAnimation (trackIndex: number, mixDuration: number = 0, delay: number = 0) {
-		const entry = this.addAnimation(trackIndex, AnimationState.emptyAnimation, false, delay);
+		const entry = this.addAnimation(trackIndex, AnimationState.EMPTY, false, delay);
 		if (delay <= 0) entry.delay = Math.max(entry.delay + entry.mixDuration - mixDuration, 0);
 		entry.mixDuration = mixDuration;
 		entry.trackEnd = mixDuration;
@@ -777,6 +798,11 @@ export class AnimationState {
 		timelineMode.length = timelinesCount;
 		const timelineHoldMix = entry.timelineHoldMix;
 		timelineHoldMix.length = 0;
+		const lastFrames = entry.lastFrames;
+		if (lastFrames.length !== timelinesCount) {
+			lastFrames.length = timelinesCount;
+			lastFrames.fill(0);
+		}
 		const add = entry.additive;
 		const to = entry.mixingTo;
 
@@ -824,7 +850,7 @@ export class AnimationState {
 			}
 		}
 		if (timeline instanceof DrawOrderFolderTimeline) {
-			const first = propertyIds.get(DrawOrderTimeline.propertyID);
+			const first = propertyIds.get(DrawOrderTimeline.ID);
 			if (first != null) return first !== track ? CURRENT : FIRST;
 		}
 		return from;
@@ -1086,6 +1112,7 @@ export class TrackEntry {
 	timelineMode = [] as number[];
 	timelineHoldMix = [] as TrackEntry[];
 	timelinesRotation = [] as number[];
+	lastFrames = [] as number[];
 
 	reset () {
 		this.next = null;
@@ -1098,6 +1125,7 @@ export class TrackEntry {
 		this.timelineMode.length = 0;
 		this.timelineHoldMix.length = 0;
 		this.timelinesRotation.length = 0;
+		this.lastFrames.length = 0;
 	}
 
 	/** Uses {@link trackTime} to compute the `animationTime`, which is always between {@link animationStart} and
@@ -1159,6 +1187,12 @@ export class TrackEntry {
 	 * {@link AnimationState.update}. */
 	isNextReady () {
 		return this.next != null && this.nextTrackLast - this.next.delay >= 0;
+	}
+
+	/** Returns true if this entry is for the empty animation. See {@link AnimationState.setEmptyAnimation},
+	 * {@link AnimationState.addEmptyAnimation}, and {@link AnimationState.setEmptyAnimations}. */
+	isEmptyAnimation (): boolean {
+		return this.animation === AnimationState.EMPTY;
 	}
 }
 

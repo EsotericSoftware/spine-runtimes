@@ -31,26 +31,26 @@
 
 import type { BonePose } from "../BonePose.js";
 import { Color, MathUtils, type Vector2 } from "../Utils.js";
-import { type Attachment, VertexAttachment } from "./Attachment.js";
+import { Attachment } from "./Attachment.js";
 
 /** An attachment which is a single point and a rotation. This can be used to spawn projectiles, particles, etc. A bone can be
  * used in similar ways, but a PointAttachment is slightly less expensive to compute and can be hidden, shown, and placed in a
  * skin.
  *
  * See [Point Attachments](https://esotericsoftware.com/spine-points) in the Spine User Guide. */
-export class PointAttachment extends VertexAttachment {
-
+export class PointAttachment extends Attachment {
 	/** The local x position. */
 	x: number = 0;
 
 	/** The local y position. */
 	y: number = 0;
 
-	/** The local rotation in degrees, counter clockwise. */
+	/** The local rotation in degrees, counterclockwise. */
 	rotation: number = 0;
 
-	/** The color of the point attachment as it was in Spine. Available only when nonessential data was exported. Point attachments
-	 * are not usually rendered at runtime. */
+	// Nonessential.
+	/** The color of the point attachment as it was in Spine, or a default color if nonessential data was not exported. Point
+	 * attachments are not usually rendered at runtime. */
 	color = new Color(0.9451, 0.9451, 0, 1); // f1f100ff
 
 	constructor (name: string) {
@@ -72,8 +72,10 @@ export class PointAttachment extends VertexAttachment {
 		return MathUtils.atan2Deg(y, x);
 	}
 
+	/** Returns a copy of this attachment. */
 	copy (): Attachment {
 		const copy = new PointAttachment(this.name);
+		this.copyAttachmentTo(copy);
 		copy.x = this.x;
 		copy.y = this.y;
 		copy.rotation = this.rotation;

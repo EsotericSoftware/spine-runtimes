@@ -31,7 +31,6 @@
 
 import type { Bone } from "./Bone.js";
 import { Inherit } from "./BoneData.js";
-import type { BonePose } from "./BonePose.js";
 import { Constraint } from "./Constraint.js";
 import { ScaleYMode } from "./ConstraintData.js";
 import type { IkConstraintData } from "./IkConstraintData.js";
@@ -46,7 +45,7 @@ import { MathUtils } from "./Utils.js";
  * See [IK constraints](http://esotericsoftware.com/spine-ik-constraints) in the Spine User Guide. */
 export class IkConstraint extends Constraint<IkConstraint, IkConstraintData, IkConstraintPose> {
 	/** The 1 or 2 bones that will be modified by this IK constraint. */
-	readonly bones: Array<BonePose>;
+	readonly bones: Array<Bone>;
 
 	/** The bone that is the IK target. */
 	target: Bone;
@@ -55,9 +54,10 @@ export class IkConstraint extends Constraint<IkConstraint, IkConstraintData, IkC
 		super(data, new IkConstraintPose(), new IkConstraintPose());
 		if (!skeleton) throw new Error("skeleton cannot be null.");
 
-		this.bones = [] as BonePose[];
-		for (const boneData of data.bones)
-			this.bones.push(skeleton.bones[boneData.index].constrainedPose);
+		this.bones = [] as Bone[];
+		const dataBones = data.bones;
+		for (let i = 0, n = dataBones.length; i < n; i++)
+			this.bones.push(skeleton.bones[dataBones[i].index]);
 
 		this.target = skeleton.bones[data.target.index];
 	}
@@ -68,67 +68,49 @@ export class IkConstraint extends Constraint<IkConstraint, IkConstraintData, IkC
 		return copy;
 	}
 
-	update (skeleton: Skeleton, physics: Physics) {
+	isSourceActive () {
+		return this.target.active;
+	}
+
+	/** Applies the constraint to the constrained bones. */
+	apply (skeleton: Skeleton, physics: Physics) {
 		const p = this.appliedPose;
 		if (p.mix === 0) return;
 		const target = this.target.appliedPose;
 		const bones = this.bones;
 		switch (bones.length) {
 			case 1:
-				IkConstraint.apply(skeleton, bones[0], target.worldX, target.worldY, p.compress, p.stretch, this.data.scaleYMode, p.mix);
+				target.validateWorldTransform(skeleton);
+				IkConstraint.apply1(skeleton, bones[0], target.worldX, target.worldY, p.compress, p.stretch, this.data.scaleYMode, p.mix);
 				break;
 			case 2:
-				IkConstraint.apply(skeleton, bones[0], bones[1], target.worldX, target.worldY, p.bendDirection, p.stretch, this.data.scaleYMode,
+				if (bones[0].appliedPose.inherit !== Inherit.Normal || bones[1].appliedPose.inherit !== Inherit.Normal) return;
+				target.validateWorldTransform(skeleton);
+				IkConstraint.apply2(skeleton, bones[0], bones[1], target.worldX, target.worldY, p.bendDirection, p.stretch, this.data.scaleYMode,
 					p.softness, p.mix);
 				break;
 		}
 	}
 
-	sort (skeleton: Skeleton) {
-		skeleton.sortBone(this.target);
-		const parent = this.bones[0].bone;
-		skeleton.sortBone(parent);
-		skeleton._updateCache.push(this);
-		parent.sorted = false;
-		skeleton.sortReset(parent.children);
-		skeleton.constrained(parent);
-		if (this.bones.length > 1) skeleton.constrained(this.bones[1].bone);
-	}
-
-	isSourceActive () {
-		return this.target.active;
-	}
-
 	/** Applies 1 bone IK. The target is specified in the world coordinate system. */
-	public static apply (skeleton: Skeleton, bone: BonePose, targetX: number, targetY: number, compress: boolean, stretch: boolean, scaleYMode: ScaleYMode, mix: number): void;
-
-	/** Applies 2 bone IK. The target is specified in the world coordinate system.
-	 * @param child A direct descendant of the parent bone. */
-	public static apply (skeleton: Skeleton, parent: BonePose, child: BonePose, targetX: number, targetY: number, bendDir: number, stretch: boolean, scaleYMode: ScaleYMode, softness: number, mix: number): void;
-
-	public static apply (skeleton: Skeleton, boneOrParent: BonePose, targetXorChild: number | BonePose, targetYOrTargetX: number, compressOrTargetY: boolean | number,
-		stretchOrBendDir: boolean | number, scaleYModeOrStretch: ScaleYMode | boolean, mixOrScaleYMode: number | boolean, softness?: number, mix?: number) {
-
-		if (typeof targetXorChild === "number")
-			IkConstraint.apply1(skeleton, boneOrParent, targetXorChild, targetYOrTargetX, compressOrTargetY as boolean, stretchOrBendDir as boolean, scaleYModeOrStretch as ScaleYMode, mixOrScaleYMode as number);
-		else
-			IkConstraint.apply2(skeleton, boneOrParent, targetXorChild as BonePose, targetYOrTargetX, compressOrTargetY as number, stretchOrBendDir as number,
-				scaleYModeOrStretch as boolean, mixOrScaleYMode as ScaleYMode, softness as number, mix as number);
-	}
-
-	private static apply1 (skeleton: Skeleton, bone: BonePose, targetX: number, targetY: number, compress: boolean, stretch: boolean, scaleYMode: ScaleYMode, mix: number) {
-		bone.modifyLocal(skeleton);
-
+	private static apply1 (skeleton: Skeleton, bone: Bone, targetX: number, targetY: number, compress: boolean, stretch: boolean, scaleYMode: ScaleYMode, mix: number) {
+		const pose = bone.constrain(skeleton);
 		// biome-ignore lint/style/noNonNullAssertion: reference runtime
-		const p = bone.bone.parent!.appliedPose;
-
+		const p = bone.parent!.appliedPose;
+		const inherit = pose.inherit;
+		if (inherit === Inherit.OnlyTranslation
+			|| ((compress || stretch) && (inherit === Inherit.NoScale || inherit === Inherit.NoScaleOrReflection)))
+			pose.validateWorldTransform(skeleton);
+		else
+			p.validateWorldTransform(skeleton);
+		pose.modifyLocal(skeleton);
 		let pa = p.a, pb = p.b, pc = p.c, pd = p.d;
-		let rotationIK = -bone.shearX - bone.rotation, tx = 0, ty = 0;
-
-		switch (bone.inherit) {
+		const rotation = pose.rotation, scaleX = pose.scaleX;
+		let rotationIK = -pose.shearX - rotation, tx = 0, ty = 0;
+		switch (pose.inherit) {
 			case Inherit.OnlyTranslation:
-				tx = (targetX - bone.worldX) * MathUtils.signum(skeleton.scaleX);
-				ty = (targetY - bone.worldY) * MathUtils.signum(skeleton.scaleY);
+				tx = (targetX - pose.worldX) * MathUtils.signum(skeleton.scaleX);
+				ty = (targetY - pose.worldY) * MathUtils.signum(skeleton.scaleY);
 				break;
 			// biome-ignore lint/suspicious/noFallthroughSwitchClause: reference runtime
 			case Inherit.NoRotationOrReflection: {
@@ -147,34 +129,34 @@ export class IkConstraint extends Constraint<IkConstraint, IkConstraintData, IkC
 					tx = 0;
 					ty = 0;
 				} else {
-					tx = (x * pd - y * pb) / d - bone.x;
-					ty = (y * pa - x * pc) / d - bone.y;
+					tx = (x * pd - y * pb) / d - pose.x;
+					ty = (y * pa - x * pc) / d - pose.y;
 				}
 			}
 		}
 		rotationIK += MathUtils.atan2Deg(ty, tx);
-		if (bone.scaleX < 0) rotationIK += 180;
+		if (scaleX < 0) rotationIK += 180;
 		if (rotationIK > 180)
 			rotationIK -= 360;
 		else if (rotationIK <= -180)
 			rotationIK += 360;
-		bone.rotation += rotationIK * mix;
+		pose.rotation = rotation + rotationIK * mix;
 		if (compress || stretch) {
-			switch (bone.inherit) {
+			switch (pose.inherit) {
 				case Inherit.NoScale:
 				case Inherit.NoScaleOrReflection:
-					tx = targetX - bone.worldX;
-					ty = targetY - bone.worldY;
+					tx = targetX - pose.worldX;
+					ty = targetY - pose.worldY;
 			}
-			const b = bone.bone.data.length * bone.scaleX;
-			if (b > MathUtils.epsilon) {
+			const l = bone.data.length * scaleX;
+			if (l > MathUtils.epsilon) {
 				const dd = tx * tx + ty * ty;
-				if ((compress && dd < b * b) || (stretch && dd > b * b)) {
-					const s = (Math.sqrt(dd) / b - 1) * mix + 1;
-					bone.scaleX *= s;
+				if ((compress && dd < l * l) || (stretch && dd > l * l)) {
+					const s = (Math.sqrt(dd) / l - 1) * mix + 1;
+					pose.scaleX = scaleX * s;
 					switch (scaleYMode) {
-						case ScaleYMode.Uniform: bone.scaleY *= s; break;
-						case ScaleYMode.Volume: bone.scaleY /= s < 0.7 ? 0.25 + 0.642857 * s : s;
+						case ScaleYMode.Uniform: pose.scaleY *= s; break;
+						case ScaleYMode.Volume: pose.scaleY /= s < 0.7 ? 0.25 + 0.642857 * s : s;
 					}
 				}
 			}
@@ -182,12 +164,14 @@ export class IkConstraint extends Constraint<IkConstraint, IkConstraintData, IkC
 	}
 
 	/** Applies 2 bone IK. The target is specified in the world coordinate system.
-	 * @param child A direct descendant of the parent bone. */
-	private static apply2 (skeleton: Skeleton, parent: BonePose, child: BonePose, targetX: number, targetY: number, bendDir: number, stretch: boolean, scaleYMode: ScaleYMode, softness: number, mix: number) {
-		if (parent.inherit !== Inherit.Normal || child.inherit !== Inherit.Normal) return;
+	 * @param childBone A direct descendant of the parent bone. */
+	private static apply2 (skeleton: Skeleton, parentBone: Bone, childBone: Bone, targetX: number, targetY: number, bendDir: number, stretch: boolean, scaleYMode: ScaleYMode, softness: number, mix: number) {
+		const parent = parentBone.constrain(skeleton), child = childBone.constrain(skeleton);
+		parent.validateWorldTransform(skeleton);
 		parent.modifyLocal(skeleton);
 		child.modifyLocal(skeleton);
 		let px = parent.x, py = parent.y, psx = parent.scaleX, psy = parent.scaleY, csx = child.scaleX;
+		let cx = child.x, cy = child.y;
 		let os1 = 0, os2 = 0, s2 = 0;
 		if (psx < 0) {
 			psx = -psx;
@@ -210,39 +194,42 @@ export class IkConstraint extends Constraint<IkConstraint, IkConstraintData, IkC
 		const u = Math.abs(psx - psy) <= MathUtils.epsilon;
 		if (!u || stretch) {
 			child.y = 0;
-			cwx = a * child.x + parent.worldX;
-			cwy = c * child.x + parent.worldY;
+			cy = 0;
+			cwx = a * cx + parent.worldX;
+			cwy = c * cx + parent.worldY;
 		} else {
-			cwx = a * child.x + b * child.y + parent.worldX;
-			cwy = c * child.x + d * child.y + parent.worldY;
+			cwx = a * cx + b * cy + parent.worldX;
+			cwy = c * cx + d * cy + parent.worldY;
 		}
 		// biome-ignore lint/style/noNonNullAssertion: reference runtime
-		const pp = parent.bone.parent!.appliedPose;
-		a = pp.a;
-		b = pp.b;
-		c = pp.c;
-		d = pp.d;
-		let id = a * d - b * c, x = cwx - pp.worldX, y = cwy - pp.worldY;
+		const p = parentBone.parent!.appliedPose;
+		a = p.a;
+		b = p.b;
+		c = p.c;
+		d = p.d;
+		let id = a * d - b * c, x = cwx - p.worldX, y = cwy - p.worldY;
 		id = Math.abs(id) <= MathUtils.epsilon ? 0 : 1 / id;
 		const dx = (x * d - y * b) * id - px, dy = (y * a - x * c) * id - py;
-		let l1 = Math.sqrt(dx * dx + dy * dy), l2 = child.bone.data.length * csx, a1: number, a2: number;
+		let l1 = Math.sqrt(dx * dx + dy * dy), l2 = childBone.data.length * csx, a1: number, a2: number;
 		if (l1 < MathUtils.epsilon) {
-			IkConstraint.apply(skeleton, parent, targetX, targetY, false, stretch, ScaleYMode.None, mix);
+			IkConstraint.apply1(skeleton, parentBone, targetX, targetY, false, stretch, ScaleYMode.None, mix);
 			child.rotation = 0;
 			return;
 		}
-		x = targetX - pp.worldX;
-		y = targetY - pp.worldY;
+		x = targetX - p.worldX;
+		y = targetY - p.worldY;
 		let tx = (x * d - y * b) * id - px, ty = (y * a - x * c) * id - py;
 		let dd = tx * tx + ty * ty;
 		if (softness !== 0) {
 			softness *= psx * (csx + 1) * 0.5;
-			const td = Math.sqrt(dd), sd = td - l1 - l2 * psx + softness;
+			const td = Math.sqrt(dd);
+			let sd = td - l1 - l2 * psx + softness;
 			if (sd > 0) {
-				let p = Math.min(1, sd / (softness * 2)) - 1;
-				p = (sd - softness * (1 - p * p)) / td;
-				tx -= p * tx;
-				ty -= p * ty;
+				if (stretch && u) sd = Math.min(sd, softness * 2);
+				let f = Math.min(1, sd / (softness * 2)) - 1;
+				f = (sd - softness * (1 - f * f)) / td;
+				tx -= f * tx;
+				ty -= f * ty;
 				dd = tx * tx + ty * ty;
 			}
 		}
@@ -320,18 +307,20 @@ export class IkConstraint extends Constraint<IkConstraint, IkConstraintData, IkC
 				a2 = maxAngle * bendDir;
 			}
 		}
-		const os = Math.atan2(child.y, child.x) * s2;
-		a1 = (a1 - os) * MathUtils.radDeg + os1 - parent.rotation;
+		const os = Math.atan2(cy, cx) * s2;
+		let rotation = parent.rotation;
+		a1 = (a1 - os) * MathUtils.radDeg + os1 - rotation;
 		if (a1 > 180)
 			a1 -= 360;
 		else if (a1 <= -180) //
 			a1 += 360;
-		parent.rotation += a1 * mix;
-		a2 = ((a2 + os) * MathUtils.radDeg - child.shearX) * s2 + os2 - child.rotation;
+		parent.rotation = rotation + a1 * mix;
+		rotation = child.rotation;
+		a2 = ((a2 + os) * MathUtils.radDeg - child.shearX) * s2 + os2 - rotation;
 		if (a2 > 180)
 			a2 -= 360;
 		else if (a2 <= -180) //
 			a2 += 360;
-		child.rotation += a2 * mix;
+		child.rotation = rotation + a2 * mix;
 	}
 }

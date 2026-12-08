@@ -31,6 +31,7 @@
 
 import type { Pose } from "./Pose.js";
 import type { PosedData } from "./PosedData.js";
+import type { Skeleton } from "./Skeleton.js";
 
 /** The base class for an object with a number of poses:
  * - {@link data}: The setup pose.
@@ -70,24 +71,35 @@ export abstract class Posed<
 		return this.pose;
 	}
 
-	/** The pose to use for rendering. If no constraints modify this pose, this is the same as {@link pose}. Otherwise it is a
-	 * copy of {@link pose} modified by constraints. */
+	/** The pose to use for rendering. If no constraints modified this pose during the last {@link Skeleton.updateWorldTransform},
+	 * this is the same as {@link pose}. Otherwise it is a copy of {@link pose} modified by constraints. Which pose is applied can
+	 * change each time the world transform is updated, so the applied pose should not be kept across updates. */
 	public getAppliedPose (): P {
 		return this.appliedPose;
 	}
 
-	/** Sets the applied pose to the unconstrained pose, for when no constraints will modify the pose. */
+	/** Sets the applied pose to the unconstrained pose.
+	 * @internal */
 	unconstrained () {
 		this.appliedPose = this.pose;
 	}
 
-	/** Sets the applied pose to the constrained pose, in anticipation of the applied pose being modified by constraints. */
-	constrained () {
-		this.appliedPose = this.constrainedPose;
+	/** Returns the constrained pose for a constraint to modify. The first time this is called after
+	 * {@link Skeleton.updateWorldTransform}, the unconstrained pose is copied to the constrained pose, which becomes the applied
+	 * pose.
+	 * @internal */
+	constrain (skeleton: Skeleton): P {
+		if (this.appliedPose === this.pose) {
+			this.resetConstrained(skeleton);
+			this.appliedPose = this.constrainedPose;
+			skeleton.constrained.push(this);
+		}
+		return this.constrainedPose;
 	}
 
-	/** Sets the constrained pose to the unconstrained pose, as a starting point for constraints to be applied. */
-	resetConstrained () { // Port: resetConstrained - reference runtime:  reset()
+	/** Copies the unconstrained pose to the constrained pose.
+	 * @internal */
+	resetConstrained (skeleton: Skeleton) {
 		this.constrainedPose.set(this.pose);
 	}
 

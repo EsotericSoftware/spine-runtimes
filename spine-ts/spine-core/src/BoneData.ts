@@ -29,14 +29,16 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
+import type { Bone } from "./Bone.js";
 import { BonePose } from "./BonePose.js";
 import { PosedData } from "./PosedData.js";
 import type { Skeleton } from "./Skeleton.js";
+import type { SkeletonData } from "./SkeletonData.js";
 import { Color } from "./Utils.js";
 
-/** The setup pose for a bone. */
+/** The setup pose for a {@link Bone}. */
 export class BoneData extends PosedData<BonePose> {
-	/** The index of the bone in {@link Skeleton.bones}. */
+	/** The {@link SkeletonData.bones} and {@link Skeleton.bones} index of this bone. */
 	index: number = 0;
 
 	/** The parent bone, or null if this bone is the root. */
@@ -46,9 +48,9 @@ export class BoneData extends PosedData<BonePose> {
 	length: number = 0;
 
 	// Nonessential.
-	/** The color of the bone as it was in Spine. Available only when nonessential data was exported. Bones are not usually
+	/** The color of the bone as it was in Spine, or a default color if nonessential data was not exported. Bones are not usually
 	 * rendered at runtime. */
-	readonly color = new Color();
+	readonly color = new Color(0.61, 0.61, 0.61, 1); // 9b9b9bff
 
 	/** The bone icon name as it was in Spine, or null if nonessential data was not exported. */
 	icon?: string;

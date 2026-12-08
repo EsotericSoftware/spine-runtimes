@@ -36,12 +36,11 @@ import type { Skeleton } from "./Skeleton.js";
 import { Slider } from "./Slider.js";
 import { SliderPose } from "./SliderPose.js";
 import type { FromProperty } from "./TransformConstraintData.js";
+import type { MathUtils } from "./Utils.js";
+import type { VertexSource } from "./VertexSource.js";
 
-/** Stores the setup pose for a {@link Slider}.
- *
- * See <a href="https://esotericsoftware.com/spine-slider-constraints">Slider constraints</a> in the Spine User Guide. */
+/** Stores the setup pose for a {@link Slider}. */
 export class SliderData extends ConstraintData<Slider, SliderPose> {
-
 	/** The animation the slider will apply. */
 	animation!: Animation;
 
@@ -54,21 +53,35 @@ export class SliderData extends ConstraintData<Slider, SliderPose> {
 	/** When set, the bone's transform property is used to set the slider's {@link SliderPose.time}. */
 	bone: BoneData | null = null;
 
-	/** When a bone is set, the specified transform property is used to set the slider's {@link SliderPose.time}. */
-	property!: FromProperty;
+	/** When set, the world transform read from the vertices is used to set the slider's {@link SliderPose.time}, like a
+	 * {@link bone}. */
+	vertexSource: VertexSource | null = null;
 
-	/** When a bone is set, this is the scale of the {@link property} value in relation to the slider time. */
-	scale = 0;
+	/** When a bone is set, the bone is read relative to this bone. Otherwise distance and direction are relative to the bone's
+	 * parent, or the {@link VertexSource.slot | slot} bone of a vertex source. */
+	relative: BoneData | null = null;
+
+	/** When a bone is set, the specified transform property is used to set the slider's {@link SliderPose.time}. */
+	property: FromProperty | null = null;
 
 	/** When a bone is set, the offset is added to the property. */
 	offset = 0;
 
-	/** When true and a bone is set, the bone's local transform property is read instead of its world transform. */
-	local = false;
+	/** When a bone is set, this is the scale of the {@link property} value in relation to the slider time. */
+	scale = 0;
 
-	// Nonessential.
-	/** When a bone is set, the maximum slider time for the bone property range, or 0 if nonessential data was not exported. */
+	/** When a bone is set, the slider time for the maximum bone property value. Used to wrap angles. */
 	max = 0;
+
+	/** When a bone is set and not {@link loop | looping}, a percentage (0-1) of half of the time range from {@link offset} to
+	 * {@link max}. When greater than 0, the time is clamped to that range and slows within this distance from either end,
+	 * reaching it when the bone property is this distance past it. See {@link MathUtils.softClamp}. */
+	softness = 0;
+
+	/** When true and a bone is set, the bone's local transform property is read instead of its world transform. When
+	 * {@link relative} is set, the bone is read in the relative bone's coordinate system instead of world axes. A
+	 * {@link vertexSource} has no local transform, so without a relative bone it is read relative to its slot bone. */
+	local = false;
 
 	constructor (name: string) {
 		super(name, new SliderPose());

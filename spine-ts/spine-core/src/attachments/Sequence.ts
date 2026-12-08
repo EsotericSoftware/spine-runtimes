@@ -49,8 +49,7 @@ export class Sequence {
 	readonly pathSuffix: boolean;
 	uvs?: NumberArrayLike[];
 
-	/** Returns vertex offsets from the center of a {@link RegionAttachment}. Invalid to call for a {@link MeshAttachment}. */
-	offsets?: number[][];
+	offsets?: NumberArrayLike[];
 
 	/** The starting number for the numeric {@link getPath | path} suffix. */
 	start = 0;
@@ -59,7 +58,7 @@ export class Sequence {
 	 * padding. */
 	digits = 0;
 
-	/** The index of the region to show for the setup pose. */
+	/** The {@link regions} index of the region to show for the setup pose. */
 	setupIndex = 0;
 
 	/** @param count The number of texture regions this sequence will display.
@@ -70,30 +69,32 @@ export class Sequence {
 		this.pathSuffix = pathSuffix;
 	}
 
+	/** Returns a copy of this sequence. */
 	copy (): Sequence {
 		const regionCount = this.regions.length;
 		const copy = new Sequence(regionCount, this.pathSuffix);
 		Utils.arrayCopy(this.regions, 0, copy.regions, 0, regionCount);
+
 		copy.start = this.start;
 		copy.digits = this.digits;
 		copy.setupIndex = this.setupIndex;
 
 		if (this.uvs != null) {
-			const length = this.uvs[0].length;
 			copy.uvs = [];
 			for (let i = 0; i < regionCount; i++) {
-				copy.uvs[i] = Utils.newFloatArray(length);
-				Utils.arrayCopy(this.uvs[i], 0, copy.uvs[i], 0, length);
+				const uvs = this.uvs[i];
+				copy.uvs[i] = Utils.newFloatArray(uvs.length);
+				Utils.arrayCopy(uvs, 0, copy.uvs[i], 0, uvs.length);
 			}
 		}
 		if (this.offsets != null) {
 			copy.offsets = [];
 			for (let i = 0; i < regionCount; i++) {
-				copy.offsets[i] = [];
-				Utils.arrayCopy(this.offsets[i], 0, copy.offsets[i], 0, 8);
+				const offsets = this.offsets[i];
+				copy.offsets[i] = Utils.newFloatArray(offsets.length);
+				Utils.arrayCopy(offsets, 0, copy.offsets[i], 0, offsets.length);
 			}
 		}
-
 		return copy;
 	}
 
@@ -106,7 +107,7 @@ export class Sequence {
 			this.offsets = [];
 			for (let i = 0; i < regionCount; i++) {
 				this.uvs[i] = Utils.newFloatArray(8);
-				this.offsets[i] = [];
+				this.offsets[i] = Utils.newFloatArray(8);
 				RegionAttachment.computeUVs(this.regions[i], attachment.x, attachment.y, attachment.scaleX, attachment.scaleY, attachment.rotation,
 					attachment.width, attachment.height, this.offsets[i], this.uvs[i]);
 			}
@@ -129,11 +130,50 @@ export class Sequence {
 		return index;
 	}
 
+	/** Returns the {@link regions} index to display for the specified time and mode.
+	 * @param index The sequence index of the frame before `time`.
+	 * @param beforeTime The time of the frame before `time`.
+	 * @param delay Seconds between sequence frames. */
+	indexAt (time: number, mode: SequenceMode, index: number, beforeTime: number, delay: number): number {
+		if (mode === SequenceMode.hold) return index;
+		const count = this.regions.length;
+		index = (index + (time - beforeTime) / delay + 0.0001) | 0; // Truncates the sum.
+		switch (mode) {
+			case SequenceMode.once: index = Math.min(count - 1, index); break;
+			case SequenceMode.loop: index %= count; break;
+			case SequenceMode.pingpong: {
+				const n = (count << 1) - 2;
+				index = n === 0 ? 0 : index % n;
+				if (index >= count) index = n - index;
+				break;
+			}
+			case SequenceMode.onceReverse: index = Math.max(count - 1 - index, 0); break;
+			case SequenceMode.loopReverse: index = count - 1 - (index % count); break;
+			case SequenceMode.pingpongReverse: {
+				const n = (count << 1) - 2;
+				index = n === 0 ? 0 : (index + count - 1) % n;
+				if (index >= count) index = n - index;
+			}
+		}
+		return index;
+	}
+
+	/** Returns the texture region from {@link regions} for the specified index. */
+	getRegion (index: number): TextureRegion | null {
+		return this.regions[index];
+	}
+
 	/** Returns the UVs for the specified index. {@link regions Regions} must be populated and {@link update} called
 	  * before calling this method. */
 	getUVs (index: number): Float32Array {
 		// biome-ignore lint/style/noNonNullAssertion: uvs are always defined after updateSequence
 		return this.uvs![index] as Float32Array;
+	}
+
+	/** Returns vertex offsets from the center of a {@link RegionAttachment}. Invalid to call for a {@link MeshAttachment}. */
+	getOffsets (index: number): NumberArrayLike {
+		// biome-ignore lint/style/noNonNullAssertion: offsets are always defined after updateSequence for a region
+		return this.offsets![index];
 	}
 
 	/** Returns true if the {@link getPath | path} has a numeric suffix. */

@@ -29,6 +29,8 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
+import type { Posed } from "./Posed.js";
+import type { Skeleton } from "./Skeleton.js";
 import type { Slot } from "./Slot.js";
 import { Utils } from "./Utils.js";
 
@@ -40,8 +42,9 @@ export class DrawOrder {
 	readonly pose: Slot[];
 	readonly constrainedPose: Slot[];
 
-	/** The constrained draw order for rendering. If no constraints modify the draw order, this is the same as {@link pose}.
-	 * Otherwise it is a copy of {@link pose} modified by constraints. */
+	/** The draw order for rendering. If no constraints modified the draw order during the last
+	 * {@link Skeleton.updateWorldTransform}, this is the same as {@link pose}. Otherwise it is a copy of {@link pose} modified by
+	 * constraints. Should not be kept across updates. */
 	appliedPose: Slot[];
 
 	constructor (setupPose: Slot[]) {
@@ -57,19 +60,21 @@ export class DrawOrder {
 		Utils.arrayCopy(this._setupPose, 0, this.pose, 0, this._setupPose.length);
 	}
 
-	/** Sets the applied pose to the unconstrained pose, for when no constraints will modify the draw order. */
+	/** See {@link Posed.unconstrained}.
+	 * @internal */
 	unconstrained () {
 		this.appliedPose = this.pose;
 	}
 
-	/** Sets the applied pose to the constrained pose, in anticipation of the applied pose being modified by constraints. */
-	constrained () {
-		this.appliedPose = this.constrainedPose;
-	}
-
-	/** Copies the unconstrained pose to the constrained pose, as a starting point for constraints to be applied. */
-	resetConstrained () {
-		this.constrainedPose.length = this.pose.length;
-		Utils.arrayCopy(this.pose, 0, this.constrainedPose, 0, this.pose.length);
+	/** See {@link Posed.constrain}.
+	 * @param copy False when all values will be replaced, so the unconstrained pose is not copied.
+	 * @internal */
+	constrain (copy: boolean): Slot[] {
+		if (this.appliedPose === this.pose) {
+			this.constrainedPose.length = this.pose.length;
+			if (copy) Utils.arrayCopy(this.pose, 0, this.constrainedPose, 0, this.pose.length);
+			this.appliedPose = this.constrainedPose;
+		}
+		return this.constrainedPose;
 	}
 }

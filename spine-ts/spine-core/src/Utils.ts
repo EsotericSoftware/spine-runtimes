@@ -31,6 +31,7 @@
 
 /** biome-ignore-all lint/complexity/noStaticOnlyClass: too much things to update */
 
+import { Matrix4 } from "./Matrix4.js";
 import type { Skeleton } from "./Skeleton.js";
 
 export interface StringMap<T> {
@@ -92,6 +93,9 @@ export class StringSet {
 
 export type NumberArrayLike = Array<number> | Float32Array;
 export type IntArrayLike = Array<number> | Int16Array;
+
+/** The typed arrays the render and vector code uses. */
+export type TypedArray = Float32Array | Int32Array | Uint16Array | Float64Array;
 
 export interface Disposable {
 	dispose (): void;
@@ -183,6 +187,9 @@ export class Color {
 }
 
 export class MathUtils {
+	/** The largest finite 32-bit float. */
+	static readonly floatMax = 3.4028234663852886e38;
+
 	static epsilon = 0.00001;
 	static epsilon2 = MathUtils.epsilon * MathUtils.epsilon;
 	// biome-ignore lint/suspicious/noApproximativeNumericConstant: reference runtime
@@ -198,6 +205,181 @@ export class MathUtils {
 		if (value < min) return min;
 		if (value > max) return max;
 		return value;
+	}
+
+	/** Clamps the value between the limits, in either order. Within the softness of a limit the value slows quadratically and
+	 * reaches the limit when it is the softness past it.
+	 * @param softness Reduced to half the range. 0 is a hard clamp. */
+	static softClamp (value: number, min: number, max: number, softness: number): number {
+		if (min > max) {
+			const temp = min;
+			min = max;
+			max = temp;
+		}
+		softness = Math.min(softness, (max - min) * 0.5);
+		if (softness <= 0) return value < min ? min : value > max ? max : value;
+		let d = value - max + softness;
+		if (d > 0) return d >= softness * 2 ? max : value - d * d / (softness * 4);
+		d = min + softness - value;
+		if (d > 0) return d >= softness * 2 ? min : value + d * d / (softness * 4);
+		return value;
+	}
+
+	private static readonly floatBits = new Float32Array(1);
+	private static readonly intBits = new Int32Array(MathUtils.floatBits.buffer);
+
+	/** Returns the bits of the value as a 32-bit float, as a signed int. */
+	static floatToRawIntBits (value: number): number {
+		MathUtils.floatBits[0] = value;
+		return MathUtils.intBits[0];
+	}
+
+	/** Packs 0-255 color components, truncated, as an RGBA8888 int. */
+	static rgba (r: number, g: number, b: number, a: number): number {
+		return (r | 0) << 24 | (g | 0) << 16 | (b | 0) << 8 | (a | 0);
+	}
+
+	/** Returns a linear 0-1 value as sRGB. */
+	static linearToSrgb (value: number): number {
+		return value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055;
+	}
+
+	/** Returns 0-1 as 0-255, truncated and clamped. */
+	static pack255 (value: number): number {
+		return Math.min(255, Math.max(0, Math.trunc(value * 255)));
+	}
+
+	/** Computes the axis aligned bounding box of x,y points: `minX, minY, maxX, maxY`. */
+	static aabb (points: NumberArrayLike, count: number, output: NumberArrayLike): void;
+
+	/** Computes the axis aligned bounding box of `count` values of x,y points starting at `offset`: `minX, minY, maxX, maxY`. */
+	static aabb (points: NumberArrayLike, offset: number, count: number, output: NumberArrayLike): void;
+
+	static aabb (points: NumberArrayLike, offsetOrCount: number, countOrOutput: number | NumberArrayLike, output?: NumberArrayLike) {
+		let offset = 0, count = offsetOrCount;
+		if (typeof countOrOutput === "number") {
+			offset = offsetOrCount;
+			count = countOrOutput;
+		} else
+			output = countOrOutput;
+		if (output === undefined) throw new Error("output cannot be null.");
+		let minX = MathUtils.floatMax, minY = MathUtils.floatMax, maxX = -MathUtils.floatMax, maxY = -MathUtils.floatMax;
+		for (let i = offset, n = offset + count; i < n; i += 2) {
+			const x = points[i], y = points[i + 1];
+			if (x < minX) minX = x;
+			if (x > maxX) maxX = x;
+			if (y < minY) minY = y;
+			if (y > maxY) maxY = y;
+		}
+		output[0] = minX; // minX > maxX when count is 0.
+		output[1] = minY;
+		output[2] = maxX;
+		output[3] = maxY;
+	}
+
+	/** Restricts a combined matrix to the Spine XY plane (world [x,y,1] to clip [x,y,w]) and writes the true inverse plane
+	 * homography: rows x,y then the denominator row, where w' > 0 is the visible side of the plane.
+	 * @param m The 16 {@link Matrix4.values}.
+	 * @param inv Length 9, unchanged when degenerate.
+	 * @return False when degenerate. */
+	static planeInverse (m: NumberArrayLike, inv: NumberArrayLike): boolean {
+		const xx = m[Matrix4.M00], xy = m[Matrix4.M01], xw = m[Matrix4.M03];
+		const yx = m[Matrix4.M10], yy = m[Matrix4.M11], yw = m[Matrix4.M13];
+		const wx = m[Matrix4.M30], wy = m[Matrix4.M31], ww = m[Matrix4.M33];
+		const c00 = yy * ww - yw * wy, c10 = yw * wx - yx * ww, c20 = yx * wy - yy * wx;
+		const det = xx * c00 + xy * c10 + xw * c20;
+		const id = 1 / det;
+		if (!Number.isFinite(id) || !Number.isFinite(det)) return false;
+		inv[0] = c00 * id;
+		inv[1] = (xw * wy - xy * ww) * id;
+		inv[2] = (xy * yw - xw * yy) * id;
+		inv[3] = c10 * id;
+		inv[4] = (xx * ww - xw * wx) * id;
+		inv[5] = (xw * yx - xx * yw) * id;
+		inv[6] = c20 * id;
+		inv[7] = (xy * wx - xx * wy) * id;
+		inv[8] = (xx * yy - xy * yx) * id;
+		return true;
+	}
+
+	/** True when a combined matrix mirrors the Spine XY plane: world clockwise is counterclockwise on screen, on the visible side
+	 * of the plane.
+	 * @param m The 16 {@link Matrix4.values}. */
+	static planeFlips (m: NumberArrayLike): boolean {
+		const xx = m[Matrix4.M00], xy = m[Matrix4.M01], xw = m[Matrix4.M03];
+		const yx = m[Matrix4.M10], yy = m[Matrix4.M11], yw = m[Matrix4.M13];
+		const wx = m[Matrix4.M30], wy = m[Matrix4.M31], ww = m[Matrix4.M33];
+		return xx * (yy * ww - yw * wy) + xy * (yw * wx - yx * ww) + xw * (yx * wy - yy * wx) < 0;
+	}
+
+	/** Unprojection denominator of an NDC position: positive on the visible side of the plane, zero at the horizon. */
+	static planeW (inv: NumberArrayLike, x: number, y: number): number {
+		return inv[6] * x + inv[7] * y + inv[8];
+	}
+
+	/** Clips an NDC rect at the visible horizon, inset 2 window pixels.
+	 * @param polygon At least 10 floats: a clockwise convex polygon of up to 5 NDC vertices.
+	 * @return The polygon float count, less than 6 when nothing is visible. */
+	static planeClipHorizon (inv: NumberArrayLike, x0: number, y0: number, x1: number, y1: number, viewportWidth: number,
+		viewportHeight: number, polygon: NumberArrayLike): number {
+		const w6 = inv[6], w7 = inv[7], w8 = inv[8];
+		const eps = 2 * (Math.abs(w6) * 2 / viewportWidth + Math.abs(w7) * 2 / viewportHeight);
+		const f0 = w6 * x0 + w7 * y0 + w8 - eps, f1 = w6 * x0 + w7 * y1 + w8 - eps;
+		const f2 = w6 * x1 + w7 * y1 + w8 - eps, f3 = w6 * x1 + w7 * y0 + w8 - eps;
+		let n = 0;
+		if (f0 >= 0) {
+			polygon[0] = x0;
+			polygon[1] = y0;
+			n = 2;
+		}
+		if ((f0 >= 0) !== (f1 >= 0)) {
+			polygon[n] = x0;
+			polygon[n + 1] = y0 + (y1 - y0) * (f0 / (f0 - f1));
+			n += 2;
+		}
+		if (f1 >= 0) {
+			polygon[n] = x0;
+			polygon[n + 1] = y1;
+			n += 2;
+		}
+		if ((f1 >= 0) !== (f2 >= 0)) {
+			polygon[n] = x0 + (x1 - x0) * (f1 / (f1 - f2));
+			polygon[n + 1] = y1;
+			n += 2;
+		}
+		if (f2 >= 0) {
+			polygon[n] = x1;
+			polygon[n + 1] = y1;
+			n += 2;
+		}
+		if ((f2 >= 0) !== (f3 >= 0)) {
+			polygon[n] = x1;
+			polygon[n + 1] = y1 + (y0 - y1) * (f2 / (f2 - f3));
+			n += 2;
+		}
+		if (f3 >= 0) {
+			polygon[n] = x1;
+			polygon[n + 1] = y0;
+			n += 2;
+		}
+		if ((f3 >= 0) !== (f0 >= 0)) {
+			polygon[n] = x1 + (x0 - x1) * (f3 / (f3 - f0));
+			polygon[n + 1] = y0;
+			n += 2;
+		}
+		return n;
+	}
+
+	/** Unprojects NDC positions onto the plane in place. */
+	static planeUnproject (inv: NumberArrayLike, polygon: NumberArrayLike, n: number) {
+		const m0 = inv[0], m1 = inv[1], m2 = inv[2];
+		const m3 = inv[3], m4 = inv[4], m5 = inv[5];
+		const m6 = inv[6], m7 = inv[7], m8 = inv[8];
+		for (let i = 0; i < n; i += 2) {
+			const x = polygon[i], y = polygon[i + 1], w = 1 / (m6 * x + m7 * y + m8);
+			polygon[i] = (m0 * x + m1 * y + m2) * w;
+			polygon[i + 1] = (m3 * x + m4 * y + m5) * w;
+		}
 	}
 
 	static cosDeg (degrees: number) {
@@ -350,6 +532,42 @@ export class Utils {
 		const array: T[] = [];
 		for (let i = 0; i < size; i++) array[i] = defaultValue;
 		return array;
+	}
+
+	/** Shared empty arrays, the initial value of arrays that grow with {@link grow} or {@link size}. Never written to. */
+	static readonly emptyi = new Int32Array(0);
+	static readonly emptyf = new Float32Array(0);
+	static readonly emptys = new Uint16Array(0);
+	static readonly emptyb: boolean[] = [];
+
+	/** Returns the array if it holds at least the needed values, else a new zeroed array of the needed length. The old values are
+	 * not copied. */
+	static size<T extends TypedArray> (array: T, needed: number): T {
+		return array.length < needed ? new (array.constructor as new (length: number) => T)(needed) : array;
+	}
+
+	/** {@link size} for a boolean array. */
+	static sizeBooleans (array: boolean[], needed: number): boolean[] {
+		return array.length < needed ? new Array<boolean>(needed).fill(false) : array;
+	}
+
+	/** Returns the array if it holds `size + additional` values, else a longer copy: at least 50% longer, 8 values or more. */
+	static grow<T extends TypedArray> (array: T, size: number, additional: number): T {
+		const needed = size + additional;
+		if (array.length >= needed) return array;
+		const copy = new (array.constructor as new (length: number) => T)(Math.max(needed, Math.max(8, array.length + (array.length >> 1))));
+		copy.set(array);
+		return copy;
+	}
+
+	/** {@link grow} for a boolean array. */
+	static growBooleans (array: boolean[], size: number, additional: number): boolean[] {
+		const needed = size + additional;
+		if (array.length >= needed) return array;
+		const copy = new Array<boolean>(Math.max(needed, Math.max(8, array.length + (array.length >> 1)))).fill(false);
+		for (let i = 0, n = array.length; i < n; i++)
+			copy[i] = array[i];
+		return copy;
 	}
 
 	static newFloatArray (size: number): NumberArrayLike {

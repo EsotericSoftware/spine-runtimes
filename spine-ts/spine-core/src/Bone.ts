@@ -49,13 +49,35 @@ export class Bone extends PosedActive<BoneData, BonePose> {
 	/** The immediate children of this bone. */
 	children = [] as Bone[];
 
-	sorted = false;
-
 	constructor (data: BoneData, parent: Bone | null) {
 		super(data, new BonePose(), new BonePose());
 		this.parent = parent;
 		this.appliedPose.bone = this;
 		this.constrainedPose.bone = this;
+	}
+
+	/** @internal */
+	resetConstrained (skeleton: Skeleton) {
+		const pose = this.pose, constrained = this.constrainedPose;
+		constrained.set(pose);
+		// Copy world transform so the constrained pose can replace the unconstrained pose mid-update.
+		if (pose.world === skeleton._update) {
+			constrained.a = pose.a;
+			constrained.b = pose.b;
+			constrained.c = pose.c;
+			constrained.d = pose.d;
+			constrained.worldX = pose.worldX;
+			constrained.worldY = pose.worldY;
+			constrained.world = pose.world;
+		}
+	}
+
+	/** Returns the constrained pose after calling {@link BonePose.modifyLocal}.
+	 * @internal */
+	modifyLocal (skeleton: Skeleton): BonePose {
+		const pose = this.constrain(skeleton);
+		pose.modifyLocal(skeleton);
+		return pose;
 	}
 
 	/** Copy constructor. Does not copy the {@link children} bones. */

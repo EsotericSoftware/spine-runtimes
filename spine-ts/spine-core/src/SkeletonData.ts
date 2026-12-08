@@ -30,10 +30,11 @@
  *****************************************************************************/
 
 import type { Animation } from "./Animation.js";
-import type { Skeleton } from "./Skeleton.js";
 import type { BoneData } from "./BoneData.js";
 import type { ConstraintData } from "./ConstraintData.js";
 import type { EventData } from "./EventData.js";
+import type { GroupData } from "./GroupData.js";
+import type { Skeleton } from "./Skeleton.js";
 import type { Skin } from "./Skin.js";
 import { SliderData } from "./SliderData.js";
 import type { SlotData } from "./SlotData.js";
@@ -49,6 +50,9 @@ export class SkeletonData {
 
 	/** The skeleton's bones, sorted parent first. The root bone is always the first bone. */
 	bones = [] as BoneData[]; // Ordered parents first.
+
+	/** The skeleton's groups. */
+	groups = [] as GroupData[];
 
 	/** The skeleton's slots in the setup pose draw order. */
 	slots = [] as SlotData[]; // Setup pose draw order.
@@ -111,6 +115,17 @@ export class SkeletonData {
 		const bones = this.bones;
 		for (let i = 0, n = bones.length; i < n; i++)
 			if (bones[i].name === boneName) return bones[i];
+		return null;
+	}
+
+	/** Finds a group by comparing each group's name. It is more efficient to cache the results of this method than to call it
+	 * multiple times.
+	 * @returns May be null. */
+	findGroup (groupName: string) {
+		if (groupName == null) throw new Error("groupName cannot be null.");
+		const groups = this.groups;
+		for (let i = 0, n = groups.length; i < n; i++)
+			if (groups[i].name === groupName) return groups[i];
 		return null;
 	}
 

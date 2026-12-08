@@ -37,3 +37,5 @@ export * from './MeshAttachment.js';
 export * from './PathAttachment.js';
 export * from './PointAttachment.js';
 export * from './RegionAttachment.js';
+export * from './ScissorAttachment.js';
+export * from './VertexAttachment.js';

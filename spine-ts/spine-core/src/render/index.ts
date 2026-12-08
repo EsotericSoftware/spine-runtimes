@@ -29,11 +29,16 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-import type { Physics } from "./Physics.js";
-import type { Skeleton } from "./Skeleton.js";
-
-/** The interface for items updated by {@link Skeleton.updateWorldTransform}. */
-export interface Update {
-	/** @param physics Determines how physics and other non-deterministic updates are applied. */
-	update (skeleton: Skeleton, physics: Physics): void;
-}
+export * from './Capabilities.js';
+export * from './CommandWriter.js';
+export * from './Marker.js';
+export * from './Metrics.js';
+export * from './RenderCommands.js';
+export * from './RenderCompiler.js';
+export * from './RenderConfig.js';
+export * from './RenderPlan.js';
+export * from './RenderResources.js';
+export * from './RenderSettings.js';
+export * from './RenderSnapshot.js';
+export * from './ResourceWriter.js';
+export * from './Vertices.js';

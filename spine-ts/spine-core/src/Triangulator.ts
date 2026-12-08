@@ -222,10 +222,15 @@ export class Triangulator {
 		for (let i = convexPolygons.length - 1; i >= 0; i--) {
 			polygon = convexPolygons[i];
 			if (polygon.length === 0) {
-				convexPolygons.splice(i, 1);
+				// The last polygon replaces the removed one.
+				// biome-ignore lint/style/noNonNullAssertion: the array is not empty
+				const last = convexPolygons.pop()!;
+				if (i < convexPolygons.length) convexPolygons[i] = last;
 				this.polygonPool.free(polygon);
-				polygonIndices = convexPolygonsIndices[i]
-				convexPolygonsIndices.splice(i, 1)
+				polygonIndices = convexPolygonsIndices[i];
+				// biome-ignore lint/style/noNonNullAssertion: the array is not empty
+				const lastIndices = convexPolygonsIndices.pop()!;
+				if (i < convexPolygonsIndices.length) convexPolygonsIndices[i] = lastIndices;
 				this.polygonIndicesPool.free(polygonIndices);
 			} else
 				polygon.push(polygon[0], polygon[1]);

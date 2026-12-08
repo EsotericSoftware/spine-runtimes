@@ -29,56 +29,64 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-import { AlphaTimeline, Animation, AttachmentTimeline, type BoneTimeline2, type CurveTimeline, CurveTimeline1, DeformTimeline, DrawOrderFolderTimeline, DrawOrderTimeline, EventTimeline, IkConstraintTimeline, InheritTimeline, PathConstraintMixTimeline, PathConstraintPositionTimeline, PathConstraintSpacingTimeline, PhysicsConstraintDampingTimeline, PhysicsConstraintGravityTimeline, PhysicsConstraintInertiaTimeline, PhysicsConstraintMassTimeline, PhysicsConstraintMixTimeline, PhysicsConstraintResetTimeline, PhysicsConstraintStrengthTimeline, PhysicsConstraintWindTimeline, RGB2Timeline, RGBA2Timeline, RGBATimeline, RGBTimeline, RotateTimeline, ScaleTimeline, ScaleXTimeline, ScaleYTimeline, SequenceTimeline, ShearTimeline, ShearXTimeline, ShearYTimeline, SliderMixTimeline, SliderTimeline, type Timeline, TransformConstraintTimeline, TranslateTimeline, TranslateXTimeline, TranslateYTimeline } from "./Animation.js";
-import type { Attachment, VertexAttachment } from "./attachments/Attachment.js";
+import { Animation, AttachmentTimeline, type BlendTimeline, type CurveTimeline, DeformTimeline, DrawOrderFolderTimeline, DrawOrderTimeline, EventTimeline, GroupAlphaTimeline, GroupBlendTimeline, GroupClipTimeline, GroupRGB2Timeline, GroupRGBA2Timeline, GroupRGBATimeline, GroupRGBTimeline, IkConstraintTimeline, InheritTimeline, PathConstraintMixTimeline, PathConstraintPositionTimeline, PathConstraintSpacingTimeline, PhysicsConstraintDampingTimeline, PhysicsConstraintGravityTimeline, PhysicsConstraintInertiaTimeline, PhysicsConstraintMassTimeline, PhysicsConstraintMixTimeline, PhysicsConstraintResetTimeline, PhysicsConstraintStrengthTimeline, PhysicsConstraintWindTimeline, RangeConstraintMixTimeline, RangeConstraintTimeline, RotateTimeline, ScaleTimeline, ScaleXTimeline, ScaleYTimeline, ScissorTimeline, SequenceTimeline, ShearTimeline, ShearXTimeline, ShearYTimeline, SliderMixTimeline, SliderTimeline, SlotAlphaTimeline, SlotBlendTimeline, SlotRGB2Timeline, SlotRGBA2Timeline, SlotRGBATimeline, SlotRGBTimeline, StyleArrayTimeline, StyleBoolTimeline, StyleColorTimeline, StyleSequenceTimeline, StyleTimeline1, type Timeline, TransformConstraintTimeline, TranslateTimeline, TranslateXTimeline, TranslateYTimeline } from "./Animation.js";
+import type { Attachment } from "./attachments/Attachment.js";
 import type { AttachmentLoader } from "./attachments/AttachmentLoader.js";
+import { AttachmentType } from "./attachments/AttachmentType.js";
 import type { MeshAttachment } from "./attachments/MeshAttachment.js";
+import type { ScissorAttachment } from "./attachments/ScissorAttachment.js";
 import { Sequence, SequenceModeValues } from "./attachments/Sequence.js";
+import { VertexAttachment } from "./attachments/VertexAttachment.js";
+import { BlendMode } from "./BlendMode.js";
+import type { BlendPose } from "./BlendPose.js";
 import { BoneData } from "./BoneData.js";
 import { ScaleYMode } from "./ConstraintData.js";
 import { Event } from "./Event.js";
 import { EventData } from "./EventData.js";
+import { GroupData } from "./GroupData.js";
 import { IkConstraintData } from "./IkConstraintData.js";
 import { PathConstraintData, PositionMode, SpacingMode } from "./PathConstraintData.js";
 import { PhysicsConstraintData } from "./PhysicsConstraintData.js";
+import { RangeConstraintData, RangeProperty } from "./RangeConstraintData.js";
 import { SkeletonData } from "./SkeletonData.js";
+import { SkeletonLoader } from "./SkeletonLoader.js";
 import { Skin } from "./Skin.js";
 import { SliderData } from "./SliderData.js";
 import { SlotData } from "./SlotData.js";
-import { type FromProperty, FromRotate, FromScaleX, FromScaleY, FromShearY, FromX, FromY, type ToProperty, ToRotate, ToScaleX, ToScaleY, ToShearY, ToX, ToY, TransformConstraintData } from "./TransformConstraintData.js";
+import { FromDirection, FromDistance, type FromProperty, FromRotate, FromScaleX, FromScaleY, FromShearY, FromX, FromY, ToDirection, ToDistance, type ToProperty, ToRotate, ToScaleX, ToScaleY, ToShearY, ToX, ToY, TransformConstraintData } from "./TransformConstraintData.js";
 import { Color, type NumberArrayLike, Utils } from "./Utils.js";
+import { VertexSource } from "./VertexSource.js";
+import { Feather } from "./vector/Feather.js";
+import { Fill } from "./vector/Fill.js";
+import { Paint, PaintType } from "./vector/Paint.js";
+import type { ShapeAttachment } from "./vector/ShapeAttachment.js";
+import { Dash, Stroke, Taper } from "./vector/Stroke.js";
+import { Trim } from "./vector/Trim.js";
+import type { Style } from "./vector/Style.js";
 
 /** Loads skeleton data in the Spine binary format.
  *
- * See [Spine binary format](http://esotericsoftware.com/spine-binary-format) and
- * [JSON and binary data](http://esotericsoftware.com/spine-loading-skeleton-data#JSON-and-binary-data) in the Spine
+ * See [Spine binary format](https://esotericsoftware.com/spine-binary-format) and
+ * [JSON and binary data](https://esotericsoftware.com/spine-loading-skeleton-data#JSON-and-binary-data) in the Spine
  * Runtimes Guide. */
-export class SkeletonBinary {
-	/** Scales bone positions, image sizes, and translations as they are loaded. This allows different size images to be used at
-	 * runtime than were used in Spine.
-	 *
-	 * See [Scaling](http://esotericsoftware.com/spine-loading-skeleton-data#Scaling) in the Spine Runtimes Guide. */
-	scale = 1;
-
-	attachmentLoader: AttachmentLoader;
-	private linkedMeshes = [] as LinkedMesh[];
+export class SkeletonBinary extends SkeletonLoader {
+	private readonly linkedMeshes = [] as LinkedMesh[];
+	private readonly linkedShapes = [] as LinkedShape[];
 
 	constructor (attachmentLoader: AttachmentLoader) {
-		this.attachmentLoader = attachmentLoader;
+		super(attachmentLoader);
 	}
 
 	readSkeletonData (binary: Uint8Array | ArrayBuffer): SkeletonData {
 		const scale = this.scale;
 
-		const skeletonData = new SkeletonData();
-		skeletonData.name = ""; // BOZO
-
 		const input = new BinaryInput(binary);
+		const skeletonData = new SkeletonData();
 
-		const lowHash = input.readInt32();
-		const highHash = input.readInt32();
-		skeletonData.hash = highHash === 0 && lowHash === 0 ? null : highHash.toString(16) + lowHash.toString(16);
+		skeletonData.hash = readHash(input);
 		skeletonData.version = input.readString();
+		if (skeletonData.version === "") skeletonData.version = null;
+		this.checkVersion(skeletonData.version);
 		skeletonData.x = input.readFloat();
 		skeletonData.y = input.readFloat();
 		skeletonData.width = input.readFloat();
@@ -90,23 +98,25 @@ export class SkeletonBinary {
 			skeletonData.fps = input.readFloat();
 			skeletonData.imagesPath = input.readString();
 			skeletonData.audioPath = input.readString();
+			input.readBoolean(); // Images enabled, not used by the runtime.
+			input.readBoolean(); // Audio enabled, not used by the runtime.
 		}
 
 		let n = 0;
+
 		// Strings.
-		n = input.readInt(true)
+		n = input.readInt(true);
 		for (let i = 0; i < n; i++) {
-			const str = input.readString();
-			if (!str) throw new Error("String in string table must not be null.");
-			input.strings.push(str);
+			// biome-ignore lint/style/noNonNullAssertion: reference runtime
+			input.strings.push(input.readString()!);
 		}
 
 		// Bones.
 		const bones = skeletonData.bones;
-		n = input.readInt(true)
+		n = input.readInt(true);
 		for (let i = 0; i < n; i++) {
 			const name = input.readString();
-			if (!name) throw new Error("Bone name must not be null.");
+			if (name == null) throw new Error("Bone name must not be null.");
 			const parent = i === 0 ? null : bones[input.readInt(true)];
 			const data = new BoneData(i, name, parent);
 			const setup = data.setupPose;
@@ -130,11 +140,34 @@ export class SkeletonBinary {
 			bones.push(data);
 		}
 
+		// Groups.
+		const groups = skeletonData.groups;
+		n = input.readInt(true);
+		for (let i = 0; i < n; i++) {
+			const name = input.readString();
+			if (name == null) throw new Error("Group name must not be null.");
+			const data = new GroupData(i, name);
+			const flags = input.readByte();
+			data.combine = (flags & 1) !== 0;
+			if ((flags & 2) !== 0) Color.rgba8888ToColor(data.setupPose.color, input.readInt32());
+			if ((flags & 4) !== 0) Color.rgb888ToColor(data.setupPose.darkColor = new Color(), input.readInt32());
+			data.clipInverse = (flags & 8) !== 0;
+			data.visible = (flags & 16) === 0;
+			data.clipLuminance = (flags & 32) !== 0;
+			if ((flags & 64) !== 0) {
+				data.setupPose.clipThreshold = input.readFloat();
+				data.setupPose.clipSoftness = input.readFloat();
+			}
+			if ((flags & 128) !== 0) readBlend(input, data.setupPose, input.readByte());
+			groups.push(data);
+		}
+
 		// Slots.
+		const slots = skeletonData.slots;
 		n = input.readInt(true);
 		for (let i = 0; i < n; i++) {
 			const slotName = input.readString();
-			if (!slotName) throw new Error("Slot name must not be null.");
+			if (slotName == null) throw new Error("Slot name must not be null.");
 			const boneData = bones[input.readInt(true)];
 			const data = new SlotData(i, slotName, boneData);
 			Color.rgba8888ToColor(data.setupPose.color, input.readInt32());
@@ -143,9 +176,24 @@ export class SkeletonBinary {
 			if (darkColor !== -1) Color.rgb888ToColor(data.setupPose.darkColor = new Color(), darkColor);
 
 			data.attachmentName = input.readStringRef();
-			data.blendMode = input.readInt(true);
-			if (nonessential) data.visible = input.readBoolean();
-			skeletonData.slots.push(data);
+			const flags = input.readByte();
+			data.visible = (flags & 32) === 0;
+			readBlend(input, data.setupPose, flags);
+
+			for (let ii = 0, nn = input.readInt(true); ii < nn; ii++)
+				data.groups.push(groups[input.readInt(true)]);
+
+			slots.push(data);
+		}
+
+		// Group clip sources.
+		for (let i = 0, nn = groups.length; i < nn; i++) {
+			const source = input.readInt(true);
+			if (source === 0) continue;
+			if ((source & 1) !== 0)
+				groups[i].setClipSlot(slots[source >> 1]);
+			else
+				groups[i].setClipGroup(groups[(source >> 1) - 1]);
 		}
 
 		// Constraints.
@@ -153,13 +201,11 @@ export class SkeletonBinary {
 		const constraintCount = input.readInt(true);
 		for (let i = 0; i < constraintCount; i++) {
 			const name = input.readString();
-			if (!name) throw new Error("Constraint data name must not be null.");
-			let nn: number;
+			if (name == null) throw new Error("Constraint data name must not be null.");
 			switch (input.readByte()) {
 				case CONSTRAINT_IK: {
 					const data = new IkConstraintData(name);
-					nn = input.readInt(true);
-					for (let ii = 0; ii < nn; ii++)
+					for (let ii = 0, nn = input.readInt(true); ii < nn; ii++)
 						data.bones.push(bones[input.readInt(true)]);
 					data.target = bones[input.readInt(true)];
 					const flags = input.readByte();
@@ -176,21 +222,21 @@ export class SkeletonBinary {
 				}
 				case CONSTRAINT_TRANSFORM: {
 					const data = new TransformConstraintData(name);
-					nn = input.readInt(true);
-					for (let ii = 0; ii < nn; ii++)
+					for (let ii = 0, nn = input.readInt(true); ii < nn; ii++)
 						data.bones.push(bones[input.readInt(true)]);
-					data.source = bones[input.readInt(true)];
-					let flags = input.readUnsignedByte();
+					data.source = readOptionalBone(input, bones); // Null for a vertex source, which is read after skins.
+					data.relativeSource = readOptionalBone(input, bones);
+					data.relativeTarget = readOptionalBone(input, bones);
+					let flags = input.readByte();
 					data.skinRequired = (flags & 1) !== 0;
 					data.localSource = (flags & 2) !== 0;
 					data.localTarget = (flags & 4) !== 0;
 					data.additive = (flags & 8) !== 0;
 					data.clamp = (flags & 16) !== 0;
-
-					nn = flags >> 5;
-					for (let ii = 0, tn: number; ii < nn; ii++) {
+					if ((flags & 32) !== 0) data.softness = input.readFloat();
+					for (let ii = 0, nn = input.readInt(true); ii < nn; ii++) {
 						let fromScale = 1;
-						let from: FromProperty | null;
+						let from: FromProperty;
 						switch (input.readByte()) {
 							case 0: from = new FromRotate(); break;
 							case 1: {
@@ -206,14 +252,18 @@ export class SkeletonBinary {
 							case 3: from = new FromScaleX(); break;
 							case 4: from = new FromScaleY(); break;
 							case 5: from = new FromShearY(); break;
-							default: from = null;
+							case 6: {
+								fromScale = scale;
+								from = new FromDistance();
+								break;
+							}
+							case 7: from = new FromDirection(); break;
+							default: throw new Error("Invalid transform constraint from property.");
 						}
-						if (!from) continue;
 						from.offset = input.readFloat() * fromScale;
-						tn = input.readByte();
-						for (let t = 0; t < tn; t++) {
+						for (let t = 0, tn = input.readByte(); t < tn; t++) {
 							let toScale = 1;
-							let to: ToProperty | null;
+							let to: ToProperty;
 							switch (input.readByte()) {
 								case 0: to = new ToRotate(); break;
 								case 1: {
@@ -229,15 +279,20 @@ export class SkeletonBinary {
 								case 3: to = new ToScaleX(); break;
 								case 4: to = new ToScaleY(); break;
 								case 5: to = new ToShearY(); break;
-								default: to = null;
+								case 6: {
+									toScale = scale;
+									to = new ToDistance();
+									break;
+								}
+								case 7: to = new ToDirection(); break;
+								default: throw new Error("Invalid transform constraint to property.");
 							}
-							if (!to) continue;
 							to.offset = input.readFloat() * toScale;
 							to.max = input.readFloat() * toScale;
 							to.scale = input.readFloat() * toScale / fromScale;
-							from.to[t] = to;
+							from.to.push(to);
 						}
-						data.properties[ii] = from;
+						data.properties.push(from);
 					}
 					flags = input.readByte();
 					if ((flags & 1) !== 0) data.offsets[TransformConstraintData.ROTATION] = input.readFloat();
@@ -254,15 +309,16 @@ export class SkeletonBinary {
 					if ((flags & 8) !== 0) setup.mixScaleX = input.readFloat();
 					if ((flags & 16) !== 0) setup.mixScaleY = input.readFloat();
 					if ((flags & 32) !== 0) setup.mixShearY = input.readFloat();
+					if ((flags & 64) !== 0) setup.mixDistance = input.readFloat();
+					if ((flags & 128) !== 0) setup.mixDirection = input.readFloat();
 					constraints.push(data);
 					break;
 				}
 				case CONSTRAINT_PATH: {
 					const data = new PathConstraintData(name);
-					nn = input.readInt(true);
-					for (let ii = 0; ii < nn; ii++)
+					for (let ii = 0, nn = input.readInt(true); ii < nn; ii++)
 						data.bones.push(bones[input.readInt(true)]);
-					data.slot = skeletonData.slots[input.readInt(true)];
+					data.slot = slots[input.readInt(true)];
 					const flags = input.readByte();
 					data.skinRequired = (flags & 1) !== 0;
 					data.positionMode = (flags >> 1) & 0b1;
@@ -327,40 +383,69 @@ export class SkeletonBinary {
 					data.skinRequired = (flags & 1) !== 0;
 					data.loop = (flags & 2) !== 0;
 					data.additive = (flags & 4) !== 0;
-					if ((flags & 8) !== 0) {
-						const value = input.readFloat();
-						if (nonessential && (flags & 64) !== 0)
-							data.max = value;
-						else
-							data.setupPose.time = value;
-					}
+					if ((flags & 8) !== 0) data.setupPose.time = input.readFloat();
 					if ((flags & 16) !== 0) data.setupPose.mix = (flags & 32) !== 0 ? input.readFloat() : 1;
 					if ((flags & 64) !== 0) {
 						data.local = (flags & 128) !== 0;
-						data.bone = bones[input.readInt(true)];
+						data.bone = readOptionalBone(input, bones); // Null for a vertex source, which is read after skins.
+						data.relative = readOptionalBone(input, bones);
 						const offset = input.readFloat();
 						let propertyScale = 1;
+						let property: FromProperty;
 						switch (input.readByte()) {
-							case 0: data.property = new FromRotate(); break;
+							case 0: property = new FromRotate(); break;
 							case 1: {
 								propertyScale = scale;
-								data.property = new FromX();
+								property = new FromX();
 								break;
 							}
 							case 2: {
 								propertyScale = scale;
-								data.property = new FromY();
+								property = new FromY();
 								break;
 							}
-							case 3: data.property = new FromScaleX(); break;
-							case 4: data.property = new FromScaleY(); break;
-							case 5: data.property = new FromShearY(); break;
-							default: continue;
-						};
-						data.property.offset = offset * propertyScale;
+							case 3: property = new FromScaleX(); break;
+							case 4: property = new FromScaleY(); break;
+							case 5: property = new FromShearY(); break;
+							case 6: {
+								propertyScale = scale;
+								property = new FromDistance();
+								break;
+							}
+							case 7: property = new FromDirection(); break;
+							default: throw new Error("Invalid slider property.");
+						}
+						data.property = property;
+						property.offset = offset * propertyScale;
 						data.offset = input.readFloat();
 						data.scale = input.readFloat() / propertyScale;
+						data.max = input.readFloat();
+						data.softness = input.readFloat();
 					}
+					constraints.push(data);
+					break;
+				}
+				case CONSTRAINT_RANGE: {
+					const data = new RangeConstraintData(name);
+					for (let ii = 0, nn = input.readInt(true); ii < nn; ii++)
+						data.bones.push(bones[input.readInt(true)]);
+					data.relative = readOptionalBone(input, bones);
+					const flags = input.readByte();
+					data.skinRequired = (flags & 1) !== 0;
+					data.local = (flags & 2) !== 0;
+					const setup = data.setupPose;
+					setup.mix = (flags & 4) !== 0 ? input.readFloat() : 1;
+					if ((flags & 8) !== 0) setup.softness = input.readFloat();
+					const nn = input.readInt(true);
+					const limits = new Array<number>(nn << 1);
+					for (let ii = 0, l = 0; ii < nn; ii++, l += 2) {
+						const property = RangeProperty.values[input.readByte()];
+						data.properties.push(property);
+						const propertyScale = this.rangeScale(property);
+						limits[l] = input.readFloat() * propertyScale;
+						limits[l + 1] = input.readFloat() * propertyScale;
+					}
+					setup.limits = limits;
 					constraints.push(data);
 					break;
 				}
@@ -369,48 +454,68 @@ export class SkeletonBinary {
 
 		// Default skin.
 		const defaultSkin = this.readSkin(input, skeletonData, true, nonessential);
-		if (defaultSkin) {
+		if (defaultSkin != null) {
 			skeletonData.defaultSkin = defaultSkin;
 			skeletonData.skins.push(defaultSkin);
 		}
 
 		// Skins.
-		{
-			let i = skeletonData.skins.length;
-			Utils.setArraySize(skeletonData.skins, n = i + input.readInt(true));
-			for (; i < n; i++) {
-				const skin = this.readSkin(input, skeletonData, false, nonessential);
-				if (!skin) throw new Error("readSkin() should not have returned null.");
-				skeletonData.skins[i] = skin;
-			}
+		n = input.readInt(true);
+		for (let i = 0; i < n; i++) {
+			const skin = this.readSkin(input, skeletonData, false, nonessential);
+			if (skin == null) throw new Error("readSkin() should not have returned null.");
+			skeletonData.skins.push(skin);
 		}
 
 		// Linked meshes.
-		n = this.linkedMeshes.length;
-		for (let i = 0; i < n; i++) {
-			const linkedMesh = this.linkedMeshes[i];
-			const skin = skeletonData.skins[linkedMesh.skinIndex];
-			if (!linkedMesh.source) throw new Error("Linked mesh parent must not be null");
-			const source = skin.getAttachment(linkedMesh.sourceIndex, linkedMesh.source);
-			if (!source) throw new Error(`Source mesh not found: ${linkedMesh.source}`);
-			linkedMesh.mesh.timelineAttachment = linkedMesh.inheritTimelines ? source : linkedMesh.mesh;
-			linkedMesh.mesh.setSourceMesh(source as MeshAttachment);
-			linkedMesh.mesh.updateSequence();
+		for (let i = 0, nn = this.linkedMeshes.length; i < nn; i++) {
+			const linked = this.linkedMeshes[i];
+			const skin = skeletonData.skins[linked.skinIndex];
+			// biome-ignore lint/style/noNonNullAssertion: reference runtime
+			const source = skin.getAttachment(linked.sourceIndex, linked.source!);
+			if (source == null) throw new Error(`Source mesh not found: ${linked.source}`);
+			linked.mesh.timelineAttachment = linked.inheritTimelines ? source : linked.mesh;
+			linked.mesh.setSourceMesh(source as MeshAttachment);
+			linked.mesh.updateSequence();
 		}
 		this.linkedMeshes.length = 0;
+
+		// Linked shapes.
+		for (let i = 0, nn = this.linkedShapes.length; i < nn; i++) {
+			const linked = this.linkedShapes[i];
+			const skin = skeletonData.skins[linked.skinIndex];
+			// biome-ignore lint/style/noNonNullAssertion: reference runtime
+			const sourceAttachment = skin.getAttachment(linked.sourceIndex, linked.source!);
+			if (sourceAttachment == null) throw new Error(`Source shape not found: ${linked.source}`);
+			const source = sourceAttachment as ShapeAttachment;
+			const shape = linked.shape;
+			shape.setSourceShape(source);
+			shape.modified();
+			shape.timelineAttachment = linked.inheritTimelines ? source : shape;
+		}
+		this.linkedShapes.length = 0;
+
+		// Vertex sources.
+		for (let i = 0; i < constraintCount; i++) {
+			const data = constraints[i];
+			if (data instanceof TransformConstraintData) {
+				if (data.source == null) data.vertexSource = this.readVertexSource(input, skeletonData);
+			} else if (data instanceof SliderData && data.property != null && data.bone == null)
+				data.vertexSource = this.readVertexSource(input, skeletonData);
+		}
 
 		// Events.
 		n = input.readInt(true);
 		for (let i = 0; i < n; i++) {
 			const eventName = input.readString();
-			if (!eventName) throw new Error("Event data name must not be null");
+			if (eventName == null) throw new Error("Event data name must not be null.");
 			const data = new EventData(eventName);
 			const setup = data.setupPose;
 			setup.intValue = input.readInt(false);
 			setup.floatValue = input.readFloat();
 			setup.stringValue = input.readString();
 			data._audioPath = input.readString();
-			if (data.audioPath) {
+			if (data.audioPath != null) {
 				setup.volume = input.readFloat();
 				setup.balance = input.readFloat();
 			}
@@ -422,7 +527,7 @@ export class SkeletonBinary {
 		n = input.readInt(true);
 		for (let i = 0; i < n; i++) {
 			const animationName = input.readString();
-			if (!animationName) throw new Error("Animation name must not be null.");
+			if (animationName == null) throw new Error("Animation name must not be null.");
 			animations.push(this.readAnimation(input, animationName, skeletonData, nonessential));
 		}
 
@@ -435,30 +540,24 @@ export class SkeletonBinary {
 	}
 
 	private readSkin (input: BinaryInput, skeletonData: SkeletonData, defaultSkin: boolean, nonessential: boolean): Skin | null {
-		let skin = null;
+		let skin: Skin;
 		let slotCount = 0;
-
 		if (defaultSkin) {
-			slotCount = input.readInt(true)
+			slotCount = input.readInt(true);
 			if (slotCount === 0) return null;
 			skin = new Skin("default");
 		} else {
 			const skinName = input.readString();
-			if (!skinName) throw new Error("Skin name must not be null.");
+			if (skinName == null) throw new Error("Skin name must not be null.");
 			skin = new Skin(skinName);
 
 			if (nonessential) Color.rgba8888ToColor(skin.color, input.readInt32());
 
-			let n = input.readInt(true);
-			let from: object[] = skeletonData.bones, to: object[] = skin.bones;
-			for (let i = 0; i < n; i++)
-				to[i] = from[input.readInt(true)];
+			for (let i = 0, n = input.readInt(true); i < n; i++)
+				skin.bones.push(skeletonData.bones[input.readInt(true)]);
 
-			n = input.readInt(true);
-			from = skeletonData.constraints;
-			to = skin.constraints;
-			for (let i = 0; i < n; i++)
-				to[i] = from[input.readInt(true)];
+			for (let i = 0, n = input.readInt(true); i < n; i++)
+				skin.constraints.push(skeletonData.constraints[input.readInt(true)]);
 
 			slotCount = input.readInt(true);
 		}
@@ -467,22 +566,24 @@ export class SkeletonBinary {
 			const slotIndex = input.readInt(true);
 			for (let ii = 0, nn = input.readInt(true); ii < nn; ii++) {
 				const placeholder = input.readStringRef();
-				if (!placeholder)
-					throw new Error("Attachment name must not be null");
+				if (placeholder == null) throw new Error("Attachment name must not be null.");
 				const attachment = this.readAttachment(input, skeletonData, skin, slotIndex, placeholder, nonessential);
-				if (attachment) skin.setAttachment(slotIndex, placeholder, attachment);
+				if (attachment != null) skin.setAttachment(slotIndex, placeholder, attachment);
 			}
 		}
 		return skin;
 	}
 
-	private readAttachment (input: BinaryInput, skeletonData: SkeletonData, skin: Skin, slotIndex: number, placeholder: string, nonessential: boolean): Attachment | null {
+	private readAttachment (input: BinaryInput, skeletonData: SkeletonData, skin: Skin, slotIndex: number, placeholder: string,
+		nonessential: boolean): Attachment | null {
 		const scale = this.scale;
 
 		const flags = input.readByte();
 		const name = (flags & 8) !== 0 ? input.readStringRef() : placeholder;
-		if (!name) throw new Error("Attachment name must not be null");
-		switch ((flags & 0b111) as AttachmentType) { // BUG?
+		if (name == null) throw new Error("Attachment name must not be null.");
+		// When the attachment loader declines an attachment, the rest of its data has been read, and its groups are read below.
+		let attachment: Attachment | null = null;
+		switch ((flags & 0b111) as AttachmentType) {
 			case AttachmentType.Region: {
 				let path = (flags & 16) !== 0 ? input.readStringRef() : null;
 				const color = (flags & 32) !== 0 ? input.readInt32() : 0xffffffff;
@@ -495,9 +596,9 @@ export class SkeletonBinary {
 				const width = input.readFloat();
 				const height = input.readFloat();
 
-				if (!path) path = name;
+				if (path == null) path = name;
 				const region = this.attachmentLoader.newRegionAttachment(skin, placeholder, name, path, sequence);
-				if (!region) return null;
+				if (region == null) break;
 				region.path = path;
 				region.x = x * scale;
 				region.y = y * scale;
@@ -508,22 +609,25 @@ export class SkeletonBinary {
 				region.height = height * scale;
 				Color.rgba8888ToColor(region.color, color);
 				region.updateSequence();
-				return region;
+				attachment = region;
+				break;
 			}
 			case AttachmentType.BoundingBox: {
 				const vertices = this.readVertices(input, (flags & 16) !== 0);
 				const color = nonessential ? input.readInt32() : 0;
 
 				const box = this.attachmentLoader.newBoundingBoxAttachment(skin, placeholder, name);
-				if (!box) return null;
+				if (box == null) break;
 				box.worldVerticesLength = vertices.length;
 				box.vertices = vertices.vertices;
-				box.bones = vertices.bones;
+				box.setBones(vertices.bones);
+				box.weightedVertexCount = vertices.weighted;
 				if (nonessential) Color.rgba8888ToColor(box.color, color);
-				return box;
+				attachment = box;
+				break;
 			}
 			case AttachmentType.Mesh: {
-				let path = (flags & 16) !== 0 ? input.readStringRef() : name;
+				const path = (flags & 16) !== 0 ? input.readStringRef() : name;
 				const color = (flags & 32) !== 0 ? input.readInt32() : 0xffffffff;
 				const sequence = this.readSequence(input, (flags & 64) !== 0);
 				const hullLength = input.readInt(true);
@@ -532,14 +636,14 @@ export class SkeletonBinary {
 				const triangles = this.readShortArray(input, (vertices.length - hullLength - 2) * 3);
 
 				const slotCount = input.readInt(true);
-				let timelineSlots = null;
+				let timelineSlots: number[] | null = null;
 				if (slotCount > 0) {
-					timelineSlots = [];
+					timelineSlots = new Array<number>(slotCount);
 					for (let i = 0; i < slotCount; i++)
 						timelineSlots[i] = input.readInt(true);
 				}
 
-				let edges: number[] = [];
+				let edges: number[] | null = null;
 				let width = 0, height = 0;
 				if (nonessential) {
 					edges = this.readShortArray(input, input.readInt(true));
@@ -547,84 +651,189 @@ export class SkeletonBinary {
 					height = input.readFloat();
 				}
 
-				if (!path) path = name;
-				const mesh = this.attachmentLoader.newMeshAttachment(skin, placeholder, name, path, sequence);
-				if (!mesh) return null;
-				mesh.path = path;
+				// biome-ignore lint/style/noNonNullAssertion: reference runtime
+				const mesh = this.attachmentLoader.newMeshAttachment(skin, placeholder, name, path!, sequence);
+				if (mesh == null) break;
+				// biome-ignore lint/style/noNonNullAssertion: reference runtime
+				mesh.path = path!;
 				Color.rgba8888ToColor(mesh.color, color);
 				mesh.hullLength = hullLength << 1;
-				mesh.bones = vertices.bones;
+				mesh.setBones(vertices.bones);
 				mesh.vertices = vertices.vertices;
 				mesh.worldVerticesLength = vertices.length;
+				mesh.weightedVertexCount = vertices.weighted;
 				mesh.regionUVs = uvs;
 				mesh.triangles = triangles;
-				if (timelineSlots) mesh.timelineSlots = timelineSlots;
+				if (timelineSlots != null) mesh.timelineSlots = timelineSlots;
 				if (nonessential) {
 					mesh.edges = edges;
 					mesh.width = width * scale;
 					mesh.height = height * scale;
 				}
 				mesh.updateSequence();
-				return mesh;
+				attachment = mesh;
+				break;
 			}
 			case AttachmentType.LinkedMesh: {
 				const path = (flags & 16) !== 0 ? input.readStringRef() : name;
-				if (path == null) throw new Error("Path of linked mesh must not be null");
 				const color = (flags & 32) !== 0 ? input.readInt32() : 0xffffffff;
 				const sequence = this.readSequence(input, (flags & 64) !== 0);
 				const inheritTimelines = (flags & 128) !== 0;
 				const sourceIndex = input.readInt(true);
 				const skinIndex = input.readInt(true);
 				const source = input.readStringRef();
+
 				let width = 0, height = 0;
 				if (nonessential) {
 					width = input.readFloat();
 					height = input.readFloat();
 				}
 
-				const mesh = this.attachmentLoader.newMeshAttachment(skin, placeholder, name, path, sequence);
-				if (!mesh) return null;
-				mesh.path = path;
+				// biome-ignore lint/style/noNonNullAssertion: reference runtime
+				const mesh = this.attachmentLoader.newMeshAttachment(skin, placeholder, name, path!, sequence);
+				if (mesh == null) break;
+				// biome-ignore lint/style/noNonNullAssertion: reference runtime
+				mesh.path = path!;
 				Color.rgba8888ToColor(mesh.color, color);
 				if (nonessential) {
 					mesh.width = width * scale;
 					mesh.height = height * scale;
 				}
-				this.linkedMeshes.push(new LinkedMesh(mesh, skinIndex, slotIndex, sourceIndex, source, inheritTimelines));
-				return mesh;
+				this.linkedMeshes.push(new LinkedMesh(mesh, skinIndex, sourceIndex, source, inheritTimelines));
+				attachment = mesh;
+				break;
 			}
 			case AttachmentType.Path: {
 				const closed = (flags & 16) !== 0;
 				const constantSpeed = (flags & 32) !== 0;
 				const vertices = this.readVertices(input, (flags & 64) !== 0);
-
 				const lengths = this.readFloatArray(input, vertices.length / 6, scale);
 				const color = nonessential ? input.readInt32() : 0;
 
 				const path = this.attachmentLoader.newPathAttachment(skin, placeholder, name);
-				if (!path) return null;
+				if (path == null) break;
 				path.closed = closed;
 				path.constantSpeed = constantSpeed;
 				path.worldVerticesLength = vertices.length;
 				path.vertices = vertices.vertices;
-				path.bones = vertices.bones;
+				path.setBones(vertices.bones);
+				path.weightedVertexCount = vertices.weighted;
 				path.lengths = lengths;
 				if (nonessential) Color.rgba8888ToColor(path.color, color);
-				return path;
+				attachment = path;
+				break;
 			}
 			case AttachmentType.Point: {
+				if ((flags & 16) !== 0) { // Scissor, out of type bits.
+					const endSlotIndex = input.readInt(true);
+					const x = input.readFloat();
+					const y = input.readFloat();
+					const width = input.readFloat();
+					const height = input.readFloat();
+					const color = nonessential ? input.readInt32() : 0;
+
+					const scissor = this.attachmentLoader.newScissorAttachment(skin, placeholder, name);
+					if (scissor == null) break;
+					scissor.endSlot = skeletonData.slots[endSlotIndex];
+					scissor.x = x * scale;
+					scissor.y = y * scale;
+					scissor.setWidth(width * scale);
+					scissor.setHeight(height * scale);
+					if (nonessential) Color.rgba8888ToColor(scissor.color, color);
+					attachment = scissor;
+					break;
+				}
 				const rotation = input.readFloat();
 				const x = input.readFloat();
 				const y = input.readFloat();
 				const color = nonessential ? input.readInt32() : 0;
 
 				const point = this.attachmentLoader.newPointAttachment(skin, placeholder, name);
-				if (!point) return null;
+				if (point == null) break;
 				point.x = x * scale;
 				point.y = y * scale;
 				point.rotation = rotation;
 				if (nonessential) Color.rgba8888ToColor(point.color, color);
-				return point;
+				attachment = point;
+				break;
+			}
+			case AttachmentType.Shape: {
+				const color = (flags & 16) !== 0 ? input.readInt32() : 0xffffffff;
+				if ((flags & 128) !== 0) { // Linked.
+					const inheritTimelines = (flags & 64) !== 0;
+					const sourceIndex = input.readInt(true);
+					const skinIndex = input.readInt(true);
+					const source = input.readStringRef();
+					const styleCount = input.readInt(true);
+					const styles: Style[] = [];
+					for (let i = 0; i < styleCount; i++)
+						styles.push(this.readStyle(input));
+					const rigidContours = this.readContours(input);
+
+					const shape = this.attachmentLoader.newShapeAttachment(skin, placeholder, name, styles);
+					if (shape == null) break;
+					Color.rgba8888ToColor(shape.color, color);
+					shape.rigidContours = rigidContours;
+					this.linkedShapes.push(new LinkedShape(shape, skinIndex, sourceIndex, source, inheritTimelines));
+					shape.updateStyleBlock();
+					attachment = shape;
+					break;
+				}
+
+				const contours = new Array<number>(input.readInt(true));
+				for (let i = 0, n = contours.length; i < n; i++)
+					contours[i] = input.readInt(true);
+				const controlLength = input.readInt(true);
+				const vertices = this.readVertices(input, (flags & 64) !== 0);
+
+				const slotCount = input.readInt(true);
+				let timelineSlots: number[] | null = null;
+				if (slotCount > 0) {
+					timelineSlots = new Array<number>(slotCount);
+					for (let i = 0; i < slotCount; i++)
+						timelineSlots[i] = input.readInt(true);
+				}
+
+				const styleCount = input.readInt(true);
+				const styles: Style[] = [];
+				for (let i = 0; i < styleCount; i++)
+					styles.push(this.readStyle(input));
+				const rigidContours = this.readContours(input), splitContours = this.readContours(input);
+
+				let cubicContours: number[] | null = null;
+				let splits: number[] | null = null;
+				let cubics: Vertices | null = null;
+				if (nonessential) {
+					cubicContours = new Array<number>(input.readInt(true));
+					for (let i = 0, n = cubicContours.length; i < n; i++)
+						cubicContours[i] = input.readInt(true);
+					splits = this.readFloatArray(input, input.readInt(true), 1);
+					cubics = this.readVertices(input, (flags & 64) !== 0);
+				}
+
+				const shape = this.attachmentLoader.newShapeAttachment(skin, placeholder, name, styles);
+				if (shape == null) break;
+				Color.rgba8888ToColor(shape.color, color);
+				shape.setContours(contours);
+				shape.rigidContours = rigidContours;
+				shape.splitContours = splitContours;
+				shape.controlLength = controlLength;
+				shape.setBones(vertices.bones);
+				shape.vertices = vertices.vertices;
+				shape.worldVerticesLength = vertices.length;
+				shape.weightedVertexCount = vertices.weighted;
+				if (timelineSlots != null) shape.timelineSlots = timelineSlots;
+				if (cubics != null && splits != null) {
+					shape.cubicContours = cubicContours;
+					shape.splits = Utils.toFloatArray(splits);
+					shape.cubicBones = cubics.bones;
+					shape.cubicVertices = cubics.vertices;
+					shape.cubicWeightedVertexCount = cubics.weighted;
+				}
+				shape.updateStyleBlock();
+				shape.modified();
+				attachment = shape;
+				break;
 			}
 			case AttachmentType.Clipping: {
 				const endSlotIndex = input.readInt(true);
@@ -632,17 +841,131 @@ export class SkeletonBinary {
 				const color = nonessential ? input.readInt32() : 0;
 
 				const clip = this.attachmentLoader.newClippingAttachment(skin, placeholder, name);
-				if (!clip) return null;
+				if (clip == null) break;
 				clip.endSlot = skeletonData.slots[endSlotIndex];
 				clip.convex = (flags & 32) !== 0;
 				clip.inverse = (flags & 64) !== 0;
 				clip.worldVerticesLength = vertices.length;
 				clip.vertices = vertices.vertices;
-				clip.bones = vertices.bones;
+				clip.setBones(vertices.bones);
+				clip.weightedVertexCount = vertices.weighted;
 				if (nonessential) Color.rgba8888ToColor(clip.color, color);
-				return clip;
+				attachment = clip;
+				break;
 			}
 		}
+
+		let n = input.readInt(true);
+		if (n !== 0) {
+			n--;
+			if (attachment != null) {
+				const groups = new Array<GroupData>(n);
+				for (let i = 0; i < n; i++)
+					groups[i] = skeletonData.groups[input.readInt(true)];
+				attachment.groups = groups;
+			} else {
+				for (let i = 0; i < n; i++)
+					input.readInt(true);
+			}
+		}
+		return attachment;
+	}
+
+	private readStyle (input: BinaryInput): Style {
+		const scale = this.scale;
+		const flags = input.readInt(true);
+		const style: Style = (flags & 1) !== 0 ? new Stroke() : new Fill();
+		// biome-ignore lint/style/noNonNullAssertion: reference runtime, the setter rejects null
+		style.name = input.readStringRef()!;
+		style.setVisible((flags & 2) !== 0);
+		style.local = (flags & 1 << 9) === 0;
+		if ((flags & 4) !== 0) Color.rgba8888ToColor(style.color, input.readInt32());
+		if ((flags & 8) !== 0) {
+			const paint = new Paint();
+			const paintFlags = input.readByte();
+			paint.type = paintFlags & 0b111;
+			paint.tile = (paintFlags >> 3) & 0b11;
+			if ((paintFlags & 32) !== 0) paint.offset = input.readFloat();
+			paint.stops = this.readFloatArray(input, input.readInt(true) * 5, 1);
+			paint.anchor = input.readInt(true);
+			style.gradient = paint;
+		}
+		if ((flags & 16) !== 0) {
+			const paint = new Paint();
+			paint.type = PaintType.Texture;
+			const paintFlags = input.readByte();
+			paint.tileX = paintFlags & 0b11;
+			paint.tileY = (paintFlags >> 2) & 0b11;
+			if ((paintFlags & 32) !== 0) paint.offsetX = input.readFloat();
+			if ((paintFlags & 64) !== 0) paint.offsetY = input.readFloat();
+			paint.anchor = input.readInt(true);
+			paint.path = input.readStringRef();
+			paint.sequence = this.readSequence(input, (paintFlags & 16) !== 0);
+			style.texture = paint;
+		}
+		if ((flags & 1 << 12) !== 0) {
+			const trim = new Trim();
+			if ((flags & 1 << 19) !== 0) trim.start = input.readFloat();
+			if ((flags & 1 << 20) !== 0) trim.end = input.readFloat();
+			if ((flags & 1 << 21) !== 0) trim.offset = input.readFloat();
+			trim.sequential = (flags & 1 << 17) !== 0;
+			style.trim = trim;
+		}
+		if ((flags & 32) !== 0) {
+			const feather = new Feather();
+			feather.strength = input.readFloat() * scale;
+			feather.inner = (flags & 1 << 11) !== 0;
+			feather.anchor = input.readInt(true);
+			style.feather = feather;
+		}
+		if (style instanceof Stroke) {
+			style.setWidth(input.readFloat() * scale);
+			if ((flags & 1 << 18) !== 0) style.setMiterLimit(input.readFloat());
+			const strokeFlags = input.readByte();
+			style.join = strokeFlags & 0b111;
+			style.cap = (strokeFlags >> 3) & 0b111;
+			style.align = (strokeFlags >> 6) & 0b11;
+			if ((flags & 1 << 13) !== 0) {
+				const dash = new Dash();
+				dash.pattern = this.readFloatArray(input, input.readInt(true), scale);
+				if ((flags & 1 << 22) !== 0) dash.phase = input.readFloat() * scale;
+				dash.fit = (flags & 1 << 16) !== 0;
+				style.dash = dash;
+			}
+			if ((flags & 1 << 14) !== 0) {
+				const taper = new Taper();
+				const relative = (flags & 1 << 15) !== 0;
+				const lengthScale = relative ? 1 : scale;
+				taper.relative = relative;
+				taper.startLength = input.readFloat() * lengthScale;
+				taper.endLength = input.readFloat() * lengthScale;
+				taper.startWidth = input.readFloat();
+				taper.endWidth = input.readFloat();
+				taper.startEase = input.readFloat();
+				taper.endEase = input.readFloat();
+				style.taper = taper;
+			}
+		}
+		style.rotated = (flags & 128) !== 0;
+		if ((flags & 64) !== 0) {
+			const contours = new Array<number>(input.readInt(true));
+			for (let i = 0, n = contours.length; i < n; i++)
+				contours[i] = input.readInt(true);
+			style.setContours(contours);
+		}
+		if ((flags & 1 << 8) !== 0) style.setBone(input.readInt(true));
+		if ((flags & 1 << 10) !== 0) style.setBlend(input.readInt(true));
+		return style;
+	}
+
+	/** Reads a list of contour indices, null when empty. */
+	private readContours (input: BinaryInput): number[] | null {
+		const n = input.readInt(true);
+		if (n === 0) return null;
+		const contours = new Array<number>(n);
+		for (let i = 0; i < n; i++)
+			contours[i] = input.readInt(true);
+		return contours;
 	}
 
 	private readSequence (input: BinaryInput, hasPathSuffix: boolean) {
@@ -654,18 +977,23 @@ export class SkeletonBinary {
 		return sequence;
 	}
 
-	private readVertices (input: BinaryInput, weighted: boolean): Vertices {
+	private readVertices (input: BinaryInput, hasWeights: boolean): Vertices {
 		const scale = this.scale;
 		const vertexCount = input.readInt(true);
-		const length = vertexCount << 1;
-
-		if (!weighted)
-			return new Vertices(null, this.readFloatArray(input, length, scale), length);
-
-		const n = input.readInt(true);
-		const bones: number[] = [];
-		const weights: number[] = [];
-		for (let b = 0, w = 0; b < n;) {
+		const vertices = new Vertices();
+		vertices.length = vertexCount << 1;
+		if (!hasWeights) {
+			vertices.vertices = Utils.toFloatArray(this.readFloatArray(input, vertices.length, scale));
+			return vertices;
+		}
+		const weighted = vertexCount - input.readInt(true);
+		vertices.weighted = weighted << 1;
+		const unweighted = (vertexCount - weighted) << 1, n = input.readInt(true);
+		const bones = new Array<number>(n);
+		const weights = Utils.newFloatArray(unweighted + (n - weighted) * 3);
+		for (let i = 0; i < unweighted; i++)
+			weights[i] = input.readFloat() * scale;
+		for (let b = 0, w = unweighted; b < n;) {
 			const boneCount = input.readInt(true);
 			bones[b++] = boneCount;
 			for (let ii = 0; ii < boneCount; ii++, w += 3) {
@@ -675,11 +1003,13 @@ export class SkeletonBinary {
 				weights[w + 2] = input.readFloat();
 			}
 		}
-		return new Vertices(bones, Utils.toFloatArray(weights), length);
+		vertices.vertices = weights;
+		vertices.bones = bones;
+		return vertices;
 	}
 
 	private readFloatArray (input: BinaryInput, n: number, scale: number): number[] {
-		const array: number[] = [];
+		const array = new Array<number>(n);
 		if (scale === 1) {
 			for (let i = 0; i < n; i++)
 				array[i] = input.readFloat();
@@ -691,7 +1021,7 @@ export class SkeletonBinary {
 	}
 
 	private readShortArray (input: BinaryInput, n: number): number[] {
-		const array: number[] = [];
+		const array = new Array<number>(n);
 		for (let i = 0; i < n; i++)
 			array[i] = input.readInt(true);
 		return array;
@@ -706,9 +1036,7 @@ export class SkeletonBinary {
 		for (let i = 0, n = input.readInt(true); i < n; i++) {
 			const slotIndex = input.readInt(true);
 			for (let ii = 0, nn = input.readInt(true); ii < nn; ii++) {
-				const timelineType = input.readByte();
-				const frameCount = input.readInt(true);
-				const frameLast = frameCount - 1;
+				const timelineType = input.readByte(), frameCount = input.readInt(true);
 				switch (timelineType) {
 					case SLOT_ATTACHMENT: {
 						const timeline = new AttachmentTimeline(frameCount, slotIndex);
@@ -717,225 +1045,89 @@ export class SkeletonBinary {
 						timelines.push(timeline);
 						break;
 					}
-					case SLOT_RGBA: {
-						const bezierCount = input.readInt(true);
-						const timeline = new RGBATimeline(frameCount, bezierCount, slotIndex);
-
-						let time = input.readFloat();
-						let r = input.readUnsignedByte() / 255.0;
-						let g = input.readUnsignedByte() / 255.0;
-						let b = input.readUnsignedByte() / 255.0;
-						let a = input.readUnsignedByte() / 255.0;
-
-						for (let frame = 0, bezier = 0; ; frame++) {
-							timeline.setFrame(frame, time, r, g, b, a);
-							if (frame === frameLast) break;
-
-							const time2 = input.readFloat();
-							const r2 = input.readUnsignedByte() / 255.0;
-							const g2 = input.readUnsignedByte() / 255.0;
-							const b2 = input.readUnsignedByte() / 255.0;
-							const a2 = input.readUnsignedByte() / 255.0;
-
-							switch (input.readByte()) {
-								case CURVE_STEPPED:
-									timeline.setStepped(frame);
-									break;
-								case CURVE_BEZIER:
-									setBezier(input, timeline, bezier++, frame, 0, time, time2, r, r2, 1);
-									setBezier(input, timeline, bezier++, frame, 1, time, time2, g, g2, 1);
-									setBezier(input, timeline, bezier++, frame, 2, time, time2, b, b2, 1);
-									setBezier(input, timeline, bezier++, frame, 3, time, time2, a, a2, 1);
-							}
-							time = time2;
-							r = r2;
-							g = g2;
-							b = b2;
-							a = a2;
-						}
-						timelines.push(timeline);
+					case SLOT_RGBA:
+						readColorTimeline(input, timelines, new SlotRGBATimeline(frameCount, input.readInt(true), slotIndex), 4);
 						break;
-					}
-					case SLOT_RGB: {
-						const bezierCount = input.readInt(true);
-						const timeline = new RGBTimeline(frameCount, bezierCount, slotIndex);
-
-						let time = input.readFloat();
-						let r = input.readUnsignedByte() / 255.0;
-						let g = input.readUnsignedByte() / 255.0;
-						let b = input.readUnsignedByte() / 255.0;
-
-						for (let frame = 0, bezier = 0; ; frame++) {
-							timeline.setFrame(frame, time, r, g, b);
-							if (frame === frameLast) break;
-
-							const time2 = input.readFloat();
-							const r2 = input.readUnsignedByte() / 255.0;
-							const g2 = input.readUnsignedByte() / 255.0;
-							const b2 = input.readUnsignedByte() / 255.0;
-
-							switch (input.readByte()) {
-								case CURVE_STEPPED:
-									timeline.setStepped(frame);
-									break;
-								case CURVE_BEZIER:
-									setBezier(input, timeline, bezier++, frame, 0, time, time2, r, r2, 1);
-									setBezier(input, timeline, bezier++, frame, 1, time, time2, g, g2, 1);
-									setBezier(input, timeline, bezier++, frame, 2, time, time2, b, b2, 1);
-							}
-							time = time2;
-							r = r2;
-							g = g2;
-							b = b2;
-						}
-						timelines.push(timeline);
+					case SLOT_RGB:
+						readColorTimeline(input, timelines, new SlotRGBTimeline(frameCount, input.readInt(true), slotIndex), 3);
 						break;
-					}
-					case SLOT_RGBA2: {
-						const bezierCount = input.readInt(true);
-						const timeline = new RGBA2Timeline(frameCount, bezierCount, slotIndex);
-
-						let time = input.readFloat();
-						let r = input.readUnsignedByte() / 255.0;
-						let g = input.readUnsignedByte() / 255.0;
-						let b = input.readUnsignedByte() / 255.0;
-						let a = input.readUnsignedByte() / 255.0;
-						let r2 = input.readUnsignedByte() / 255.0;
-						let g2 = input.readUnsignedByte() / 255.0;
-						let b2 = input.readUnsignedByte() / 255.0;
-
-						for (let frame = 0, bezier = 0; ; frame++) {
-							timeline.setFrame(frame, time, r, g, b, a, r2, g2, b2);
-							if (frame === frameLast) break;
-							const time2 = input.readFloat();
-							const nr = input.readUnsignedByte() / 255.0;
-							const ng = input.readUnsignedByte() / 255.0;
-							const nb = input.readUnsignedByte() / 255.0;
-							const na = input.readUnsignedByte() / 255.0;
-							const nr2 = input.readUnsignedByte() / 255.0;
-							const ng2 = input.readUnsignedByte() / 255.0;
-							const nb2 = input.readUnsignedByte() / 255.0;
-
-							switch (input.readByte()) {
-								case CURVE_STEPPED:
-									timeline.setStepped(frame);
-									break;
-								case CURVE_BEZIER:
-									setBezier(input, timeline, bezier++, frame, 0, time, time2, r, nr, 1);
-									setBezier(input, timeline, bezier++, frame, 1, time, time2, g, ng, 1);
-									setBezier(input, timeline, bezier++, frame, 2, time, time2, b, nb, 1);
-									setBezier(input, timeline, bezier++, frame, 3, time, time2, a, na, 1);
-									setBezier(input, timeline, bezier++, frame, 4, time, time2, r2, nr2, 1);
-									setBezier(input, timeline, bezier++, frame, 5, time, time2, g2, ng2, 1);
-									setBezier(input, timeline, bezier++, frame, 6, time, time2, b2, nb2, 1);
-							}
-							time = time2;
-							r = nr;
-							g = ng;
-							b = nb;
-							a = na;
-							r2 = nr2;
-							g2 = ng2;
-							b2 = nb2;
-						}
-						timelines.push(timeline);
+					case SLOT_RGBA2:
+						readColorTimeline(input, timelines, new SlotRGBA2Timeline(frameCount, input.readInt(true), slotIndex), 7);
 						break;
-					}
-					case SLOT_RGB2: {
-						const bezierCount = input.readInt(true);
-						const timeline = new RGB2Timeline(frameCount, bezierCount, slotIndex);
-
-						let time = input.readFloat();
-						let r = input.readUnsignedByte() / 255.0;
-						let g = input.readUnsignedByte() / 255.0;
-						let b = input.readUnsignedByte() / 255.0;
-						let r2 = input.readUnsignedByte() / 255.0;
-						let g2 = input.readUnsignedByte() / 255.0;
-						let b2 = input.readUnsignedByte() / 255.0;
-
-						for (let frame = 0, bezier = 0; ; frame++) {
-							timeline.setFrame(frame, time, r, g, b, r2, g2, b2);
-							if (frame === frameLast) break;
-							const time2 = input.readFloat();
-							const nr = input.readUnsignedByte() / 255.0;
-							const ng = input.readUnsignedByte() / 255.0;
-							const nb = input.readUnsignedByte() / 255.0;
-							const nr2 = input.readUnsignedByte() / 255.0;
-							const ng2 = input.readUnsignedByte() / 255.0;
-							const nb2 = input.readUnsignedByte() / 255.0;
-
-							switch (input.readByte()) {
-								case CURVE_STEPPED:
-									timeline.setStepped(frame);
-									break;
-								case CURVE_BEZIER:
-									setBezier(input, timeline, bezier++, frame, 0, time, time2, r, nr, 1);
-									setBezier(input, timeline, bezier++, frame, 1, time, time2, g, ng, 1);
-									setBezier(input, timeline, bezier++, frame, 2, time, time2, b, nb, 1);
-									setBezier(input, timeline, bezier++, frame, 3, time, time2, r2, nr2, 1);
-									setBezier(input, timeline, bezier++, frame, 4, time, time2, g2, ng2, 1);
-									setBezier(input, timeline, bezier++, frame, 5, time, time2, b2, nb2, 1);
-							}
-							time = time2;
-							r = nr;
-							g = ng;
-							b = nb;
-							r2 = nr2;
-							g2 = ng2;
-							b2 = nb2;
-						}
-						timelines.push(timeline);
+					case SLOT_RGB2:
+						readColorTimeline(input, timelines, new SlotRGB2Timeline(frameCount, input.readInt(true), slotIndex), 6);
 						break;
-					}
-					case SLOT_ALPHA: {
-						const timeline = new AlphaTimeline(frameCount, input.readInt(true), slotIndex);
-						let time = input.readFloat(), a = input.readUnsignedByte() / 255;
-						for (let frame = 0, bezier = 0; ; frame++) {
-							timeline.setFrame(frame, time, a);
-							if (frame === frameLast) break;
-							const time2 = input.readFloat();
-							const a2 = input.readUnsignedByte() / 255;
-							switch (input.readByte()) {
-								case CURVE_STEPPED:
-									timeline.setStepped(frame);
-									break;
-								case CURVE_BEZIER:
-									setBezier(input, timeline, bezier++, frame, 0, time, time2, a, a2, 1);
-							}
-							time = time2;
-							a = a2;
-						}
-						timelines.push(timeline);
-					}
+					case SLOT_ALPHA:
+						readColorTimeline(input, timelines, new SlotAlphaTimeline(frameCount, input.readInt(true), slotIndex), 1);
+						break;
+					case SLOT_BLEND:
+						readBlendTimeline(input, timelines, new SlotBlendTimeline(frameCount, input.readInt(true), slotIndex));
+						break;
+				}
+			}
+		}
+
+		// Group timelines.
+		for (let i = 0, n = input.readInt(true); i < n; i++) {
+			const groupIndex = input.readInt(true);
+			for (let ii = 0, nn = input.readInt(true); ii < nn; ii++) {
+				const timelineType = input.readByte(), frameCount = input.readInt(true);
+				switch (timelineType) {
+					case GROUP_RGBA:
+						readColorTimeline(input, timelines, new GroupRGBATimeline(frameCount, input.readInt(true), groupIndex), 4);
+						break;
+					case GROUP_RGB:
+						readColorTimeline(input, timelines, new GroupRGBTimeline(frameCount, input.readInt(true), groupIndex), 3);
+						break;
+					case GROUP_RGBA2:
+						readColorTimeline(input, timelines, new GroupRGBA2Timeline(frameCount, input.readInt(true), groupIndex), 7);
+						break;
+					case GROUP_RGB2:
+						readColorTimeline(input, timelines, new GroupRGB2Timeline(frameCount, input.readInt(true), groupIndex), 6);
+						break;
+					case GROUP_ALPHA:
+						readColorTimeline(input, timelines, new GroupAlphaTimeline(frameCount, input.readInt(true), groupIndex), 1);
+						break;
+					case GROUP_CLIP:
+						readTimeline(input, timelines, new GroupClipTimeline(frameCount, input.readInt(true), groupIndex), 2, 1);
+						break;
+					case GROUP_BLEND:
+						readBlendTimeline(input, timelines, new GroupBlendTimeline(frameCount, input.readInt(true), groupIndex));
+						break;
 				}
 			}
 		}
 
 		// Bone timelines.
-		for (let i = 0, n = input.readInt(true); i < n; i++) {
+		for (let i = 0, boneCount = input.readInt(true); i < boneCount; i++) {
 			const boneIndex = input.readInt(true);
 			for (let ii = 0, nn = input.readInt(true); ii < nn; ii++) {
 				const type = input.readByte(), frameCount = input.readInt(true);
 				if (type === BONE_INHERIT) {
 					const timeline = new InheritTimeline(frameCount, boneIndex);
-					for (let frame = 0; frame < frameCount; frame++) {
+					for (let frame = 0; frame < frameCount; frame++)
 						timeline.setFrame(frame, input.readFloat(), input.readByte());
-					}
 					timelines.push(timeline);
 					continue;
 				}
 				const bezierCount = input.readInt(true);
 				switch (type) {
-					case BONE_ROTATE: readTimeline(input, timelines, new RotateTimeline(frameCount, bezierCount, boneIndex), 1); break;
-					case BONE_TRANSLATE: readTimeline(input, timelines, new TranslateTimeline(frameCount, bezierCount, boneIndex), scale); break;
-					case BONE_TRANSLATEX: readTimeline(input, timelines, new TranslateXTimeline(frameCount, bezierCount, boneIndex), scale); break;
-					case BONE_TRANSLATEY: readTimeline(input, timelines, new TranslateYTimeline(frameCount, bezierCount, boneIndex), scale); break;
-					case BONE_SCALE: readTimeline(input, timelines, new ScaleTimeline(frameCount, bezierCount, boneIndex), 1); break;
-					case BONE_SCALEX: readTimeline(input, timelines, new ScaleXTimeline(frameCount, bezierCount, boneIndex), 1); break;
-					case BONE_SCALEY: readTimeline(input, timelines, new ScaleYTimeline(frameCount, bezierCount, boneIndex), 1); break;
-					case BONE_SHEAR: readTimeline(input, timelines, new ShearTimeline(frameCount, bezierCount, boneIndex), 1); break;
-					case BONE_SHEARX: readTimeline(input, timelines, new ShearXTimeline(frameCount, bezierCount, boneIndex), 1); break;
-					case BONE_SHEARY: readTimeline(input, timelines, new ShearYTimeline(frameCount, bezierCount, boneIndex), 1); break;
+					case BONE_ROTATE: readTimeline(input, timelines, new RotateTimeline(frameCount, bezierCount, boneIndex), 1, 1); break;
+					case BONE_TRANSLATE:
+						readTimeline(input, timelines, new TranslateTimeline(frameCount, bezierCount, boneIndex), 2, scale);
+						break;
+					case BONE_TRANSLATEX:
+						readTimeline(input, timelines, new TranslateXTimeline(frameCount, bezierCount, boneIndex), 1, scale);
+						break;
+					case BONE_TRANSLATEY:
+						readTimeline(input, timelines, new TranslateYTimeline(frameCount, bezierCount, boneIndex), 1, scale);
+						break;
+					case BONE_SCALE: readTimeline(input, timelines, new ScaleTimeline(frameCount, bezierCount, boneIndex), 2, 1); break;
+					case BONE_SCALEX: readTimeline(input, timelines, new ScaleXTimeline(frameCount, bezierCount, boneIndex), 1, 1); break;
+					case BONE_SCALEY: readTimeline(input, timelines, new ScaleYTimeline(frameCount, bezierCount, boneIndex), 1, 1); break;
+					case BONE_SHEAR: readTimeline(input, timelines, new ShearTimeline(frameCount, bezierCount, boneIndex), 2, 1); break;
+					case BONE_SHEARX: readTimeline(input, timelines, new ShearXTimeline(frameCount, bezierCount, boneIndex), 1, 1); break;
+					case BONE_SHEARY: readTimeline(input, timelines, new ShearYTimeline(frameCount, bezierCount, boneIndex), 1, 1); break;
 				}
 			}
 		}
@@ -953,9 +1145,9 @@ export class SkeletonBinary {
 				flags = input.readByte();
 				const time2 = input.readFloat(), mix2 = (flags & 1) !== 0 ? ((flags & 2) !== 0 ? input.readFloat() : 1) : 0;
 				const softness2 = (flags & 4) !== 0 ? input.readFloat() * scale : 0;
-				if ((flags & 64) !== 0) {
+				if ((flags & 64) !== 0)
 					timeline.setStepped(frame);
-				} else if ((flags & 128) !== 0) {
+				else if ((flags & 128) !== 0) {
 					setBezier(input, timeline, bezier++, frame, 0, time, time2, mix, mix2, 1);
 					setBezier(input, timeline, bezier++, frame, 1, time, time2, softness, softness2, scale);
 				}
@@ -968,36 +1160,9 @@ export class SkeletonBinary {
 
 		// Transform constraint timelines.
 		for (let i = 0, n = input.readInt(true); i < n; i++) {
-			const index = input.readInt(true), frameCount = input.readInt(true), frameLast = frameCount - 1;
-			const timeline = new TransformConstraintTimeline(frameCount, input.readInt(true), index);
-			let time = input.readFloat(), mixRotate = input.readFloat(), mixX = input.readFloat(), mixY = input.readFloat(),
-				mixScaleX = input.readFloat(), mixScaleY = input.readFloat(), mixShearY = input.readFloat();
-			for (let frame = 0, bezier = 0; ; frame++) {
-				timeline.setFrame(frame, time, mixRotate, mixX, mixY, mixScaleX, mixScaleY, mixShearY);
-				if (frame === frameLast) break;
-				const time2 = input.readFloat(), mixRotate2 = input.readFloat(), mixX2 = input.readFloat(), mixY2 = input.readFloat(),
-					mixScaleX2 = input.readFloat(), mixScaleY2 = input.readFloat(), mixShearY2 = input.readFloat();
-				switch (input.readByte()) {
-					case CURVE_STEPPED:
-						timeline.setStepped(frame);
-						break;
-					case CURVE_BEZIER:
-						setBezier(input, timeline, bezier++, frame, 0, time, time2, mixRotate, mixRotate2, 1);
-						setBezier(input, timeline, bezier++, frame, 1, time, time2, mixX, mixX2, 1);
-						setBezier(input, timeline, bezier++, frame, 2, time, time2, mixY, mixY2, 1);
-						setBezier(input, timeline, bezier++, frame, 3, time, time2, mixScaleX, mixScaleX2, 1);
-						setBezier(input, timeline, bezier++, frame, 4, time, time2, mixScaleY, mixScaleY2, 1);
-						setBezier(input, timeline, bezier++, frame, 5, time, time2, mixShearY, mixShearY2, 1);
-				}
-				time = time2;
-				mixRotate = mixRotate2;
-				mixX = mixX2;
-				mixY = mixY2;
-				mixScaleX = mixScaleX2;
-				mixScaleY = mixScaleY2;
-				mixShearY = mixShearY2;
-			}
-			timelines.push(timeline);
+			const index = input.readInt(true), frameCount = input.readInt(true);
+			readTimeline(input, timelines, new TransformConstraintTimeline(frameCount, input.readInt(true), index), 8, 1,
+				(skeletonData.constraints[index] as TransformConstraintData).mapped());
 		}
 
 		// Path constraint timelines.
@@ -1008,37 +1173,16 @@ export class SkeletonBinary {
 				const type = input.readByte(), frameCount = input.readInt(true), bezierCount = input.readInt(true);
 				switch (type) {
 					case PATH_POSITION:
-						readTimeline(input, timelines, new PathConstraintPositionTimeline(frameCount, bezierCount, index),
+						readTimeline(input, timelines, new PathConstraintPositionTimeline(frameCount, bezierCount, index), 1,
 							data.positionMode === PositionMode.Fixed ? scale : 1);
 						break;
 					case PATH_SPACING:
-						readTimeline(input, timelines, new PathConstraintSpacingTimeline(frameCount, bezierCount, index),
+						readTimeline(input, timelines, new PathConstraintSpacingTimeline(frameCount, bezierCount, index), 1,
 							data.spacingMode === SpacingMode.Length || data.spacingMode === SpacingMode.Fixed ? scale : 1);
 						break;
-					case PATH_MIX: {
-						const timeline = new PathConstraintMixTimeline(frameCount, bezierCount, index);
-						let time = input.readFloat(), mixRotate = input.readFloat(), mixX = input.readFloat(), mixY = input.readFloat();
-						for (let frame = 0, bezier = 0, frameLast = timeline.getFrameCount() - 1; ; frame++) {
-							timeline.setFrame(frame, time, mixRotate, mixX, mixY);
-							if (frame === frameLast) break;
-							const time2 = input.readFloat(), mixRotate2 = input.readFloat(), mixX2 = input.readFloat(),
-								mixY2 = input.readFloat();
-							switch (input.readByte()) {
-								case CURVE_STEPPED:
-									timeline.setStepped(frame);
-									break;
-								case CURVE_BEZIER:
-									setBezier(input, timeline, bezier++, frame, 0, time, time2, mixRotate, mixRotate2, 1);
-									setBezier(input, timeline, bezier++, frame, 1, time, time2, mixX, mixX2, 1);
-									setBezier(input, timeline, bezier++, frame, 2, time, time2, mixY, mixY2, 1);
-							}
-							time = time2;
-							mixRotate = mixRotate2;
-							mixX = mixX2;
-							mixY = mixY2;
-						}
-						timelines.push(timeline);
-					}
+					case PATH_MIX:
+						readTimeline(input, timelines, new PathConstraintMixTimeline(frameCount, bezierCount, index), 3, 1);
+						break;
 				}
 			}
 		}
@@ -1056,16 +1200,18 @@ export class SkeletonBinary {
 					continue;
 				}
 				const bezierCount = input.readInt(true);
+				let timeline: CurveTimeline;
 				switch (type) {
-					case PHYSICS_INERTIA: readTimeline(input, timelines, new PhysicsConstraintInertiaTimeline(frameCount, bezierCount, index), 1); break;
-					case PHYSICS_STRENGTH: readTimeline(input, timelines, new PhysicsConstraintStrengthTimeline(frameCount, bezierCount, index), 1); break;
-					case PHYSICS_DAMPING: readTimeline(input, timelines, new PhysicsConstraintDampingTimeline(frameCount, bezierCount, index), 1); break;
-					case PHYSICS_MASS: readTimeline(input, timelines, new PhysicsConstraintMassTimeline(frameCount, bezierCount, index), 1); break;
-					case PHYSICS_WIND: readTimeline(input, timelines, new PhysicsConstraintWindTimeline(frameCount, bezierCount, index), 1); break;
-					case PHYSICS_GRAVITY: readTimeline(input, timelines, new PhysicsConstraintGravityTimeline(frameCount, bezierCount, index), 1); break;
-					case PHYSICS_MIX: readTimeline(input, timelines, new PhysicsConstraintMixTimeline(frameCount, bezierCount, index), 1); break;
-					default: throw new Error("Unknown physics timeline type.");
+					case PHYSICS_INERTIA: timeline = new PhysicsConstraintInertiaTimeline(frameCount, bezierCount, index); break;
+					case PHYSICS_STRENGTH: timeline = new PhysicsConstraintStrengthTimeline(frameCount, bezierCount, index); break;
+					case PHYSICS_DAMPING: timeline = new PhysicsConstraintDampingTimeline(frameCount, bezierCount, index); break;
+					case PHYSICS_MASS: timeline = new PhysicsConstraintMassTimeline(frameCount, bezierCount, index); break;
+					case PHYSICS_WIND: timeline = new PhysicsConstraintWindTimeline(frameCount, bezierCount, index); break;
+					case PHYSICS_GRAVITY: timeline = new PhysicsConstraintGravityTimeline(frameCount, bezierCount, index); break;
+					case PHYSICS_MIX: timeline = new PhysicsConstraintMixTimeline(frameCount, bezierCount, index); break;
+					default: throw new Error(`Invalid physics constraint timeline type: ${type}`);
 				}
+				readTimeline(input, timelines, timeline, 1, 1);
 			}
 		}
 
@@ -1074,12 +1220,39 @@ export class SkeletonBinary {
 			const index = input.readInt(true);
 			for (let ii = 0, nn = input.readInt(true); ii < nn; ii++) {
 				const type = input.readByte(), frameCount = input.readInt(true), bezierCount = input.readInt(true);
+				let timeline: CurveTimeline;
 				switch (type) {
-					case SLIDER_TIME: readTimeline(input, timelines, new SliderTimeline(frameCount, bezierCount, index), 1); break;
-					case SLIDER_MIX: readTimeline(input, timelines, new SliderMixTimeline(frameCount, bezierCount, index), 1); break;
-					default: throw new Error(`Uknown slider type: ${type}`);
+					case SLIDER_TIME: timeline = new SliderTimeline(frameCount, bezierCount, index); break;
+					case SLIDER_MIX: timeline = new SliderMixTimeline(frameCount, bezierCount, index); break;
+					default: throw new Error(`Invalid slider timeline type: ${type}`);
 				}
+				readTimeline(input, timelines, timeline, 1, 1);
+			}
+		}
 
+		// Range constraint timelines.
+		for (let i = 0, n = input.readInt(true); i < n; i++) {
+			const index = input.readInt(true);
+			const data = skeletonData.constraints[index] as RangeConstraintData;
+			for (let ii = 0, nn = input.readInt(true); ii < nn; ii++) {
+				const type = input.readByte(), frameCount = input.readInt(true), bezierCount = input.readInt(true);
+				switch (type) {
+					case RANGE_MIX:
+						readTimeline(input, timelines, new RangeConstraintMixTimeline(frameCount, bezierCount, index), 1, 1);
+						break;
+					case RANGE_LIMITS: {
+						const propertyCount = data.properties.length;
+						const scales = new Array<number>(1 + (propertyCount << 1));
+						scales[0] = 1;
+						const properties = data.properties;
+						for (let iii = 0, v = 1; iii < propertyCount; iii++, v += 2)
+							scales[v] = scales[v + 1] = this.rangeScale(properties[iii]);
+						readTimelineScales(input, timelines, new RangeConstraintTimeline(frameCount, bezierCount, index, propertyCount),
+							scales);
+						break;
+					}
+					default: throw new Error(`Invalid range constraint timeline type: ${type}`);
+				}
 			}
 		}
 
@@ -1090,30 +1263,35 @@ export class SkeletonBinary {
 				const slotIndex = input.readInt(true);
 				for (let iii = 0, nnn = input.readInt(true); iii < nnn; iii++) {
 					const attachmentName = input.readStringRef();
-					if (!attachmentName) throw new Error("attachmentName must not be null.");
-					const attachment = skin.getAttachment(slotIndex, attachmentName);
-					const timelineType = input.readByte();
-					const frameCount = input.readInt(true);
-					const frameLast = frameCount - 1;
-
+					// biome-ignore lint/style/noNonNullAssertion: reference runtime
+					const attachment = skin.getAttachment(slotIndex, attachmentName!);
+					const timelineType = input.readByte(), frameCount = input.readInt(true), frameLast = frameCount - 1;
+					if (attachment == null) { // Declined by the attachment loader.
+						skipAttachmentTimeline(input, timelineType, frameCount);
+						continue;
+					}
 					switch (timelineType) {
 						case ATTACHMENT_DEFORM: {
 							const vertexAttachment = attachment as VertexAttachment;
-							const weighted = vertexAttachment.bones;
 							const vertices = vertexAttachment.vertices;
-							const deformLength = weighted ? vertices.length / 3 * 2 : vertices.length;
+							const deformLength = vertexAttachment.deformLength;
+							const split = vertexAttachment.unweightedVertexCount;
+							const unweighted = split === deformLength;
 
-
-							const bezierCount = input.readInt(true);
-							const timeline = new DeformTimeline(frameCount, bezierCount, slotIndex, vertexAttachment);
+							const timeline = new DeformTimeline(frameCount, input.readInt(true), slotIndex, vertexAttachment);
 
 							let time = input.readFloat();
 							for (let frame = 0, bezier = 0; ; frame++) {
 								let deform: NumberArrayLike;
 								let end = input.readInt(true);
-								if (end === 0)
-									deform = weighted ? Utils.newFloatArray(deformLength) : vertices;
-								else {
+								if (end === 0) {
+									if (unweighted)
+										deform = vertices;
+									else {
+										deform = Utils.newFloatArray(deformLength);
+										Utils.arrayCopy(vertices, 0, deform, 0, split);
+									}
+								} else {
 									deform = Utils.newFloatArray(deformLength);
 									const start = input.readInt(true);
 									end += start;
@@ -1124,29 +1302,27 @@ export class SkeletonBinary {
 										for (let v = start; v < end; v++)
 											deform[v] = input.readFloat() * scale;
 									}
-									if (!weighted) {
-										for (let v = 0, vn = deform.length; v < vn; v++)
-											deform[v] += vertices[v];
-									}
+									for (let v = 0; v < split; v++)
+										deform[v] += vertices[v];
 								}
-
 								timeline.setFrame(frame, time, deform);
 								if (frame === frameLast) break;
 								const time2 = input.readFloat();
 								switch (input.readByte()) {
-									case CURVE_STEPPED:
-										timeline.setStepped(frame);
-										break;
-									case CURVE_BEZIER:
-										setBezier(input, timeline, bezier++, frame, 0, time, time2, 0, 1, 1);
+									case CURVE_STEPPED: timeline.setStepped(frame); break;
+									case CURVE_BEZIER: setBezier(input, timeline, bezier++, frame, 0, time, time2, 0, 1, 1); break;
 								}
 								time = time2;
 							}
 							timelines.push(timeline);
 							break;
 						}
+						case ATTACHMENT_SCISSOR:
+							readTimeline(input, timelines,
+								new ScissorTimeline(frameCount, input.readInt(true), slotIndex, attachment as ScissorAttachment), 2, scale);
+							break;
 						case ATTACHMENT_SEQUENCE: {
-							const timeline = new SequenceTimeline(frameCount, slotIndex, attachment as Attachment);
+							const timeline = new SequenceTimeline(frameCount, slotIndex, attachment);
 							for (let frame = 0; frame < frameCount; frame++) {
 								const time = input.readFloat();
 								const modeAndIndex = input.readInt32();
@@ -1154,6 +1330,61 @@ export class SkeletonBinary {
 									input.readFloat());
 							}
 							timelines.push(timeline);
+							break;
+						}
+						case ATTACHMENT_STYLE: {
+							const shape = attachment as ShapeAttachment;
+							const styleFlags = input.readByte();
+							const blockIndex = input.readInt(true);
+							const valueScale = (styleFlags & STYLE_SCALED) !== 0 ? scale : 1;
+							switch (styleFlags & 7) {
+								case STYLE_VALUE:
+									readTimeline(input, timelines,
+										new StyleTimeline1(frameCount, input.readInt(true), slotIndex, shape, blockIndex), 1, valueScale);
+									break;
+								case STYLE_COLOR:
+									readColorTimeline(input, timelines,
+										new StyleColorTimeline(frameCount, input.readInt(true), slotIndex, shape, blockIndex), 4);
+									break;
+								case STYLE_BOOL: {
+									const timeline = new StyleBoolTimeline(frameCount, slotIndex, shape, blockIndex);
+									for (let frame = 0; frame < frameCount; frame++)
+										timeline.setFrame(frame, input.readFloat(), input.readBoolean());
+									timelines.push(timeline);
+									break;
+								}
+								case STYLE_ARRAY: {
+									const count = input.readInt(true), scaled = (styleFlags & STYLE_SCALED) !== 0 ? input.readInt(true) : 0;
+									const timeline = new StyleArrayTimeline(frameCount, input.readInt(true), slotIndex, shape, blockIndex, count);
+									let time = input.readFloat();
+									for (let frame = 0, bezier = 0; ; frame++) {
+										const values = Utils.toFloatArray(this.readFloatArray(input, count, 1));
+										for (let v = 0; v < scaled; v++)
+											values[v] *= scale;
+										timeline.setFrame(frame, time, values);
+										if (frame === frameLast) break;
+										const time2 = input.readFloat();
+										switch (input.readByte()) {
+											case CURVE_STEPPED: timeline.setStepped(frame); break;
+											case CURVE_BEZIER: setBezier(input, timeline, bezier++, frame, 0, time, time2, 0, 1, 1); break;
+										}
+										time = time2;
+									}
+									timelines.push(timeline);
+									break;
+								}
+								case STYLE_SEQUENCE: {
+									const timeline = new StyleSequenceTimeline(frameCount, slotIndex, shape, blockIndex);
+									for (let frame = 0; frame < frameCount; frame++) {
+										const time = input.readFloat();
+										const modeAndIndex = input.readInt32();
+										timeline.setFrame(frame, time, SequenceModeValues[modeAndIndex & 0xf], modeAndIndex >> 4,
+											input.readFloat());
+									}
+									timelines.push(timeline);
+									break;
+								}
+							}
 							break;
 						}
 					}
@@ -1197,7 +1428,7 @@ export class SkeletonBinary {
 				event.floatValue = input.readFloat();
 				event.stringValue = input.readString();
 				if (event.stringValue == null) event.stringValue = eventData.setupPose.stringValue;
-				if (event.data.audioPath) {
+				if (event.data.audioPath != null) {
 					event.volume = input.readFloat();
 					event.balance = input.readFloat();
 				}
@@ -1209,9 +1440,36 @@ export class SkeletonBinary {
 		let duration = 0;
 		for (let i = 0, n = timelines.length; i < n; i++)
 			duration = Math.max(duration, timelines[i].getDuration());
+
 		const animation = new Animation(name, timelines, duration);
 		if (nonessential) Color.rgba8888ToColor(animation.color, input.readInt32());
 		return animation;
+	}
+
+	private rangeScale (property: RangeProperty): number {
+		return property === RangeProperty.x || property === RangeProperty.y || property === RangeProperty.distance ? this.scale : 1;
+	}
+
+	private readVertexSource (input: BinaryInput, skeletonData: SkeletonData): VertexSource {
+		const slot = skeletonData.slots[input.readInt(true)];
+		const skin = skeletonData.skins[input.readInt(true)];
+		const name = input.readStringRef();
+		// biome-ignore lint/style/noNonNullAssertion: reference runtime
+		const attachment = skin.getAttachment(slot.index, name!);
+		if (!(attachment instanceof VertexAttachment)) throw new Error(`Vertex source attachment not found: ${name}`);
+		const source = new VertexSource(slot, attachment);
+		const vertices = source.vertices;
+		vertices[0] = input.readInt(true);
+		vertices[1] = input.readInt(true);
+		vertices[2] = input.readInt(true);
+		const weight1 = input.readFloat(), weight2 = input.readFloat();
+		source.setWeights(weight1, weight2);
+		const scale = this.scale;
+		const x1 = input.readFloat() * scale, y1 = input.readFloat() * scale;
+		const x2 = input.readFloat() * scale, y2 = input.readFloat() * scale;
+		source.setReference(x1, y1, x2, y2);
+		source.update();
+		return source;
 	}
 }
 
@@ -1307,17 +1565,30 @@ export class BinaryInput {
 	}
 }
 
+class LinkedShape {
+	source: string | null;
+	skinIndex: number; sourceIndex: number;
+	shape: ShapeAttachment;
+	inheritTimelines: boolean;
+
+	constructor (shape: ShapeAttachment, skinIndex: number, sourceIndex: number, source: string | null, inheritTimelines: boolean) {
+		this.shape = shape;
+		this.skinIndex = skinIndex;
+		this.sourceIndex = sourceIndex;
+		this.source = source;
+		this.inheritTimelines = inheritTimelines;
+	}
+}
+
 class LinkedMesh {
 	source: string | null;
-	skinIndex: number; slotIndex: number; sourceIndex: number
+	skinIndex: number; sourceIndex: number;
 	mesh: MeshAttachment;
 	inheritTimelines: boolean;
 
-	constructor (mesh: MeshAttachment, skinIndex: number, slotIndex: number, sourceIndex: number, source: string | null,
-		inheritTimelines: boolean) {
+	constructor (mesh: MeshAttachment, skinIndex: number, sourceIndex: number, source: string | null, inheritTimelines: boolean) {
 		this.mesh = mesh;
 		this.skinIndex = skinIndex;
-		this.slotIndex = slotIndex;
 		this.sourceIndex = sourceIndex;
 		this.source = source;
 		this.inheritTimelines = inheritTimelines;
@@ -1325,56 +1596,194 @@ class LinkedMesh {
 }
 
 class Vertices {
-	constructor (public bones: Array<number> | null = null, public vertices: Array<number> | Float32Array, public length: number = 0) { }
+	length = 0;
+	weighted = 0;
+	bones: number[] | null = null;
+	vertices: NumberArrayLike = [];
 }
 
-enum AttachmentType { Region, BoundingBox, Mesh, LinkedMesh, Path, Point, Clipping }
-
-function readTimeline (input: BinaryInput, timelines: Array<Timeline>, timeline: CurveTimeline1, scale: number): void;
-function readTimeline (input: BinaryInput, timelines: Array<Timeline>, timeline: BoneTimeline2, scale: number): void;
-function readTimeline (input: BinaryInput, timelines: Array<Timeline>, timeline: CurveTimeline1 | BoneTimeline2, scale: number): void {
-	if (timeline instanceof CurveTimeline1)
-		readTimeline1(input, timelines, timeline, scale);
-	else
-		readTimeline2(input, timelines, timeline, scale);
+/** Reads the skeleton data hash, a 64-bit integer, as its signed decimal string. Null when 0. */
+function readHash (input: BinaryInput): string | null {
+	let high = input.readInt32(), low = input.readInt32() >>> 0;
+	if (high === 0 && low === 0) return null;
+	const negative = high < 0;
+	if (negative) { // Two's complement.
+		low = (~low + 1) >>> 0;
+		high = (~high + (low === 0 ? 1 : 0)) >>> 0;
+	}
+	let digits = "";
+	while (high !== 0 || low !== 0) {
+		const value = (high % 10) * 4294967296 + low;
+		high = Math.floor(high / 10);
+		low = Math.floor(value / 10);
+		digits = (value % 10) + digits;
+	}
+	return negative ? `-${digits}` : digits;
 }
 
-function readTimeline1 (input: BinaryInput, timelines: Array<Timeline>, timeline: CurveTimeline1, scale: number): void {
-	let time = input.readFloat(), value = input.readFloat() * scale;
-	for (let frame = 0, bezier = 0, frameLast = timeline.getFrameCount() - 1; ; frame++) {
-		timeline.setFrame(frame, time, value);
-		if (frame === frameLast) break;
-		const time2 = input.readFloat(), value2 = input.readFloat() * scale;
-		switch (input.readByte()) {
-			case CURVE_STEPPED:
-				timeline.setStepped(frame);
-				break;
-			case CURVE_BEZIER:
-				setBezier(input, timeline, bezier++, frame, 0, time, time2, value, value2, scale);
+function readOptionalBone (input: BinaryInput, bones: BoneData[]): BoneData | null {
+	const index = input.readInt(true);
+	return index === 0 ? null : bones[index - 1];
+}
+
+function skipAttachmentTimeline (input: BinaryInput, timelineType: number, frameCount: number) {
+	switch (timelineType) {
+		case ATTACHMENT_DEFORM: {
+			input.readInt(true);
+			input.readFloat();
+			for (let frame = 0; ; frame++) {
+				const end = input.readInt(true);
+				if (end !== 0) {
+					input.readInt(true);
+					skip(input, end << 2);
+				}
+				if (frame === frameCount - 1) break;
+				input.readFloat();
+				if (input.readByte() === CURVE_BEZIER) skip(input, 16);
+			}
+			break;
 		}
-		time = time2;
-		value = value2;
+		case ATTACHMENT_SEQUENCE: skip(input, frameCount * 12); break;
+		case ATTACHMENT_SCISSOR: skipCurves(input, frameCount, 8, 32); break;
+		case ATTACHMENT_STYLE: {
+			const styleFlags = input.readByte();
+			input.readInt(true);
+			switch (styleFlags & 7) {
+				case STYLE_VALUE: skipCurves(input, frameCount, 4, 16); break;
+				case STYLE_COLOR: skipCurves(input, frameCount, 4, 64); break;
+				case STYLE_BOOL: skip(input, frameCount * 5); break;
+				case STYLE_ARRAY: {
+					const count = input.readInt(true);
+					if ((styleFlags & STYLE_SCALED) !== 0) input.readInt(true);
+					input.readInt(true);
+					input.readFloat();
+					for (let frame = 0; ; frame++) {
+						skip(input, count << 2);
+						if (frame === frameCount - 1) break;
+						input.readFloat();
+						if (input.readByte() === CURVE_BEZIER) skip(input, 16);
+					}
+					break;
+				}
+				case STYLE_SEQUENCE: skip(input, frameCount * 12); break;
+			}
+			break;
+		}
+	}
+}
+
+/** Skips what {@link readTimeline} and {@link readColorTimeline} read, after a bezier count. */
+function skipCurves (input: BinaryInput, frameCount: number, valueBytes: number, bezierBytes: number) {
+	input.readInt(true);
+	skip(input, 4 + valueBytes);
+	for (let frame = 1; frame < frameCount; frame++) {
+		skip(input, 4 + valueBytes);
+		if (input.readByte() === CURVE_BEZIER) skip(input, bezierBytes);
+	}
+}
+
+function skip (input: BinaryInput, bytes: number) {
+	for (; bytes > 0; bytes--)
+		input.readByte();
+}
+
+function readColorTimeline (input: BinaryInput, timelines: Array<Timeline>, timeline: CurveTimeline, n: number) {
+	const frames = timeline.frames;
+	const entries = n + 1;
+	frames[0] = input.readFloat();
+	for (let i = 1; i <= n; i++)
+		frames[i] = input.readUnsignedByte() / 255;
+	for (let frame = 0, f = 0, bezier = 0, frameLast = timeline.getFrameCount() - 1; frame < frameLast; frame++, f += entries) {
+		const nf = f + entries;
+		frames[nf] = input.readFloat();
+		for (let i = 1; i <= n; i++)
+			frames[nf + i] = input.readUnsignedByte() / 255;
+		switch (input.readByte()) {
+			case CURVE_STEPPED: timeline.setStepped(frame); break;
+			case CURVE_BEZIER: {
+				const time = frames[f], time2 = frames[nf];
+				for (let i = 1; i <= n; i++)
+					setBezier(input, timeline, bezier++, frame, i - 1, time, time2, frames[f + i], frames[nf + i], 1);
+			}
+		}
 	}
 	timelines.push(timeline);
 }
 
-function readTimeline2 (input: BinaryInput, timelines: Array<Timeline>, timeline: BoneTimeline2, scale: number): void {
-	let time = input.readFloat(), value1 = input.readFloat() * scale, value2 = input.readFloat() * scale;
+function readBlend (input: BinaryInput, pose: BlendPose, blend: number) {
+	pose._blendMode = blend & 31;
+	pose.blendSpill = (blend & 64) !== 0;
+	if ((blend & 128) !== 0) pose.blendFallback = input.readByte();
+	if (BlendMode.hasAmount(pose._blendMode)) pose.blendAmount = input.readFloat();
+}
+
+function readBlendTimeline (input: BinaryInput, timelines: Array<Timeline>, timeline: BlendTimeline) {
+	let time = input.readFloat(), amount = input.readFloat();
 	for (let frame = 0, bezier = 0, frameLast = timeline.getFrameCount() - 1; ; frame++) {
-		timeline.setFrame(frame, time, value1, value2);
+		const blend = input.readByte();
+		const fallback: BlendMode = (blend & 128) !== 0 ? input.readByte() : BlendMode.Normal;
+		timeline.setFrame(frame, time, blend & 31, fallback, (blend & 64) !== 0, amount);
 		if (frame === frameLast) break;
-		const time2 = input.readFloat(), nvalue1 = input.readFloat() * scale, nvalue2 = input.readFloat() * scale;
+		const time2 = input.readFloat(), amount2 = input.readFloat();
 		switch (input.readByte()) {
-			case CURVE_STEPPED:
-				timeline.setStepped(frame);
-				break;
-			case CURVE_BEZIER:
-				setBezier(input, timeline, bezier++, frame, 0, time, time2, value1, nvalue1, scale);
-				setBezier(input, timeline, bezier++, frame, 1, time, time2, value2, nvalue2, scale);
+			case CURVE_STEPPED: timeline.setStepped(frame); break;
+			case CURVE_BEZIER: setBezier(input, timeline, bezier++, frame, 0, time, time2, amount, amount2, 1); break;
 		}
 		time = time2;
-		value1 = nvalue1;
-		value2 = nvalue2;
+		amount = amount2;
+	}
+	timelines.push(timeline);
+}
+
+/** @param mapped A bit for each value that is read. Other values are 0 and have no curve. */
+function readTimeline (input: BinaryInput, timelines: Array<Timeline>, timeline: CurveTimeline, n: number, scale: number,
+	mapped = -1) {
+	const frames = timeline.frames;
+	const entries = n + 1;
+	frames[0] = input.readFloat();
+	for (let i = 1; i <= n; i++)
+		if ((mapped & (1 << (i - 1))) !== 0) frames[i] = input.readFloat() * scale;
+	for (let frame = 0, f = 0, bezier = 0, frameLast = timeline.getFrameCount() - 1; frame < frameLast; frame++, f += entries) {
+		const nf = f + entries;
+		frames[nf] = input.readFloat();
+		for (let i = 1; i <= n; i++)
+			if ((mapped & (1 << (i - 1))) !== 0) frames[nf + i] = input.readFloat() * scale;
+		switch (input.readByte()) {
+			case CURVE_STEPPED: timeline.setStepped(frame); break;
+			case CURVE_BEZIER: {
+				const time = frames[f], time2 = frames[nf];
+				for (let i = 1; i <= n; i++) {
+					if ((mapped & (1 << (i - 1))) !== 0)
+						setBezier(input, timeline, bezier++, frame, i - 1, time, time2, frames[f + i], frames[nf + i], scale);
+					else
+						timeline.setBezier(bezier++, frame, i - 1, time, 0, time, 0, time2, 0, time2, 0);
+				}
+			}
+		}
+	}
+	timelines.push(timeline);
+}
+
+/** Reads a timeline with a scale for each value. */
+function readTimelineScales (input: BinaryInput, timelines: Array<Timeline>, timeline: CurveTimeline, scales: number[]) {
+	const frames = timeline.frames;
+	const n = scales.length, entries = n + 1;
+	frames[0] = input.readFloat();
+	for (let i = 1; i <= n; i++)
+		frames[i] = input.readFloat() * scales[i - 1];
+	for (let frame = 0, f = 0, bezier = 0, frameLast = timeline.getFrameCount() - 1; frame < frameLast; frame++, f += entries) {
+		const nf = f + entries;
+		frames[nf] = input.readFloat();
+		for (let i = 1; i <= n; i++)
+			frames[nf + i] = input.readFloat() * scales[i - 1];
+		switch (input.readByte()) {
+			case CURVE_STEPPED: timeline.setStepped(frame); break;
+			case CURVE_BEZIER: {
+				const time = frames[f], time2 = frames[nf];
+				for (let i = 1; i <= n; i++)
+					setBezier(input, timeline, bezier++, frame, i - 1, time, time2, frames[f + i], frames[nf + i], scales[i - 1]);
+			}
+		}
 	}
 	timelines.push(timeline);
 }
@@ -1425,15 +1834,34 @@ const SLOT_RGB = 2;
 const SLOT_RGBA2 = 3;
 const SLOT_RGB2 = 4;
 const SLOT_ALPHA = 5;
+const SLOT_BLEND = 6;
+
+const GROUP_RGBA = 0;
+const GROUP_RGB = 1;
+const GROUP_RGBA2 = 2;
+const GROUP_RGB2 = 3;
+const GROUP_ALPHA = 4;
+const GROUP_CLIP = 5;
+const GROUP_BLEND = 6;
 
 const CONSTRAINT_IK = 0;
 const CONSTRAINT_PATH = 1;
 const CONSTRAINT_TRANSFORM = 2;
 const CONSTRAINT_PHYSICS = 3;
 const CONSTRAINT_SLIDER = 4;
+const CONSTRAINT_RANGE = 5;
 
 const ATTACHMENT_DEFORM = 0;
 const ATTACHMENT_SEQUENCE = 1;
+const ATTACHMENT_STYLE = 2;
+const ATTACHMENT_SCISSOR = 3;
+
+const STYLE_VALUE = 0;
+const STYLE_COLOR = 1;
+const STYLE_BOOL = 2;
+const STYLE_ARRAY = 3;
+const STYLE_SEQUENCE = 4;
+const STYLE_SCALED = 8;
 
 const PATH_POSITION = 0;
 const PATH_SPACING = 1;
@@ -1450,6 +1878,9 @@ const PHYSICS_RESET = 8;
 
 const SLIDER_TIME = 0;
 const SLIDER_MIX = 1;
+
+const RANGE_MIX = 0;
+const RANGE_LIMITS = 1;
 
 // biome-ignore lint/correctness/noUnusedVariables: intentional
 const CURVE_LINEAR = 0;

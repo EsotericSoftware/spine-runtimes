@@ -29,7 +29,7 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-import type { BonePose } from "./BonePose.js";
+import type { Bone } from "./Bone.js";
 import { Constraint } from "./Constraint.js";
 import { ScaleYMode } from "./ConstraintData.js";
 import { Physics } from "./Physics.js";
@@ -38,12 +38,12 @@ import { PhysicsConstraintPose } from "./PhysicsConstraintPose.js";
 import { Skeleton } from "./Skeleton.js";
 import { MathUtils } from "./Utils.js";
 
-
 /** Applies physics to a bone.
  *
- * See <a href="http://esotericsoftware.com/spine-physics-constraints">Physics constraints</a> in the Spine User Guide. */
+ * See [Physics constraints](https://esotericsoftware.com/spine-physics-constraints) in the Spine User Guide. */
 export class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsConstraintData, PhysicsConstraintPose> {
-	bone: BonePose;
+	/** The bone constrained by this physics constraint. */
+	bone: Bone;
 
 	_reset = true;
 	ux = 0;
@@ -71,7 +71,7 @@ export class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsCons
 		super(data, new PhysicsConstraintPose(), new PhysicsConstraintPose());
 		if (skeleton == null) throw new Error("skeleton cannot be null.");
 
-		this.bone = skeleton.bones[data.bone.index].constrainedPose;
+		this.bone = skeleton.bones[data.bone.index];
 	}
 
 	public copy (skeleton: Skeleton) {
@@ -100,7 +100,7 @@ export class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsCons
 		this.scaleVelocity = 0;
 	}
 
-	/** Translates the physics constraint so the next {@link update} forces are applied as if the bone moved an
+	/** Translates the physics constraint so the next {@link apply} forces are applied as if the bone moved an
 	 * additional amount in world space. */
 	translate (x: number, y: number) {
 		this.ux -= x;
@@ -109,7 +109,7 @@ export class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsCons
 		this.cy -= y;
 	}
 
-	/** Rotates the physics constraint so the next {@link update} forces are applied as if the bone rotated
+	/** Rotates the physics constraint so the next {@link apply} forces are applied as if the bone rotated
 	 * around the specified point in world space. */
 	rotate (x: number, y: number, degrees: number) {
 		const r = degrees * MathUtils.degRad, cos = Math.cos(r), sin = Math.sin(r);
@@ -118,15 +118,17 @@ export class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsCons
 	}
 
 	/** Applies the constraint to the constrained bones. */
-	update (skeleton: Skeleton, physics: Physics) {
+	apply (skeleton: Skeleton, physics: Physics) {
 		const p = this.appliedPose;
 		const mix = p.mix;
 		if (mix === 0) return;
 
 		const x = this.data.x > 0, y = this.data.y > 0, rotateOrShearX = this.data.rotate > 0 || this.data.shearX > 0, scaleX = this.data.scaleX > 0;
-		const bone = this.bone;
-		let l = bone.bone.data.length, t = this.data.step, z = 0;
+		const l = this.bone.data.length, t = this.data.step;
+		let z = 0;
 		if (physics === Physics.none) return;
+		const bone = this.bone.constrain(skeleton);
+		bone.validateWorldTransform(skeleton);
 		bone.modifyWorld(skeleton);
 
 		switch (physics) {
@@ -134,9 +136,9 @@ export class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsCons
 			case Physics.reset:
 				this.reset(skeleton); // Fall through.
 			case Physics.update: {
-				const delta = Math.max(skeleton.time - this.lastTime, 0), aa = this.remaining;
+				const time = skeleton.time, delta = Math.max(time - this.lastTime, 0), aa = this.remaining;
 				this.remaining += delta;
-				this.lastTime = skeleton.time;
+				this.lastTime = time;
 
 				const bx = bone.worldX, by = bone.worldY;
 				if (this._reset) {
@@ -159,28 +161,33 @@ export class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsCons
 							this.uy = by;
 						}
 						if (a >= t) {
-							const xs = this.xOffset, ys = this.yOffset;
 							d = p.damping ** (60 * t);
 							m = t * p.massInverse;
 							e = p.strength;
 							const w = f * p.wind, g = f * p.gravity;
 							const ax = (w * skeleton.windX + g * skeleton.gravityX) * skeleton.scaleX;
 							const ay = (w * skeleton.windY + g * skeleton.gravityY) * skeleton.scaleY;
+							const xs = this.xOffset, ys = this.yOffset;
+							let xo = xs, xv = this.xVelocity, yo = ys, yv = this.yVelocity;
 							do {
 								if (x) {
-									this.xVelocity += (ax - this.xOffset * e) * m;
-									this.xOffset += this.xVelocity * t;
-									this.xVelocity *= d;
+									xv += (ax - xo * e) * m;
+									xo += xv * t;
+									xv *= d;
 								}
 								if (y) {
-									this.yVelocity -= (ay + this.yOffset * e) * m;
-									this.yOffset += this.yVelocity * t;
-									this.yVelocity *= d;
+									yv -= (ay + yo * e) * m;
+									yo += yv * t;
+									yv *= d;
 								}
 								a -= t;
 							} while (a >= t);
-							this.xLag = this.xOffset - xs;
-							this.yLag = this.yOffset - ys;
+							this.xOffset = xo;
+							this.xVelocity = xv;
+							this.yOffset = yo;
+							this.yVelocity = yv;
+							this.xLag = xo - xs;
+							this.yLag = yo - ys;
 						}
 						z = Math.max(0, 1 - a / t);
 						if (x) bone.worldX += (this.xOffset - this.xLag * z) * mix * this.data.x;
@@ -224,26 +231,31 @@ export class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsCons
 							const ax = p.wind * skeleton.windX + p.gravity * skeleton.gravityX;
 							const ay = (p.wind * skeleton.windY + p.gravity * skeleton.gravityY) * Skeleton.yDir;
 							const rs = this.rotateOffset, ss = this.scaleOffset, h = l / f;
+							let ro = rs, rv = this.rotateVelocity, so = ss, sv = this.scaleVelocity;
 							while (true) {
 								a -= t;
 								if (scaleX) {
-									this.scaleVelocity += (ax * c - ay * s - this.scaleOffset * e) * m;
-									this.scaleOffset += this.scaleVelocity * t;
-									this.scaleVelocity *= d;
+									sv += (ax * c - ay * s - so * e) * m;
+									so += sv * t;
+									sv *= d;
 								}
 								if (rotateOrShearX) {
-									this.rotateVelocity -= ((ax * s + ay * c) * h + this.rotateOffset * e) * m;
-									this.rotateOffset += this.rotateVelocity * t;
-									this.rotateVelocity *= d;
+									rv -= ((ax * s + ay * c) * h + ro * e) * m;
+									ro += rv * t;
+									rv *= d;
 									if (a < t) break;
-									const r = this.rotateOffset * mr + ca;
+									const r = ro * mr + ca;
 									c = Math.cos(r);
 									s = Math.sin(r);
 								} else if (a < t) //
 									break;
 							}
-							this.rotateLag = this.rotateOffset - rs;
-							this.scaleLag = this.scaleOffset - ss;
+							this.rotateOffset = ro;
+							this.rotateVelocity = rv;
+							this.scaleOffset = so;
+							this.scaleVelocity = sv;
+							this.rotateLag = ro - rs;
+							this.scaleLag = so - ss;
 						}
 						z = Math.max(0, 1 - a / t);
 					}
@@ -260,7 +272,7 @@ export class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsCons
 		}
 
 		if (rotateOrShearX) {
-			let o = (this.rotateOffset - this.rotateLag * z) * mix, s = 0, c = 0, a = 0;
+			let o = (this.rotateOffset - this.rotateLag * z) * mix, s = 0, c = 0, a = 0, d = 0;
 			if (this.data.shearX > 0) {
 				let r = 0;
 				if (this.data.rotate > 0) {
@@ -268,25 +280,29 @@ export class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsCons
 					s = Math.sin(r);
 					c = Math.cos(r);
 					a = bone.b;
-					bone.b = c * a - s * bone.d;
-					bone.d = s * a + c * bone.d;
+					d = bone.d;
+					bone.b = c * a - s * d;
+					bone.d = s * a + c * d;
 				}
 				r += o * this.data.shearX;
 				s = Math.sin(r);
 				c = Math.cos(r);
 				a = bone.a;
-				bone.a = c * a - s * bone.c;
-				bone.c = s * a + c * bone.c;
+				d = bone.c;
+				bone.a = c * a - s * d;
+				bone.c = s * a + c * d;
 			} else {
 				o *= this.data.rotate;
 				s = Math.sin(o);
 				c = Math.cos(o);
 				a = bone.a;
-				bone.a = c * a - s * bone.c;
-				bone.c = s * a + c * bone.c;
+				d = bone.c;
+				bone.a = c * a - s * d;
+				bone.c = s * a + c * d;
 				a = bone.b;
-				bone.b = c * a - s * bone.d;
-				bone.d = s * a + c * bone.d;
+				d = bone.d;
+				bone.b = c * a - s * d;
+				bone.d = s * a + c * d;
 			}
 		}
 		if (scaleX) {
@@ -311,16 +327,7 @@ export class PhysicsConstraint extends Constraint<PhysicsConstraint, PhysicsCons
 		}
 	}
 
-	sort (skeleton: Skeleton) {
-		const bone = this.bone.bone;
-		skeleton.sortBone(bone);
-		skeleton._updateCache.push(this);
-		skeleton.sortReset(bone.children);
-		skeleton.constrained(bone);
-	}
-
 	isSourceActive () {
-		return this.bone.bone.active;
+		return this.bone.active;
 	}
-
 }

@@ -30,24 +30,25 @@
  *****************************************************************************/
 
 import type { BoneData } from "./BoneData.js";
-import type { Slot } from "./Slot.js";
+import type { GroupData } from "./GroupData.js";
 import { PosedData } from "./PosedData.js";
 import type { Skeleton } from "./Skeleton.js";
+import type { Slot } from "./Slot.js";
 import { SlotPose } from "./SlotPose.js";
 
 /** Stores the setup pose for a {@link Slot}. */
 export class SlotData extends PosedData<SlotPose> {
-	/** The index of the slot in {@link Skeleton.slots}. */
+	/** The {@link SkeletonData.slots} and {@link Skeleton.slots} index of this slot. */
 	index: number = 0;
 
 	/** The bone this slot belongs to. */
 	boneData: BoneData;
 
+	/** Ordered group memberships, outer to inner. */
+	readonly groups: GroupData[] = [];
+
 	/** The name of the attachment that is visible for this slot in the setup pose, or null if no attachment is visible. */
 	attachmentName: string | null = null;
-
-	/** The blend mode for drawing the slot's attachment. */
-	blendMode: BlendMode = BlendMode.Normal;
 
 	// Nonessential.
 	/** False if the slot was hidden in Spine and nonessential data was exported. Does not affect runtime rendering. */
@@ -61,6 +62,3 @@ export class SlotData extends PosedData<SlotPose> {
 		this.boneData = boneData;
 	}
 }
-
-/** Determines how images are blended with existing pixels when drawn. */
-export enum BlendMode { Normal, Additive, Multiply, Screen }

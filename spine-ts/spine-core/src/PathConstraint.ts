@@ -29,47 +29,41 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-import type { Attachment } from "./attachments/Attachment.js";
 import { PathAttachment } from "./attachments/PathAttachment.js";
 import type { Bone } from "./Bone.js";
-import type { BonePose } from "./BonePose.js";
+import { BonePose } from "./BonePose.js";
 import { Constraint } from "./Constraint.js";
 import { type PathConstraintData, PositionMode, RotateMode, SpacingMode } from "./PathConstraintData.js";
 import { PathConstraintPose } from "./PathConstraintPose.js";
 import type { Physics } from "./Physics.js";
 import type { Skeleton } from "./Skeleton.js";
-import type { Skin } from "./Skin.js";
 import type { Slot } from "./Slot.js";
 import { MathUtils, Utils } from "./Utils.js";
 
-
 /** Adjusts the rotation, translation, and scale of the constrained bones so they follow a {@link PathAttachment}.
  *
- * See [Path constraints](http://esotericsoftware.com/spine-path-constraints) in the Spine User Guide. */
+ * See [Path constraints](https://esotericsoftware.com/spine-path-constraints) in the Spine User Guide. */
 export class PathConstraint extends Constraint<PathConstraint, PathConstraintData, PathConstraintPose> {
 	static NONE = -1; static BEFORE = -2; static AFTER = -3;
 
-	/** The path constraint's setup pose data. */
-	data: PathConstraintData;
-
 	/** The bones that will be modified by this path constraint. */
-	bones: Array<BonePose>;
+	readonly bones: Array<Bone>;
 
 	/** The slot whose path attachment will be used to constrained the bones. */
 	slot: Slot;
 
 	spaces = [] as number[]; positions = [] as number[];
 	world = [] as number[]; curves = [] as number[]; lengths = [] as number[];
-	segments = [] as number[];
+	segments = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
 	constructor (data: PathConstraintData, skeleton: Skeleton) {
 		super(data, new PathConstraintPose(), new PathConstraintPose());
 		if (!skeleton) throw new Error("skeleton cannot be null.");
-		this.data = data;
 
-		this.bones = [] as BonePose[];
-		for (const boneData of this.data.bones)
-			this.bones.push(skeleton.bones[boneData.index].constrainedPose);
+		this.bones = [] as Bone[];
+		const dataBones = data.bones;
+		for (let i = 0, n = dataBones.length; i < n; i++)
+			this.bones.push(skeleton.bones[dataBones[i].index]);
 
 		this.slot = skeleton.slots[data.slot.index];
 	}
@@ -80,19 +74,32 @@ export class PathConstraint extends Constraint<PathConstraint, PathConstraintDat
 		return copy;
 	}
 
-	update (skeleton: Skeleton, physics: Physics) {
-		const attachment = this.slot.appliedPose.attachment;
+	/** Applies the constraint to the constrained bones. */
+	apply (skeleton: Skeleton, physics: Physics) {
+		const slot = this.slot;
+		const attachment = slot.appliedPose.attachment;
 		if (!(attachment instanceof PathAttachment)) return;
 
 		const p = this.appliedPose;
 		const mixRotate = p.mixRotate, mixX = p.mixX, mixY = p.mixY;
 		if (mixRotate === 0 && mixX === 0 && mixY === 0) return;
 
-		const data = this.data;
-		const tangents = data.rotateMode === RotateMode.Tangent, scale = data.rotateMode === RotateMode.ChainScale;
+		if (attachment.unweightedVertexCount > 0) slot.bone.appliedPose.validateWorldTransform(skeleton);
+		const pathBones = attachment.influenceBones;
+		if (pathBones != null) {
+			const skeletonBones = skeleton.bones;
+			for (let i = 0, n = pathBones.length; i < n; i++)
+				skeletonBones[pathBones[i]].appliedPose.validateWorldTransform(skeleton);
+		}
 
 		const bones = this.bones;
-		const boneCount = bones.length, spacesCount = tangents ? boneCount : boneCount + 1;
+		const boneCount = bones.length;
+		for (let i = 0; i < boneCount; i++)
+			bones[i].constrain(skeleton).validateWorldTransform(skeleton);
+
+		const data = this.data;
+		const tangents = data.rotateMode === RotateMode.Tangent, scale = data.rotateMode === RotateMode.ChainScale;
+		const spacesCount = tangents ? boneCount : boneCount + 1;
 		const spaces = Utils.setArraySize(this.spaces, spacesCount), lengths: Array<number> = scale ? this.lengths = Utils.setArraySize(this.lengths, boneCount) : [];
 		const spacing = p.spacing;
 
@@ -100,7 +107,7 @@ export class PathConstraint extends Constraint<PathConstraint, PathConstraintDat
 			case SpacingMode.Percent:
 				if (scale) {
 					for (let i = 0, n = spacesCount - 1; i < n; i++) {
-						const bone = bones[i];
+						const bone = bones[i].appliedPose;
 						const setupLength = bone.bone.data.length;
 						const x = setupLength * bone.a, y = setupLength * bone.c;
 						lengths[i] = Math.sqrt(x * x + y * y);
@@ -111,7 +118,7 @@ export class PathConstraint extends Constraint<PathConstraint, PathConstraintDat
 			case SpacingMode.Proportional: {
 				let sum = 0;
 				for (let i = 0, n = spacesCount - 1; i < n;) {
-					const bone = bones[i];
+					const bone = bones[i].appliedPose;
 					const setupLength = bone.bone.data.length;
 					if (setupLength < MathUtils.epsilon) {
 						if (scale) lengths[i] = 0;
@@ -134,7 +141,7 @@ export class PathConstraint extends Constraint<PathConstraint, PathConstraintDat
 			default: {
 				const lengthSpacing = data.spacingMode === SpacingMode.Length;
 				for (let i = 0, n = spacesCount - 1; i < n;) {
-					const bone = bones[i];
+					const bone = bones[i].appliedPose;
 					const setupLength = bone.bone.data.length;
 					if (setupLength < MathUtils.epsilon) {
 						if (scale) lengths[i] = 0;
@@ -156,18 +163,19 @@ export class PathConstraint extends Constraint<PathConstraint, PathConstraintDat
 			tip = data.rotateMode === RotateMode.Chain;
 		else {
 			tip = false;
-			const bone = this.slot.bone.appliedPose;
+			const bone = slot.bone.appliedPose;
+			bone.validateWorldTransform(skeleton);
 			offsetRotation *= bone.a * bone.d - bone.b * bone.c > 0 ? MathUtils.degRad : -MathUtils.degRad;
 		}
+		BonePose.modifyWorld(skeleton, bones, boneCount);
 		for (let i = 0, ip = 3; i < boneCount; i++, ip += 3) {
-			const bone = bones[i];
-			bone.modifyWorld(skeleton);
+			const bone = bones[i].appliedPose;
 			bone.worldX += (boneX - bone.worldX) * mixX;
 			bone.worldY += (boneY - bone.worldY) * mixY;
 			const x = positions[ip], y = positions[ip + 1], dx = x - boneX, dy = y - boneY;
 			if (scale) {
 				const length = lengths[i];
-				if (length !== 0) {
+				if (length >= MathUtils.epsilon) {
 					const s = (Math.sqrt(dx * dx + dy * dy) / length - 1) * mixRotate + 1;
 					bone.a *= s;
 					bone.c *= s;
@@ -179,7 +187,7 @@ export class PathConstraint extends Constraint<PathConstraint, PathConstraintDat
 				let a = bone.a, b = bone.b, c = bone.c, d = bone.d, r = 0, cos = 0, sin = 0;
 				if (tangents)
 					r = positions[ip - 1];
-				else if (spaces[i + 1] === 0)
+				else if (spaces[i + 1] < MathUtils.epsilon)
 					r = positions[ip + 2];
 				else
 					r = Math.atan2(dy, dx);
@@ -206,12 +214,13 @@ export class PathConstraint extends Constraint<PathConstraint, PathConstraintDat
 				bone.d = sin * b + cos * d;
 			}
 		}
+		BonePose.validateParents(skeleton, bones, boneCount);
 	}
 
 	computeWorldPositions (skeleton: Skeleton, path: PathAttachment, spacesCount: number, tangents: boolean) {
 		const slot = this.slot;
 		let position = this.appliedPose.position;
-		let spaces = this.spaces, out = Utils.setArraySize(this.positions, spacesCount * 3 + 2), world: Array<number> = this.world;
+		let spaces = this.spaces, output = Utils.setArraySize(this.positions, spacesCount * 3 + 2), world: Array<number> = this.world;
 		const closed = path.closed;
 		let verticesLength = path.worldVerticesLength, curveCount = verticesLength / 6, prevCurve = PathConstraint.NONE;
 
@@ -241,16 +250,16 @@ export class PathConstraint extends Constraint<PathConstraint, PathConstraintDat
 				} else if (p < 0) {
 					if (prevCurve !== PathConstraint.BEFORE) {
 						prevCurve = PathConstraint.BEFORE;
-						path.computeWorldVertices(skeleton, slot, 2, 4, world, 0, 2);
+						path.computeWorldVertices(skeleton, slot, 2, 4, world, 0);
 					}
-					this.addBeforePosition(p, world, 0, out, o);
+					this.addBeforePosition(p, world, 0, output, o);
 					continue;
 				} else if (p > pathLength) {
 					if (prevCurve !== PathConstraint.AFTER) {
 						prevCurve = PathConstraint.AFTER;
-						path.computeWorldVertices(skeleton, slot, verticesLength - 6, 4, world, 0, 2);
+						path.computeWorldVertices(skeleton, slot, verticesLength - 6, 4, world, 0);
 					}
-					this.addAfterPosition(p - pathLength, world, 0, out, o);
+					this.addAfterPosition(p - pathLength, world, 0, output, o);
 					continue;
 				}
 
@@ -269,30 +278,30 @@ export class PathConstraint extends Constraint<PathConstraint, PathConstraintDat
 				if (curve !== prevCurve) {
 					prevCurve = curve;
 					if (closed && curve === curveCount) {
-						path.computeWorldVertices(skeleton, slot, verticesLength - 4, 4, world, 0, 2);
-						path.computeWorldVertices(skeleton, slot, 0, 4, world, 4, 2);
+						path.computeWorldVertices(skeleton, slot, verticesLength - 4, 4, world, 0);
+						path.computeWorldVertices(skeleton, slot, 0, 4, world, 4);
 					} else
-						path.computeWorldVertices(skeleton, slot, curve * 6 + 2, 8, world, 0, 2);
+						path.computeWorldVertices(skeleton, slot, curve * 6 + 2, 8, world, 0);
 				}
-				this.addCurvePosition(p, world[0], world[1], world[2], world[3], world[4], world[5], world[6], world[7], out, o,
-					tangents || (i > 0 && space === 0));
+				this.addCurvePosition(p, world[0], world[1], world[2], world[3], world[4], world[5], world[6], world[7], output, o,
+					tangents || (i > 0 && space < MathUtils.epsilon));
 			}
-			return out;
+			return output;
 		}
 
 		// World vertices.
 		if (closed) {
 			verticesLength += 2;
 			world = Utils.setArraySize(this.world, verticesLength);
-			path.computeWorldVertices(skeleton, slot, 2, verticesLength - 4, world, 0, 2);
-			path.computeWorldVertices(skeleton, slot, 0, 2, world, verticesLength - 4, 2);
+			path.computeWorldVertices(skeleton, slot, 2, verticesLength - 4, world, 0);
+			path.computeWorldVertices(skeleton, slot, 0, 2, world, verticesLength - 4);
 			world[verticesLength - 2] = world[0];
 			world[verticesLength - 1] = world[1];
 		} else {
 			curveCount--;
 			verticesLength -= 4;
 			world = Utils.setArraySize(this.world, verticesLength);
-			path.computeWorldVertices(skeleton, slot, 2, verticesLength, world, 0, 2);
+			path.computeWorldVertices(skeleton, slot, 2, verticesLength, world, 0);
 		}
 
 		// Curve lengths.
@@ -354,10 +363,10 @@ export class PathConstraint extends Constraint<PathConstraint, PathConstraintDat
 				curve = 0;
 				segment = 0;
 			} else if (p < 0) {
-				this.addBeforePosition(p, world, 0, out, o);
+				this.addBeforePosition(p, world, 0, output, o);
 				continue;
 			} else if (p > pathLength) {
-				this.addAfterPosition(p - pathLength, world, verticesLength - 4, out, o);
+				this.addAfterPosition(p - pathLength, world, verticesLength - 4, output, o);
 				continue;
 			}
 
@@ -428,88 +437,43 @@ export class PathConstraint extends Constraint<PathConstraint, PathConstraintDat
 				}
 				break;
 			}
-			this.addCurvePosition(p * 0.1, x1, y1, cx1, cy1, cx2, cy2, x2, y2, out, o, tangents || (i > 0 && space === 0));
+			this.addCurvePosition(p * 0.1, x1, y1, cx1, cy1, cx2, cy2, x2, y2, output, o, tangents || (i > 0 && space < MathUtils.epsilon));
 		}
-		return out;
+		return output;
 	}
 
-	addBeforePosition (p: number, temp: Array<number>, i: number, out: Array<number>, o: number) {
+	addBeforePosition (p: number, temp: Array<number>, i: number, output: Array<number>, o: number) {
 		const x1 = temp[i], y1 = temp[i + 1], dx = temp[i + 2] - x1, dy = temp[i + 3] - y1, r = Math.atan2(dy, dx);
-		out[o] = x1 + p * Math.cos(r);
-		out[o + 1] = y1 + p * Math.sin(r);
-		out[o + 2] = r;
+		output[o] = x1 + p * Math.cos(r);
+		output[o + 1] = y1 + p * Math.sin(r);
+		output[o + 2] = r;
 	}
 
-	addAfterPosition (p: number, temp: Array<number>, i: number, out: Array<number>, o: number) {
+	addAfterPosition (p: number, temp: Array<number>, i: number, output: Array<number>, o: number) {
 		const x1 = temp[i + 2], y1 = temp[i + 3], dx = x1 - temp[i], dy = y1 - temp[i + 1], r = Math.atan2(dy, dx);
-		out[o] = x1 + p * Math.cos(r);
-		out[o + 1] = y1 + p * Math.sin(r);
-		out[o + 2] = r;
+		output[o] = x1 + p * Math.cos(r);
+		output[o + 1] = y1 + p * Math.sin(r);
+		output[o + 2] = r;
 	}
 
 	addCurvePosition (p: number, x1: number, y1: number, cx1: number, cy1: number, cx2: number, cy2: number, x2: number, y2: number,
-		out: Array<number>, o: number, tangents: boolean) {
-		if (p === 0 || Number.isNaN(p)) {
-			out[o] = x1;
-			out[o + 1] = y1;
-			out[o + 2] = Math.atan2(cy1 - y1, cx1 - x1);
+		output: Array<number>, o: number, tangents: boolean) {
+		if (p < MathUtils.epsilon || Number.isNaN(p)) {
+			output[o] = x1;
+			output[o + 1] = y1;
+			output[o + 2] = Math.atan2(cy1 - y1, cx1 - x1);
 			return;
 		}
 		const tt = p * p, ttt = tt * p, u = 1 - p, uu = u * u, uuu = uu * u;
 		const ut = u * p, ut3 = ut * 3, uut3 = u * ut3, utt3 = ut3 * p;
 		const x = x1 * uuu + cx1 * uut3 + cx2 * utt3 + x2 * ttt, y = y1 * uuu + cy1 * uut3 + cy2 * utt3 + y2 * ttt;
-		out[o] = x;
-		out[o + 1] = y;
+		output[o] = x;
+		output[o + 1] = y;
 		if (tangents) {
 			if (p < 0.001)
-				out[o + 2] = Math.atan2(cy1 - y1, cx1 - x1);
+				output[o + 2] = Math.atan2(cy1 - y1, cx1 - x1);
 			else
-				out[o + 2] = Math.atan2(y - (y1 * uu + cy1 * ut * 2 + cy2 * tt), x - (x1 * uu + cx1 * ut * 2 + cx2 * tt));
-		}
-	}
-
-	sort (skeleton: Skeleton) {
-		const slotIndex = this.slot.data.index;
-		const slotBone = this.slot.bone;
-		if (skeleton.skin != null) this.sortPathSlot(skeleton, skeleton.skin, slotIndex, slotBone);
-		if (skeleton.data.defaultSkin != null && skeleton.data.defaultSkin !== skeleton.skin)
-			this.sortPathSlot(skeleton, skeleton.data.defaultSkin, slotIndex, slotBone);
-		this.sortPath(skeleton, this.slot.pose.attachment, slotBone);
-		const bones = this.bones;
-		const boneCount = this.bones.length;
-		for (let i = 0; i < boneCount; i++) {
-			const bone = bones[i].bone;
-			skeleton.sortBone(bone);
-			skeleton.constrained(bone);
-		}
-		skeleton._updateCache.push(this);
-		for (let i = 0; i < boneCount; i++)
-			skeleton.sortReset(bones[i].bone.children);
-		for (let i = 0; i < boneCount; i++)
-			bones[i].bone.sorted = true;
-	}
-
-	private sortPathSlot (skeleton: Skeleton, skin: Skin, slotIndex: number, slotBone: Bone) {
-		const entries = skin.getAttachments();
-		for (let i = 0, n = entries.length; i < n; i++) {
-			const entry = entries[i];
-			if (entry.slotIndex === slotIndex) this.sortPath(skeleton, entry.attachment, slotBone);
-		}
-	}
-
-	private sortPath (skeleton: Skeleton, attachment: Attachment | null, slotBone: Bone) {
-		if (!(attachment instanceof PathAttachment)) return;
-		const pathBones = attachment.bones;
-		if (pathBones == null)
-			skeleton.sortBone(slotBone);
-		else {
-			const bones = skeleton.bones;
-			for (let i = 0, n = pathBones.length; i < n;) {
-				let nn = pathBones[i++];
-				nn += i;
-				while (i < nn)
-					skeleton.sortBone(bones[pathBones[i++]]);
-			}
+				output[o + 2] = Math.atan2(y - (y1 * uu + cy1 * ut * 2 + cy2 * tt), x - (x1 * uu + cx1 * ut * 2 + cx2 * tt));
 		}
 	}
 

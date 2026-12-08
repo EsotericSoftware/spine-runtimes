@@ -52,7 +52,7 @@ export abstract class PosedActive<
 	/** Returns false when this constraint won't be updated by
 	 * {@link Skeleton.updateWorldTransform} because a skin is required and the
 	 * {@link Skeleton.skin active skin} does not contain this item. See {@link Skin.bones}, {@link Skin.constraints},
-	 * {@link PosedData.skinRequired}, and {@link Skeleton.updateCache}. */
+	 * {@link PosedData.skinRequired}, and {@link Skeleton.updateActive}. */
 	public isActive (): boolean {
 		return this.active;
 	}

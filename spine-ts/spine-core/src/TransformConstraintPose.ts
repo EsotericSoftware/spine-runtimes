@@ -29,7 +29,7 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-import type { Pose } from "./Pose.js"
+import type { Pose } from "./Pose.js";
 
 /** Stores a pose for a transform constraint. */
 export class TransformConstraintPose implements Pose<TransformConstraintPose> {
@@ -51,6 +51,12 @@ export class TransformConstraintPose implements Pose<TransformConstraintPose> {
 	/** A percentage (unbounded) that controls the mix between the constrained and unconstrained shear Y. */
 	mixShearY = 0;
 
+	/** A percentage (unbounded) that controls the mix between the constrained and unconstrained distance. */
+	mixDistance = 0;
+
+	/** A percentage (unbounded) that controls the mix between the constrained and unconstrained direction. */
+	mixDirection = 0;
+
 	public set (pose: TransformConstraintPose) {
 		this.mixRotate = pose.mixRotate;
 		this.mixX = pose.mixX;
@@ -58,5 +64,7 @@ export class TransformConstraintPose implements Pose<TransformConstraintPose> {
 		this.mixScaleX = pose.mixScaleX;
 		this.mixScaleY = pose.mixScaleY;
 		this.mixShearY = pose.mixShearY;
+		this.mixDistance = pose.mixDistance;
+		this.mixDirection = pose.mixDirection;
 	}
 }

@@ -32,9 +32,9 @@
 import type { TextureRegion } from "../Texture.js";
 import { TextureAtlasRegion } from "../TextureAtlas.js";
 import { Color, type NumberArrayLike, Utils } from "../Utils.js";
-import { VertexAttachment } from "./Attachment.js";
 import type { HasSequence } from "./HasSequence.js";
 import type { Sequence } from "./Sequence.js";
+import { VertexAttachment } from "./VertexAttachment.js";
 
 /** An attachment that displays a textured mesh. A mesh has hull vertices and internal vertices within the hull. Holes are not
  * supported. Each vertex has UVs (texture coordinates) and triangles that are used to map an image on to the mesh.
@@ -60,20 +60,23 @@ export class MeshAttachment extends VertexAttachment implements HasSequence {
 
 	private sourceMesh: MeshAttachment | null = null;
 
-	/** Vertex index pairs describing edges for controlling triangulation, or null if nonessential data was not exported. Mesh
-	 * triangles do not never cross edges. Triangulation is not performed at runtime. */
-	edges: Array<number> = [];
+	// Nonessential.
 
-	/** The width of the mesh's image. Available only when nonessential data was exported. */
+	/** Vertex index pairs describing edges for controlling triangulation, or null if nonessential data was not exported. Mesh
+	 * triangles do not cross edges. Triangulation is not performed at runtime. */
+	edges: Array<number> | null = null;
+
+	/** The width of the mesh's image, or zero if nonessential data was not exported. */
 	width: number = 0;
 
-	/** The height of the mesh's image. Available only when nonessential data was exported. */
+	/** The height of the mesh's image, or zero if nonessential data was not exported. */
 	height: number = 0;
 
 	tempColor = new Color(0, 0, 0, 0);
 
 	constructor (name: string, sequence: Sequence) {
 		super(name);
+		if (sequence == null) throw new Error("sequence cannot be null.");
 		this.sequence = sequence;
 	}
 
@@ -81,11 +84,11 @@ export class MeshAttachment extends VertexAttachment implements HasSequence {
 		if (this.sourceMesh) return this.newLinkedMesh();
 
 		const copy = new MeshAttachment(this.name, this.sequence.copy());
+		this.copyTo(copy);
+
 		copy.path = this.path;
 		copy.color.setFromColor(this.color);
-
-		this.copyTo(copy);
-		copy.regionUVs = [];
+		copy.regionUVs = Utils.newFloatArray(this.regionUVs.length);
 		Utils.arrayCopy(this.regionUVs, 0, copy.regionUVs, 0, this.regionUVs.length);
 		copy.triangles = [];
 		Utils.arrayCopy(this.triangles, 0, copy.triangles, 0, this.triangles.length);
@@ -107,8 +110,9 @@ export class MeshAttachment extends VertexAttachment implements HasSequence {
 	}
 
 	/** The source mesh if this is a linked mesh, else null. A linked mesh shares the {@link bones}, {@link vertices},
-	 * {@link regionUVs}, {@link triangles}, {@link hullLength}, {@link edges}, {@link width}, and {@link height} with the
-	 * source mesh, but may have a different {@link name} or {@link path}, and therefore a different texture region. */
+	 * {@link weightedVertexCount}, {@link regionUVs}, {@link triangles}, {@link hullLength}, {@link edges}, {@link width},
+	 * and {@link height} with the source mesh, but may have a different {@link name} or {@link path}, and therefore a different
+	 * texture region. */
 	getSourceMesh () {
 		return this.sourceMesh;
 	}
@@ -117,12 +121,13 @@ export class MeshAttachment extends VertexAttachment implements HasSequence {
 		this.sourceMesh = sourceMesh;
 		if (sourceMesh) {
 			this.bones = sourceMesh.bones;
+			this.fixedInfluence = sourceMesh.fixedInfluence;
 			this.vertices = sourceMesh.vertices;
-			this.worldVerticesLength = sourceMesh.worldVerticesLength;
+			this.weightedVertexCount = sourceMesh.weightedVertexCount;
 			this.regionUVs = sourceMesh.regionUVs;
 			this.triangles = sourceMesh.triangles;
 			this.hullLength = sourceMesh.hullLength;
-			this.worldVerticesLength = sourceMesh.worldVerticesLength
+			this.worldVerticesLength = sourceMesh.worldVerticesLength;
 			this.edges = sourceMesh.edges;
 			this.width = sourceMesh.width;
 			this.height = sourceMesh.height;
@@ -131,22 +136,24 @@ export class MeshAttachment extends VertexAttachment implements HasSequence {
 
 	/** Returns a new mesh with the {@link sourceMesh} set to this mesh's source mesh, if any, else to this mesh. **/
 	newLinkedMesh (): MeshAttachment {
-		const copy = new MeshAttachment(this.name, this.sequence.copy());
-		copy.timelineAttachment = this.timelineAttachment;
-		copy.path = this.path;
-		copy.color.setFromColor(this.color);
-		copy.setSourceMesh(this.sourceMesh ? this.sourceMesh : this);
-		copy.updateSequence();
-		return copy;
+		const mesh = new MeshAttachment(this.name, this.sequence.copy());
+		mesh.timelineAttachment = this.timelineAttachment;
+		mesh.path = this.path;
+		mesh.color.setFromColor(this.color);
+		if (this.groups !== null) mesh.groups = [...this.groups];
+		mesh.setSourceMesh(this.sourceMesh != null ? this.sourceMesh : this);
+		mesh.updateSequence();
+		return mesh;
 	}
 
 	/** Computes {@link Sequence.getUVs | UVs} for a mesh attachment.
 	 * @param uvs Output array for the computed UVs, same length as regionUVs. */
 	static computeUVs (region: TextureRegion | null, regionUVs: NumberArrayLike, uvs: NumberArrayLike): void {
-		if (!region) throw new Error("Region not set.");
 		const n = uvs.length;
-		let u = region.u, v = region.v, width = 0, height = 0;
+		let u = 0, v = 0, width = 0, height = 0;
 		if (region instanceof TextureAtlasRegion) {
+			u = region.u;
+			v = region.v;
 			const page = region.page;
 			const textureWidth = page.width, textureHeight = page.height;
 			switch (region.degrees) {
@@ -186,10 +193,12 @@ export class MeshAttachment extends VertexAttachment implements HasSequence {
 					width = region.originalWidth / textureWidth;
 					height = region.originalHeight / textureHeight;
 			}
-		} else if (!region) {
+		} else if (region == null) {
 			u = v = 0;
 			width = height = 1;
 		} else {
+			u = region.u;
+			v = region.v;
 			width = region.u2 - u;
 			height = region.v2 - v;
 		}

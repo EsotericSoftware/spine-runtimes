@@ -39,10 +39,10 @@ export class IkConstraintPose implements Pose<IkConstraintPose> {
 	/** For one bone IK, when true and the target is too close, the bone is scaled to reach it. */
 	compress = false;
 
-	/** When true and the target is out of range, the parent bone is scaled to reach it.
+	/** When true and the target is out of range, the parent bone is scaled toward it.
 	 *
-	 * For two bone IK: 1) the child bone's local Y translation is set to 0, 2) stretch is not applied if {@link softness} is > 0,
-	 * and 3) if the parent bone has local nonuniform scale, stretch is not applied. */
+	 * For two bone IK: 1) the child bone's local Y translation is set to 0, 2) softness delays and offsets stretch, and 3) if the
+	 * parent bone has local nonuniform scale, stretch is not applied. */
 	stretch = false;
 
 	/** A percentage (0-1) that controls the mix between the constrained and unconstrained rotation.

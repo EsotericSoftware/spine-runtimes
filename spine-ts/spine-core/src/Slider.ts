@@ -29,28 +29,44 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-import { DrawOrderFolderTimeline, DrawOrderTimeline, isConstraintTimeline, isSlotTimeline, MixFrom, PhysicsConstraintTimeline } from "./Animation.js";
+import { MixFrom } from "./Animation.js";
 import type { Bone } from "./Bone.js";
+import { BonePose } from "./BonePose.js";
 import { Constraint } from "./Constraint.js";
 import type { Physics } from "./Physics.js";
 import type { Skeleton } from "./Skeleton.js";
 import type { SliderData } from "./SliderData.js";
 import { SliderPose } from "./SliderPose.js";
+import type { Slot } from "./Slot.js";
+import { TransformConstraintData } from "./TransformConstraintData.js";
+import { MathUtils } from "./Utils.js";
 
 /** Applies an animation based on either the slider's {@link SliderPose.time} or a bone's transform property.
  *
- * See <a href="https://esotericsoftware.com/spine-sliders">Sliders</a> in the Spine User Guide. */
+ * See [Sliders](https://esotericsoftware.com/spine-sliders) in the Spine User Guide. */
 export class Slider extends Constraint<Slider, SliderData, SliderPose> {
-	private static readonly offsets = [0, 0, 0, 0, 0, 0];
+	private static readonly OFFSETS = [0, 0, 0, 0, 0, 0];
 
 	/** When set, the bone's transform property is used to set the slider's {@link SliderPose.time}. */
 	bone: Bone | null = null;
+
+	/** When set, the bone is read relative to this bone. */
+	relative: Bone | null = null;
+
+	/** The slot of the {@link SliderData.vertexSource | vertex source}, else null. */
+	slot: Slot | null = null;
+
+	private readonly relativePose = new BonePose();
+	private readonly vertexPose = new BonePose();
+	private readonly vertexWorld = [0, 0, 0, 0, 0, 0];
 
 	constructor (data: SliderData, skeleton: Skeleton) {
 		super(data, new SliderPose(), new SliderPose());
 		if (!skeleton) throw new Error("skeleton cannot be null.");
 
 		if (data.bone != null) this.bone = skeleton.bones[data.bone.index];
+		if (data.vertexSource != null) this.slot = skeleton.slots[data.vertexSource.slot.index];
+		if (data.relative != null) this.relative = skeleton.bones[data.relative.index];
 	}
 
 	public copy (skeleton: Skeleton) {
@@ -59,66 +75,59 @@ export class Slider extends Constraint<Slider, SliderData, SliderPose> {
 		return copy;
 	}
 
-	public update (skeleton: Skeleton, physics: Physics) {
-		const p = this.appliedPose;
+	apply (skeleton: Skeleton, physics: Physics) {
+		let p = this.appliedPose;
 		if (p.mix === 0) return;
 
-		const data = this.data, animation = data.animation, bone = this.bone;
-		if (bone !== null) {
-			if (!bone.active) return;
-			if (data.local) bone.appliedPose.validateLocalTransform(skeleton);
-			p.time = data.offset
-				+ (data.property.value(skeleton, bone.appliedPose, data.local, Slider.offsets) - data.property.offset) * data.scale;
-			if (data.loop)
+		const data = this.data, animation = data.animation;
+		const slot = this.slot, bone = this.bone;
+		if (bone != null || slot != null) {
+			let relativeBone = this.relative;
+			if (relativeBone != null && !relativeBone.active) return;
+			let source: BonePose, origin: BonePose | null;
+			if (slot != null) {
+				if (!slot.bone.active) return;
+				source = this.vertexPose;
+				// biome-ignore lint/style/noNonNullAssertion: the vertex source is set when there is a slot
+				if (!data.vertexSource!.worldTransform(skeleton, slot, source, this.vertexWorld)) return;
+				origin = slot.bone.appliedPose;
+				if (data.local && relativeBone == null) relativeBone = slot.bone; // Vertices have no local transform.
+			} else {
+				// biome-ignore lint/style/noNonNullAssertion: the bone is set when there is no slot
+				const sourceBone = bone!;
+				if (!sourceBone.active) return;
+				source = sourceBone.appliedPose;
+				origin = sourceBone.parent != null ? sourceBone.parent.appliedPose : null;
+			}
+			if (relativeBone != null) {
+				if (slot == null) source.validateWorldTransform(skeleton);
+				const relative = relativeBone.appliedPose;
+				relative.validateWorldTransform(skeleton);
+				TransformConstraintData.relative(skeleton, source, relative, data.local, 0, 0, this.relativePose);
+				source = this.relativePose;
+			} else if (slot == null) {
+				if (data.local)
+					source.validateLocalTransform(skeleton);
+				else
+					source.validateWorldTransform(skeleton);
+			}
+			p = this.constrain(skeleton);
+			// biome-ignore lint/style/noNonNullAssertion: the property is set when there is a bone or vertex source
+			const property = data.property!;
+			const local = data.local && relativeBone == null;
+			let value = property.value(skeleton, source, local, relativeBone != null, origin, Slider.OFFSETS) - property.offset;
+			if (property.wrap(local) && data.scale !== 0)
+				value = TransformConstraintData.wrap(value, (data.max - data.offset) / data.scale * 0.5);
+			p.time = data.offset + value * data.scale;
+			if (data.loop && animation.duration !== 0)
 				p.time = animation.duration + (p.time % animation.duration);
-			else
+			else {
+				if (!data.loop && data.softness > 0)
+					p.time = MathUtils.softClamp(p.time, data.offset, data.max, Math.abs(data.max - data.offset) * data.softness * 0.5);
 				p.time = Math.max(0, p.time);
-		}
-
-		const bones = skeleton.bones;
-		const indices = animation.bones;
-		for (let i = 0, n = animation.bones.length; i < n; i++)
-			bones[indices[i]].appliedPose.modifyLocal(skeleton);
-
-		animation.apply(skeleton, p.time, p.time, data.loop, null, p.mix, MixFrom.current, data.additive, false, true);
-	}
-
-	sort (skeleton: Skeleton) {
-		const bone = this.bone;
-		const data = this.data;
-		if (bone && !data.local) skeleton.sortBone(bone);
-		skeleton._updateCache.push(this);
-
-		const bones = skeleton.bones;
-		const indices = data.animation.bones;
-		for (let i = 0, n = data.animation.bones.length; i < n; i++) {
-			const bone = bones[indices[i]];
-			bone.sorted = false;
-			skeleton.sortReset(bone.children);
-			skeleton.constrained(bone);
-		}
-
-		const timelines = data.animation.timelines;
-		const slots = skeleton.slots;
-		const constraints = skeleton.constraints;
-		const physics = skeleton.physics;
-		const physicsCount = skeleton.physics.length;
-		for (let i = 0, n = data.animation.timelines.length; i < n; i++) {
-			const t = timelines[i];
-			if (isSlotTimeline(t))
-				skeleton.constrained(slots[t.slotIndex]);
-			else if (t instanceof DrawOrderTimeline || t instanceof DrawOrderFolderTimeline)
-				skeleton.drawOrder.constrained();
-			else if (t instanceof PhysicsConstraintTimeline) {
-				if (t.constraintIndex === -1) {
-					for (let ii = 0; ii < physicsCount; ii++)
-						skeleton.constrained(physics[ii]);
-				} else
-					skeleton.constrained(constraints[t.constraintIndex]);
-			} else if (isConstraintTimeline(t)) {
-				const constraintIndex = t.constraintIndex;
-				if (constraintIndex !== -1) skeleton.constrained(constraints[constraintIndex]);
 			}
 		}
+
+		animation.apply(skeleton, p.time, p.time, data.loop, null, p.mix, MixFrom.current, data.additive, false, true);
 	}
 }

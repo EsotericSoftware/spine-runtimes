@@ -30,37 +30,58 @@
  *****************************************************************************/
 
 import type { Bone } from "./Bone.js";
-import type { BonePose } from "./BonePose.js";
+import { BonePose } from "./BonePose.js";
 import { Constraint } from "./Constraint.js";
 import type { Physics } from "./Physics.js";
 import type { Skeleton } from "./Skeleton.js";
-import type { TransformConstraintData } from "./TransformConstraintData.js";
+import type { Slot } from "./Slot.js";
+import { TransformConstraintData } from "./TransformConstraintData.js";
 import { TransformConstraintPose } from "./TransformConstraintPose.js";
-import { MathUtils } from "./Utils.js";
-
+import { MathUtils, Utils } from "./Utils.js";
 
 /** Adjusts the world transform of the constrained bones to match that of the source bone.
  *
- * See [Transform constraints](http://esotericsoftware.com/spine-transform-constraints) in the Spine User Guide. */
+ * See [Transform constraints](https://esotericsoftware.com/spine-transform-constraints) in the Spine User Guide. */
 export class TransformConstraint extends Constraint<TransformConstraint, TransformConstraintData, TransformConstraintPose> {
-
 	/** The bones that will be modified by this transform constraint. */
-	bones: Array<BonePose>;
+	readonly bones: Array<Bone>;
 
-	/** The bone whose world transform will be copied to the constrained bones. */
-	source: Bone;
+	/** The bone whose world transform will be copied to the constrained bones, or null when the
+	 * {@link TransformConstraintData.vertexSource | vertex source} is used. */
+	source: Bone | null = null;
+
+	/** The slot of the {@link TransformConstraintData.vertexSource | vertex source}, else null. */
+	sourceSlot: Slot | null = null;
+
+	/** When set, the source bone is read relative to this bone. */
+	relativeSource: Bone | null = null;
+
+	/** When set, the constrained bones are set relative to this bone. */
+	relativeTarget: Bone | null = null;
+
+	private values: number[];
+	private readonly relativePose = new BonePose();
+	private readonly vertexPose = new BonePose();
+	private readonly relativeOffsets = [0, 0, 0, 0, 0, 0];
+	private readonly vertexWorld = [0, 0, 0, 0, 0, 0];
 
 	constructor (data: TransformConstraintData, skeleton: Skeleton) {
 		super(data, new TransformConstraintPose(), new TransformConstraintPose());
 		if (!skeleton) throw new Error("skeleton cannot be null.");
 
-		this.bones = [] as BonePose[];
-		for (const boneData of data.bones)
-			this.bones.push(skeleton.bones[boneData.index].constrainedPose);
+		this.bones = [] as Bone[];
+		const dataBones = data.bones;
+		for (let i = 0, n = dataBones.length; i < n; i++)
+			this.bones.push(skeleton.bones[dataBones[i].index]);
 
-		const source = skeleton.bones[data.source.index];
-		if (source == null) throw new Error("source cannot be null.");
-		this.source = source;
+		if (data.vertexSource != null)
+			this.sourceSlot = skeleton.slots[data.vertexSource.slot.index];
+		else
+			// biome-ignore lint/style/noNonNullAssertion: the source bone is set when there is no vertex source
+			this.source = skeleton.bones[data.source!.index];
+		if (data.relativeSource != null) this.relativeSource = skeleton.bones[data.relativeSource.index];
+		if (data.relativeTarget != null) this.relativeTarget = skeleton.bones[data.relativeTarget.index];
+		this.values = Utils.newArray(data.properties.length, 0);
 	}
 
 	public copy (skeleton: Skeleton) {
@@ -69,66 +90,108 @@ export class TransformConstraint extends Constraint<TransformConstraint, Transfo
 		return copy;
 	}
 
-	update (skeleton: Skeleton, physics: Physics) {
+	/** Applies the constraint to the constrained bones. */
+	apply (skeleton: Skeleton, physics: Physics) {
 		const p = this.appliedPose;
-		if (p.mixRotate === 0 && p.mixX === 0 && p.mixY === 0 && p.mixScaleX === 0 && p.mixScaleY === 0 && p.mixShearY === 0) return;
+		if (p.mixRotate === 0 && p.mixX === 0 && p.mixY === 0 && p.mixScaleX === 0 && p.mixScaleY === 0 && p.mixShearY === 0
+			&& p.mixDistance === 0 && p.mixDirection === 0) return;
 
 		const data = this.data;
 		const localSource = data.localSource, localTarget = data.localTarget, additive = data.additive, clamp = data.clamp;
-		const offsets = data.offsets;
-		const source = this.source.appliedPose;
-		if (localSource) source.validateLocalTransform(skeleton);
+		const softness = data.softness * 0.5;
+		let offsets = data.offsets;
+		let source: BonePose, origin: BonePose | null;
+		let relativeBone = this.relativeSource;
+		const sourceSlot = this.sourceSlot;
+		if (sourceSlot != null) {
+			source = this.vertexPose;
+			// biome-ignore lint/style/noNonNullAssertion: the vertex source is set when there is a source slot
+			if (!data.vertexSource!.worldTransform(skeleton, sourceSlot, source, this.vertexWorld)) return;
+			origin = sourceSlot.bone.appliedPose;
+			if (localSource && relativeBone == null) relativeBone = sourceSlot.bone; // Vertices have no local transform.
+		} else {
+			// biome-ignore lint/style/noNonNullAssertion: the source bone is set when there is no source slot
+			const sourceBone = this.source!;
+			source = sourceBone.appliedPose;
+			const parent = sourceBone.parent;
+			origin = parent != null ? parent.appliedPose : null;
+		}
+		const relativeSource = relativeBone != null;
+		if (relativeBone != null) {
+			// Read world values relative to the relative bone, with the offset in the position.
+			if (sourceSlot == null) source.validateWorldTransform(skeleton);
+			const relative = relativeBone.appliedPose;
+			relative.validateWorldTransform(skeleton);
+			TransformConstraintData.relative(skeleton, source, relative, localSource, offsets[TransformConstraintData.X],
+				offsets[TransformConstraintData.Y], this.relativePose);
+			source = this.relativePose;
+			const relativeOffsets = this.relativeOffsets;
+			Utils.arrayCopy(offsets, 0, relativeOffsets, 0, 6);
+			relativeOffsets[TransformConstraintData.X] = 0;
+			relativeOffsets[TransformConstraintData.Y] = 0;
+			offsets = relativeOffsets;
+		} else if (sourceSlot == null) {
+			if (localSource)
+				source.validateLocalTransform(skeleton);
+			else
+				source.validateWorldTransform(skeleton);
+		}
 		const fromItems = data.properties;
 		const fn = data.properties.length;
+		let values = this.values;
+		if (values.length < fn) this.values = values = Utils.newArray(fn, 0);
+		const localRead = localSource && !relativeSource;
+		for (let f = 0; f < fn; f++) {
+			const from = fromItems[f];
+			values[f] = from.value(skeleton, source, localRead, relativeSource, origin, offsets) - from.offset;
+		}
+
 		const bones = this.bones;
-		for (let i = 0, n = this.bones.length; i < n; i++) {
-			const bone = bones[i];
-			if (localTarget)
-				bone.modifyLocal(skeleton);
-			else
-				bone.modifyWorld(skeleton);
+		const boneCount = this.bones.length;
+		const relativeTarget = this.relativeTarget != null, world = !localTarget || relativeTarget;
+		if (world) {
+			for (let i = 0; i < boneCount; i++)
+				bones[i].constrain(skeleton).validateWorldTransform(skeleton);
+			BonePose.modifyWorld(skeleton, bones, boneCount);
+		}
+		let relative: BonePose | null = null;
+		if (this.relativeTarget != null) {
+			relative = this.relativeTarget.appliedPose; // After constrain, the relative bone may be constrained.
+			relative.validateWorldTransform(skeleton);
+		}
+		for (let i = 0; i < boneCount; i++) {
+			const bone = world ? bones[i].appliedPose : bones[i].modifyLocal(skeleton);
+			let target = bone;
+			if (relative != null) {
+				// Write world values relative to the relative bone.
+				TransformConstraintData.relative(skeleton, bone, relative, localTarget, 0, 0, this.relativePose);
+				target = this.relativePose;
+			}
 			for (let f = 0; f < fn; f++) {
 				const from = fromItems[f];
-				const value = from.value(skeleton, source, localSource, offsets) - from.offset;
+				const value = values[f];
+				const wrap = from.wrap(localRead);
 				const toItems = from.to;
 				for (let t = 0, tn = from.to.length; t < tn; t++) {
 					const to = toItems[t];
-					if (to.mix(p) !== 0) {
-						let clamped = to.offset + value * to.scale;
-						if (clamp) {
-							if (to.offset < to.max)
-								clamped = MathUtils.clamp(clamped, to.offset, to.max);
-							else
-								clamped = MathUtils.clamp(clamped, to.max, to.offset);
-						}
-						to.apply(skeleton, p, bone, clamped, localTarget, additive);
+					const mix = to.mix(p);
+					if (mix !== 0) {
+						let clamped = to.offset
+							+ (wrap ? TransformConstraintData.wrap(value, (to.max - to.offset) / to.scale * 0.5) : value) * to.scale;
+						if (clamp) clamped = MathUtils.softClamp(clamped, to.offset, to.max, Math.abs(to.max - to.offset) * softness);
+						to.apply(skeleton, target, clamped, mix, !world, relativeTarget, additive);
 					}
 				}
 			}
+			if (relative != null) TransformConstraintData.world(skeleton, this.relativePose, relative, localTarget, bone);
 		}
-	}
-
-	sort (skeleton: Skeleton) {
-		if (!this.data.localSource) skeleton.sortBone(this.source);
-		const bones = this.bones;
-		const boneCount = this.bones.length;
-		const worldTarget = !this.data.localTarget;
-		if (worldTarget) {
-			for (let i = 0; i < boneCount; i++)
-				skeleton.sortBone(bones[i].bone);
-		}
-		skeleton._updateCache.push(this);
-		for (let i = 0; i < boneCount; i++) {
-			const bone = bones[i].bone;
-			skeleton.sortReset(bone.children);
-			skeleton.constrained(bone);
-		}
-		for (let i = 0; i < boneCount; i++)
-			bones[i].bone.sorted = worldTarget;
+		if (world) BonePose.validateParents(skeleton, bones, boneCount);
 	}
 
 	isSourceActive () {
-		return this.source.active;
+		// biome-ignore lint/style/noNonNullAssertion: the source slot is set when there is no source bone
+		return (this.source != null ? this.source.active : this.sourceSlot!.bone.active)
+			&& (this.relativeSource == null || this.relativeSource.active)
+			&& (this.relativeTarget == null || this.relativeTarget.active);
 	}
-
 }
