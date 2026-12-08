@@ -30,7 +30,7 @@
  *****************************************************************************/
 
 import { SkeletonRenderer } from "@esotericsoftware/spine-canvas";
-import { AtlasAttachmentLoader, type SceneRenderer, Skeleton, SkeletonBinary, type SkeletonData, SkeletonJson, TextureAtlas } from "@esotericsoftware/spine-webgl"
+import { AttachmentLoaderAtlas, type SceneRenderer, Skeleton, SkeletonBinary, type SkeletonData, SkeletonJson, TextureAtlas } from "@esotericsoftware/spine-webgl"
 import * as Phaser from "phaser";
 import { SPINE_ATLAS_CACHE_KEY, SPINE_ATLAS_FILE_TYPE, SPINE_GAME_OBJECT_TYPE, SPINE_SKELETON_FILE_CACHE_KEY as SPINE_SKELETON_DATA_CACHE_KEY, SPINE_SKELETON_DATA_FILE_TYPE } from "./keys.js";
 import { PhaserTexture } from "./PhaserTexture.js";
@@ -293,11 +293,11 @@ export class SpinePlugin extends Phaser.Plugins.ScenePlugin {
 		} else {
 			if (this.game.cache.json.exists(dataKey)) {
 				const jsonFile = this.game.cache.json.get(dataKey);
-				const json = new SkeletonJson(new AtlasAttachmentLoader(atlas));
+				const json = new SkeletonJson(new AttachmentLoaderAtlas(atlas));
 				skeletonData = json.readSkeletonData(jsonFile);
 			} else {
 				const binaryFile = this.game.cache.binary.get(dataKey) as ArrayBuffer;
-				const binary = new SkeletonBinary(new AtlasAttachmentLoader(atlas));
+				const binary = new SkeletonBinary(new AttachmentLoaderAtlas(atlas));
 				skeletonData = binary.readSkeletonData(new Uint8Array(binaryFile));
 			}
 			this.skeletonDataCache.add(combinedKey, skeletonData);

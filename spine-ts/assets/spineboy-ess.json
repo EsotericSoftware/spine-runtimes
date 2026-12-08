@@ -1,7 +1,7 @@
 {
 "skeleton": {
-	"hash": "ZIYEf9zI8T0",
-	"spine": "4.3.75-beta",
+	"hash": "5B9QRQIfIN0",
+	"spine": "5.0.00-beta",
 	"x": -221.2667,
 	"y": -8.566437,
 	"width": 470.7179,
@@ -10,7 +10,7 @@
 	"audio": null
 },
 "bones": [
-	{ "name": "root" },
+	{ "name": "root", "visible": false },
 	{ "name": "hip", "parent": "root", "y": 247.47426 },
 	{
 		"name": "torso",

@@ -34,7 +34,7 @@ export * from "@esotericsoftware/spine-core";
 import {
 	AnimationState,
 	AnimationStateData,
-	AtlasAttachmentLoader,
+	AttachmentLoaderAtlas,
 	BlendMode,
 	Physics,
 	Skeleton,
@@ -186,7 +186,7 @@ export async function loadSkeletonData (
 	readFile: (path: string) => Promise<BinaryData>,
 	scale = 1
 ): Promise<SkeletonData> {
-	const attachmentLoader = new AtlasAttachmentLoader(atlas);
+	const attachmentLoader = new AttachmentLoaderAtlas(atlas);
 	const loader = skeletonFile.endsWith(".json")
 		? new SkeletonJson(attachmentLoader)
 		: new SkeletonBinary(attachmentLoader);

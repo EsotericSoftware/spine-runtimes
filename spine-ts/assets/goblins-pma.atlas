@@ -1,90 +1,106 @@
 goblins-pma.png
-	size: 512, 512
+	size: 1024, 128
 	filter: Linear, Linear
 	pma: true
 dagger
-	bounds: 26, 395, 26, 108
+	bounds: 372, 99, 26, 108
+	rotate: 90
 goblin/eyes-closed
-	bounds: 40, 5, 34, 12
+	bounds: 291, 13, 34, 12
 goblin/head
-	bounds: 54, 354, 103, 66
+	bounds: 2, 35, 103, 66
 goblin/left-arm
-	bounds: 154, 30, 37, 35
+	bounds: 900, 23, 37, 35
 goblin/left-foot
-	bounds: 132, 124, 65, 31
+	bounds: 957, 60, 65, 31
+	rotate: 90
 goblin/left-hand
-	bounds: 211, 67, 36, 41
+	bounds: 498, 6, 36, 41
+	rotate: 90
 goblin/left-lower-leg
-	bounds: 26, 163, 33, 70
+	bounds: 747, 55, 33, 70
 goblin/left-shoulder
-	bounds: 223, 21, 29, 44
+	bounds: 54, 4, 29, 44
+	rotate: 90
 goblin/left-upper-leg
-	bounds: 90, 201, 33, 73
+	bounds: 587, 28, 33, 73
+	rotate: 90
 goblin/neck
-	bounds: 173, 67, 36, 41
+	bounds: 455, 6, 36, 41
+	rotate: 90
 goblin/pelvis
-	bounds: 26, 235, 62, 43
+	bounds: 632, 63, 62, 43
+	rotate: 90
 goblin/right-arm
-	bounds: 229, 453, 23, 50
+	bounds: 455, 47, 23, 50
 goblin/right-foot
-	bounds: 97, 101, 63, 33
+	bounds: 889, 62, 63, 33
 	rotate: 90
 goblin/right-hand
-	bounds: 77, 54, 36, 37
+	bounds: 823, 23, 36, 37
 goblin/right-lower-leg
-	bounds: 136, 231, 36, 76
+	bounds: 377, 23, 36, 76
+	rotate: 90
 goblin/right-shoulder
-	bounds: 132, 77, 39, 45
+	bounds: 662, 8, 39, 45
 goblin/right-upper-leg
-	bounds: 61, 136, 34, 63
+	bounds: 818, 62, 34, 63
 goblin/torso
-	bounds: 159, 309, 68, 96
+	bounds: 205, 33, 68, 96
+	rotate: 90
 goblin/undie-straps
-	bounds: 59, 19, 55, 19
+	bounds: 157, 12, 55, 19
 goblin/undies
-	bounds: 2, 2, 36, 29
+	bounds: 214, 2, 36, 29
 goblingirl/eyes-closed
-	bounds: 147, 7, 37, 21
+	bounds: 252, 10, 37, 21
 goblingirl/head
-	bounds: 54, 422, 103, 81
+	bounds: 482, 44, 103, 81
 goblingirl/left-arm
-	bounds: 115, 40, 37, 35
+	bounds: 861, 25, 37, 35
 goblingirl/left-foot
-	bounds: 26, 96, 65, 31
+	bounds: 924, 60, 65, 31
 	rotate: 90
 goblingirl/left-hand
-	bounds: 2, 54, 35, 40
+	bounds: 703, 13, 35, 40
 goblingirl/left-lower-leg
-	bounds: 209, 192, 33, 70
+	bounds: 712, 55, 33, 70
 goblingirl/left-shoulder
-	bounds: 193, 19, 28, 46
+	bounds: 939, 12, 28, 46
 goblingirl/left-upper-leg
-	bounds: 174, 192, 33, 70
+	bounds: 677, 55, 33, 70
 goblingirl/neck
-	bounds: 59, 93, 35, 41
+	bounds: 541, 7, 35, 41
+	rotate: 90
 goblingirl/pelvis
-	bounds: 174, 264, 62, 43
+	bounds: 587, 63, 62, 43
+	rotate: 90
 goblingirl/right-arm
-	bounds: 226, 162, 28, 50
+	bounds: 2, 5, 28, 50
 	rotate: 90
 goblingirl/right-foot
-	bounds: 161, 157, 63, 33
+	bounds: 854, 62, 63, 33
+	rotate: 90
 goblingirl/right-hand
-	bounds: 39, 54, 36, 37
+	bounds: 740, 16, 36, 37
 goblingirl/right-lower-leg
-	bounds: 98, 276, 36, 76
+	bounds: 377, 61, 36, 76
+	rotate: 90
 goblingirl/right-shoulder
-	bounds: 199, 110, 39, 45
+	bounds: 782, 15, 39, 45
 goblingirl/right-upper-leg
-	bounds: 125, 166, 34, 63
+	bounds: 782, 62, 34, 63
 goblingirl/torso
-	bounds: 159, 407, 68, 96
+	bounds: 107, 33, 68, 96
+	rotate: 90
 goblingirl/undie-straps
-	bounds: 2, 33, 55, 19
+	bounds: 100, 12, 55, 19
 goblingirl/undies
-	bounds: 116, 2, 36, 29
+	bounds: 969, 22, 36, 29
 	rotate: 90
 shield
-	bounds: 26, 280, 70, 72
+	bounds: 303, 27, 70, 72
+	rotate: 90
 spear
-	bounds: 2, 135, 22, 368
+	bounds: 2, 103, 22, 368
+	rotate: 90

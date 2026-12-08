@@ -33,7 +33,7 @@ import {
 	type Animation,
 	AnimationState,
 	AnimationStateData,
-	AtlasAttachmentLoader,
+	AttachmentLoaderAtlas,
 	type Bone,
 	type Disposable,
 	type LoadingScreen,
@@ -967,7 +967,7 @@ export class SpineWebComponentSkeleton extends HTMLElement implements Disposable
 
 		const atlas = this.overlay.assetManager.require(atlasPath) as TextureAtlas;
 
-		const atlasLoader = new AtlasAttachmentLoader(atlas);
+		const atlasLoader = new AttachmentLoaderAtlas(atlas);
 
 		const skeletonLoader = isBinary ? new SkeletonBinary(atlasLoader) : new SkeletonJson(atlasLoader);
 		skeletonLoader.scale = scale;

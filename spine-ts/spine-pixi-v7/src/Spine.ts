@@ -33,7 +33,7 @@ import type { BlendMode, Bone, Event, NumberArrayLike, SkeletonPhysicsMovementTr
 import {
 	AnimationState,
 	AnimationStateData,
-	AtlasAttachmentLoader,
+	AttachmentLoaderAtlas,
 	ClippingAttachment,
 	Color,
 	MeshAttachment,
@@ -86,7 +86,7 @@ export interface SpineFromOptions {
 	/** The bounds provider to use. If undefined the bounds will be dynamic, calculated when requested and based on the current frame. */
 	boundsProvider?: SpineBoundsProvider,
 
-	/** Set {@link AtlasAttachmentLoader.allowMissingRegions} property on the AtlasAttachmentLoader. */
+	/** Set {@link AttachmentLoaderAtlas.allowMissingRegions} property on the AttachmentLoaderAtlas. */
 	allowMissingRegions?: boolean;
 
 	/** The ticker to use when {@link autoUpdate} is `true`. Defaults to {@link Ticker.shared}. */
@@ -829,7 +829,7 @@ export class Spine extends Container {
 				const mesh = this.getMeshForSlot(slot);
 				mesh.renderable = true;
 				mesh.zIndex = zIndex;
-				mesh.updateFromSpineData(texture, slot.data.blendMode, slot.data.name, finalVertices, finalVerticesLength, finalIndices, finalIndicesLength, useDarkColor);
+				mesh.updateFromSpineData(texture, slot.appliedPose.blendMode, slot.data.name, finalVertices, finalVerticesLength, finalIndices, finalIndicesLength, useDarkColor);
 			}
 
 			Spine.clipper.clipEnd(slot);
@@ -981,7 +981,7 @@ export class Spine extends Container {
 			// biome-ignore lint/suspicious/noExplicitAny: json skeleton is any
 			const skeletonAsset = Assets.get<any | Uint8Array>(skeleton);
 			const atlasAsset = Assets.get<TextureAtlas>(atlas);
-			const attachmentLoader = new AtlasAttachmentLoader(atlasAsset, allowMissingRegions);
+			const attachmentLoader = new AttachmentLoaderAtlas(atlasAsset, allowMissingRegions);
 			const parser = skeletonAsset instanceof Uint8Array ? new SkeletonBinary(attachmentLoader) : new SkeletonJson(attachmentLoader);
 			parser.scale = scale;
 			skeletonData = parser.readSkeletonData(skeletonAsset);
