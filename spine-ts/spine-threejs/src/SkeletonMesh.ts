@@ -441,7 +441,7 @@ export class SkeletonMesh extends THREE.Object3D {
 					batch.begin();
 				}
 
-				const slotBlendMode = slot.appliedPose.blendMode;
+				const slotBlendMode = slot.data.blendMode;
 				const slotTexture = texture.texture;
 				const materialGroup = batch.findMaterialGroup(
 					slotTexture,

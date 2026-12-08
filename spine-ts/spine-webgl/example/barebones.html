@@ -54,7 +54,7 @@ SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 			loadAssets(canvas) {
 				// Load the skeleton file.
-				canvas.assetManager.loadBinary("/assets/spineboy-pro.skel");
+				canvas.assetManager.loadJson("/assets/spineboy-pro.json");
 				// Load the atlas and its pages.
 				canvas.assetManager.loadTextureAtlas("/assets/spineboy-pma.atlas");
 			}
@@ -65,15 +65,15 @@ SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 				// Create the texture atlas.
 				var atlas = assetManager.require("/assets/spineboy-pma.atlas");
 
-				// Create a AtlasAttachmentLoader that resolves region, mesh, boundingbox and path attachments
-				var atlasLoader = new spine.AtlasAttachmentLoader(atlas);
+				// Create an AttachmentLoaderAtlas that resolves region, mesh, boundingbox and path attachments
+				var atlasLoader = new spine.AttachmentLoaderAtlas(atlas);
 
-				// Create a SkeletonBinary instance for parsing the .skel file.
-				var skeletonBinary = new spine.SkeletonBinary(atlasLoader);
+				// Create a SkeletonJson instance for parsing the .json file.
+				var skeletonJson = new spine.SkeletonJson(atlasLoader);
 
 				// Set the scale to apply during parsing, parse the file, and create a new skeleton.
-				skeletonBinary.scale = 1;
-				var skeletonData = skeletonBinary.readSkeletonData(assetManager.require("/assets/spineboy-pro.skel"));
+				skeletonJson.scale = 1;
+				var skeletonData = skeletonJson.readSkeletonData(assetManager.require("/assets/spineboy-pro.json"));
 				this.skeleton = new spine.Skeleton(skeletonData);
 
 				// Create an AnimationState, and set the "run" animation in looping mode.

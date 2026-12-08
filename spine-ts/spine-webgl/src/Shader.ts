@@ -29,274 +29,189 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-import type { Disposable, Restorable } from "@esotericsoftware/spine-core";
+import type { Disposable, Matrix4, Restorable } from "@esotericsoftware/spine-core";
 import { ManagedWebGLRenderingContext } from "./WebGL.js";
 
+/** A vertex and fragment shader program. Compiling doesn't throw: check {@link isCompiled} and
+ * {@link getLog}. A lost context recompiles the program on restore. */
 export class Shader implements Disposable, Restorable {
-	public static MVP_MATRIX = "u_projTrans";
-	public static POSITION = "a_position";
-	public static COLOR = "a_color";
-	public static COLOR2 = "a_color2";
-	public static TEXCOORDS = "a_texCoords";
-	public static SAMPLER = "u_texture";
+	/** When true, setting a uniform by name throws if the program doesn't have it. */
+	static pedantic = true;
 
-	private context: ManagedWebGLRenderingContext;
-	private vs: WebGLShader | null = null;
-	private vsSource: string;
-	private fs: WebGLShader | null = null;
-	private fsSource: string;
+	readonly context: ManagedWebGLRenderingContext;
+	readonly vertexShaderSource: string;
+	readonly fragmentShaderSource: string;
+	private vertexShader: WebGLShader | null = null;
+	private fragmentShader: WebGLShader | null = null;
 	private program: WebGLProgram | null = null;
-	private tmp2x2: Float32Array = new Float32Array(2 * 2);
-	private tmp3x3: Float32Array = new Float32Array(3 * 3);
-	private tmp4x4: Float32Array = new Float32Array(4 * 4);
+	private compiled = false;
+	private log = "";
+	private readonly uniforms = new Map<string, WebGLUniformLocation | null>();
+	private readonly attributes = new Map<string, number>();
+	private readonly matrix = new Float32Array(16);
 
-	public getProgram () { return this.program; }
-	public getVertexShader () { return this.vertexShader; }
-	public getFragmentShader () { return this.fragmentShader; }
-	public getVertexShaderSource () { return this.vsSource; }
-	public getFragmentSource () { return this.fsSource; }
-
-	constructor (context: ManagedWebGLRenderingContext | WebGLRenderingContext, private vertexShader: string, private fragmentShader: string) {
-		this.vsSource = vertexShader;
-		this.fsSource = fragmentShader;
+	constructor (context: ManagedWebGLRenderingContext | WebGLRenderingContext, vertexShader: string, fragmentShader: string) {
 		this.context = context instanceof ManagedWebGLRenderingContext ? context : new ManagedWebGLRenderingContext(context);
-		this.context.addRestorable(this);
+		this.vertexShaderSource = vertexShader;
+		this.fragmentShaderSource = fragmentShader;
 		this.compile();
+		this.context.addRestorable(this);
 	}
 
 	private compile () {
 		const gl = this.context.gl;
-		try {
-			this.vs = this.compileShader(gl.VERTEX_SHADER, this.vertexShader);
-			if (!this.vs) throw new Error("Couldn't compile vertex shader.");
-			this.fs = this.compileShader(gl.FRAGMENT_SHADER, this.fragmentShader);
-			if (!this.fs) throw new Error("Couldn#t compile fragment shader.");
-			this.program = this.compileProgram(this.vs, this.fs);
-		} catch (e) {
-			this.dispose();
-			throw e;
+		this.uniforms.clear();
+		this.attributes.clear();
+		this.log = "";
+		this.compiled = false;
+		this.vertexShader = this.loadShader(gl.VERTEX_SHADER, this.vertexShaderSource);
+		this.fragmentShader = this.loadShader(gl.FRAGMENT_SHADER, this.fragmentShaderSource);
+		if (!this.vertexShader || !this.fragmentShader) return;
+		const program = gl.createProgram();
+		if (!program) {
+			this.log += "Couldn't create program.\n";
+			return;
 		}
+		this.program = program;
+		gl.attachShader(program, this.vertexShader);
+		gl.attachShader(program, this.fragmentShader);
+		gl.linkProgram(program);
+		if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+			this.log += `Program: ${gl.getProgramInfoLog(program)}\n`;
+			return;
+		}
+		this.compiled = true;
 	}
 
-	private compileShader (type: number, source: string) {
+	private loadShader (type: number, source: string): WebGLShader | null {
 		const gl = this.context.gl;
 		const shader = gl.createShader(type);
-		if (!shader) throw new Error("Couldn't create shader.");
+		if (!shader) {
+			this.log += "Couldn't create shader.\n";
+			return null;
+		}
 		gl.shaderSource(shader, source);
 		gl.compileShader(shader);
 		if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-			const error = `Couldn't compile shader: ${gl.getShaderInfoLog(shader)}`;
+			this.log += `${type === gl.VERTEX_SHADER ? "Vertex" : "Fragment"} shader: ${gl.getShaderInfoLog(shader)}\n`;
 			gl.deleteShader(shader);
-			if (!gl.isContextLost()) throw new Error(error);
+			return null;
 		}
 		return shader;
 	}
 
-	private compileProgram (vs: WebGLShader, fs: WebGLShader) {
-		const gl = this.context.gl;
-		const program = gl.createProgram();
-		if (!program) throw new Error("Couldn't compile program.");
-		gl.attachShader(program, vs);
-		gl.attachShader(program, fs);
-		gl.linkProgram(program);
+	/** True if the program compiled and linked, else see {@link getLog}. */
+	isCompiled (): boolean {
+		return this.compiled;
+	}
 
-		if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-			const error = `Couldn't compile shader program: ${gl.getProgramInfoLog(program)}`;
-			gl.deleteProgram(program);
-			if (!gl.isContextLost()) throw new Error(error);
-		}
-		return program;
+	/** Returns the compile and link errors. */
+	getLog (): string {
+		return this.log;
+	}
+
+	getProgram (): WebGLProgram | null {
+		return this.program;
 	}
 
 	restore () {
+		this.program = null;
+		this.vertexShader = null;
+		this.fragmentShader = null;
 		this.compile();
 	}
 
-	public bind () {
+	bind () {
 		this.context.gl.useProgram(this.program);
 	}
 
-	public unbind () {
-		this.context.gl.useProgram(null);
-	}
-
-	public setUniformi (uniform: string, value: number) {
-		this.context.gl.uniform1i(this.getUniformLocation(uniform), value);
-	}
-
-	public setUniformf (uniform: string, value: number) {
-		this.context.gl.uniform1f(this.getUniformLocation(uniform), value);
-	}
-
-	public setUniform2f (uniform: string, value: number, value2: number) {
-		this.context.gl.uniform2f(this.getUniformLocation(uniform), value, value2);
-	}
-
-	public setUniform3f (uniform: string, value: number, value2: number, value3: number) {
-		this.context.gl.uniform3f(this.getUniformLocation(uniform), value, value2, value3);
-	}
-
-	public setUniform4f (uniform: string, value: number, value2: number, value3: number, value4: number) {
-		this.context.gl.uniform4f(this.getUniformLocation(uniform), value, value2, value3, value4);
-	}
-
-	public setUniform2x2f (uniform: string, value: ArrayLike<number>) {
-		const gl = this.context.gl;
-		this.tmp2x2.set(value);
-		gl.uniformMatrix2fv(this.getUniformLocation(uniform), false, this.tmp2x2);
-	}
-
-	public setUniform3x3f (uniform: string, value: ArrayLike<number>) {
-		const gl = this.context.gl;
-		this.tmp3x3.set(value);
-		gl.uniformMatrix3fv(this.getUniformLocation(uniform), false, this.tmp3x3);
-	}
-
-	public setUniform4x4f (uniform: string, value: ArrayLike<number>) {
-		const gl = this.context.gl;
-		this.tmp4x4.set(value);
-		gl.uniformMatrix4fv(this.getUniformLocation(uniform), false, this.tmp4x4);
-	}
-
-	public getUniformLocation (uniform: string): WebGLUniformLocation | null {
-		const gl = this.context.gl;
-		if (!this.program) throw new Error("Shader not compiled.");
-		const location = gl.getUniformLocation(this.program, uniform);
-		if (!location && !gl.isContextLost()) throw new Error(`Couldn't find location for uniform ${uniform}`);
+	/** Returns a uniform's location, or null if the program doesn't have it.
+	 * @param pedantic If true, throws when the program doesn't have it. */
+	fetchUniformLocation (name: string, pedantic: boolean): WebGLUniformLocation | null {
+		const uniforms = this.uniforms;
+		let location = uniforms.get(name);
+		if (location === undefined) {
+			location = this.program ? this.context.gl.getUniformLocation(this.program, name) : null;
+			uniforms.set(name, location);
+		}
+		if (location === null && pedantic && !this.context.gl.isContextLost())
+			throw new Error(`Uniform not found: ${name}`);
 		return location;
 	}
 
-	public getAttributeLocation (attribute: string): number {
-		const gl = this.context.gl;
-		if (!this.program) throw new Error("Shader not compiled.");
-		const location = gl.getAttribLocation(this.program, attribute);
-		if (location === -1 && !gl.isContextLost()) throw new Error(`Couldn't find location for attribute ${attribute}`);
+	hasUniform (name: string): boolean {
+		return this.fetchUniformLocation(name, false) !== null;
+	}
+
+	/** Returns an attribute's location, or -1 if the program doesn't have it. */
+	getAttributeLocation (name: string): number {
+		const attributes = this.attributes;
+		let location = attributes.get(name);
+		if (location === undefined) {
+			location = this.program ? this.context.gl.getAttribLocation(this.program, name) : -1;
+			attributes.set(name, location);
+		}
 		return location;
 	}
 
-	public dispose () {
+	hasAttribute (name: string): boolean {
+		return this.getAttributeLocation(name) !== -1;
+	}
+
+	/** Sets an int or sampler uniform of the bound program.
+	 * @param uniform A name, or a location from {@link fetchUniformLocation}. */
+	setUniformi (uniform: string | WebGLUniformLocation | null, value: number) {
+		this.context.gl.uniform1i(this.location(uniform), value);
+	}
+
+	setUniformf (uniform: string | WebGLUniformLocation | null, value: number) {
+		this.context.gl.uniform1f(this.location(uniform), value);
+	}
+
+	setUniform2f (uniform: string | WebGLUniformLocation | null, value: number, value2: number) {
+		this.context.gl.uniform2f(this.location(uniform), value, value2);
+	}
+
+	setUniform3f (uniform: string | WebGLUniformLocation | null, value: number, value2: number, value3: number) {
+		this.context.gl.uniform3f(this.location(uniform), value, value2, value3);
+	}
+
+	setUniform4f (uniform: string | WebGLUniformLocation | null, value: number, value2: number, value3: number, value4: number) {
+		this.context.gl.uniform4f(this.location(uniform), value, value2, value3, value4);
+	}
+
+	/** Sets a mat4 uniform of the bound program. */
+	setUniformMatrix (uniform: string | WebGLUniformLocation | null, matrix: Matrix4) {
+		this.context.gl.uniformMatrix4fv(this.location(uniform), false, matrix.values);
+	}
+
+	/** Sets a mat4 uniform of the bound program from 16 values. */
+	setUniformMatrix4fv (uniform: string | WebGLUniformLocation | null, values: ArrayLike<number>, offset: number) {
+		const matrix = this.matrix;
+		for (let i = 0; i < 16; i++)
+			matrix[i] = values[offset + i];
+		this.context.gl.uniformMatrix4fv(this.location(uniform), false, matrix);
+	}
+
+	private location (uniform: string | WebGLUniformLocation | null): WebGLUniformLocation | null {
+		return typeof uniform === "string" ? this.fetchUniformLocation(uniform, Shader.pedantic) : uniform;
+	}
+
+	dispose () {
 		this.context.removeRestorable(this);
-
 		const gl = this.context.gl;
-		if (this.vs) {
-			gl.deleteShader(this.vs);
-			this.vs = null;
+		if (this.vertexShader) {
+			gl.deleteShader(this.vertexShader);
+			this.vertexShader = null;
 		}
-
-		if (this.fs) {
-			gl.deleteShader(this.fs);
-			this.fs = null;
+		if (this.fragmentShader) {
+			gl.deleteShader(this.fragmentShader);
+			this.fragmentShader = null;
 		}
-
 		if (this.program) {
 			gl.deleteProgram(this.program);
 			this.program = null;
 		}
-	}
-
-	public static newColoredTextured (context: ManagedWebGLRenderingContext | WebGLRenderingContext): Shader {
-		const vs = `
-attribute vec4 ${Shader.POSITION};
-attribute vec4 ${Shader.COLOR};
-attribute vec2 ${Shader.TEXCOORDS};
-uniform mat4 ${Shader.MVP_MATRIX};
-varying vec4 v_color;
-varying vec2 v_texCoords;
-
-void main () {
-	v_color = ${Shader.COLOR};
-	v_texCoords = ${Shader.TEXCOORDS};
-	gl_Position = ${Shader.MVP_MATRIX} * ${Shader.POSITION};
-}
-`;
-
-		const fs = `
-#ifdef GL_ES
-	#define LOWP lowp
-	precision mediump float;
-#else
-	#define LOWP
-#endif
-varying LOWP vec4 v_color;
-varying vec2 v_texCoords;
-uniform sampler2D u_texture;
-
-void main () {
-	gl_FragColor = v_color * texture2D(u_texture, v_texCoords);
-}
-`;
-
-		return new Shader(context, vs, fs);
-	}
-
-	public static newTwoColoredTextured (context: ManagedWebGLRenderingContext | WebGLRenderingContext): Shader {
-		const vs = `
-attribute vec4 ${Shader.POSITION};
-attribute vec4 ${Shader.COLOR};
-attribute vec4 ${Shader.COLOR2};
-attribute vec2 ${Shader.TEXCOORDS};
-uniform mat4 ${Shader.MVP_MATRIX};
-varying vec4 v_light;
-varying vec4 v_dark;
-varying vec2 v_texCoords;
-
-void main () {
-	v_light = ${Shader.COLOR};
-	v_dark = ${Shader.COLOR2};
-	v_texCoords = ${Shader.TEXCOORDS};
-	gl_Position = ${Shader.MVP_MATRIX} * ${Shader.POSITION};
-}
-`;
-
-		const fs = `
-#ifdef GL_ES
-	#define LOWP lowp
-	precision mediump float;
-#else
-	#define LOWP
-#endif
-varying LOWP vec4 v_light;
-varying LOWP vec4 v_dark;
-varying vec2 v_texCoords;
-uniform sampler2D u_texture;
-
-void main () {
-	vec4 texColor = texture2D(u_texture, v_texCoords);
-	gl_FragColor.a = texColor.a * v_light.a;
-	gl_FragColor.rgb = ((texColor.a - 1.0) * v_dark.a + 1.0 - texColor.rgb) * v_dark.rgb + texColor.rgb * v_light.rgb;
-}
-`;
-
-		return new Shader(context, vs, fs);
-	}
-
-	public static newColored (context: ManagedWebGLRenderingContext | WebGLRenderingContext): Shader {
-		const vs = `
-attribute vec4 ${Shader.POSITION};
-attribute vec4 ${Shader.COLOR};
-uniform mat4 ${Shader.MVP_MATRIX};
-varying vec4 v_color;
-
-void main () {
-	v_color = ${Shader.COLOR};
-	gl_Position = ${Shader.MVP_MATRIX} * ${Shader.POSITION};
-}
-`;
-
-		const fs = `
-#ifdef GL_ES
-	#define LOWP lowp
-	precision mediump float;
-#else
-	#define LOWP
-#endif
-varying LOWP vec4 v_color;
-
-void main () {
-	gl_FragColor = v_color;
-}
-`;
-
-		return new Shader(context, vs, fs);
+		this.compiled = false;
 	}
 }

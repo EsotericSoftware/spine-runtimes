@@ -66,8 +66,8 @@ SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 				// Create the texture atlas.
 				var atlas = assetManager.require("/assets/cloud-pot-pma.atlas");
 
-				// Create a AtlasAttachmentLoader that resolves region, mesh, boundingbox and path attachments
-				var atlasLoader = new spine.AtlasAttachmentLoader(atlas);
+				// Create an AttachmentLoaderAtlas that resolves region, mesh, boundingbox and path attachments
+				var atlasLoader = new spine.AttachmentLoaderAtlas(atlas);
 
 				// Create a SkeletonBinary instance for parsing the .skel file.
 				var skeletonBinary = new spine.SkeletonBinary(atlasLoader);

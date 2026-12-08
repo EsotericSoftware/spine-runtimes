@@ -66,7 +66,7 @@ SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 				const assetManager = canvas.assetManager;
 
 				var atlas = assetManager.require("/assets/dragon-pma.atlas");
-				var atlasLoader = new spine.AtlasAttachmentLoader(atlas);
+				var atlasLoader = new spine.AttachmentLoaderAtlas(atlas);
 				var skeletonBinary = new spine.SkeletonBinary(atlasLoader);
 
 				skeletonBinary.scale = 0.5;

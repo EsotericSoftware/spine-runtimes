@@ -70,8 +70,7 @@ SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 		let canvas;
 		let ctx;
-		let shader;
-		let batcher;
+		let batch;
 		const mvp = new spine.Matrix4();
 		let skeletonRenderer;
 		let assetManager;
@@ -97,9 +96,8 @@ SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 				return;
 			}
 
-			// Create a simple shader, mesh, model-view-projection matrix, SkeletonRenderer, and AssetManager.
-			shader = spine.Shader.newTwoColoredTextured(ctx);
-			batcher = new spine.PolygonBatcher(ctx);
+			// Create a batch, model-view-projection matrix, SkeletonRenderer, and AssetManager.
+			batch = new spine.SpineBatch(ctx);
 			mvp.ortho2d(0, 0, canvas.width - 1, canvas.height - 1);
 			skeletonRenderer = new spine.SkeletonRenderer(ctx);
 			assetManager = new spine.AssetManager(ctx, "/assets/");
@@ -111,18 +109,16 @@ SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 			debugRenderer.drawMeshHull = true;
 			debugRenderer.drawMeshTriangles = true;
 			debugRenderer.drawPaths = true;
-			debugShader = spine.Shader.newColored(ctx);
+			debugShader = spine.ShapeRenderer.newShader(ctx);
 			shapes = new spine.ShapeRenderer(ctx);
 
 			// Tell AssetManager to load the resources for each skeleton, including the exported data file, the .atlas file and the .png
 			// file for the atlas. We then wait until all resources are loaded in the load() method.
-			assetManager.loadBinary("spineboy-pro.skel");
 			assetManager.loadText("spineboy-pro.json");
 			assetManager.loadTextureAtlas("spineboy-pma.atlas");
 			assetManager.loadBinary("raptor-pro.skel");
 			assetManager.loadText("raptor-pro.json");
 			assetManager.loadTextureAtlas("raptor-pma.atlas");
-			assetManager.loadBinary("tank-pro.skel");
 			assetManager.loadText("tank-pro.json");
 			assetManager.loadTextureAtlas("tank-pma.atlas");
 			assetManager.loadBinary("goblins-pro.skel");
@@ -134,7 +130,6 @@ SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 			assetManager.loadBinary("stretchyman-pro.skel");
 			assetManager.loadText("stretchyman-pro.json");
 			assetManager.loadTextureAtlas("stretchyman-pma.atlas");
-			assetManager.loadBinary("coin-pro.skel");
 			assetManager.loadText("coin-pro.json");
 			assetManager.loadTextureAtlas("coin-pma.atlas");
 			assetManager.loadBinary("mix-and-match-pro.skel");
@@ -142,6 +137,9 @@ SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 			assetManager.loadTextureAtlas("mix-and-match-pma.atlas");
 			requestAnimationFrame(load);
 		}
+
+		// These binary exports don't load until they are exported again for 5.0: their JSON is used in the Binary mode too.
+		const binaryUnavailable = ["coin-pro.skel", "spineboy-pro.skel", "tank-pro.skel"];
 
 		function load() {
 			// Wait until the AssetManager has loaded all resources, then load the skeletons.
@@ -189,12 +187,13 @@ SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 		function loadSkeleton(name, initialAnimation, skin) {
 			if (skin === undefined) skin = "default";
+			if (binaryUnavailable.includes(name)) name = name.replace(".skel", ".json");
 
 			// Load the texture atlas using name.atlas from the AssetManager.
 			const atlas = assetManager.require(name.replace(/(?:-ess|-pro)\.(skel|json)/, "") + "-pma.atlas");
 
-			// Create an AtlasAttachmentLoader that resolves region, mesh, boundingbox and path attachments
-			const atlasLoader = new spine.AtlasAttachmentLoader(atlas);
+			// Create an AttachmentLoaderAtlas that resolves region, mesh, boundingbox and path attachments
+			const atlasLoader = new spine.AttachmentLoaderAtlas(atlas);
 
 			// Create a skeleton loader instance for parsing the skeleton data file.
 			const skeletonLoader = name.endsWith(".skel") ? new spine.SkeletonBinary(atlasLoader) : new spine.SkeletonJson(atlasLoader);
@@ -245,7 +244,7 @@ SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 					log("Animation on track " + track.trackIndex + " completed");
 				},
 				event: (track, event) => {
-					log("Event on track " + track.trackIndex + ": " + JSON.stringify(event));
+					log("Event on track " + track.trackIndex + ": " + event.data.name);
 				}
 			})
 
@@ -353,28 +352,23 @@ SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 			state.apply(skeleton);
 			skeleton.updateWorldTransform(spine.Physics.update);
 
-			// Bind the shader and set the texture and model-view-projection matrix.
-			shader.bind();
-			shader.setUniformi(spine.Shader.SAMPLER, 0);
-			shader.setUniform4x4f(spine.Shader.MVP_MATRIX, mvp.values);
-
-			// Start the batch and tell the SkeletonRenderer to render the active skeleton.
-			batcher.begin(shader);
-
-			skeletonRenderer.draw(batcher, skeleton);
-			batcher.end();
-
-			shader.unbind();
+			// Record the skeleton, then draw it with the batch and the model-view-projection matrix.
+			skeletonRenderer.record(skeleton);
+			batch.setProjectionMatrix(mvp);
+			batch.begin();
+			while (skeletonRenderer.draw(batch)) {
+				// Each call draws a run: runs end at separator slots, which this example doesn't set.
+			}
+			batch.end();
 
 			// Draw debug information.
 			const debug = $('#debug').is(':checked');
 			if (debug) {
 				debugShader.bind();
-				debugShader.setUniform4x4f(spine.Shader.MVP_MATRIX, mvp.values);
+				debugShader.setUniformMatrix("u_projTrans", mvp);
 				shapes.begin(debugShader);
 				debugRenderer.draw(shapes, skeleton);
 				shapes.end();
-				debugShader.unbind();
 			}
 
 			requestAnimationFrame(render);

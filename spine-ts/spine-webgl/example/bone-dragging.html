@@ -62,7 +62,7 @@ SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             initialize(canvas) {
                 const assetManager = canvas.assetManager;
                 var atlas = assetManager.require("/assets/stretchyman-pma.atlas");
-                var atlasLoader = new spine.AtlasAttachmentLoader(atlas);
+                var atlasLoader = new spine.AttachmentLoaderAtlas(atlas);
                 var skeletonBinary = new spine.SkeletonBinary(atlasLoader);
                 skeletonBinary.scale = 1;
                 var skeletonData = skeletonBinary.readSkeletonData(assetManager.require("/assets/stretchyman-pro.skel"));

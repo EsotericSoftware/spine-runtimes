@@ -29,7 +29,7 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-import { BlendMode, Color, type Disposable, TimeKeeper } from "@esotericsoftware/spine-core";
+import { Color, type Disposable, TimeKeeper } from "@esotericsoftware/spine-core";
 import { GLTexture } from "./GLTexture.js";
 import { ResizeMode, type SceneRenderer } from "./SceneRenderer.js";
 
@@ -90,7 +90,6 @@ export class LoadingScreen implements Disposable {
 
 		renderer.resize(ResizeMode.Expand);
 		renderer.camera.position.set(canvas.width / 2, canvas.height / 2, 0);
-		renderer.batcher.setBlendMode(BlendMode.Normal);
 
 		if (complete) {
 			this.fadeOut += this.timeKeeper.delta * (this.timeKeeper.totalTime < 1 ? 2 : 1);
@@ -133,7 +132,6 @@ export class LoadingScreen implements Disposable {
 
 		this.timeKeeper.update();
 		const renderer = this.renderer;
-		renderer.batcher.setBlendMode(BlendMode.Normal);
 
 		if (!this.logo) {
 			this.logo = new GLTexture(renderer.context, logoImage, true);

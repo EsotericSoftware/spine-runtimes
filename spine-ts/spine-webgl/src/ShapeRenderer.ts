@@ -30,8 +30,8 @@
  *****************************************************************************/
 
 import { Color, type Disposable, MathUtils, Vector2 } from "@esotericsoftware/spine-core";
-import { ColorAttribute, Mesh, Position2Attribute } from "./Mesh.js";
-import type { Shader } from "./Shader.js";
+import { Mesh, VertexAttribute } from "./Mesh.js";
+import { Shader } from "./Shader.js";
 import { ManagedWebGLRenderingContext } from "./WebGL.js";
 
 export class ShapeRenderer implements Disposable {
@@ -42,6 +42,7 @@ export class ShapeRenderer implements Disposable {
 	private color = new Color(1, 1, 1, 1);
 	private shader: Shader | null = null;
 	private vertexIndex = 0;
+	private readonly vertices: Float32Array;
 	private tmp = new Vector2();
 	private srcColorBlend: number;
 	private srcAlphaBlend: number;
@@ -50,7 +51,9 @@ export class ShapeRenderer implements Disposable {
 	constructor (context: ManagedWebGLRenderingContext | WebGLRenderingContext, maxVertices: number = 10920) {
 		if (maxVertices > 10920) throw new Error(`Can't have more than 10920 triangles per batch: ${maxVertices}`);
 		this.context = context instanceof ManagedWebGLRenderingContext ? context : new ManagedWebGLRenderingContext(context);
-		this.mesh = new Mesh(context, [new Position2Attribute(), new ColorAttribute()], maxVertices, 0);
+		this.mesh = new Mesh(this.context, false, maxVertices, 0, new VertexAttribute("a_position", 2),
+			new VertexAttribute("a_color", 4));
+		this.vertices = new Float32Array(maxVertices * 6);
 		const gl = this.context.gl;
 		this.srcColorBlend = gl.SRC_ALPHA;
 		this.srcAlphaBlend = gl.ONE;
@@ -62,6 +65,7 @@ export class ShapeRenderer implements Disposable {
 		this.shader = shader;
 		this.vertexIndex = 0;
 		this.isDrawing = true;
+		this.context.beginVertexArray();
 
 		const gl = this.context.gl;
 		gl.enable(gl.BLEND);
@@ -297,7 +301,7 @@ export class ShapeRenderer implements Disposable {
 
 	private vertex (x: number, y: number, color: Color) {
 		let idx = this.vertexIndex;
-		const vertices = this.mesh.getVertices();
+		const vertices = this.vertices;
 		vertices[idx++] = x;
 		vertices[idx++] = y;
 		vertices[idx++] = color.r;
@@ -313,20 +317,21 @@ export class ShapeRenderer implements Disposable {
 		const gl = this.context.gl;
 		gl.disable(gl.BLEND);
 		this.isDrawing = false;
+		this.context.endVertexArray();
 	}
 
 	private flush () {
 		if (this.vertexIndex === 0) return;
 		if (!this.shader) throw new Error("No shader set.");
-		this.mesh.setVerticesLength(this.vertexIndex);
-		this.mesh.draw(this.shader, this.shapeType);
+		this.mesh.setVertices(this.vertices, 0, this.vertexIndex);
+		this.mesh.render(this.shader, this.shapeType);
 		this.vertexIndex = 0;
 	}
 
 	private check (shapeType: ShapeType, numVertices: number) {
 		if (!this.isDrawing) throw new Error("ShapeRenderer.begin() has not been called");
 		if (this.shapeType === shapeType) {
-			if (this.mesh.maxVertices() - this.mesh.numVertices() < numVertices) this.flush();
+			if (this.vertices.length - this.vertexIndex < numVertices * 6) this.flush();
 			else return;
 		} else {
 			this.flush();
@@ -336,6 +341,41 @@ export class ShapeRenderer implements Disposable {
 
 	dispose () {
 		this.mesh.dispose();
+	}
+
+	/** Returns a new shader for drawing shapes: `a_position` and `a_color` vertices, a `u_projTrans` matrix. */
+	static newShader (context: ManagedWebGLRenderingContext): Shader {
+		const vs = `
+attribute vec4 a_position;
+attribute vec4 a_color;
+uniform mat4 u_projTrans;
+varying vec4 v_color;
+
+void main () {
+	v_color = a_color;
+	gl_Position = u_projTrans * a_position;
+}
+`;
+		const fs = `
+#ifdef GL_ES
+	#define LOWP lowp
+	precision mediump float;
+#else
+	#define LOWP
+#endif
+varying LOWP vec4 v_color;
+
+void main () {
+	gl_FragColor = v_color;
+}
+`;
+		const shader = new Shader(context, vs, fs);
+		if (!shader.isCompiled() && !context.gl.isContextLost()) { // While lost it compiles when the context is restored.
+			const log = shader.getLog();
+			shader.dispose();
+			throw new Error(`Error compiling shape shader: ${log}`);
+		}
+		return shader;
 	}
 }
 

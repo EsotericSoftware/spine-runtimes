@@ -39,7 +39,7 @@ export class SkeletonDebugRenderer implements Disposable {
 	attachmentLineColor = new Color(0, 0, 1, 0.5);
 	triangleLineColor = new Color(1, 0.64, 0, 0.5);
 	pathColor = new Color().setFromString("FF7F00");
-	clipColor = new Color(0.8, 0, 0, 2);
+	clipColor = new Color(0.8, 0, 0);
 	aabbColor = new Color(0, 1, 0, 0.5);
 	drawBones = true;
 	drawRegionAttachments = true;
@@ -94,7 +94,7 @@ export class SkeletonDebugRenderer implements Disposable {
 				if (attachment instanceof RegionAttachment) {
 					const vertices = this.vertices;
 
-					attachment.computeWorldVertices(slot, attachment.getOffsets(slot.appliedPose), vertices, 0, 2);
+					attachment.computeWorldVertices(slot, attachment.getOffsets(slot.appliedPose), vertices, 0);
 					shapes.line(vertices[0], vertices[1], vertices[2], vertices[3]);
 					shapes.line(vertices[2], vertices[3], vertices[4], vertices[5]);
 					shapes.line(vertices[4], vertices[5], vertices[6], vertices[7]);
@@ -111,7 +111,7 @@ export class SkeletonDebugRenderer implements Disposable {
 				const attachment = slot.appliedPose.attachment;
 				if (!(attachment instanceof MeshAttachment)) continue;
 				const vertices = this.vertices;
-				attachment.computeWorldVertices(skeleton, slot, 0, attachment.worldVerticesLength, vertices, 0, 2);
+				attachment.computeWorldVertices(skeleton, slot, 0, attachment.worldVerticesLength, vertices, 0);
 				const triangles = attachment.triangles;
 				let hullLength = attachment.hullLength;
 				if (this.drawMeshTriangles) {
@@ -161,7 +161,7 @@ export class SkeletonDebugRenderer implements Disposable {
 				if (!(attachment instanceof PathAttachment)) continue;
 				let nn = attachment.worldVerticesLength;
 				const world = this.temp = Utils.setArraySize(this.temp, nn, 0);
-				attachment.computeWorldVertices(skeleton, slot, 0, nn, world, 0, 2);
+				attachment.computeWorldVertices(skeleton, slot, 0, nn, world, 0);
 				const color = this.pathColor;
 				let x1 = world[2], y1 = world[3], x2 = 0, y2 = 0;
 				if (attachment.closed) {
@@ -210,7 +210,7 @@ export class SkeletonDebugRenderer implements Disposable {
 				if (!(attachment instanceof ClippingAttachment)) continue;
 				const nn = attachment.worldVerticesLength;
 				const world = this.temp = Utils.setArraySize(this.temp, nn, 0);
-				attachment.computeWorldVertices(skeleton, slot, 0, nn, world, 0, 2);
+				attachment.computeWorldVertices(skeleton, slot, 0, nn, world, 0);
 				for (let i = 0, n = world.length; i < n; i += 2) {
 					const x = world[i];
 					const y = world[i + 1];

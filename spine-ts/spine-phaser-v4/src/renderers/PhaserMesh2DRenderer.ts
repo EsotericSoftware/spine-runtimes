@@ -166,7 +166,7 @@ export class PhaserMesh2DRenderer implements SpineGameObjectRenderer {
 			const mesh = meshState.mesh;
 			mesh.vertices.length = 0;
 			if (mesh.texture !== phaserTexture) mesh.setTexture(phaserTexture.key);
-			mesh.blendMode = this.toPhaserBlendMode(slot.appliedPose.blendMode);
+			mesh.blendMode = this.toPhaserBlendMode(slot.data.blendMode);
 
 			const offsetX = src.renderOffsetX;
 			const offsetY = src.renderOffsetY;

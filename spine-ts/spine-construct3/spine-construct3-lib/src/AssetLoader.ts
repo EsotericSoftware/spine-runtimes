@@ -29,7 +29,7 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-import { AttachmentLoaderAtlas, SkeletonBinary, type SkeletonData, SkeletonJson, TextureAtlas, type TextureAtlasPage } from "@esotericsoftware/spine-core";
+import { AtlasAttachmentLoader, SkeletonBinary, type SkeletonData, SkeletonJson, TextureAtlas, type TextureAtlasPage } from "@esotericsoftware/spine-core";
 import { C3TextureEditor, C3TextureRuntime } from "./C3Texture";
 
 
@@ -58,7 +58,7 @@ export class AssetLoader {
 			throw new Error("Spine loader scale must be a finite number greater than zero.");
 
 		const blob = projectFile.GetBlob();
-		const atlasLoader = new AttachmentLoaderAtlas(textureAtlas);
+		const atlasLoader = new AtlasAttachmentLoader(textureAtlas);
 
 		const isBinary = projectFile.GetName().toLowerCase().endsWith(".skel");
 		if (isBinary) {
@@ -132,7 +132,7 @@ export class AssetLoader {
 			const fullPath = await instance.assets.getProjectFileUrl(path);
 			if (!fullPath) throw new Error(`Cannot find project file url for: ${path}`);
 
-			const atlasLoader = new AttachmentLoaderAtlas(textureAtlas);
+			const atlasLoader = new AtlasAttachmentLoader(textureAtlas);
 
 			let skeletonData: SkeletonData;
 			const isBinary = path.toLowerCase().endsWith(".skel");

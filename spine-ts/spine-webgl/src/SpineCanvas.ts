@@ -29,7 +29,7 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-import { AssetManager, Input, ManagedWebGLRenderingContext, SceneRenderer, type StringMap, TimeKeeper } from "./index.js";
+import { AssetManager, Input, ManagedWebGLRenderingContext, type RenderConfig, SceneRenderer, type StringMap, TimeKeeper } from "./index.js";
 
 /** An app running inside a {@link SpineCanvas}. The app life-cycle
  * is as follows:
@@ -58,6 +58,9 @@ export interface SpineCanvasConfig {
 	pathPrefix?: string;
 	/* The WebGL context configuration */
 	webglConfig?: WebGLContextAttributes;
+
+	/* The {@link SkeletonRenderer} configuration. Default is vector rendering when the context supports it. */
+	renderConfig?: RenderConfig;
 }
 
 /** Manages the life-cycle and WebGL context of a {@link SpineCanvasApp}. The app loads
@@ -95,7 +98,7 @@ export class SpineCanvas {
 
 		this.htmlCanvas = canvas;
 		this.context = new ManagedWebGLRenderingContext(canvas, config.webglConfig);
-		this.renderer = new SceneRenderer(canvas, this.context);
+		this.renderer = new SceneRenderer(canvas, this.context, config.renderConfig);
 		this.gl = this.context.gl;
 		this.assetManager = new AssetManager(this.context, config.pathPrefix);
 		this.input = new Input(canvas);

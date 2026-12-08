@@ -93,7 +93,7 @@ SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 				// Create the atlas
 				this.atlas = canvas.assetManager.require("mix-and-match-pma.atlas");
-				const atlasLoader = new spine.AtlasAttachmentLoader(this.atlas);
+				const atlasLoader = new spine.AttachmentLoaderAtlas(this.atlas);
 
 				// Create the skeleton
 				const skeletonBinary = new spine.SkeletonBinary(atlasLoader);

@@ -101,8 +101,8 @@ function load () {
 		// The function passed to TextureAtlas is used to resolve relative paths.
 		atlas = assetManager.require(atlasFile);
 
-		// Create an AttachmentLoaderAtlas that resolves region, mesh, boundingbox and path attachments
-		atlasLoader = new spine.AttachmentLoaderAtlas(atlas);
+		// Create a AtlasAttachmentLoader that resolves region, mesh, boundingbox and path attachments
+		atlasLoader = new spine.AtlasAttachmentLoader(atlas);
 
 		// Create a SkeletonJson instance for parsing the .json file.
 		const skeletonJson = new spine.SkeletonJson(atlasLoader);

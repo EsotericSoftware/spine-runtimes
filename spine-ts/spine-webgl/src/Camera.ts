@@ -29,8 +29,7 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-import { Matrix4 } from "./Matrix4.js";
-import { Vector3 } from "./Vector3.js";
+import { Matrix4, Vector3 } from "@esotericsoftware/spine-core";
 
 export class OrthoCamera {
 	position = new Vector3(0, 0, 0);
@@ -62,9 +61,9 @@ export class OrthoCamera {
 			zoom * (-viewportHeight / 2), zoom * (viewportHeight / 2),
 			this.near, this.far);
 		view.lookAt(this.position, this.direction, this.up);
-		projectionView.set(projection.values);
+		projectionView.set(projection);
 		projectionView.multiply(view);
-		inverseProjectionView.set(projectionView.values).invert();
+		inverseProjectionView.set(projectionView).invert();
 	}
 
 	screenToWorld (screenCoords: Vector3, screenWidth: number, screenHeight: number) {

@@ -99,7 +99,7 @@ export class SkeletonRenderer {
 				skeletonColor.a * slotColor.a * regionColor.a);
 
 			ctx.save();
-			ctx.globalCompositeOperation = blendModeToCompositeOperation(slot.appliedPose.blendMode);
+			ctx.globalCompositeOperation = blendModeToCompositeOperation(slot.data.blendMode);
 
 			const boneApplied = bone.appliedPose;
 			ctx.transform(boneApplied.a, boneApplied.c, boneApplied.b, boneApplied.d, boneApplied.worldX, boneApplied.worldY);
