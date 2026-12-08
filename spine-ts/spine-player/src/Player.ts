@@ -29,8 +29,8 @@
  * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-import { type Animation, AnimationState, AnimationStateData, AtlasAttachmentLoader, type Bone, Color, type Disposable, type Downloader, MathUtils, MixFrom, Physics, Skeleton, SkeletonBinary, type SkeletonData, SkeletonJson, Skin, type StringMap, type TextureAtlas, TextureFilter, TimeKeeper, type TrackEntry, Vector2 } from "@esotericsoftware/spine-core"
-import { AssetManager, type GLTexture, Input, LoadingScreen, ManagedWebGLRenderingContext, ResizeMode, SceneRenderer, Vector3 } from "@esotericsoftware/spine-webgl"
+import { type Animation, AnimationState, AnimationStateData, AttachmentLoaderAtlas, type Bone, Color, type Disposable, type Downloader, MathUtils, MixFrom, Physics, RenderConfig, Shapes, Skeleton, SkeletonBinary, SkeletonClipper, type SkeletonData, SkeletonJson, Skin, type StringMap, type TextureAtlas, TextureFilter, TimeKeeper, type TrackEntry, Vector2 } from "@esotericsoftware/spine-core"
+import { AssetManager, type GLTexture, Input, LoadingScreen, ManagedWebGLRenderingContext, ResizeMode, SceneRenderer, Vector3, WebGLCapabilities } from "@esotericsoftware/spine-webgl"
 
 export interface SpinePlayerConfig {
 	/* The URL of the skeleton JSON (.json) or binary (.skel) file */
@@ -353,8 +353,16 @@ export class SpinePlayer implements Disposable {
 			this.canvas = findWithClass(dom, "spine-player-canvas") as HTMLCanvasElement;
 			this.context = new ManagedWebGLRenderingContext(this.canvas, { alpha: config.alpha, preserveDrawingBuffer: config.preserveDrawingBuffer });
 
-			// Setup the scene renderer and loading screen.
-			this.sceneRenderer = new SceneRenderer(this.canvas, this.context, true);
+			// Setup the scene renderer and loading screen. Without vector rendering (the driver rejects the vector shader), shapes
+			// are omitted.
+			try {
+				this.sceneRenderer = new SceneRenderer(this.canvas, this.context);
+			} catch (e) {
+				console.error("Vector rendering is unavailable, shapes are omitted:", e);
+				const config = RenderConfig.gpu(WebGLCapabilities.get(this.context));
+				config.shapes = Shapes.Omit;
+				this.sceneRenderer = new SceneRenderer(this.canvas, this.context, config);
+			}
 			if (config.showLoading) this.loadingScreen = new LoadingScreen(this.sceneRenderer);
 		} catch (e) {
 			this.showError("Sorry, your browser does not support WebGL, or you have disabled WebGL in your browser settings.\nPlease use the latest version of Firefox, Chrome, Edge, or Safari.", e as any);
@@ -473,20 +481,20 @@ export class SpinePlayer implements Disposable {
 			if (isWebGL1 && !isPOT) useMipMaps = false;
 
 			if (useMipMaps) {
+				const texture = page.texture as GLTexture;
 				if (anisotropic) {
-					gl.texParameterf(gl.TEXTURE_2D, anisotropic.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+					texture.setAnisotropicFilter(8); // Kept when the context is restored.
 					minFilter = TextureFilter.MipMapLinearLinear;
 				} else
 					minFilter = TextureFilter.Linear; // Don't use mipmaps without anisotropic.
-				page.texture!.setFilters(minFilter, TextureFilter.Nearest);
+				texture.setFilters(minFilter, TextureFilter.Nearest); // Generates the mipmaps for a mipmap filter.
 			}
-			if (minFilter !== TextureFilter.Nearest && minFilter !== TextureFilter.Linear) (page.texture as GLTexture).update(true);
 		}
 
 		// Load skeleton data.
 		let skeletonData: SkeletonData;
 		try {
-			let loader: any, data: any, attachmentLoader = new AtlasAttachmentLoader(atlas);
+			let loader: any, data: any, attachmentLoader = new AttachmentLoaderAtlas(atlas);
 			if (config.skeleton!.endsWith(".json")) {
 				data = this.assetManager!.remove(config.skeleton!);
 				if (!data) throw new Error("Empty JSON data.");
@@ -641,14 +649,14 @@ export class SpinePlayer implements Disposable {
 						x = MathUtils.clamp(x + offset.x, 0, canvas.clientWidth)
 						y = MathUtils.clamp(y - offset.y, 0, canvas.clientHeight);
 						renderer.camera.screenToWorld(coords.set(x, y, 0), canvas.clientWidth, canvas.clientHeight);
-						const applied = target.appliedPose;
+						const pose = target.pose; // Not the applied pose: constraints start from the pose each update.
 						if (target.parent) {
 							target.parent.appliedPose.worldToLocal(position.set(coords.x - skeleton.x, coords.y - skeleton.y));
-							applied.x = position.x;
-							applied.y = position.y;
+							pose.x = position.x;
+							pose.y = position.y;
 						} else {
-							applied.x = coords.x - skeleton.x;
-							applied.y = coords.y - skeleton.y;
+							pose.x = coords.x - skeleton.x;
+							pose.y = coords.y - skeleton.y;
 						}
 					}
 				},
@@ -808,13 +816,14 @@ export class SpinePlayer implements Disposable {
 		let minX = 100000000, maxX = -100000000, minY = 100000000, maxY = -100000000;
 		const offset = new Vector2(), size = new Vector2();
 
-		const tempArray = [0, 0];
+		const tempArray = [0, 0], clipper = new SkeletonClipper();
 		for (let i = 0; i < steps; i++, time += stepTime) {
 			animation.apply(this.skeleton!, time, time, false, [], 1, MixFrom.setup, false, false, false);
 			this.skeleton!.updateWorldTransform(Physics.update);
-			this.skeleton!.getBounds(offset, size, tempArray, this.sceneRenderer!.skeletonRenderer.getSkeletonClipping());
+			this.skeleton!.getBounds(offset, size, tempArray, clipper);
 
-			if (Number.isFinite(offset.x) && Number.isFinite(offset.y) && Number.isFinite(size.x) && Number.isFinite(size.y)) {
+			// Without visible attachments the size is negative.
+			if (Number.isFinite(offset.x) && Number.isFinite(offset.y) && size.x >= 0 && size.y >= 0) {
 				minX = Math.min(offset.x, minX);
 				maxX = Math.max(offset.x + size.x, maxX);
 				minY = Math.min(offset.y, minY);
@@ -827,7 +836,15 @@ export class SpinePlayer implements Disposable {
 		viewport.width = maxX - minX;
 		viewport.height = maxY - minY;
 
-		if (!Number.isFinite(viewport.width) || !Number.isFinite(viewport.height))
+		// No frame has visible bounded attachments: use the skeleton data's bounds from the editor, if any.
+		if (!(viewport.width >= 0) || !(viewport.height >= 0)) {
+			const data = this.skeleton!.data;
+			viewport.x = data.x;
+			viewport.y = data.y;
+			viewport.width = data.width;
+			viewport.height = data.height;
+		}
+		if (!Number.isFinite(viewport.width) || !Number.isFinite(viewport.height) || viewport.width <= 0 || viewport.height <= 0)
 			this.showError(`Animation bounds are invalid: ${animation.name}`);
 	}
 
