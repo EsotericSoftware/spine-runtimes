@@ -175,8 +175,8 @@ public class SlotPose extends BlendPose implements Pose<SlotPose> {
 	}
 
 	/** Writes a keyable property for this slot ({@link #writableBlock()}), overriding the setup value as timelines do. The block
-	 * index addresses the property, eg <code>stroke.getBlockIndex() + Stroke.WIDTH</code>, {@link Style#getBlockFeather()},
-	 * or {@link ScissorAttachment#WIDTH}. */
+	 * index addresses the property, eg <code>stroke.getBlockIndex() + Stroke.WIDTH</code>, {@link Style#getBlockFeather()}, or
+	 * {@link ScissorAttachment#WIDTH}. */
 	public void setBlockValue (int blockIndex, float value) {
 		writableBlock()[blockIndex] = value;
 	}
