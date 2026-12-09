@@ -47,10 +47,12 @@
   - `spine_skin_get_attachments_1` lists the generated `spine_skin_entry` objects. `spine_skin_get_entries` and `spine_skin_entries_*` are kept and return the same entries; `spine_skin_entry_get_name` returns the placeholder.
   - `spine_skeleton_data_load_json` / `_binary` return the loader's error message.
   - Arrays of enum values (eg `spine_array_range_property`) pass enum values instead of pointers.
+  - `spine_blend_pose` (`spine_slot_pose_cast_to_blend_pose`, `spine_group_pose_cast_to_blend_pose`), blend timelines, `spine_slot_is_hidden`, trims, and paint offsets, for the spine-cpp additions below.
 
 - **Breaking changes**
   - `spine_atlas_attachment_loader_*` renamed `spine_attachment_loader_atlas_*`. `spine_update` and `spine_slot_curve_timeline` removed.
   - Constraint `set_active` removed, timeline `apply` takes the last frame, `spine_skeleton_get_bounds_1` / `_2` return whether anything was bounded.
+  - `spine_slot_data_get_blend_mode` and the other slot and group data blend functions removed: use the setup pose's `spine_slot_pose_get_blend_mode` / `spine_group_pose_get_blend_mode`.
 
 ## C++
 
@@ -62,6 +64,8 @@
   - `EventData::hasAudioPath()`, `SkeletonLoader::getVersionCheck()` / `setVersionCheck()`.
   - `SPINE_STRICT_MATH` CMake option: double precision trigonometry and no fused multiply-adds for results identical to spine-libgdx. The default uses float trigonometry.
   - Malformed or truncated JSON and binary data fails with an error instead of crashing.
+  - Blend modes like spine-libgdx: `BlendMode_Multiply2`, 17 special modes (`BlendMode_DarkerColor` to `BlendMode_Luminosity`), `BlendMode_isSpecial()` / `isSimple()` / `hasAmount()`. `BlendPose`, the base of `SlotPose` and `GroupPose`, has the blend mode, fallback, spill and amount. Blend modes are keyable: `BlendTimeline`, `SlotBlendTimeline`, `GroupBlendTimeline`. `Slot::isHidden()` is true for a hidden slot or a slot whose attachment is in a hidden group. `SkeletonRenderer` draws special modes with their fallback and skips hidden slots.
+  - Style trim and local (world space) for fills: `Trim` and `Style::getTrim()` / `getLocal()` replace the stroke's. Gradient and texture offsets: `Paint::getOffset()` / `getOffsetX()` / `getOffsetY()`, `Style::setGradientOffset()` / `setTextureOffsetX()` / `setTextureOffsetY()`, keyable with style timelines.
 
 - **Breaking changes**
   - `AtlasAttachmentLoader` renamed `AttachmentLoaderAtlas` (a typedef keeps the old name). It now fails loading with "Region not found in atlas" unless `allowMissingRegions` is set.
@@ -73,6 +77,9 @@
   - `SkeletonClipping::clipStart()` with precomputed vertices is `clipStartVertices()`.
   - `Style::setBlend()` / `setGradient()` / `setTexture()` and `Paint::setStops()` return false for values Java rejects. `SlotPose` is not copyable and `SkinEntry` is created only by `Skin`.
   - `Json::getString()` returns the default for non-string values.
+  - `SlotData::getBlendMode()` / `setBlendMode()` removed: the blend mode is in the setup pose, `SlotData::getSetupPose().getBlendMode()`, and the applied pose. Groups' blend modes are in `GroupPose`.
+  - `Style` and `Stroke` block offsets renamed to block indices: `getOffset()` is `getBlockIndex()`, `getTrimOffset()` / `getFeatherOffset()` / `getDashOffset()` / `getTaperOffset()` are `getBlockTrim()` / `getBlockFeather()` / `getBlockDash()` / `getBlockTaper()`, `getStopsOffset()` and `getSequenceOffset()` are replaced by `getBlockGradient()` + `Style::GRADIENT_STOPS` and `getBlockTexture()` + `Style::TEXTURE_SEQUENCE`. Style timelines' `getOffset()` is `getBlockIndex()`.
+  - `RenderCommand::blendMode` is always a simple mode: renderers should draw the modes they don't support as normal.
 
 # 4.3
 
