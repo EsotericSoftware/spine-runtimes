@@ -42,7 +42,8 @@ static void ensureRenderer() {
     }
 }
 
-// Darken, lighten and linear burn need shader support and are drawn as normal, as is exclusion with straight alpha. Hidden slots
+// Multiply2, darken, lighten and linear burn need shader support and are drawn as normal, as is exclusion with straight alpha.
+// Render commands never have special modes (the renderer uses their fallback), they would also be drawn as normal. Hidden slots
 // are not drawn (the renderer already skips them).
 static sf::BlendMode getSFMLBlendMode(BlendMode blendMode, bool premultipliedAlpha) {
     sf::BlendMode normal = premultipliedAlpha ? sf::BlendMode(sf::BlendMode::One, sf::BlendMode::OneMinusSrcAlpha) : sf::BlendAlpha;

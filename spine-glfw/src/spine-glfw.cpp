@@ -353,8 +353,9 @@ void renderer_draw(renderer_t *renderer, Skeleton *skeleton, bool premultipliedA
 		uint16_t *indices = command->indices;
 		mesh_update(renderer->mesh, renderer->vertex_buffer, num_command_vertices, indices, num_command_indices);
 
-		// Only normal, additive, multiply and screen have OpenGL blend functions here: the 5.0 modes (darken, lighten, subtract,
-		// exclusion, linear burn) need blend equations or shaders and are drawn as normal. Hidden slots are not drawn.
+		// Only normal, additive, multiply and screen have OpenGL blend functions here: the 5.0 modes (multiply2, darken, lighten,
+		// subtract, exclusion, linear burn) need blend equations or shaders and are drawn as normal. Render commands never have
+		// special modes (the renderer uses their fallback). Hidden slots are not drawn.
 		if (command->blendMode == BlendMode_Hidden) {
 			command = command->next;
 			continue;

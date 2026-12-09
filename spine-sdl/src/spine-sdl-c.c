@@ -49,8 +49,9 @@ void spine_sdl_draw(spine_skeleton_drawable drawable, struct SDL_Renderer *sdl_r
 }
 
 // Sets the texture blend mode for a Spine blend mode. Subtract and, with premultiplied alpha, exclusion use custom SDL blend
-// modes (falling back to normal if the renderer doesn't support them). Darken, lighten and linear burn need shader support
-// and are drawn as normal, as is screen. Returns false for hidden slots, which are not drawn (the renderer already skips them).
+// modes (falling back to normal if the renderer doesn't support them). Multiply2, darken, lighten and linear burn need shader
+// support and are drawn as normal, as is screen. Render commands never have special modes (the renderer uses their fallback),
+// they would also be drawn as normal. Returns false for hidden slots, which are not drawn (the renderer already skips them).
 static bool set_blend_mode(SDL_Texture *texture, spine_blend_mode blend_mode, bool premultipliedAlpha) {
 	SDL_BlendMode normal = premultipliedAlpha
 		? SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ONE,
@@ -58,12 +59,6 @@ static bool set_blend_mode(SDL_Texture *texture, spine_blend_mode blend_mode, bo
 		: SDL_BLENDMODE_BLEND;
 	SDL_BlendMode target = normal;
 	switch (blend_mode) {
-		case SPINE_BLEND_MODE_NORMAL:
-		case SPINE_BLEND_MODE_SCREEN:
-		case SPINE_BLEND_MODE_DARKEN:
-		case SPINE_BLEND_MODE_LIGHTEN:
-		case SPINE_BLEND_MODE_LINEAR_BURN:
-			break;
 		case SPINE_BLEND_MODE_ADDITIVE:
 			target = premultipliedAlpha ? SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD,
 																	 SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD)
@@ -82,8 +77,9 @@ static bool set_blend_mode(SDL_Texture *texture, spine_blend_mode blend_mode, bo
 													SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
 			break;
 		case SPINE_BLEND_MODE_HIDDEN:
-		default:
 			return false;
+		default:
+			break;
 	}
 	if (SDL_SetTextureBlendMode(texture, target) != 0) SDL_SetTextureBlendMode(texture, normal);
 	return true;

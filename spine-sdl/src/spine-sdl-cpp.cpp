@@ -45,8 +45,9 @@ static void ensureSkeletonRenderer() {
 }
 
 // Sets the texture blend mode for a Spine blend mode. Subtract and, with premultiplied alpha, exclusion use custom SDL blend
-// modes (falling back to normal if the renderer doesn't support them). Darken, lighten and linear burn need shader support
-// and are drawn as normal, as is screen. Returns false for hidden slots, which are not drawn (the renderer already skips them).
+// modes (falling back to normal if the renderer doesn't support them). Multiply2, darken, lighten and linear burn need shader
+// support and are drawn as normal, as is screen. Render commands never have special modes (the renderer uses their fallback),
+// they would also be drawn as normal. Returns false for hidden slots, which are not drawn (the renderer already skips them).
 static bool setBlendMode(SDL_Texture *texture, BlendMode blendMode, bool premultipliedAlpha) {
 	SDL_BlendMode normal = premultipliedAlpha
 		? SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ONE,
@@ -54,12 +55,6 @@ static bool setBlendMode(SDL_Texture *texture, BlendMode blendMode, bool premult
 		: SDL_BLENDMODE_BLEND;
 	SDL_BlendMode target = normal;
 	switch (blendMode) {
-		case BlendMode_Normal:
-		case BlendMode_Screen:
-		case BlendMode_Darken:
-		case BlendMode_Lighten:
-		case BlendMode_LinearBurn:
-			break;
 		case BlendMode_Additive:
 			target = premultipliedAlpha ? SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD,
 																	 SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD)
@@ -78,8 +73,9 @@ static bool setBlendMode(SDL_Texture *texture, BlendMode blendMode, bool premult
 													SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
 			break;
 		case BlendMode_Hidden:
-		default:
 			return false;
+		default:
+			break;
 	}
 	if (SDL_SetTextureBlendMode(texture, target) != 0) SDL_SetTextureBlendMode(texture, normal);
 	return true;
