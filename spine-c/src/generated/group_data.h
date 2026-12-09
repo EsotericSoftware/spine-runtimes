@@ -50,7 +50,8 @@ SPINE_C_API void spine_group_data_dispose(spine_group_data self);
 SPINE_C_API int spine_group_data_get_index(spine_group_data self);
 /**
  * The slot used as this group's clip source, or NULL if clipping is disabled or
- * getClipGroup() is the source.
+ * getClipGroup() is the source. The slot's attachment is also drawn unless it
+ * is hidden (Slot::isHidden()).
  */
 SPINE_C_API /*@null*/ spine_slot_data spine_group_data_get_clip_slot(spine_group_data self);
 /**
@@ -59,7 +60,9 @@ SPINE_C_API /*@null*/ spine_slot_data spine_group_data_get_clip_slot(spine_group
 SPINE_C_API void spine_group_data_set_clip_slot(spine_group_data self, /*@null*/ spine_slot_data clipSlot);
 /**
  * The group used as this group's clip source, or NULL if clipping is disabled
- * or getClipSlot() is the source.
+ * or getClipSlot() is the source. The source is all slots or attachments in the
+ * clip group. Members are also drawn unless they are hidden (Slot::isHidden()),
+ * eg by the clip group's blend mode.
  */
 SPINE_C_API /*@null*/ spine_group_data spine_group_data_get_clip_group(spine_group_data self);
 /**
@@ -68,39 +71,11 @@ SPINE_C_API /*@null*/ spine_group_data spine_group_data_get_clip_group(spine_gro
 SPINE_C_API void spine_group_data_set_clip_group(spine_group_data self, /*@null*/ spine_group_data clipGroup);
 /**
  * When true, the group's slots are rendered to a buffer and combined so
- * tinting, opacity, and clipping apply to the group as a whole.
+ * tinting, opacity, and clipping apply to the group as a whole. The buffer is
+ * drawn with the GroupPose blend mode.
  */
 SPINE_C_API bool spine_group_data_get_combine(spine_group_data self);
 SPINE_C_API void spine_group_data_set_combine(spine_group_data self, bool combine);
-/**
- * The blend mode for drawing the group when it is combined. The group's slots
- * are drawn with their own blend modes to the group's buffer, which is drawn
- * with this blend mode. A special mode blends the group with what a combined
- * group earlier in its slots' or attachments' groups has drawn below it, else
- * getBlendFallback() is used. BlendMode_Hidden doesn't draw the attachments in
- * the group, combined or not, eg for a clip group.
- */
-SPINE_C_API spine_blend_mode spine_group_data_get_blend_mode(spine_group_data self);
-SPINE_C_API void spine_group_data_set_blend_mode(spine_group_data self, spine_blend_mode blendMode);
-/**
- * The blend mode used instead of a special getBlendMode() when the group isn't
- * in another combined group, or the renderer doesn't support the mode or
- * combined groups: a simple mode, or BlendMode_Hidden to not draw the group's
- * slots.
- */
-SPINE_C_API spine_blend_mode spine_group_data_get_blend_fallback(spine_group_data self);
-/**
- * Returns false and changes nothing for a special blend mode (the reference
- * runtime throws).
- */
-SPINE_C_API bool spine_group_data_set_blend_fallback(spine_group_data self, spine_blend_mode blendFallback);
-/**
- * For a special getBlendMode(): when false, nothing is drawn where the
- * enclosing combined group has drawn nothing below this group. When true, the
- * group is drawn as normal there. Canvas renderers always draw it there.
- */
-SPINE_C_API bool spine_group_data_get_blend_spill(spine_group_data self);
-SPINE_C_API void spine_group_data_set_blend_spill(spine_group_data self, bool blendSpill);
 /**
  * When true, pixels outside the clip source are kept instead of pixels inside
  * it.

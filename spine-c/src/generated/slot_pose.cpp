@@ -121,3 +121,43 @@ void spine_slot_pose_setup_pose_block(spine_slot_pose self) {
 	SlotPose *_self = (SlotPose *) self;
 	_self->setupPoseBlock();
 }
+
+spine_blend_mode spine_slot_pose_get_blend_mode(spine_slot_pose self) {
+	SlotPose *_self = (SlotPose *) self;
+	return (spine_blend_mode) _self->getBlendMode();
+}
+
+void spine_slot_pose_set_blend_mode(spine_slot_pose self, spine_blend_mode blendMode) {
+	SlotPose *_self = (SlotPose *) self;
+	_self->setBlendMode((BlendMode) blendMode);
+}
+
+spine_blend_mode spine_slot_pose_get_blend_fallback(spine_slot_pose self) {
+	SlotPose *_self = (SlotPose *) self;
+	return (spine_blend_mode) _self->getBlendFallback();
+}
+
+bool spine_slot_pose_set_blend_fallback(spine_slot_pose self, spine_blend_mode blendFallback) {
+	SlotPose *_self = (SlotPose *) self;
+	return _self->setBlendFallback((BlendMode) blendFallback);
+}
+
+bool spine_slot_pose_get_blend_spill(spine_slot_pose self) {
+	SlotPose *_self = (SlotPose *) self;
+	return _self->getBlendSpill();
+}
+
+void spine_slot_pose_set_blend_spill(spine_slot_pose self, bool blendSpill) {
+	SlotPose *_self = (SlotPose *) self;
+	_self->setBlendSpill(blendSpill);
+}
+
+float spine_slot_pose_get_blend_amount(spine_slot_pose self) {
+	SlotPose *_self = (SlotPose *) self;
+	return _self->getBlendAmount();
+}
+
+void spine_slot_pose_set_blend_amount(spine_slot_pose self, float blendAmount) {
+	SlotPose *_self = (SlotPose *) self;
+	_self->setBlendAmount(blendAmount);
+}

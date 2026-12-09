@@ -86,3 +86,43 @@ void spine_group_pose_set_clip_softness(spine_group_pose self, float clipSoftnes
 	GroupPose *_self = (GroupPose *) self;
 	_self->setClipSoftness(clipSoftness);
 }
+
+spine_blend_mode spine_group_pose_get_blend_mode(spine_group_pose self) {
+	GroupPose *_self = (GroupPose *) self;
+	return (spine_blend_mode) _self->getBlendMode();
+}
+
+void spine_group_pose_set_blend_mode(spine_group_pose self, spine_blend_mode blendMode) {
+	GroupPose *_self = (GroupPose *) self;
+	_self->setBlendMode((BlendMode) blendMode);
+}
+
+spine_blend_mode spine_group_pose_get_blend_fallback(spine_group_pose self) {
+	GroupPose *_self = (GroupPose *) self;
+	return (spine_blend_mode) _self->getBlendFallback();
+}
+
+bool spine_group_pose_set_blend_fallback(spine_group_pose self, spine_blend_mode blendFallback) {
+	GroupPose *_self = (GroupPose *) self;
+	return _self->setBlendFallback((BlendMode) blendFallback);
+}
+
+bool spine_group_pose_get_blend_spill(spine_group_pose self) {
+	GroupPose *_self = (GroupPose *) self;
+	return _self->getBlendSpill();
+}
+
+void spine_group_pose_set_blend_spill(spine_group_pose self, bool blendSpill) {
+	GroupPose *_self = (GroupPose *) self;
+	_self->setBlendSpill(blendSpill);
+}
+
+float spine_group_pose_get_blend_amount(spine_group_pose self) {
+	GroupPose *_self = (GroupPose *) self;
+	return _self->getBlendAmount();
+}
+
+void spine_group_pose_set_blend_amount(spine_group_pose self, float blendAmount) {
+	GroupPose *_self = (GroupPose *) self;
+	_self->setBlendAmount(blendAmount);
+}

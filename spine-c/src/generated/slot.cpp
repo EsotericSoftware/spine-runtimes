@@ -51,6 +51,11 @@ spine_bone spine_slot_get_bone(spine_slot self) {
 	return (spine_bone) &_self->getBone();
 }
 
+bool spine_slot_is_hidden(spine_slot self) {
+	Slot *_self = (Slot *) self;
+	return _self->isHidden();
+}
+
 void spine_slot_setup_pose(spine_slot self) {
 	Slot *_self = (Slot *) self;
 	_self->setupPose();

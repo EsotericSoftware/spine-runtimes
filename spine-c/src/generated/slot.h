@@ -52,6 +52,13 @@ SPINE_C_API void spine_slot_dispose(spine_slot self);
  * The bone this slot belongs to.
  */
 SPINE_C_API spine_bone spine_slot_get_bone(spine_slot self);
+/**
+ * True if the slot's attachment isn't drawn because the applied blend mode of
+ * the slot, or of a group the attachment is in, is BlendMode_Hidden. The groups
+ * are the attachment's own (Attachment::hasGroups()), else the slot's
+ * (SlotData::getGroups()).
+ */
+SPINE_C_API bool spine_slot_is_hidden(spine_slot self);
 SPINE_C_API void spine_slot_setup_pose(spine_slot self);
 SPINE_C_API void spine_slot_reset_constrained(spine_slot self, spine_skeleton skeleton);
 /**

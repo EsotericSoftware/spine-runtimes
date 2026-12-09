@@ -67,36 +67,6 @@ spine_array_group_data spine_slot_data_get_groups(spine_slot_data self) {
 	return (spine_array_group_data) &_self->getGroups();
 }
 
-spine_blend_mode spine_slot_data_get_blend_mode(spine_slot_data self) {
-	SlotData *_self = (SlotData *) self;
-	return (spine_blend_mode) _self->getBlendMode();
-}
-
-void spine_slot_data_set_blend_mode(spine_slot_data self, spine_blend_mode blendMode) {
-	SlotData *_self = (SlotData *) self;
-	_self->setBlendMode((BlendMode) blendMode);
-}
-
-spine_blend_mode spine_slot_data_get_blend_fallback(spine_slot_data self) {
-	SlotData *_self = (SlotData *) self;
-	return (spine_blend_mode) _self->getBlendFallback();
-}
-
-bool spine_slot_data_set_blend_fallback(spine_slot_data self, spine_blend_mode blendFallback) {
-	SlotData *_self = (SlotData *) self;
-	return _self->setBlendFallback((BlendMode) blendFallback);
-}
-
-bool spine_slot_data_get_blend_spill(spine_slot_data self) {
-	SlotData *_self = (SlotData *) self;
-	return _self->getBlendSpill();
-}
-
-void spine_slot_data_set_blend_spill(spine_slot_data self, bool blendSpill) {
-	SlotData *_self = (SlotData *) self;
-	_self->setBlendSpill(blendSpill);
-}
-
 bool spine_slot_data_get_visible(spine_slot_data self) {
 	SlotData *_self = (SlotData *) self;
 	return _self->getVisible();

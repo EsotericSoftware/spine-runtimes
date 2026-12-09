@@ -63,32 +63,6 @@ SPINE_C_API const char *spine_slot_data_get_attachment_name(spine_slot_data self
  */
 SPINE_C_API spine_array_group_data spine_slot_data_get_groups(spine_slot_data self);
 /**
- * The blend mode for drawing the slot's attachment. BlendMode_Hidden doesn't
- * draw it, eg for a group's clip source. A special mode blends the attachment
- * with what the slot's innermost combined group has drawn below it, else
- * getBlendFallback() is used.
- */
-SPINE_C_API spine_blend_mode spine_slot_data_get_blend_mode(spine_slot_data self);
-SPINE_C_API void spine_slot_data_set_blend_mode(spine_slot_data self, spine_blend_mode blendMode);
-/**
- * The blend mode used instead of a special getBlendMode() when the slot isn't
- * in a combined group, or the renderer doesn't support the mode or combined
- * groups: a simple mode, or BlendMode_Hidden to not draw the attachment.
- */
-SPINE_C_API spine_blend_mode spine_slot_data_get_blend_fallback(spine_slot_data self);
-/**
- * Returns false and changes nothing for a special blend mode (the reference
- * runtime throws).
- */
-SPINE_C_API bool spine_slot_data_set_blend_fallback(spine_slot_data self, spine_blend_mode blendFallback);
-/**
- * For a special getBlendMode(): when false, nothing is drawn where the combined
- * group has drawn nothing below the attachment. When true, the attachment is
- * drawn as normal there. Canvas renderers always draw it there.
- */
-SPINE_C_API bool spine_slot_data_get_blend_spill(spine_slot_data self);
-SPINE_C_API void spine_slot_data_set_blend_spill(spine_slot_data self, bool blendSpill);
-/**
  * False if the slot was hidden in Spine and nonessential data was exported.
  * Does not affect runtime rendering.
  */

@@ -112,8 +112,8 @@ SPINE_C_API void spine_stroke_set_visible(spine_stroke self, bool visible);
 SPINE_C_API spine_color spine_stroke_get_color(spine_stroke self);
 SPINE_C_API void spine_stroke_set_color(spine_stroke self, float r, float g, float b, float a);
 /**
- * The blend mode used instead of the slot's SlotData::getBlendMode(). Only
- * valid if hasBlend() is true.
+ * The blend mode used instead of the slot's BlendPose::getBlendMode(), a simple
+ * mode. Not keyable. Only valid if hasBlend() is true.
  */
 SPINE_C_API spine_blend_mode spine_stroke_get_blend(spine_stroke self);
 /**

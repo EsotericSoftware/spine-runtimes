@@ -119,6 +119,51 @@ SPINE_C_API spine_array_float spine_slot_pose_writable_block(spine_slot_pose sel
  * Sets the block to setup pose values.
  */
 SPINE_C_API void spine_slot_pose_setup_pose_block(spine_slot_pose self);
+/**
+ * The blend mode for drawing a slot's attachment, or a group when it is
+ * GroupData::getCombine() combined: the group's slots are drawn with their own
+ * blend modes to the group's buffer, which is drawn with this blend mode.
+ *
+ * BlendMode_Hidden doesn't draw the slot's attachment or, combined or not, the
+ * attachments in the group, eg for a group's GroupData::getClipSlot() clip slot
+ * or GroupData::getClipGroup() clip group. See Slot::isHidden().
+ *
+ * A special mode (BlendMode_isSpecial()) blends with what the innermost
+ * combined group around the slot has drawn below it, or for a group a combined
+ * group earlier in its slots' or attachments' groups, else getBlendFallback()
+ * is used.
+ */
+SPINE_C_API spine_blend_mode spine_slot_pose_get_blend_mode(spine_slot_pose self);
+SPINE_C_API void spine_slot_pose_set_blend_mode(spine_slot_pose self, spine_blend_mode blendMode);
+/**
+ * The blend mode used instead of a special getBlendMode() when the slot or
+ * group isn't in a combined group, or the renderer doesn't support the mode or
+ * combined groups: a simple mode (BlendMode_isSimple()), or BlendMode_Hidden to
+ * not draw the slot's attachment or the group's slots.
+ */
+SPINE_C_API spine_blend_mode spine_slot_pose_get_blend_fallback(spine_slot_pose self);
+/**
+ * Returns false and changes nothing for a special blend mode (the reference
+ * runtime throws).
+ */
+SPINE_C_API bool spine_slot_pose_set_blend_fallback(spine_slot_pose self, spine_blend_mode blendFallback);
+/**
+ * For a special getBlendMode(): when false, nothing is drawn where the combined
+ * group has drawn nothing below the slot's attachment or the group. When true,
+ * it is drawn as normal there. Canvas renderers always draw it there.
+ */
+SPINE_C_API bool spine_slot_pose_get_blend_spill(spine_slot_pose self);
+SPINE_C_API void spine_slot_pose_set_blend_spill(spine_slot_pose self, bool blendSpill);
+/**
+ * How much of the blend mode is drawn, 0 to 1, for modes that have an amount
+ * (BlendMode_hasAmount()). For BlendMode_Additive 0 draws as BlendMode_Normal:
+ * renderers that can't draw in between draw fully additive unless this is 0.
+ * For special modes it weakens the color within the blend, rather than fading
+ * the result as alpha does: 0 leaves what is below unchanged. It doesn't change
+ * getBlendSpill(). Canvas renderers may draw special modes in full. Default 1.
+ */
+SPINE_C_API float spine_slot_pose_get_blend_amount(spine_slot_pose self);
+SPINE_C_API void spine_slot_pose_set_blend_amount(spine_slot_pose self, float blendAmount);
 
 #ifdef __cplusplus
 }

@@ -95,6 +95,18 @@ spine_slot_timeline spine_attachment_timeline_cast_to_slot_timeline(spine_attach
 	return (spine_slot_timeline) base;
 }
 
+spine_curve_timeline spine_blend_timeline_cast_to_curve_timeline(spine_blend_timeline obj) {
+	BlendTimeline *derived = (BlendTimeline *) obj;
+	CurveTimeline *base = static_cast<CurveTimeline *>(derived);
+	return (spine_curve_timeline) base;
+}
+
+spine_timeline spine_blend_timeline_cast_to_timeline(spine_blend_timeline obj) {
+	BlendTimeline *derived = (BlendTimeline *) obj;
+	Timeline *base = static_cast<Timeline *>(derived);
+	return (spine_timeline) base;
+}
+
 spine_posed spine_bone_cast_to_posed(spine_bone obj) {
 	Bone *derived = (Bone *) obj;
 	Posed *base = static_cast<Posed *>(derived);
@@ -359,6 +371,30 @@ spine_group_timeline spine_group_alpha_timeline_cast_to_group_timeline(spine_gro
 	return (spine_group_timeline) base;
 }
 
+spine_blend_timeline spine_group_blend_timeline_cast_to_blend_timeline(spine_group_blend_timeline obj) {
+	GroupBlendTimeline *derived = (GroupBlendTimeline *) obj;
+	BlendTimeline *base = static_cast<BlendTimeline *>(derived);
+	return (spine_blend_timeline) base;
+}
+
+spine_curve_timeline spine_group_blend_timeline_cast_to_curve_timeline(spine_group_blend_timeline obj) {
+	GroupBlendTimeline *derived = (GroupBlendTimeline *) obj;
+	CurveTimeline *base = static_cast<CurveTimeline *>(derived);
+	return (spine_curve_timeline) base;
+}
+
+spine_timeline spine_group_blend_timeline_cast_to_timeline(spine_group_blend_timeline obj) {
+	GroupBlendTimeline *derived = (GroupBlendTimeline *) obj;
+	Timeline *base = static_cast<Timeline *>(derived);
+	return (spine_timeline) base;
+}
+
+spine_group_timeline spine_group_blend_timeline_cast_to_group_timeline(spine_group_blend_timeline obj) {
+	GroupBlendTimeline *derived = (GroupBlendTimeline *) obj;
+	GroupTimeline *base = static_cast<GroupTimeline *>(derived);
+	return (spine_group_timeline) base;
+}
+
 spine_curve_timeline spine_group_clip_timeline_cast_to_curve_timeline(spine_group_clip_timeline obj) {
 	GroupClipTimeline *derived = (GroupClipTimeline *) obj;
 	CurveTimeline *base = static_cast<CurveTimeline *>(derived);
@@ -381,6 +417,12 @@ spine_posed_data spine_group_data_cast_to_posed_data(spine_group_data obj) {
 	GroupData *derived = (GroupData *) obj;
 	PosedData *base = static_cast<PosedData *>(derived);
 	return (spine_posed_data) base;
+}
+
+spine_blend_pose spine_group_pose_cast_to_blend_pose(spine_group_pose obj) {
+	GroupPose *derived = (GroupPose *) obj;
+	BlendPose *base = static_cast<BlendPose *>(derived);
+	return (spine_blend_pose) base;
 }
 
 spine_rgb2_timeline spine_group_rgb2_timeline_cast_to_rgb2_timeline(spine_group_rgb2_timeline obj) {
@@ -1656,10 +1698,40 @@ spine_slot_timeline spine_slot_alpha_timeline_cast_to_slot_timeline(spine_slot_a
 	return (spine_slot_timeline) base;
 }
 
+spine_blend_timeline spine_slot_blend_timeline_cast_to_blend_timeline(spine_slot_blend_timeline obj) {
+	SlotBlendTimeline *derived = (SlotBlendTimeline *) obj;
+	BlendTimeline *base = static_cast<BlendTimeline *>(derived);
+	return (spine_blend_timeline) base;
+}
+
+spine_curve_timeline spine_slot_blend_timeline_cast_to_curve_timeline(spine_slot_blend_timeline obj) {
+	SlotBlendTimeline *derived = (SlotBlendTimeline *) obj;
+	CurveTimeline *base = static_cast<CurveTimeline *>(derived);
+	return (spine_curve_timeline) base;
+}
+
+spine_timeline spine_slot_blend_timeline_cast_to_timeline(spine_slot_blend_timeline obj) {
+	SlotBlendTimeline *derived = (SlotBlendTimeline *) obj;
+	Timeline *base = static_cast<Timeline *>(derived);
+	return (spine_timeline) base;
+}
+
+spine_slot_timeline spine_slot_blend_timeline_cast_to_slot_timeline(spine_slot_blend_timeline obj) {
+	SlotBlendTimeline *derived = (SlotBlendTimeline *) obj;
+	SlotTimeline *base = static_cast<SlotTimeline *>(derived);
+	return (spine_slot_timeline) base;
+}
+
 spine_posed_data spine_slot_data_cast_to_posed_data(spine_slot_data obj) {
 	SlotData *derived = (SlotData *) obj;
 	PosedData *base = static_cast<PosedData *>(derived);
 	return (spine_posed_data) base;
+}
+
+spine_blend_pose spine_slot_pose_cast_to_blend_pose(spine_slot_pose obj) {
+	SlotPose *derived = (SlotPose *) obj;
+	BlendPose *base = static_cast<BlendPose *>(derived);
+	return (spine_blend_pose) base;
 }
 
 spine_rgb2_timeline spine_slot_rgb2_timeline_cast_to_rgb2_timeline(spine_slot_rgb2_timeline obj) {
@@ -2263,6 +2335,12 @@ spine_alpha_timeline spine_curve_timeline_cast_to_alpha_timeline(spine_curve_tim
 	return (spine_alpha_timeline) derived;
 }
 
+spine_blend_timeline spine_curve_timeline_cast_to_blend_timeline(spine_curve_timeline obj) {
+	CurveTimeline *base = (CurveTimeline *) obj;
+	BlendTimeline *derived = static_cast<BlendTimeline *>(base);
+	return (spine_blend_timeline) derived;
+}
+
 spine_bone_timeline1 spine_curve_timeline_cast_to_bone_timeline1(spine_curve_timeline obj) {
 	CurveTimeline *base = (CurveTimeline *) obj;
 	BoneTimeline1 *derived = static_cast<BoneTimeline1 *>(base);
@@ -2297,6 +2375,12 @@ spine_group_alpha_timeline spine_curve_timeline_cast_to_group_alpha_timeline(spi
 	CurveTimeline *base = (CurveTimeline *) obj;
 	GroupAlphaTimeline *derived = static_cast<GroupAlphaTimeline *>(base);
 	return (spine_group_alpha_timeline) derived;
+}
+
+spine_group_blend_timeline spine_curve_timeline_cast_to_group_blend_timeline(spine_curve_timeline obj) {
+	CurveTimeline *base = (CurveTimeline *) obj;
+	GroupBlendTimeline *derived = static_cast<GroupBlendTimeline *>(base);
+	return (spine_group_blend_timeline) derived;
 }
 
 spine_group_clip_timeline spine_curve_timeline_cast_to_group_clip_timeline(spine_curve_timeline obj) {
@@ -2509,6 +2593,12 @@ spine_slot_alpha_timeline spine_curve_timeline_cast_to_slot_alpha_timeline(spine
 	return (spine_slot_alpha_timeline) derived;
 }
 
+spine_slot_blend_timeline spine_curve_timeline_cast_to_slot_blend_timeline(spine_curve_timeline obj) {
+	CurveTimeline *base = (CurveTimeline *) obj;
+	SlotBlendTimeline *derived = static_cast<SlotBlendTimeline *>(base);
+	return (spine_slot_blend_timeline) derived;
+}
+
 spine_slot_rgb2_timeline spine_curve_timeline_cast_to_slot_rgb2_timeline(spine_curve_timeline obj) {
 	CurveTimeline *base = (CurveTimeline *) obj;
 	SlotRGB2Timeline *derived = static_cast<SlotRGB2Timeline *>(base);
@@ -2587,6 +2677,12 @@ spine_attachment_timeline spine_timeline_cast_to_attachment_timeline(spine_timel
 	return (spine_attachment_timeline) derived;
 }
 
+spine_blend_timeline spine_timeline_cast_to_blend_timeline(spine_timeline obj) {
+	Timeline *base = (Timeline *) obj;
+	BlendTimeline *derived = static_cast<BlendTimeline *>(base);
+	return (spine_blend_timeline) derived;
+}
+
 spine_bone_timeline1 spine_timeline_cast_to_bone_timeline1(spine_timeline obj) {
 	Timeline *base = (Timeline *) obj;
 	BoneTimeline1 *derived = static_cast<BoneTimeline1 *>(base);
@@ -2645,6 +2741,12 @@ spine_group_alpha_timeline spine_timeline_cast_to_group_alpha_timeline(spine_tim
 	Timeline *base = (Timeline *) obj;
 	GroupAlphaTimeline *derived = static_cast<GroupAlphaTimeline *>(base);
 	return (spine_group_alpha_timeline) derived;
+}
+
+spine_group_blend_timeline spine_timeline_cast_to_group_blend_timeline(spine_timeline obj) {
+	Timeline *base = (Timeline *) obj;
+	GroupBlendTimeline *derived = static_cast<GroupBlendTimeline *>(base);
+	return (spine_group_blend_timeline) derived;
 }
 
 spine_group_clip_timeline spine_timeline_cast_to_group_clip_timeline(spine_timeline obj) {
@@ -2875,6 +2977,12 @@ spine_slot_alpha_timeline spine_timeline_cast_to_slot_alpha_timeline(spine_timel
 	return (spine_slot_alpha_timeline) derived;
 }
 
+spine_slot_blend_timeline spine_timeline_cast_to_slot_blend_timeline(spine_timeline obj) {
+	Timeline *base = (Timeline *) obj;
+	SlotBlendTimeline *derived = static_cast<SlotBlendTimeline *>(base);
+	return (spine_slot_blend_timeline) derived;
+}
+
 spine_slot_rgb2_timeline spine_timeline_cast_to_slot_rgb2_timeline(spine_timeline obj) {
 	Timeline *base = (Timeline *) obj;
 	SlotRGB2Timeline *derived = static_cast<SlotRGB2Timeline *>(base);
@@ -3011,6 +3119,12 @@ spine_slot_alpha_timeline spine_slot_timeline_cast_to_slot_alpha_timeline(spine_
 	SlotTimeline *base = (SlotTimeline *) obj;
 	SlotAlphaTimeline *derived = static_cast<SlotAlphaTimeline *>(base);
 	return (spine_slot_alpha_timeline) derived;
+}
+
+spine_slot_blend_timeline spine_slot_timeline_cast_to_slot_blend_timeline(spine_slot_timeline obj) {
+	SlotTimeline *base = (SlotTimeline *) obj;
+	SlotBlendTimeline *derived = static_cast<SlotBlendTimeline *>(base);
+	return (spine_slot_blend_timeline) derived;
 }
 
 spine_slot_rgb2_timeline spine_slot_timeline_cast_to_slot_rgb2_timeline(spine_slot_timeline obj) {
@@ -3667,6 +3781,12 @@ spine_group_alpha_timeline spine_group_timeline_cast_to_group_alpha_timeline(spi
 	return (spine_group_alpha_timeline) derived;
 }
 
+spine_group_blend_timeline spine_group_timeline_cast_to_group_blend_timeline(spine_group_timeline obj) {
+	GroupTimeline *base = (GroupTimeline *) obj;
+	GroupBlendTimeline *derived = static_cast<GroupBlendTimeline *>(base);
+	return (spine_group_blend_timeline) derived;
+}
+
 spine_group_clip_timeline spine_group_timeline_cast_to_group_clip_timeline(spine_group_timeline obj) {
 	GroupTimeline *base = (GroupTimeline *) obj;
 	GroupClipTimeline *derived = static_cast<GroupClipTimeline *>(base);
@@ -3695,6 +3815,30 @@ spine_group_rgb_timeline spine_group_timeline_cast_to_group_rgb_timeline(spine_g
 	GroupTimeline *base = (GroupTimeline *) obj;
 	GroupRGBTimeline *derived = static_cast<GroupRGBTimeline *>(base);
 	return (spine_group_rgb_timeline) derived;
+}
+
+spine_group_blend_timeline spine_blend_timeline_cast_to_group_blend_timeline(spine_blend_timeline obj) {
+	BlendTimeline *base = (BlendTimeline *) obj;
+	GroupBlendTimeline *derived = static_cast<GroupBlendTimeline *>(base);
+	return (spine_group_blend_timeline) derived;
+}
+
+spine_slot_blend_timeline spine_blend_timeline_cast_to_slot_blend_timeline(spine_blend_timeline obj) {
+	BlendTimeline *base = (BlendTimeline *) obj;
+	SlotBlendTimeline *derived = static_cast<SlotBlendTimeline *>(base);
+	return (spine_slot_blend_timeline) derived;
+}
+
+spine_group_pose spine_blend_pose_cast_to_group_pose(spine_blend_pose obj) {
+	BlendPose *base = (BlendPose *) obj;
+	GroupPose *derived = static_cast<GroupPose *>(base);
+	return (spine_group_pose) derived;
+}
+
+spine_slot_pose spine_blend_pose_cast_to_slot_pose(spine_blend_pose obj) {
+	BlendPose *base = (BlendPose *) obj;
+	SlotPose *derived = static_cast<SlotPose *>(base);
+	return (spine_slot_pose) derived;
 }
 
 spine_group_rgb2_timeline spine_rgb2_timeline_cast_to_group_rgb2_timeline(spine_rgb2_timeline obj) {
