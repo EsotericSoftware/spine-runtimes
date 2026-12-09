@@ -840,7 +840,11 @@ export class WebGLExecutor implements Disposable {
 
 	texture (binding: number): GLTexture {
 		const index = RenderCommands.objectBinding(binding);
-		if (index !== -1) return this.commands.objects[index] as GLTexture;
+		if (index !== -1) {
+			const texture = this.commands.objects[index] as GLTexture | null | undefined;
+			if (texture == null) throw new Error("A region's texture is not loaded: load its atlas page before drawing.");
+			return texture;
+		}
 		const object = this.object(binding);
 		return object instanceof FrameBuffer ? object.getColorBufferTexture() : object as GLTexture;
 	}
