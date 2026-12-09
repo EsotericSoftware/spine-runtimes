@@ -24,9 +24,16 @@ jobs:
       with:
         distribution: 'zulu'
         java-version: "16"
+        cache: 'maven'
 
     - name: Format Java
-      run: ./formatters/format-java.sh
+      # Retry: Maven Central sometimes rate limits runners (HTTP 429) while the formatter builds.
+      run: |
+        for attempt in 1 2 3; do
+          ./formatters/format-java.sh && exit 0
+          sleep 60
+        done
+        exit 1
 
     - name: Check for changes
       run: |
