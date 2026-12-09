@@ -172,6 +172,16 @@ static const char *visibilityName(ClippingVisibility visibility) {
 	}
 }
 
+/// Must match HeadlessTest.java's writeBlendMode: the applied blend mode's classification, which the serializer can't see.
+static void writeBlendMode(JsonWriter &json, BlendMode mode) {
+	json.writeName("blendMode");
+	json.writeArrayStart();
+	json.writeValue(BlendMode_isSpecial(mode));
+	json.writeValue(BlendMode_hasAmount(mode));
+	json.writeValue(BlendMode_isSimple(mode));
+	json.writeArrayEnd();
+}
+
 /// Must match HeadlessTest.java's writeClipping: clips every region and mesh like a renderer does, in draw order.
 static void writeClipping(JsonWriter &json, Skeleton &skeleton) {
 	static float quadUVs[] = {1, 1, 0, 1, 0, 0, 1, 0};
@@ -264,6 +274,7 @@ static String serializeDerived(Skeleton &skeleton) {
 			json.writeValue(attachment->getName());
 		else
 			json.writeNull();
+		writeBlendMode(json, slot.getAppliedPose().getBlendMode());
 		if (attachment && attachment->getRTTI().instanceOf(VertexAttachment::rtti)) {
 			VertexAttachment *vertexAttachment = static_cast<VertexAttachment *>(attachment);
 			int length = (int) vertexAttachment->getWorldVerticesLength();
@@ -297,6 +308,17 @@ static String serializeDerived(Skeleton &skeleton) {
 			json.writeName("point");
 			writeFloats(json, values, 3);
 		}
+		json.writeObjectEnd();
+	}
+	json.writeArrayEnd();
+	json.writeName("groups");
+	json.writeArrayStart();
+	Array<Group *> &groups = skeleton.getGroups();
+	for (size_t i = 0; i < groups.size(); i++) {
+		json.writeObjectStart();
+		json.writeName("group");
+		json.writeValue(groups[i]->getData().getName());
+		writeBlendMode(json, groups[i]->getAppliedPose().getBlendMode());
 		json.writeObjectEnd();
 	}
 	json.writeArrayEnd();

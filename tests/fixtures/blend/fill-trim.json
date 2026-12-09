@@ -1,0 +1,466 @@
+{
+	"skeleton": {
+		"spine": "5.0.00"
+	},
+	"bones": [
+		{
+			"name": "root"
+		},
+		{
+			"name": "s",
+			"parent": "root",
+			"rotation": 20,
+			"scaleX": 2,
+			"scaleY": 0.5,
+			"shearX": 10
+		},
+		{
+			"name": "w",
+			"parent": "s",
+			"x": 40,
+			"scaleX": -1.5
+		}
+	],
+	"slots": [
+		{
+			"name": "local",
+			"bone": "s",
+			"attachment": "S",
+			"blend": "multiply2"
+		},
+		{
+			"name": "world",
+			"bone": "w",
+			"attachment": "W",
+			"blend": "softLight",
+			"blendFallback": "subtract"
+		}
+	],
+	"skins": [
+		{
+			"name": "default",
+			"attachments": {
+				"local": {
+					"S": {
+						"type": "shape",
+						"contours": [
+							1
+						],
+						"controls": 18,
+						"vertexCount": 14,
+						"vertices": [
+							0.0,
+							0.0,
+							150.0,
+							0.0,
+							300.0,
+							0.0,
+							300.0,
+							150.0,
+							300.0,
+							300.0,
+							150.0,
+							300.0,
+							0.0,
+							300.0,
+							0.0,
+							150.0,
+							0.0,
+							0.0,
+							150.0,
+							150.0,
+							300.0,
+							150.0,
+							0.0,
+							0.0,
+							300.0,
+							0.0,
+							0.0,
+							300.0
+						],
+						"styles": [
+							{
+								"name": "trimFill",
+								"color": "ff8040ff",
+								"trim": {
+									"start": 0.1,
+									"end": 0.6,
+									"offset": 0.2,
+									"sequential": true
+								}
+							},
+							{
+								"name": "dotFill",
+								"trim": {
+									"start": 0.25,
+									"end": 1,
+									"offset": 0.75
+								}
+							},
+							{
+								"name": "emptyTrim",
+								"trim": {
+									"start": 0.5,
+									"end": 0.5
+								}
+							},
+							{
+								"name": "worldFill",
+								"local": false,
+								"feather": {
+									"strength": 6,
+									"anchor": 18
+								}
+							},
+							{
+								"name": "localFill",
+								"feather": {
+									"strength": 6,
+									"anchor": 18
+								},
+								"trim": {}
+							},
+							{
+								"name": "worldStroke",
+								"type": "stroke",
+								"local": false,
+								"width": 3,
+								"trim": {
+									"end": 0.5,
+									"sequential": true
+								},
+								"feather": {
+									"strength": 2,
+									"anchor": 18
+								},
+								"dash": {
+									"pattern": [
+										10,
+										5
+									],
+									"phase": 2
+								}
+							},
+							{
+								"name": "gradientFill",
+								"local": false,
+								"trim": {
+									"start": 0.2,
+									"offset": -0.4
+								},
+								"gradient": {
+									"type": "conic",
+									"tile": "reflect",
+									"offset": -0.75,
+									"stops": [
+										0,
+										1,
+										0,
+										0,
+										1,
+										0.5,
+										0,
+										1,
+										0,
+										1,
+										1,
+										0,
+										0,
+										1,
+										1
+									],
+									"anchor": 18
+								},
+								"texture": {
+									"path": "tex",
+									"offsetX": 0.25,
+									"offsetY": -2,
+									"anchor": 22,
+									"sequence": {
+										"count": 3,
+										"setup": 1
+									}
+								}
+							}
+						]
+					}
+				},
+				"world": {
+					"W": {
+						"type": "shape",
+						"contours": [
+							1
+						],
+						"controls": 18,
+						"vertexCount": 14,
+						"vertices": [
+							0.0,
+							0.0,
+							150.0,
+							0.0,
+							300.0,
+							0.0,
+							300.0,
+							150.0,
+							300.0,
+							300.0,
+							150.0,
+							300.0,
+							0.0,
+							300.0,
+							0.0,
+							150.0,
+							0.0,
+							0.0,
+							150.0,
+							150.0,
+							300.0,
+							150.0,
+							0.0,
+							0.0,
+							300.0,
+							0.0,
+							0.0,
+							300.0
+						],
+						"styles": [
+							{
+								"name": "worldOnly",
+								"local": false,
+								"feather": {
+									"strength": 12,
+									"anchor": 18
+								}
+							}
+						]
+					}
+				}
+			}
+		}
+	],
+	"animations": {
+		"trim": {
+			"attachments": {
+				"default": {
+					"local": {
+						"S": {
+							"styles": {
+								"trimFill": {
+									"trimStart": [
+										{
+											"value": 0.1,
+											"curve": [
+												0.2,
+												0.1,
+												0.6,
+												0.5
+											]
+										},
+										{
+											"time": 1,
+											"value": 0.4
+										}
+									],
+									"trimEnd": [
+										{
+											"value": 0.6
+										},
+										{
+											"time": 0.5,
+											"value": 0.2
+										},
+										{
+											"time": 1
+										}
+									],
+									"trimOffset": [
+										{
+											"value": 0.2
+										},
+										{
+											"time": 1,
+											"value": 1.8
+										}
+									]
+								},
+								"dotFill": {
+									"trimOffset": [
+										{
+											"value": 0.5
+										},
+										{
+											"time": 0.5,
+											"value": 0.75
+										},
+										{
+											"time": 1,
+											"value": -0.25
+										}
+									],
+									"trimStart": [
+										{
+											"time": 0.25,
+											"value": 0.25
+										},
+										{
+											"time": 0.75,
+											"value": 0.999
+										}
+									]
+								},
+								"emptyTrim": {
+									"trimEnd": [
+										{
+											"value": 0.5
+										},
+										{
+											"time": 1,
+											"value": 0.75
+										}
+									]
+								},
+								"worldFill": {
+									"featherStrength": [
+										{
+											"value": 6
+										},
+										{
+											"time": 1,
+											"value": 20
+										}
+									],
+									"visible": [
+										{
+											"time": 0.5,
+											"value": false
+										}
+									]
+								},
+								"worldStroke": {
+									"width": [
+										{
+											"value": 3
+										},
+										{
+											"time": 1,
+											"value": 9
+										}
+									],
+									"trimEnd": [
+										{
+											"value": 0.5
+										},
+										{
+											"time": 1,
+											"value": 0.25
+										}
+									],
+									"dashPhase": [
+										{
+											"value": 2
+										},
+										{
+											"time": 1,
+											"value": 7
+										}
+									]
+								},
+								"gradientFill": {
+									"gradientOffset": [
+										{
+											"value": -0.75
+										},
+										{
+											"time": 1,
+											"value": 1.5
+										}
+									],
+									"textureOffsetX": [
+										{
+											"value": 0.25,
+											"curve": "stepped"
+										},
+										{
+											"time": 0.5,
+											"value": 3
+										}
+									],
+									"textureOffsetY": [
+										{
+											"time": 0.25,
+											"value": -2
+										},
+										{
+											"time": 1,
+											"value": 0.5
+										}
+									],
+									"trimStart": [
+										{
+											"value": 0.2
+										},
+										{
+											"time": 1,
+											"value": 0.9
+										}
+									],
+									"sequenceIndex": [
+										{
+											"index": 2
+										},
+										{
+											"time": 0.5,
+											"mode": "loop",
+											"delay": 0.1
+										}
+									]
+								}
+							}
+						}
+					},
+					"world": {
+						"W": {
+							"styles": {
+								"worldOnly": {
+									"featherStrength": [
+										{
+											"value": 12
+										},
+										{
+											"time": 1,
+											"value": 2
+										}
+									]
+								}
+							}
+						}
+					}
+				}
+			},
+			"bones": {
+				"s": {
+					"scale": [
+						{
+							"x": 2,
+							"y": 0.5
+						},
+						{
+							"time": 1,
+							"x": 0.5,
+							"y": 3
+						}
+					],
+					"rotate": [
+						{
+							"value": 20
+						},
+						{
+							"time": 1,
+							"value": -60
+						}
+					]
+				}
+			}
+		}
+	}
+}

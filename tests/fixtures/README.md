@@ -14,6 +14,17 @@ linked meshes, vertex sources, draw orders, and hold.
 three offset timelines, and a stroke after the paints with keyed width and color, so misreading the paints' block groups
 in binary is detected.
 
+`blend/` contains hand-made fixtures for features no example uses:
+- `blend-modes.json`: a slot for every blend mode (multiply2, the special modes with fallbacks and spill, hidden), blend
+  amounts, groups with blend modes (combined, hidden, keyed), attachments with their own groups (hidden through a group or not),
+  a hidden slot's clipping attachment, and slot and group blend timelines: amount curves (linear, stepped, Bezier), mode
+  changes within a curve (the amount is held), fallback and spill changes, keys after the start, and mixing.
+  `blend-modes.skel` is the same skeleton in the binary format (with nonessential data), written by hand from the JSON: the
+  pair's `SkeletonData` is identical except for color quantization.
+- `fill-trim.json`: fill trims (sequential, an offset that wraps the window start to 1, the "trim leaving a dot" case, empty),
+  world space (`local: false`) fills and strokes with feathers on a scaled and sheared bone, which change the shape world
+  bounds, gradient and texture offsets, and their timelines.
+
 `malformed/` contains invalid JSON that must fail to load with an error, never crash: `\u` without hex digits, and a
 backslash at the end of the input. compare-all loads them under the sanitizers in C++ and through spine-c, without
 comparing.

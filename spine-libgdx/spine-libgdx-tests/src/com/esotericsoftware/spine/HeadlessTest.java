@@ -279,6 +279,7 @@ public class HeadlessTest implements ApplicationListener {
 			json.writeValue(slot.getData().getName());
 			json.writeName("attachment");
 			json.writeValue(attachment == null ? null : attachment.getName());
+			writeBlendMode(json, slot.getAppliedPose().getBlendMode());
 			if (attachment instanceof VertexAttachment vertexAttachment) {
 				int length = vertexAttachment.getWorldVerticesLength();
 				float[] vertices = new float[length];
@@ -310,6 +311,16 @@ public class HeadlessTest implements ApplicationListener {
 			json.writeObjectEnd();
 		}
 		json.writeArrayEnd();
+		json.writeName("groups");
+		json.writeArrayStart();
+		for (Group group : skeleton.getGroups()) {
+			json.writeObjectStart();
+			json.writeName("group");
+			json.writeValue(group.getData().getName());
+			writeBlendMode(json, group.getAppliedPose().getBlendMode());
+			json.writeObjectEnd();
+		}
+		json.writeArrayEnd();
 		Vector2 offset = new Vector2(), size = new Vector2();
 		skeleton.getBounds(offset, size, scratch);
 		json.writeName("bounds");
@@ -324,6 +335,16 @@ public class HeadlessTest implements ApplicationListener {
 	}
 
 	static private final float[] quadUVs = {1, 1, 0, 1, 0, 0, 1, 0};
+
+	/** The applied blend mode's classification, which the serializer can't see. */
+	private static void writeBlendMode (JsonWriter json, BlendMode mode) {
+		json.writeName("blendMode");
+		json.writeArrayStart();
+		json.writeValue(mode.isSpecial());
+		json.writeValue(mode.hasAmount());
+		json.writeValue(mode.isSimple());
+		json.writeArrayEnd();
+	}
 
 	private static void writeShorts (JsonWriter json, short[] values, int count) {
 		json.writeArrayStart();

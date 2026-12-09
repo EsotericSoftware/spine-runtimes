@@ -5735,6 +5735,9 @@ public class SkeletonSerializer {
 		json.writeName("bone");
 		writeBone(obj.getBone());
 
+		json.writeName("hidden");
+		json.writeValue(obj.isHidden());
+
 		json.writeName("data");
 		writeSlotData(obj.getData());
 
@@ -5819,18 +5822,6 @@ public class SkeletonSerializer {
 			writeColor(obj.getDarkColor());
 		}
 
-		json.writeName("blendMode");
-		json.writeValue(obj.getBlendMode().name());
-
-		json.writeName("blendFallback");
-		json.writeValue(obj.getBlendFallback().name());
-
-		json.writeName("blendSpill");
-		json.writeValue(obj.getBlendSpill());
-
-		json.writeName("blendAmount");
-		json.writeValue(obj.getBlendAmount());
-
 		json.writeName("attachment");
 		if (obj.getAttachment() == null) {
 			json.writeNull();
@@ -5854,6 +5845,18 @@ public class SkeletonSerializer {
 			}
 			json.writeArrayEnd();
 		}
+
+		json.writeName("blendMode");
+		json.writeValue(obj.getBlendMode().name());
+
+		json.writeName("blendFallback");
+		json.writeValue(obj.getBlendFallback().name());
+
+		json.writeName("blendSpill");
+		json.writeValue(obj.getBlendSpill());
+
+		json.writeName("blendAmount");
+		json.writeValue(obj.getBlendAmount());
 
 		json.writeObjectEnd();
 	}
@@ -6053,35 +6056,6 @@ public class SkeletonSerializer {
 
 		json.writeName("relative");
 		json.writeValue(obj.getRelative());
-
-		json.writeObjectEnd();
-	}
-
-	private void writeTrim (Trim obj) {
-		if (visitedObjects.containsKey(obj)) {
-			json.writeValue(visitedObjects.get(obj));
-			return;
-		}
-		String refString = "<Trim-" + (nextId++) + ">";
-		visitedObjects.put(obj, refString);
-
-		json.writeObjectStart();
-		json.writeName("refString");
-		json.writeValue(refString);
-		json.writeName("type");
-		json.writeValue("Trim");
-
-		json.writeName("start");
-		json.writeValue(obj.getStart());
-
-		json.writeName("end");
-		json.writeValue(obj.getEnd());
-
-		json.writeName("offset");
-		json.writeValue(obj.getOffset());
-
-		json.writeName("sequential");
-		json.writeValue(obj.getSequential());
 
 		json.writeObjectEnd();
 	}
@@ -6800,6 +6774,35 @@ public class SkeletonSerializer {
 
 		json.writeName("mixDirection");
 		json.writeValue(obj.getMixDirection());
+
+		json.writeObjectEnd();
+	}
+
+	private void writeTrim (Trim obj) {
+		if (visitedObjects.containsKey(obj)) {
+			json.writeValue(visitedObjects.get(obj));
+			return;
+		}
+		String refString = "<Trim-" + (nextId++) + ">";
+		visitedObjects.put(obj, refString);
+
+		json.writeObjectStart();
+		json.writeName("refString");
+		json.writeValue(refString);
+		json.writeName("type");
+		json.writeValue("Trim");
+
+		json.writeName("start");
+		json.writeValue(obj.getStart());
+
+		json.writeName("end");
+		json.writeValue(obj.getEnd());
+
+		json.writeName("offset");
+		json.writeValue(obj.getOffset());
+
+		json.writeName("sequential");
+		json.writeValue(obj.getSequential());
 
 		json.writeObjectEnd();
 	}

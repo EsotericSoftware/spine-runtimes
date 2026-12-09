@@ -472,6 +472,55 @@ namespace spine {
 			_json.writeObjectEnd();
 		}
 
+		void writeGroupBlendTimeline(GroupBlendTimeline *obj) {
+			if (_visitedObjects.containsKey(obj)) {
+				_json.writeValue(_visitedObjects[obj]);
+				return;
+			}
+			String refString = String("<GroupBlendTimeline-").append(_nextId++).append(">");
+			_visitedObjects.put(obj, refString);
+
+			_json.writeObjectStart();
+			_json.writeName("refString");
+			_json.writeValue(refString);
+			_json.writeName("type");
+			_json.writeValue("GroupBlendTimeline");
+
+			_json.writeName("groupIndex");
+			_json.writeValue(obj->getGroupIndex());
+
+			_json.writeName("frameEntries");
+			_json.writeValue(obj->getFrameEntries());
+
+			_json.writeName("propertyIds");
+			_json.writeArrayStart();
+			for (size_t i = 0; i < obj->getPropertyIds().size(); i++) {
+				_json.writeValue(obj->getPropertyIds()[i]);
+			}
+			_json.writeArrayEnd();
+
+			_json.writeName("frames");
+			_json.writeArrayStart();
+			for (size_t i = 0; i < obj->getFrames().size(); i++) {
+				_json.writeValue(obj->getFrames()[i]);
+			}
+			_json.writeArrayEnd();
+
+			_json.writeName("frameCount");
+			_json.writeValue(obj->getFrameCount());
+
+			_json.writeName("duration");
+			_json.writeValue(obj->getDuration());
+
+			_json.writeName("additive");
+			_json.writeValue(obj->getAdditive());
+
+			_json.writeName("instant");
+			_json.writeValue(obj->getInstant());
+
+			_json.writeObjectEnd();
+		}
+
 		void writeGroupClipTimeline(GroupClipTimeline *obj) {
 			if (_visitedObjects.containsKey(obj)) {
 				_json.writeValue(_visitedObjects[obj]);
@@ -2046,6 +2095,55 @@ namespace spine {
 			_json.writeObjectEnd();
 		}
 
+		void writeSlotBlendTimeline(SlotBlendTimeline *obj) {
+			if (_visitedObjects.containsKey(obj)) {
+				_json.writeValue(_visitedObjects[obj]);
+				return;
+			}
+			String refString = String("<SlotBlendTimeline-").append(_nextId++).append(">");
+			_visitedObjects.put(obj, refString);
+
+			_json.writeObjectStart();
+			_json.writeName("refString");
+			_json.writeValue(refString);
+			_json.writeName("type");
+			_json.writeValue("SlotBlendTimeline");
+
+			_json.writeName("slotIndex");
+			_json.writeValue(obj->getSlotIndex());
+
+			_json.writeName("frameEntries");
+			_json.writeValue(obj->getFrameEntries());
+
+			_json.writeName("propertyIds");
+			_json.writeArrayStart();
+			for (size_t i = 0; i < obj->getPropertyIds().size(); i++) {
+				_json.writeValue(obj->getPropertyIds()[i]);
+			}
+			_json.writeArrayEnd();
+
+			_json.writeName("frames");
+			_json.writeArrayStart();
+			for (size_t i = 0; i < obj->getFrames().size(); i++) {
+				_json.writeValue(obj->getFrames()[i]);
+			}
+			_json.writeArrayEnd();
+
+			_json.writeName("frameCount");
+			_json.writeValue(obj->getFrameCount());
+
+			_json.writeName("duration");
+			_json.writeValue(obj->getDuration());
+
+			_json.writeName("additive");
+			_json.writeValue(obj->getAdditive());
+
+			_json.writeName("instant");
+			_json.writeValue(obj->getInstant());
+
+			_json.writeObjectEnd();
+		}
+
 		void writeSlotRGB2Timeline(SlotRGB2Timeline *obj) {
 			if (_visitedObjects.containsKey(obj)) {
 				_json.writeValue(_visitedObjects[obj]);
@@ -2545,6 +2643,8 @@ namespace spine {
 				writeEventTimeline((EventTimeline *) obj);
 			} else if (obj->getRTTI().instanceOf(GroupAlphaTimeline::rtti)) {
 				writeGroupAlphaTimeline((GroupAlphaTimeline *) obj);
+			} else if (obj->getRTTI().instanceOf(GroupBlendTimeline::rtti)) {
+				writeGroupBlendTimeline((GroupBlendTimeline *) obj);
 			} else if (obj->getRTTI().instanceOf(GroupClipTimeline::rtti)) {
 				writeGroupClipTimeline((GroupClipTimeline *) obj);
 			} else if (obj->getRTTI().instanceOf(GroupRGB2Timeline::rtti)) {
@@ -2609,6 +2709,8 @@ namespace spine {
 				writeSliderTimeline((SliderTimeline *) obj);
 			} else if (obj->getRTTI().instanceOf(SlotAlphaTimeline::rtti)) {
 				writeSlotAlphaTimeline((SlotAlphaTimeline *) obj);
+			} else if (obj->getRTTI().instanceOf(SlotBlendTimeline::rtti)) {
+				writeSlotBlendTimeline((SlotBlendTimeline *) obj);
 			} else if (obj->getRTTI().instanceOf(SlotRGB2Timeline::rtti)) {
 				writeSlotRGB2Timeline((SlotRGB2Timeline *) obj);
 			} else if (obj->getRTTI().instanceOf(SlotRGBA2Timeline::rtti)) {
@@ -3648,6 +3750,8 @@ namespace spine {
 							return "additive";
 						case BlendMode_Multiply:
 							return "multiply";
+						case BlendMode_Multiply2:
+							return "multiply2";
 						case BlendMode_Screen:
 							return "screen";
 						case BlendMode_Darken:
@@ -3660,8 +3764,6 @@ namespace spine {
 							return "exclusion";
 						case BlendMode_LinearBurn:
 							return "linearBurn";
-						case BlendMode_Multiply2:
-							return "multiply2";
 						case BlendMode_DarkerColor:
 							return "darkerColor";
 						case BlendMode_ColorBurn:
@@ -3836,137 +3938,6 @@ namespace spine {
 			_json.writeName("combine");
 			_json.writeValue(obj->getCombine());
 
-			_json.writeName("blendMode");
-			_json.writeValue([&]() -> String {
-				switch (obj->getBlendMode()) {
-					case BlendMode_Normal:
-						return "normal";
-					case BlendMode_Additive:
-						return "additive";
-					case BlendMode_Multiply:
-						return "multiply";
-					case BlendMode_Screen:
-						return "screen";
-					case BlendMode_Darken:
-						return "darken";
-					case BlendMode_Lighten:
-						return "lighten";
-					case BlendMode_Subtract:
-						return "subtract";
-					case BlendMode_Exclusion:
-						return "exclusion";
-					case BlendMode_LinearBurn:
-						return "linearBurn";
-					case BlendMode_Multiply2:
-						return "multiply2";
-					case BlendMode_DarkerColor:
-						return "darkerColor";
-					case BlendMode_ColorBurn:
-						return "colorBurn";
-					case BlendMode_LighterColor:
-						return "lighterColor";
-					case BlendMode_ColorDodge:
-						return "colorDodge";
-					case BlendMode_Overlay:
-						return "overlay";
-					case BlendMode_SoftLight:
-						return "softLight";
-					case BlendMode_HardLight:
-						return "hardLight";
-					case BlendMode_VividLight:
-						return "vividLight";
-					case BlendMode_LinearLight:
-						return "linearLight";
-					case BlendMode_PinLight:
-						return "pinLight";
-					case BlendMode_HardMix:
-						return "hardMix";
-					case BlendMode_Difference:
-						return "difference";
-					case BlendMode_Divide:
-						return "divide";
-					case BlendMode_Hue:
-						return "hue";
-					case BlendMode_Saturation:
-						return "saturation";
-					case BlendMode_Color:
-						return "color";
-					case BlendMode_Luminosity:
-						return "luminosity";
-					case BlendMode_Hidden:
-						return "hidden";
-					default:
-						return "unknown";
-				}
-			}());
-
-			_json.writeName("blendFallback");
-			_json.writeValue([&]() -> String {
-				switch (obj->getBlendFallback()) {
-					case BlendMode_Normal:
-						return "normal";
-					case BlendMode_Additive:
-						return "additive";
-					case BlendMode_Multiply:
-						return "multiply";
-					case BlendMode_Screen:
-						return "screen";
-					case BlendMode_Darken:
-						return "darken";
-					case BlendMode_Lighten:
-						return "lighten";
-					case BlendMode_Subtract:
-						return "subtract";
-					case BlendMode_Exclusion:
-						return "exclusion";
-					case BlendMode_LinearBurn:
-						return "linearBurn";
-					case BlendMode_Multiply2:
-						return "multiply2";
-					case BlendMode_DarkerColor:
-						return "darkerColor";
-					case BlendMode_ColorBurn:
-						return "colorBurn";
-					case BlendMode_LighterColor:
-						return "lighterColor";
-					case BlendMode_ColorDodge:
-						return "colorDodge";
-					case BlendMode_Overlay:
-						return "overlay";
-					case BlendMode_SoftLight:
-						return "softLight";
-					case BlendMode_HardLight:
-						return "hardLight";
-					case BlendMode_VividLight:
-						return "vividLight";
-					case BlendMode_LinearLight:
-						return "linearLight";
-					case BlendMode_PinLight:
-						return "pinLight";
-					case BlendMode_HardMix:
-						return "hardMix";
-					case BlendMode_Difference:
-						return "difference";
-					case BlendMode_Divide:
-						return "divide";
-					case BlendMode_Hue:
-						return "hue";
-					case BlendMode_Saturation:
-						return "saturation";
-					case BlendMode_Color:
-						return "color";
-					case BlendMode_Luminosity:
-						return "luminosity";
-					case BlendMode_Hidden:
-						return "hidden";
-					default:
-						return "unknown";
-				}
-			}());
-
-			_json.writeName("blendSpill");
-			_json.writeValue(obj->getBlendSpill());
-
 			_json.writeName("clipInverse");
 			_json.writeValue(obj->getClipInverse());
 
@@ -4017,6 +3988,140 @@ namespace spine {
 
 			_json.writeName("clipSoftness");
 			_json.writeValue(obj->getClipSoftness());
+
+			_json.writeName("blendMode");
+			_json.writeValue([&]() -> String {
+				switch (obj->getBlendMode()) {
+					case BlendMode_Normal:
+						return "normal";
+					case BlendMode_Additive:
+						return "additive";
+					case BlendMode_Multiply:
+						return "multiply";
+					case BlendMode_Multiply2:
+						return "multiply2";
+					case BlendMode_Screen:
+						return "screen";
+					case BlendMode_Darken:
+						return "darken";
+					case BlendMode_Lighten:
+						return "lighten";
+					case BlendMode_Subtract:
+						return "subtract";
+					case BlendMode_Exclusion:
+						return "exclusion";
+					case BlendMode_LinearBurn:
+						return "linearBurn";
+					case BlendMode_DarkerColor:
+						return "darkerColor";
+					case BlendMode_ColorBurn:
+						return "colorBurn";
+					case BlendMode_LighterColor:
+						return "lighterColor";
+					case BlendMode_ColorDodge:
+						return "colorDodge";
+					case BlendMode_Overlay:
+						return "overlay";
+					case BlendMode_SoftLight:
+						return "softLight";
+					case BlendMode_HardLight:
+						return "hardLight";
+					case BlendMode_VividLight:
+						return "vividLight";
+					case BlendMode_LinearLight:
+						return "linearLight";
+					case BlendMode_PinLight:
+						return "pinLight";
+					case BlendMode_HardMix:
+						return "hardMix";
+					case BlendMode_Difference:
+						return "difference";
+					case BlendMode_Divide:
+						return "divide";
+					case BlendMode_Hue:
+						return "hue";
+					case BlendMode_Saturation:
+						return "saturation";
+					case BlendMode_Color:
+						return "color";
+					case BlendMode_Luminosity:
+						return "luminosity";
+					case BlendMode_Hidden:
+						return "hidden";
+					default:
+						return "unknown";
+				}
+			}());
+
+			_json.writeName("blendFallback");
+			_json.writeValue([&]() -> String {
+				switch (obj->getBlendFallback()) {
+					case BlendMode_Normal:
+						return "normal";
+					case BlendMode_Additive:
+						return "additive";
+					case BlendMode_Multiply:
+						return "multiply";
+					case BlendMode_Multiply2:
+						return "multiply2";
+					case BlendMode_Screen:
+						return "screen";
+					case BlendMode_Darken:
+						return "darken";
+					case BlendMode_Lighten:
+						return "lighten";
+					case BlendMode_Subtract:
+						return "subtract";
+					case BlendMode_Exclusion:
+						return "exclusion";
+					case BlendMode_LinearBurn:
+						return "linearBurn";
+					case BlendMode_DarkerColor:
+						return "darkerColor";
+					case BlendMode_ColorBurn:
+						return "colorBurn";
+					case BlendMode_LighterColor:
+						return "lighterColor";
+					case BlendMode_ColorDodge:
+						return "colorDodge";
+					case BlendMode_Overlay:
+						return "overlay";
+					case BlendMode_SoftLight:
+						return "softLight";
+					case BlendMode_HardLight:
+						return "hardLight";
+					case BlendMode_VividLight:
+						return "vividLight";
+					case BlendMode_LinearLight:
+						return "linearLight";
+					case BlendMode_PinLight:
+						return "pinLight";
+					case BlendMode_HardMix:
+						return "hardMix";
+					case BlendMode_Difference:
+						return "difference";
+					case BlendMode_Divide:
+						return "divide";
+					case BlendMode_Hue:
+						return "hue";
+					case BlendMode_Saturation:
+						return "saturation";
+					case BlendMode_Color:
+						return "color";
+					case BlendMode_Luminosity:
+						return "luminosity";
+					case BlendMode_Hidden:
+						return "hidden";
+					default:
+						return "unknown";
+				}
+			}());
+
+			_json.writeName("blendSpill");
+			_json.writeValue(obj->getBlendSpill());
+
+			_json.writeName("blendAmount");
+			_json.writeValue(obj->getBlendAmount());
 
 			_json.writeObjectEnd();
 		}
@@ -5995,6 +6100,9 @@ namespace spine {
 			_json.writeName("bone");
 			writeBone(obj->getBone());
 
+			_json.writeName("hidden");
+			_json.writeValue(obj->isHidden());
+
 			_json.writeName("data");
 			writeSlotData(obj->getData());
 
@@ -6049,137 +6157,6 @@ namespace spine {
 			} else {
 				_json.writeValue(obj->getAttachmentName());
 			}
-
-			_json.writeName("blendMode");
-			_json.writeValue([&]() -> String {
-				switch (obj->getBlendMode()) {
-					case BlendMode_Normal:
-						return "normal";
-					case BlendMode_Additive:
-						return "additive";
-					case BlendMode_Multiply:
-						return "multiply";
-					case BlendMode_Screen:
-						return "screen";
-					case BlendMode_Darken:
-						return "darken";
-					case BlendMode_Lighten:
-						return "lighten";
-					case BlendMode_Subtract:
-						return "subtract";
-					case BlendMode_Exclusion:
-						return "exclusion";
-					case BlendMode_LinearBurn:
-						return "linearBurn";
-					case BlendMode_Multiply2:
-						return "multiply2";
-					case BlendMode_DarkerColor:
-						return "darkerColor";
-					case BlendMode_ColorBurn:
-						return "colorBurn";
-					case BlendMode_LighterColor:
-						return "lighterColor";
-					case BlendMode_ColorDodge:
-						return "colorDodge";
-					case BlendMode_Overlay:
-						return "overlay";
-					case BlendMode_SoftLight:
-						return "softLight";
-					case BlendMode_HardLight:
-						return "hardLight";
-					case BlendMode_VividLight:
-						return "vividLight";
-					case BlendMode_LinearLight:
-						return "linearLight";
-					case BlendMode_PinLight:
-						return "pinLight";
-					case BlendMode_HardMix:
-						return "hardMix";
-					case BlendMode_Difference:
-						return "difference";
-					case BlendMode_Divide:
-						return "divide";
-					case BlendMode_Hue:
-						return "hue";
-					case BlendMode_Saturation:
-						return "saturation";
-					case BlendMode_Color:
-						return "color";
-					case BlendMode_Luminosity:
-						return "luminosity";
-					case BlendMode_Hidden:
-						return "hidden";
-					default:
-						return "unknown";
-				}
-			}());
-
-			_json.writeName("blendFallback");
-			_json.writeValue([&]() -> String {
-				switch (obj->getBlendFallback()) {
-					case BlendMode_Normal:
-						return "normal";
-					case BlendMode_Additive:
-						return "additive";
-					case BlendMode_Multiply:
-						return "multiply";
-					case BlendMode_Screen:
-						return "screen";
-					case BlendMode_Darken:
-						return "darken";
-					case BlendMode_Lighten:
-						return "lighten";
-					case BlendMode_Subtract:
-						return "subtract";
-					case BlendMode_Exclusion:
-						return "exclusion";
-					case BlendMode_LinearBurn:
-						return "linearBurn";
-					case BlendMode_Multiply2:
-						return "multiply2";
-					case BlendMode_DarkerColor:
-						return "darkerColor";
-					case BlendMode_ColorBurn:
-						return "colorBurn";
-					case BlendMode_LighterColor:
-						return "lighterColor";
-					case BlendMode_ColorDodge:
-						return "colorDodge";
-					case BlendMode_Overlay:
-						return "overlay";
-					case BlendMode_SoftLight:
-						return "softLight";
-					case BlendMode_HardLight:
-						return "hardLight";
-					case BlendMode_VividLight:
-						return "vividLight";
-					case BlendMode_LinearLight:
-						return "linearLight";
-					case BlendMode_PinLight:
-						return "pinLight";
-					case BlendMode_HardMix:
-						return "hardMix";
-					case BlendMode_Difference:
-						return "difference";
-					case BlendMode_Divide:
-						return "divide";
-					case BlendMode_Hue:
-						return "hue";
-					case BlendMode_Saturation:
-						return "saturation";
-					case BlendMode_Color:
-						return "color";
-					case BlendMode_Luminosity:
-						return "luminosity";
-					case BlendMode_Hidden:
-						return "hidden";
-					default:
-						return "unknown";
-				}
-			}());
-
-			_json.writeName("blendSpill");
-			_json.writeValue(obj->getBlendSpill());
 
 			_json.writeName("visible");
 			_json.writeValue(obj->getVisible());
@@ -6240,6 +6217,140 @@ namespace spine {
 				}
 				_json.writeArrayEnd();
 			}
+
+			_json.writeName("blendMode");
+			_json.writeValue([&]() -> String {
+				switch (obj->getBlendMode()) {
+					case BlendMode_Normal:
+						return "normal";
+					case BlendMode_Additive:
+						return "additive";
+					case BlendMode_Multiply:
+						return "multiply";
+					case BlendMode_Multiply2:
+						return "multiply2";
+					case BlendMode_Screen:
+						return "screen";
+					case BlendMode_Darken:
+						return "darken";
+					case BlendMode_Lighten:
+						return "lighten";
+					case BlendMode_Subtract:
+						return "subtract";
+					case BlendMode_Exclusion:
+						return "exclusion";
+					case BlendMode_LinearBurn:
+						return "linearBurn";
+					case BlendMode_DarkerColor:
+						return "darkerColor";
+					case BlendMode_ColorBurn:
+						return "colorBurn";
+					case BlendMode_LighterColor:
+						return "lighterColor";
+					case BlendMode_ColorDodge:
+						return "colorDodge";
+					case BlendMode_Overlay:
+						return "overlay";
+					case BlendMode_SoftLight:
+						return "softLight";
+					case BlendMode_HardLight:
+						return "hardLight";
+					case BlendMode_VividLight:
+						return "vividLight";
+					case BlendMode_LinearLight:
+						return "linearLight";
+					case BlendMode_PinLight:
+						return "pinLight";
+					case BlendMode_HardMix:
+						return "hardMix";
+					case BlendMode_Difference:
+						return "difference";
+					case BlendMode_Divide:
+						return "divide";
+					case BlendMode_Hue:
+						return "hue";
+					case BlendMode_Saturation:
+						return "saturation";
+					case BlendMode_Color:
+						return "color";
+					case BlendMode_Luminosity:
+						return "luminosity";
+					case BlendMode_Hidden:
+						return "hidden";
+					default:
+						return "unknown";
+				}
+			}());
+
+			_json.writeName("blendFallback");
+			_json.writeValue([&]() -> String {
+				switch (obj->getBlendFallback()) {
+					case BlendMode_Normal:
+						return "normal";
+					case BlendMode_Additive:
+						return "additive";
+					case BlendMode_Multiply:
+						return "multiply";
+					case BlendMode_Multiply2:
+						return "multiply2";
+					case BlendMode_Screen:
+						return "screen";
+					case BlendMode_Darken:
+						return "darken";
+					case BlendMode_Lighten:
+						return "lighten";
+					case BlendMode_Subtract:
+						return "subtract";
+					case BlendMode_Exclusion:
+						return "exclusion";
+					case BlendMode_LinearBurn:
+						return "linearBurn";
+					case BlendMode_DarkerColor:
+						return "darkerColor";
+					case BlendMode_ColorBurn:
+						return "colorBurn";
+					case BlendMode_LighterColor:
+						return "lighterColor";
+					case BlendMode_ColorDodge:
+						return "colorDodge";
+					case BlendMode_Overlay:
+						return "overlay";
+					case BlendMode_SoftLight:
+						return "softLight";
+					case BlendMode_HardLight:
+						return "hardLight";
+					case BlendMode_VividLight:
+						return "vividLight";
+					case BlendMode_LinearLight:
+						return "linearLight";
+					case BlendMode_PinLight:
+						return "pinLight";
+					case BlendMode_HardMix:
+						return "hardMix";
+					case BlendMode_Difference:
+						return "difference";
+					case BlendMode_Divide:
+						return "divide";
+					case BlendMode_Hue:
+						return "hue";
+					case BlendMode_Saturation:
+						return "saturation";
+					case BlendMode_Color:
+						return "color";
+					case BlendMode_Luminosity:
+						return "luminosity";
+					case BlendMode_Hidden:
+						return "hidden";
+					default:
+						return "unknown";
+				}
+			}());
+
+			_json.writeName("blendSpill");
+			_json.writeValue(obj->getBlendSpill());
+
+			_json.writeName("blendAmount");
+			_json.writeValue(obj->getBlendAmount());
 
 			_json.writeObjectEnd();
 		}
@@ -6365,6 +6476,8 @@ namespace spine {
 							return "additive";
 						case BlendMode_Multiply:
 							return "multiply";
+						case BlendMode_Multiply2:
+							return "multiply2";
 						case BlendMode_Screen:
 							return "screen";
 						case BlendMode_Darken:
@@ -6377,8 +6490,6 @@ namespace spine {
 							return "exclusion";
 						case BlendMode_LinearBurn:
 							return "linearBurn";
-						case BlendMode_Multiply2:
-							return "multiply2";
 						case BlendMode_DarkerColor:
 							return "darkerColor";
 						case BlendMode_ColorBurn:
@@ -6551,35 +6662,6 @@ namespace spine {
 
 			_json.writeName("relative");
 			_json.writeValue(obj->getRelative());
-
-			_json.writeObjectEnd();
-		}
-
-		void writeTrim(Trim *obj) {
-			if (_visitedObjects.containsKey(obj)) {
-				_json.writeValue(_visitedObjects[obj]);
-				return;
-			}
-			String refString = String("<Trim-").append(_nextId++).append(">");
-			_visitedObjects.put(obj, refString);
-
-			_json.writeObjectStart();
-			_json.writeName("refString");
-			_json.writeValue(refString);
-			_json.writeName("type");
-			_json.writeValue("Trim");
-
-			_json.writeName("start");
-			_json.writeValue(obj->getStart());
-
-			_json.writeName("end");
-			_json.writeValue(obj->getEnd());
-
-			_json.writeName("offset");
-			_json.writeValue(obj->getOffset());
-
-			_json.writeName("sequential");
-			_json.writeValue(obj->getSequential());
 
 			_json.writeObjectEnd();
 		}
@@ -7277,6 +7359,35 @@ namespace spine {
 			_json.writeObjectEnd();
 		}
 
+		void writeTrim(Trim *obj) {
+			if (_visitedObjects.containsKey(obj)) {
+				_json.writeValue(_visitedObjects[obj]);
+				return;
+			}
+			String refString = String("<Trim-").append(_nextId++).append(">");
+			_visitedObjects.put(obj, refString);
+
+			_json.writeObjectStart();
+			_json.writeName("refString");
+			_json.writeValue(refString);
+			_json.writeName("type");
+			_json.writeValue("Trim");
+
+			_json.writeName("start");
+			_json.writeValue(obj->getStart());
+
+			_json.writeName("end");
+			_json.writeValue(obj->getEnd());
+
+			_json.writeName("offset");
+			_json.writeValue(obj->getOffset());
+
+			_json.writeName("sequential");
+			_json.writeValue(obj->getSequential());
+
+			_json.writeObjectEnd();
+		}
+
 		void writeVertexAttachment(VertexAttachment *obj) {
 			if (obj->getRTTI().instanceOf(BoundingBoxAttachment::rtti)) {
 				writeBoundingBoxAttachment((BoundingBoxAttachment *) obj);
@@ -7451,6 +7562,10 @@ namespace spine {
 			writeGroupAlphaTimeline(const_cast<GroupAlphaTimeline *>(&obj));
 		}
 
+		void writeGroupBlendTimeline(const GroupBlendTimeline &obj) {
+			writeGroupBlendTimeline(const_cast<GroupBlendTimeline *>(&obj));
+		}
+
 		void writeGroupClipTimeline(const GroupClipTimeline &obj) {
 			writeGroupClipTimeline(const_cast<GroupClipTimeline *>(&obj));
 		}
@@ -7577,6 +7692,10 @@ namespace spine {
 
 		void writeSlotAlphaTimeline(const SlotAlphaTimeline &obj) {
 			writeSlotAlphaTimeline(const_cast<SlotAlphaTimeline *>(&obj));
+		}
+
+		void writeSlotBlendTimeline(const SlotBlendTimeline &obj) {
+			writeSlotBlendTimeline(const_cast<SlotBlendTimeline *>(&obj));
 		}
 
 		void writeSlotRGB2Timeline(const SlotRGB2Timeline &obj) {
@@ -7827,10 +7946,6 @@ namespace spine {
 			writeTaper(const_cast<Taper *>(&obj));
 		}
 
-		void writeTrim(const Trim &obj) {
-			writeTrim(const_cast<Trim *>(&obj));
-		}
-
 		void writeTransformConstraint(const TransformConstraint &obj) {
 			writeTransformConstraint(const_cast<TransformConstraint *>(&obj));
 		}
@@ -7905,6 +8020,10 @@ namespace spine {
 
 		void writeTransformConstraintPose(const TransformConstraintPose &obj) {
 			writeTransformConstraintPose(const_cast<TransformConstraintPose *>(&obj));
+		}
+
+		void writeTrim(const Trim &obj) {
+			writeTrim(const_cast<Trim *>(&obj));
 		}
 
 		void writeVertexSource(const VertexSource &obj) {
