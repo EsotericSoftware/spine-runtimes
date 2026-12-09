@@ -369,8 +369,7 @@ class RenderPlan {
 				}
 				vector.shape(snapshot, e, job, x, y, clipper);
 			}
-			case SCOPE_END, RASTER -> {
-			}
+			case SCOPE_END, RASTER -> {}
 			default -> throw new IllegalStateException("Unexpected entry type: " + entries[e]);
 			}
 		}
@@ -691,8 +690,7 @@ class RenderPlan {
 		int[] entries = snapshot.entries, scopes = snapshot.scopes.items, scopeBounds = this.scopeBounds;
 		for (int e = entryStart, n = entryEnd, culledDepth = 0; e < n; e += ENTRY_SIZE) {
 			switch (entries[e]) {
-			case POLYGON_CLIP, POLYGON_CLIP_END, CLIP_SOURCE -> {
-			}
+			case POLYGON_CLIP, POLYGON_CLIP_END, CLIP_SOURCE -> {}
 			case SCOPE -> {
 				int scope = entries[e + ENTRY_SCOPE];
 				if (culledDepth > 0 || scopeBounds[scope + 2] <= 0 || scopeBounds[scope + 3] <= 0) culledDepth++;
@@ -935,8 +933,7 @@ class RenderPlan {
 				emit(fill, stream, i);
 				if (fill) scopeOrder.add(entries[i + ENTRY_SCOPE]);
 			}
-			case CLIP_SOURCE -> {
-			}
+			case CLIP_SOURCE -> {}
 			case SEPARATOR -> {
 				boundary(fill, stream);
 				if (fill) {

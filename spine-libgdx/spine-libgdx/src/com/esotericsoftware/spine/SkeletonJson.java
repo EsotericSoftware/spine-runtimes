@@ -674,11 +674,10 @@ public class SkeletonJson extends SkeletonLoader {
 				if (map == null) continue;
 				String name = constraintMap.getString("name");
 				switch (constraintMap.getString("type")) {
-				case "transform" ->
-					skeletonData.findConstraint(name, TransformConstraintData.class).vertexSource = readVertexSource(map,
-						skeletonData);
-				case "slider" ->
-					skeletonData.findConstraint(name, SliderData.class).vertexSource = readVertexSource(map, skeletonData);
+				case "transform" -> skeletonData.findConstraint(name, TransformConstraintData.class).vertexSource = readVertexSource(
+					map, skeletonData);
+				case "slider" -> skeletonData.findConstraint(name, SliderData.class).vertexSource = readVertexSource(map,
+					skeletonData);
 				}
 			}
 
@@ -1578,12 +1577,12 @@ public class SkeletonJson extends SkeletonLoader {
 											blockIndex = group(style, style.getBlockFeather(), "feather");
 											valueScale = scale;
 										}
-										case "gradientOffset" ->
-											blockIndex = group(style, style.getBlockGradient(), "gradient") + Style.GRADIENT_OFFSET;
-										case "textureOffsetX" ->
-											blockIndex = group(style, style.getBlockTexture(), "texture") + Style.TEXTURE_OFFSET_X;
-										case "textureOffsetY" ->
-											blockIndex = group(style, style.getBlockTexture(), "texture") + Style.TEXTURE_OFFSET_Y;
+										case "gradientOffset" -> blockIndex = group(style, style.getBlockGradient(), "gradient")
+											+ Style.GRADIENT_OFFSET;
+										case "textureOffsetX" -> blockIndex = group(style, style.getBlockTexture(), "texture")
+											+ Style.TEXTURE_OFFSET_X;
+										case "textureOffsetY" -> blockIndex = group(style, style.getBlockTexture(), "texture")
+											+ Style.TEXTURE_OFFSET_Y;
 										default -> throw new SerializationException("Invalid style property: " + propMap.name);
 										}
 										blockIndex = styleBlockIndex(shape, blockIndex, 1);
