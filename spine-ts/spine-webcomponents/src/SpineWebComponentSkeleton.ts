@@ -50,6 +50,7 @@ import {
 	Skin,
 	type Slot,
 	type TextureAtlas,
+	TextureAtlasRegion,
 	type TrackEntry,
 	Utils,
 	Vector2,
@@ -69,6 +70,15 @@ export type AnimationsInfo = Record<string, {
 export type AnimationsType = { animationName: string | "#EMPTY#", loop?: boolean, delay?: number, mixDuration?: number };
 export type PointerEventType = "down" | "up" | "enter" | "leave" | "move" | "drag";
 export type PointerEventTypesInput = Exclude<PointerEventType, "enter" | "leave">;
+
+/** The phase of a {@link SpineWebComponentSkeleton} where an error happened: loading the assets, or rendering. */
+export type SpineErrorPhase = "load" | "render";
+
+/** The detail of the `error` event a {@link SpineWebComponentSkeleton} dispatches. */
+export interface SpineErrorEventDetail {
+	error: Error;
+	phase: SpineErrorPhase;
+}
 
 // The properties that map to widget attributes
 interface WidgetAttributes {
@@ -669,6 +679,14 @@ export class SpineWebComponentSkeleton extends HTMLElement implements Disposable
 	// Invoked when widget is ready
 	private resolveLoadingPromise!: (value: this | PromiseLike<this>) => void;
 
+	/**
+	 * The last error of this widget, or null. A load error stops the widget until {@link start} is called again. A render error
+	 * skips the widget while it lasts. Each error dispatches an `error` event once, with a {@link SpineErrorEventDetail}
+	 * detail. If no listener calls `preventDefault`, the error is also logged to the console.
+	 */
+	public error: Error | null = null;
+	private errorPhase: SpineErrorPhase | null = null;
+
 	// Invoked when widget has an overlay assigned
 	private resolveOverlayAssignedPromise!: () => void;
 
@@ -811,9 +829,17 @@ export class SpineWebComponentSkeleton extends HTMLElement implements Disposable
 			});
 		}
 		this.started = true;
+		this.error = null;
+		this.errorPhase = null;
 
 		customElements.whenDefined("spine-overlay").then(() => {
-			this.resolveLoadingPromise(this.loadSkeleton());
+			const loading = this.loadSkeleton();
+			loading.catch(error => {
+				this.loading = false;
+				this.dispatchError(error, "load");
+			});
+			this.resolveLoadingPromise(loading);
+			this._whenReady.catch(() => { }); // Reported by the error event.
 		});
 	}
 
@@ -1000,6 +1026,48 @@ export class SpineWebComponentSkeleton extends HTMLElement implements Disposable
 		this.initWidget(this.bounds.width <= 0 || this.bounds.height <= 0);
 
 		return this;
+	}
+
+	/**
+	 * @internal
+	 * Dispatches an `error` event for the error, unless it is the widget's current error. Logs it if no listener calls
+	 * `preventDefault`.
+	 */
+	public dispatchError (error: unknown, phase: SpineErrorPhase) {
+		const cause = error instanceof Error ? error : new Error(String(error));
+		if (this.error?.message === cause.message) return;
+		this.error = cause;
+		this.errorPhase = phase;
+		const event = new CustomEvent<SpineErrorEventDetail>("error", { detail: { error: cause, phase }, cancelable: true });
+		if (this.dispatchEvent(event)) console.error(`spine-skeleton ${phase} error:`, cause);
+	}
+
+	/**
+	 * @internal
+	 * Returns a render error if a visible region or mesh of the skeleton uses an atlas page whose texture is not loaded, else null.
+	 * Clears a previous render error once the textures are loaded.
+	 */
+	public checkTextures (): Error | null {
+		const skeleton = this.skeleton;
+		if (!skeleton) return null;
+		const slots = skeleton.drawOrder.appliedPose;
+		for (let i = 0, n = slots.length; i < n; i++) {
+			const slot = slots[i];
+			if (!slot.bone.active) continue;
+			const pose = slot.appliedPose, attachment = pose.attachment;
+			if (!(attachment instanceof RegionAttachment || attachment instanceof MeshAttachment)) continue;
+			const sequence = attachment.sequence;
+			const region = sequence.regions[sequence.resolveIndex(pose)];
+			if (region && !region.texture) {
+				const page = region instanceof TextureAtlasRegion ? region.page.name : "unknown";
+				return new Error(`Atlas page not loaded: ${page} (slot: ${slot.data.name}, attachment: ${attachment.name}). Load it with pages and loadTexturesInPagesAttribute before rendering.`);
+			}
+		}
+		if (this.errorPhase === "render") {
+			this.error = null;
+			this.errorPhase = null;
+		}
+		return null;
 	}
 
 	private initWidget (forceRecalculate = false) {

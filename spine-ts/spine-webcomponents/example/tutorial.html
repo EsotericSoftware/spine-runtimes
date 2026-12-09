@@ -1937,49 +1937,75 @@ raptorWidget.onScreenFunction = widget => {
         <div class="split-top split">
             <div class="split-left">
                 <spine-skeleton
-                    identifier="dragon"
-                    atlas="/assets/dragon-pma.atlas"
-                    skeleton="/assets/dragon-ess.skel"
-                    animation="flying"
-                    pages=""
+                    identifier="chibi-pages"
+                    atlas="/assets/chibi-stickers-pma.atlas?pages"
+                    skeleton="/assets/chibi-stickers.json"
+                    animation="emotes/wave"
+                    bounds-x="-180"
+                    bounds-y="-38"
+                    bounds-width="406"
+                    bounds-height="683"
+                    pages="0"
                 ></spine-skeleton>
             </div>
             <div class="split-right">
-                If you want to load textures programmatically, you can just pass an empty value for pages like this <code>pages=""</code>.
+                If you want to load textures programmatically, pass the indexes of the atlas pages to load in <code>pages</code>, like <code>pages="0"</code>, or an empty value to load none.
                 <br>
                 <br>
-                In this way, the skeleton and the atlas are loaded, but not the textures.
-                <br>
-                Then you can load the textures whenever you want.
+                The skeleton and the atlas are loaded, but only the textures of those pages. Add page indexes to <code>pages</code> and call <code>loadTexturesInPagesAttribute()</code> to load more.
                 <br>
                 <br>
-                <input type="button" value="Load page 0" onclick="loadPageDragon(0)">
+                It is up to you to load the pages a skeleton uses before showing it. Here each skin has its own atlas page. Showing a skin whose page is not loaded is an error: the widget is not rendered and dispatches an <code>error</code> event.
                 <br>
                 <br>
-                <input type="button" value="Load page 1" onclick="loadPageDragon(1)">
+                <div id="chibi-pages-skins"></div>
                 <br>
-                <br>
-                <input type="button" value="Load page 2" onclick="loadPageDragon(2)">
-                <br>
-                <br>
-                <input type="button" value="Load page 3" onclick="loadPageDragon(3)">
-                <br>
-                <br>
-                <input type="button" value="Load page 4" onclick="loadPageDragon(4)">
+                <div id="chibi-pages-error" style="color: #ffb0b0; min-height: 1.5em;"></div>
             </div>
         </div>
 
         <script>
-            const dragon = spine.getSkeleton("dragon");
-            function loadPageDragon(pageIndex) {
-                if (!dragon.pages) {
-                    dragon.pages = [];
+            (async () => {
+                const skins = [
+                    { skin: "mario", page: 5 },
+                    { skin: "misaki", page: 6 },
+                    { skin: "nate", page: 7 },
+                ];
+                const widget = spine.getSkeleton("chibi-pages");
+                const errorDiv = document.getElementById("chibi-pages-error");
+                widget.addEventListener("error", event => {
+                    event.preventDefault();
+                    errorDiv.innerText = event.detail.error.message;
+                });
+
+                await widget.whenReady;
+                const container = document.getElementById("chibi-pages-skins");
+                for (const { skin, page } of skins) {
+                    const row = document.createElement("div");
+                    row.style.marginBottom = "8px";
+                    const light = document.createElement("span");
+                    light.style.cssText = "display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #d33; margin-right: 8px;";
+                    const load = document.createElement("input");
+                    load.type = "button";
+                    load.value = `Load ${skin}`;
+                    load.onclick = async () => {
+                        if (!widget.pages.includes(page)) widget.pages.push(page);
+                        await widget.loadTexturesInPagesAttribute();
+                        light.style.background = "#3c3";
+                    };
+                    const show = document.createElement("input");
+                    show.type = "button";
+                    show.value = `Show ${skin}`;
+                    show.style.marginLeft = "8px";
+                    show.onclick = () => {
+                        errorDiv.innerText = "";
+                        widget.skeleton.setSkin(skin);
+                        widget.skeleton.setupPoseSlots();
+                    };
+                    row.append(light, load, show);
+                    container.appendChild(row);
                 }
-                if (!dragon.pages.includes(pageIndex)) {
-                    dragon.pages.push(pageIndex);
-                    dragon.loadTexturesInPagesAttribute();
-                }
-            }
+            })();
         </script>
 
 
@@ -1988,29 +2014,30 @@ raptorWidget.onScreenFunction = widget => {
                 <script>
                 escapeHTMLandInject(`
 <spine-skeleton
-    identifier="dragon"
-    atlas="/assets/dragon-pma.atlas"
-    skeleton="/assets/dragon-ess.skel"
-    animation="flying"
-    pages=""
+    identifier="chibi-pages"
+    atlas="/assets/chibi-stickers-pma.atlas?pages"
+    skeleton="/assets/chibi-stickers.json"
+    animation="emotes/wave"
+    pages="0"
 ></spine-skeleton>
-<input type="button" value="Load page 0" onclick="loadPageDragon(0)">
-<input type="button" value="Load page 1" onclick="loadPageDragon(1)">
-<input type="button" value="Load page 2" onclick="loadPageDragon(2)">
-<input type="button" value="Load page 3" onclick="loadPageDragon(3)">
-<input type="button" value="Load page 4" onclick="loadPageDragon(4)">
 
 ...
 
-const dragon = spine.getSkeleton("dragon");
-function loadPageDragon(pageIndex) {
-    if (!dragon.pages) {
-        dragon.pages = [];
-    }
-    if (!dragon.pages.includes(pageIndex)) {
-        dragon.pages.push(pageIndex);
-        dragon.loadTexturesInPagesAttribute();
-    }
+const widget = spine.getSkeleton("chibi-pages");
+widget.addEventListener("error", event => {
+    event.preventDefault(); // Not logged to the console.
+    showError(event.detail.error.message); // event.detail.phase is "load" or "render".
+});
+await widget.whenReady;
+
+async function loadSkin(page) {
+    if (!widget.pages.includes(page)) widget.pages.push(page);
+    await widget.loadTexturesInPagesAttribute();
+}
+
+function showSkin(skin) {
+    widget.skeleton.setSkin(skin);
+    widget.skeleton.setupPoseSlots();
 }`)
                 </script>
             </code></pre>

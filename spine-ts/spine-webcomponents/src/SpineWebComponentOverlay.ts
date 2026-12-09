@@ -544,6 +544,12 @@ export class SpineWebComponentOverlay extends HTMLElement implements OverlayAttr
 				}
 
 				if (skeleton) {
+					const textureError = widget.pages ? widget.checkTextures() : null;
+					if (textureError) {
+						widget.dispatchError(textureError, "render");
+						if (clip) endScissor();
+						continue;
+					}
 					if (fit !== "origin") {
 						const { x: ax, y: ay, width: aw, height: ah } = bounds;
 						if (aw <= 0 || ah <= 0) continue;
