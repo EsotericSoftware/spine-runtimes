@@ -25,6 +25,11 @@
 // default variant with the default float math. Every tests/fixtures/malformed file must fail to load with an error (C++ and
 // spine-c, under the sanitizers).
 //
+// STALE_EXPORTS lists binary exports written before a binary format change, which Java cannot load until they are re-exported.
+// They are reported as "stale export (Java cannot load)" and not compared, but C++ (and spine-c, under the sanitizers) must also
+// fail to load them with an error: the run fails if exactly one runtime loads such a file. A listed file both runtimes load is
+// compared like any other (remove it from the list).
+//
 // Usage: compare-all.sh [--no-build] [--no-sanitize] [--filter <substring>] [--jobs <n>]
 
 import { execFileSync, spawn } from 'child_process';
@@ -67,6 +72,10 @@ const GENERATED_FACTORY_PATHS = [
 	'spine-libgdx/spine-skeletonviewer/.factorypath'
 ];
 const MAX_DUMPED_SECTIONS = 4;
+/** Binary exports older than the current binary format: Java cannot load them until they are re-exported. Relative to the
+ * repository root. Empty while all exports are current; list files here only until they can be re-exported. */
+const STALE_EXPORTS = new Set<string>([]);
+const STALE_NOTE = 'stale export (Java cannot load)';
 
 interface ExportFile {
 	path: string;
@@ -87,7 +96,7 @@ interface FileResult {
 	file: string;
 	variant: Variant;
 	atlas: string | null;
-	status: 'pass' | 'fail';
+	status: 'pass' | 'fail' | 'stale';
 	data: 'pass' | 'fail' | 'not-run';
 	setup: 'pass' | 'fail' | 'not-run';
 	animations: AnimationResult[];
@@ -362,6 +371,9 @@ async function compareFile (jar: string, cppBinary: string, file: ExportFile, va
 	const [java, cpp] = await Promise.all([run('java', javaArgs, keepData), run(cppBinary, cppArgs)]);
 
 	const errors: string[] = [];
+	const javaLoaded = java.sections.some(section => section.name === 'SKELETON DATA');
+	const cppLoaded = cpp.sections.some(section => section.name === 'SKELETON DATA');
+	if (javaLoaded !== cppLoaded) errors.push(javaLoaded ? 'Java loads the file but C++ doesn\'t.' : 'C++ loads the file but Java doesn\'t.');
 	if (java.status !== 0) errors.push(`Java exited with ${java.status}:\n${java.stderr.trim()}`);
 	if (cpp.status !== 0) errors.push(`C++ exited with ${cpp.status}:\n${cpp.stderr.trim()}`);
 
@@ -428,6 +440,55 @@ async function compareFile (jar: string, cppBinary: string, file: ExportFile, va
 }
 
 const SANITIZER_ENV = { ...process.env, UBSAN_OPTIONS: 'halt_on_error=1:print_stacktrace=1', ASAN_OPTIONS: 'abort_on_error=0' };
+
+interface LoadCheck {
+	loaded: boolean;
+	/** Failed to load with an error, without crashing. */
+	loadError: boolean;
+	output: string;
+}
+
+/** Runs a loader in --load-check mode (or the spine-c smoke test): the skeleton data loaded if it was printed. */
+async function loadCheck (command: string, args: string[], env?: NodeJS.ProcessEnv): Promise<LoadCheck> {
+	const output = await run(command, args, new Set(), env);
+	const loaded = output.status === 0 && output.sections.some(section => section.name === 'SKELETON DATA');
+	const crashed = /runtime error|AddressSanitizer|UndefinedBehaviorSanitizer/.test(output.stderr) || output.status === null || output.status > 1;
+	const loadError = !crashed && output.status === 1 &&
+		/Unable to load skeleton|Failed to load skeleton data|Error reading binary skeleton data|Error reading JSON skeleton data/.test(output.stderr);
+	return { loaded, loadError, output: `exited with ${output.status}:\n${output.stderr.trim().split('\n').slice(0, 8).join('\n')}` };
+}
+
+/** For a STALE_EXPORTS file: Java and C++ (and spine-c under the sanitizers) must all fail to load it with an error. Returns null
+ * when both Java and C++ load it, so it is compared normally. */
+async function staleCheck (jar: string, cppBinary: string, smokeTest: string | null, file: ExportFile): Promise<FileResult[] | null> {
+	const atlas = file.atlasPath || '-';
+	const java = await loadCheck('java', ['-cp', jar, 'com.esotericsoftware.spine.HeadlessTest', '--load-check', file.path, atlas]);
+	const cpp = await loadCheck(cppBinary, ['--load-check', file.path, atlas], SANITIZER_ENV);
+	if (java.loaded && cpp.loaded) {
+		process.stderr.write(`${relative(SPINE_ROOT, file.path)} is listed in STALE_EXPORTS but loads in Java and C++: comparing it.\n`);
+		return null;
+	}
+	const errors: string[] = [];
+	if (java.loaded) errors.push(`Listed as a stale export, but Java loads it while C++ doesn't. C++ ${cpp.output}`);
+	else if (!java.loadError) errors.push(`Java must fail to load it with an error, ${java.output}`);
+	if (cpp.loaded) errors.push(`C++ loads it while Java doesn't. Java ${java.output}`);
+	else if (!cpp.loadError) errors.push(`C++ must fail to load it with an error, ${cpp.output}`);
+	if (smokeTest) {
+		const spineC = await loadCheck(smokeTest, [file.path, atlas], SANITIZER_ENV);
+		if (!spineC.loadError) errors.push(`spine-c must fail to load it with an error, ${spineC.output}`);
+	}
+	return VARIANTS.map(variant => ({
+		file: relative(SPINE_ROOT, file.path),
+		variant,
+		atlas: file.atlasPath ? relative(SPINE_ROOT, file.atlasPath) : null,
+		status: errors.length === 0 ? 'stale' : 'fail',
+		data: 'not-run',
+		setup: 'not-run',
+		animations: [],
+		error: errors.length === 0 ? undefined : errors.join('\n'),
+		differences: []
+	}));
+}
 
 function sanitizerFailed (output: RunOutput): boolean {
 	return output.status !== 0 || /runtime error|AddressSanitizer|UndefinedBehaviorSanitizer/.test(output.stderr);
@@ -517,11 +578,17 @@ function printTable (results: FileResult[]): void {
 		const passed = result.animations.filter(animation => animation.status === 'pass').length;
 		const failing = result.animations.filter(animation => animation.status === 'fail')
 			.map(animation => `${animation.name} (${animation.failedSections.join(', ')})`).join('; ');
-		console.log(`| ${result.file} | ${result.variant} | ${result.data} | ${result.setup} | ${passed}/${result.animations.length} |${sanitized ? ` ${result.sanitize ?? '-'} |` : ''}${malformed ? ` ${result.malformed ?? '-'} |` : ''}${spineC ? ` ${result.spineC ?? '-'} |` : ''}${floatMath ? ` ${result.floatMath ?? '-'} |` : ''} ${result.status} | ${failing || (result.error ? 'error' : '')} |`);
+		console.log(`| ${result.file} | ${result.variant} | ${result.data} | ${result.setup} | ${passed}/${result.animations.length} |${sanitized ? ` ${result.sanitize ?? '-'} |` : ''}${malformed ? ` ${result.malformed ?? '-'} |` : ''}${spineC ? ` ${result.spineC ?? '-'} |` : ''}${floatMath ? ` ${result.floatMath ?? '-'} |` : ''} ${result.status} | ${result.status === 'stale' ? STALE_NOTE : failing || (result.error ? 'error' : '')} |`);
 	}
 	const filesPassed = results.filter(result => result.status === 'pass').length;
+	const stale = results.filter(result => result.status === 'stale');
+	const compared = results.length - stale.length;
 	const animations = results.flatMap(result => result.animations);
-	console.log(`\n${filesPassed}/${results.length} file variants pass, ${animations.filter(a => a.status === 'pass').length}/${animations.length} animation variants pass.`);
+	console.log(`\n${filesPassed}/${compared} file variants pass, ${animations.filter(a => a.status === 'pass').length}/${animations.length} animation variants pass.`);
+	if (stale.length > 0) {
+		const files = [...new Set(stale.map(result => result.file))];
+		console.log(`Skipped ${files.length} ${STALE_NOTE}, which C++ also fails to load: ${files.join(', ')}.`);
+	}
 }
 
 async function main (): Promise<void> {
@@ -562,7 +629,20 @@ async function main (): Promise<void> {
 	const results: FileResult[] = new Array(tasks.length);
 	let done = 0;
 	const startTime = Date.now();
+	// Stale exports are checked once per file, for both variants.
+	const staleChecks = new Map<string, Promise<FileResult[] | null>>();
+	const smokeTest = sanitize ? join(SPINE_C_SANITIZE_DIR, 'smoke-test') : null;
 	await runParallel(tasks, jobs, async ({ file, variant }, index) => {
+		if (STALE_EXPORTS.has(relative(SPINE_ROOT, file.path))) {
+			let check = staleChecks.get(file.path);
+			if (!check) staleChecks.set(file.path, check = staleCheck(jar, sanitize ? sanitizeBinary : cppBinary, smokeTest, file));
+			const staleResults = await check;
+			if (staleResults) {
+				const result = results[index] = staleResults[VARIANTS.indexOf(variant)];
+				process.stderr.write(`[${++done}/${tasks.length}] ${result.file} (${variant}): ${result.status === 'stale' ? STALE_NOTE : 'fail'}\n`);
+				return;
+			}
+		}
 		const result = await compareFile(jar, cppBinary, file, variant);
 		if (sanitize) {
 			await sanitizeCheck(sanitizeBinary, file, result);
@@ -582,7 +662,7 @@ async function main (): Promise<void> {
 	writeFileSync(join(OUTPUT_DIR, 'results.json'), `${JSON.stringify(results, null, 2)}\n`);
 	printTable(results);
 	for (const result of results) {
-		if (result.status === 'pass') continue;
+		if (result.status !== 'fail') continue;
 		console.error(`\nFAIL ${result.file} (${result.variant})`);
 		if (result.error) console.error(result.error);
 		console.error(result.differences.slice(0, 40).join('\n'));
