@@ -66,6 +66,10 @@ namespace spine {
 
 	class CurveTimeline;
 
+	class BlendPose;
+
+	class BlendTimeline;
+
 	class CurveTimeline1;
 
 	class BoneTimeline2;
@@ -317,7 +321,9 @@ namespace spine {
 
 		void skipCurves(DataInput &input, int frameCount, int valueBytes, int bezierBytes);
 
-		void skipBlendTimeline(DataInput &input, int frameCount);
+		bool readBlend(DataInput &input, BlendPose &pose, int blend, const String &name);
+
+		void readBlendTimeline(DataInput &input, Array<Timeline *> &timelines, BlendTimeline *timeline);
 
 		void readColorTimeline(DataInput &input, Array<Timeline *> &timelines, CurveTimeline *timeline, int n);
 

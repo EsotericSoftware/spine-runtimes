@@ -35,6 +35,7 @@
 #include <spine/SpineObject.h>
 #include <spine/RTTI.h>
 #include <spine/Pose.h>
+#include <spine/BlendPose.h>
 #include <spine/Color.h>
 #include <spine/Array.h>
 
@@ -43,7 +44,7 @@ namespace spine {
 	class VertexAttachment;
 
 	/// Stores a slot's pose.
-	class SP_API SlotPose : public Pose<SlotPose> {
+	class SP_API SlotPose : public BlendPose, public Pose<SlotPose> {
 		friend class Slot;
 		friend class SlotCurveTimeline;
 		friend class DeformTimeline;

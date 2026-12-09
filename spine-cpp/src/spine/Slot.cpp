@@ -36,6 +36,9 @@
 #include <spine/SlotData.h>
 #include <spine/SlotPose.h>
 #include <spine/Color.h>
+#include <spine/Attachment.h>
+#include <spine/Group.h>
+#include <spine/GroupData.h>
 
 using namespace spine;
 
@@ -68,10 +71,21 @@ Bone &Slot::getBone() {
 	return _bone;
 }
 
+bool Slot::isHidden() {
+	SlotPose &pose = *_appliedPose;
+	if (pose._blendMode == BlendMode_Hidden) return true;
+	Array<GroupData *> &groups = pose._attachment != NULL && pose._attachment->hasGroups() ? pose._attachment->getGroups() : _data._groups;
+	Array<Group *> &skeletonGroups = _skeleton.getGroups();
+	for (size_t i = 0, n = groups.size(); i < n; i++)
+		if (skeletonGroups[groups[i]->getIndex()]->getAppliedPose().getBlendMode() == BlendMode_Hidden) return true;
+	return false;
+}
+
 void Slot::setupPose() {
 	_pose._color.set(_data._setupPose._color);
 	if (_pose._hasDarkColor) _pose._darkColor.set(_data._setupPose._darkColor);
 	_pose._sequenceIndex = _data._setupPose._sequenceIndex;
+	_pose.setBlend(_data._setupPose);
 	if (_data._attachmentName.isEmpty())
 		_pose.setAttachment(NULL);
 	else {

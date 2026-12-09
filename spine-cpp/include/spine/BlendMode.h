@@ -40,13 +40,13 @@ namespace spine {
 	/// blend as normal. Linear burn needs the shader to invert its output. Multiply2 multiplies by twice the color, so 50% gray has
 	/// no effect, and needs the shader to output its color over 50% gray, halved.
 	///
-	/// The modes from darker color to luminosity are special: they read the pixels they draw over, so a slot or combined group
-	/// with one is rendered to a buffer and blended as a whole with what its enclosing combined group has drawn below it. Without
-	/// an enclosing combined group, or where the mode isn't supported, the fallback blend mode is used instead
-	/// (SlotData::getBlendFallback(), GroupData::getBlendFallback()).
+	/// The modes from darker color to luminosity are special (BlendMode_isSpecial()): they read the pixels they draw over, so a
+	/// slot or combined group (GroupData::getCombine()) with one is rendered to a buffer and blended as a whole with what its
+	/// enclosing combined group has drawn below it. Without an enclosing combined group, or where the mode isn't supported, the
+	/// fallback blend mode is used instead (BlendPose::getBlendFallback() of the SlotPose or GroupPose).
 	///
-	/// Hidden doesn't draw a slot's attachment or, combined or not, the attachments in a group. They can still be a group's clip
-	/// source, and attachments that aren't drawn, such as clipping and scissor, still apply.
+	/// Hidden doesn't draw a slot's attachment or, combined or not, the attachments in a group (Slot::isHidden()). They can still
+	/// be a group's clip source, and attachments that aren't drawn, such as clipping and scissor, still apply.
 	enum BlendMode {
 		BlendMode_Normal = 0,
 		BlendMode_Additive,

@@ -35,7 +35,7 @@ using namespace spine;
 
 GroupData::GroupData(int index, const String &name)
 	: PosedDataGeneric<GroupPose>(name), _index(index), _clipSlot(NULL), _clipGroup(NULL), _combine(false), _clipInverse(false),
-	  _clipLuminance(false), _blendSpill(false), _blendMode(BlendMode_Normal), _blendFallback(BlendMode_Normal), _visible(true) {
+	  _clipLuminance(false), _visible(true) {
 }
 
 int GroupData::getIndex() {
@@ -66,32 +66,6 @@ bool GroupData::getCombine() {
 
 void GroupData::setCombine(bool combine) {
 	_combine = combine;
-}
-
-BlendMode GroupData::getBlendMode() {
-	return _blendMode;
-}
-
-void GroupData::setBlendMode(BlendMode blendMode) {
-	_blendMode = blendMode;
-}
-
-BlendMode GroupData::getBlendFallback() {
-	return _blendFallback;
-}
-
-bool GroupData::setBlendFallback(BlendMode blendFallback) {
-	if (BlendMode_isSpecial(blendFallback)) return false;
-	_blendFallback = blendFallback;
-	return true;
-}
-
-bool GroupData::getBlendSpill() {
-	return _blendSpill;
-}
-
-void GroupData::setBlendSpill(bool blendSpill) {
-	_blendSpill = blendSpill;
 }
 
 bool GroupData::getClipInverse() {

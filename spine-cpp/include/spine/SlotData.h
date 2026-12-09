@@ -32,7 +32,6 @@
 #ifndef Spine_SlotData_h
 #define Spine_SlotData_h
 
-#include <spine/BlendMode.h>
 #include <spine/PosedData.h>
 #include <spine/Array.h>
 #include <spine/SpineString.h>
@@ -85,24 +84,6 @@ namespace spine {
 		/// Ordered group memberships, outer to inner.
 		Array<GroupData *> &getGroups();
 
-		/// The blend mode for drawing the slot's attachment. BlendMode_Hidden doesn't draw it, eg for a group's clip source. A
-		/// special mode blends the attachment with what the slot's innermost combined group has drawn below it, else
-		/// getBlendFallback() is used.
-		BlendMode getBlendMode();
-		void setBlendMode(BlendMode blendMode);
-
-		/// The blend mode used instead of a special getBlendMode() when the slot isn't in a combined group, or the renderer doesn't
-		/// support the mode or combined groups: a simple mode, or BlendMode_Hidden to not draw the attachment.
-		BlendMode getBlendFallback();
-
-		/// Returns false and changes nothing for a special blend mode (the reference runtime throws).
-		bool setBlendFallback(BlendMode blendFallback);
-
-		/// For a special getBlendMode(): when false, nothing is drawn where the combined group has drawn nothing below the
-		/// attachment. When true, the attachment is drawn as normal there. Canvas renderers always draw it there.
-		bool getBlendSpill();
-		void setBlendSpill(bool blendSpill);
-
 		/// False if the slot was hidden in Spine and nonessential data was exported. Does not affect runtime rendering.
 		bool getVisible();
 		void setVisible(bool visible);
@@ -112,8 +93,6 @@ namespace spine {
 		BoneData &_boneData;
 		Array<GroupData *> _groups;
 		String _attachmentName;
-		BlendMode _blendMode, _blendFallback;
-		bool _blendSpill;
 		bool _visible;
 	};
 }

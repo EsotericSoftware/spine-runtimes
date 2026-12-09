@@ -37,6 +37,7 @@
 #include <spine/Attachment.h>
 #include <spine/AttachmentLoader.h>
 #include <spine/AttachmentTimeline.h>
+#include <spine/BlendTimeline.h>
 #include <spine/AttachmentType.h>
 #include <spine/BoneData.h>
 #include <spine/BonePose.h>
@@ -363,13 +364,7 @@ bool SkeletonJson::readSkeletonData(Json *root, SkeletonData *skeletonData) {
 		GroupData *data = new (__FILE__, __LINE__) GroupData((int) skeletonData->_groups.size(), Json::getString(groupMap, "name", ""));
 		skeletonData->_groups.add(data);
 		data->_combine = Json::getBoolean(groupMap, "combine", false);
-		int groupBlend = blendModeValueOf(Json::getString(groupMap, "blend", "normal"));
-		if (groupBlend == -1) JSON_ERROR("Invalid group blend mode: ", Json::getString(groupMap, "blend", ""));
-		data->setBlendMode((BlendMode) groupBlend);
-		int groupFallback = blendModeValueOf(Json::getString(groupMap, "blendFallback", "normal"));
-		if (groupFallback == -1 || !data->setBlendFallback((BlendMode) groupFallback))
-			JSON_ERROR("Invalid group blend fallback: ", Json::getString(groupMap, "blendFallback", ""));
-		data->_blendSpill = Json::getBoolean(groupMap, "blendSpill", false);
+		if (!readBlend(groupMap, data->_setupPose)) return false;
 		data->_clipInverse = Json::getBoolean(groupMap, "clipInverse", false);
 		data->_clipLuminance = Json::getBoolean(groupMap, "clipLuminance", false);
 		data->_setupPose._clipThreshold = Json::getFloat(groupMap, "clipThreshold", 0.5f);
@@ -410,13 +405,7 @@ bool SkeletonJson::readSkeletonData(Json *root, SkeletonData *skeletonData) {
 		}
 
 		data->setAttachmentName(Json::getString(slotMap, "attachment", NULL));
-		int blendMode = blendModeValueOf(Json::getString(slotMap, "blend", "normal"));
-		if (blendMode == -1) JSON_ERROR("Invalid slot blend mode: ", Json::getString(slotMap, "blend", ""));
-		data->_blendMode = (BlendMode) blendMode;
-		int blendFallback = blendModeValueOf(Json::getString(slotMap, "blendFallback", "normal"));
-		if (blendFallback == -1 || !data->setBlendFallback((BlendMode) blendFallback))
-			JSON_ERROR("Invalid slot blend fallback: ", Json::getString(slotMap, "blendFallback", ""));
-		data->_blendSpill = Json::getBoolean(slotMap, "blendSpill", false);
+		if (!readBlend(slotMap, data->_setupPose)) return false;
 		data->_visible = Json::getBoolean(slotMap, "visible", true);
 
 		for (Json *entry = child(slotMap, "groups"); entry; entry = entry->_next) {
@@ -905,6 +894,7 @@ Attachment *SkeletonJson::readAttachment(Json *map, Skin *skin, int slotIndex, c
 		case AttachmentType_Region: {
 			const char *path = Json::getString(map, "path", name);
 			Sequence *sequence = readSequence(Json::getItem(map, "sequence"));
+			if (!sequence) return NULL;
 			RegionAttachment *region = _attachmentLoader->newRegionAttachment(*skin, placeholder, name, path, sequence);
 			if (!region) {
 				delete sequence;
@@ -940,6 +930,7 @@ Attachment *SkeletonJson::readAttachment(Json *map, Skin *skin, int slotIndex, c
 		case AttachmentType_Linkedmesh: {
 			const char *path = Json::getString(map, "path", name);
 			Sequence *sequence = readSequence(Json::getItem(map, "sequence"));
+			if (!sequence) return NULL;
 			MeshAttachment *mesh = _attachmentLoader->newMeshAttachment(*skin, placeholder, name, path, sequence);
 			if (!mesh) {
 				delete sequence;
@@ -1331,7 +1322,12 @@ Style *SkeletonJson::readStyle(Json *map, SkeletonData *skeletonData) {
 		paint->setOffsetY(Json::getFloat(paintMap, "offsetY", 0));
 		paint->setAnchor(Json::getInt(paintMap, "anchor", 0));
 		paint->setPath(Json::getString(paintMap, "path", ""));
-		paint->setSequence(readSequence(Json::getItem(paintMap, "sequence")));
+		Sequence *sequence = readSequence(Json::getItem(paintMap, "sequence"));
+		if (!sequence) {
+			delete style;
+			return NULL;
+		}
+		paint->setSequence(sequence);
 	}
 	Json *featherMap = Json::getItem(map, "feather");
 	if (featherMap) {
@@ -1362,10 +1358,15 @@ Style *SkeletonJson::readStyle(Json *map, SkeletonData *skeletonData) {
 
 Sequence *SkeletonJson::readSequence(Json *map) {
 	if (!map) return new (__FILE__, __LINE__) Sequence(1, false);
-	Sequence *sequence = new (__FILE__, __LINE__) Sequence(Json::getInt(map, "count", 0), true);
+	int count = Json::getInt(map, "count", 0), setupIndex = Json::getInt(map, "setup", 0);
+	if (count < 1 || setupIndex < 0) {// The reference runtime fails when posing.
+		setError("Invalid sequence count or setup index: ", String().append(count).append(", ").append(setupIndex));
+		return NULL;
+	}
+	Sequence *sequence = new (__FILE__, __LINE__) Sequence(count, true);
 	sequence->setStart(Json::getInt(map, "start", 1));
 	sequence->setDigits(Json::getInt(map, "digits", 0));
-	sequence->setSetupIndex(Json::getInt(map, "setup", 0));
+	sequence->setSetupIndex(setupIndex);
 	return sequence;
 }
 
@@ -1466,7 +1467,9 @@ bool SkeletonJson::readTimelines(Json *map, SkeletonData *skeletonData, Array<Ti
 				readColorTimeline(timelines, keyMap, new (__FILE__, __LINE__) SlotRGBTimeline(frames, frames * 3, slotIndex), 3);
 			else if (equals(timelineName, "alpha"))
 				readTimeline(timelines, keyMap, new (__FILE__, __LINE__) SlotAlphaTimeline(frames, frames, slotIndex), 0, 1);
-			else if (equals(timelineName, "rgba2"))
+			else if (equals(timelineName, "blend")) {
+				if (!readBlendTimeline(timelines, keyMap, new (__FILE__, __LINE__) SlotBlendTimeline(frames, frames, slotIndex))) return false;
+			} else if (equals(timelineName, "rgba2"))
 				readColorTimeline(timelines, keyMap, new (__FILE__, __LINE__) SlotRGBA2Timeline(frames, frames * 7, slotIndex), 7);
 			else if (equals(timelineName, "rgb2"))
 				readColorTimeline(timelines, keyMap, new (__FILE__, __LINE__) SlotRGB2Timeline(frames, frames * 6, slotIndex), 6);
@@ -1490,7 +1493,9 @@ bool SkeletonJson::readTimelines(Json *map, SkeletonData *skeletonData, Array<Ti
 				readColorTimeline(timelines, keyMap, new (__FILE__, __LINE__) GroupRGBTimeline(frames, frames * 3, groupIndex), 3);
 			else if (equals(timelineName, "alpha"))
 				readTimeline(timelines, keyMap, new (__FILE__, __LINE__) GroupAlphaTimeline(frames, frames, groupIndex), 0, 1);
-			else if (equals(timelineName, "rgba2"))
+			else if (equals(timelineName, "blend")) {
+				if (!readBlendTimeline(timelines, keyMap, new (__FILE__, __LINE__) GroupBlendTimeline(frames, frames, groupIndex))) return false;
+			} else if (equals(timelineName, "rgba2"))
 				readColorTimeline(timelines, keyMap, new (__FILE__, __LINE__) GroupRGBA2Timeline(frames, frames * 7, groupIndex), 7);
 			else if (equals(timelineName, "rgb2"))
 				readColorTimeline(timelines, keyMap, new (__FILE__, __LINE__) GroupRGB2Timeline(frames, frames * 6, groupIndex), 6);
@@ -2023,6 +2028,46 @@ bool SkeletonJson::readColorTimeline(Array<Timeline *> &timelines, Json *keyMap,
 		keyMap = nextMap;
 	}
 	timelines.add(timeline);
+	return true;
+}
+
+/// Reads the blend mode, fallback, spill, and amount of a BlendPose. Returns false with an error for an unknown mode or a special
+/// fallback, where the reference runtime throws.
+bool SkeletonJson::readBlend(Json *map, BlendPose &pose) {
+	const char *mode = Json::getString(map, "blend", "normal");
+	int blend = blendModeValueOf(mode);
+	if (blend == -1) JSON_ERROR("Invalid blend mode: ", mode);
+	pose._blendMode = (BlendMode) blend;
+	const char *fallbackName = Json::getString(map, "blendFallback", "normal");
+	int fallback = blendModeValueOf(fallbackName);
+	if (fallback == -1 || !pose.setBlendFallback((BlendMode) fallback)) JSON_ERROR("Invalid blend fallback: ", fallbackName);
+	pose._blendSpill = Json::getBoolean(map, "blendSpill", false);
+	pose._blendAmount = Json::getFloat(map, "blendAmount", 1);
+	return true;
+}
+
+bool SkeletonJson::readBlendTimeline(Array<Timeline *> &timelines, Json *keyMap, BlendTimeline *timeline) {
+	timelines.add(timeline);
+	float time = Json::getFloat(keyMap, "time", 0), amount = Json::getFloat(keyMap, "amount", 1);
+	for (int frame = 0, bezier = 0;; frame++) {
+		const char *modeName = Json::getString(keyMap, "mode", "normal"), *fallbackName = Json::getString(keyMap, "fallback", "normal");
+		int mode = blendModeValueOf(modeName), fallback = blendModeValueOf(fallbackName);
+		if (mode == -1) JSON_ERROR("Invalid blend timeline mode: ", modeName);
+		if (fallback == -1 ||
+			!timeline->setFrame(frame, time, (BlendMode) mode, (BlendMode) fallback, Json::getBoolean(keyMap, "spill", false), amount))
+			JSON_ERROR("Invalid blend timeline fallback: ", fallbackName);
+		Json *nextMap = keyMap->_next;
+		if (!nextMap) {
+			timeline->shrink(bezier);
+			break;
+		}
+		float time2 = Json::getFloat(nextMap, "time", 0), amount2 = Json::getFloat(nextMap, "amount", 1);
+		Json *curve = Json::getItem(keyMap, "curve");
+		if (curve) bezier = readCurve(curve, timeline, bezier, frame, 0, time, time2, amount, amount2, 1);
+		time = time2;
+		amount = amount2;
+		keyMap = nextMap;
+	}
 	return true;
 }
 

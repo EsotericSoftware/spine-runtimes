@@ -394,8 +394,7 @@ bool Skeleton::getBounds(float &outX, float &outY, float &outWidth, float &outHe
 	for (size_t i = 0, n = drawOrder.size(); i < n; ++i) {
 		Slot *slot = drawOrderSlots[i];
 		Attachment *attachment = slot->getAppliedPose().getAttachment();
-		if (!slot->_bone._active ||
-			(slot->getData().getBlendMode() == BlendMode_Hidden && !(attachment && attachment->getRTTI().instanceOf(ClippingAttachment::rtti)))) {
+		if (!slot->_bone._active || (slot->isHidden() && !(attachment && attachment->getRTTI().instanceOf(ClippingAttachment::rtti)))) {
 			if (clipper != NULL) clipper->clipEnd(*slot);
 			continue;
 		}

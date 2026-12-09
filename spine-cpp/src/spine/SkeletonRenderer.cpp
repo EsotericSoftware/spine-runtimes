@@ -52,6 +52,18 @@ SkeletonRenderer::SkeletonRenderer() : _allocator(4096), _worldVertices(), _quad
 SkeletonRenderer::~SkeletonRenderer() {
 }
 
+/// The blend mode to draw the slot's attachment with, without combined groups, or BlendMode_Hidden to not draw it, like the
+/// reference renderer: a hidden slot (Slot::isHidden()) isn't drawn, a special mode uses the fallback, and additive with a blend
+/// amount that rounds to 0 of 255 draws as normal.
+static BlendMode drawBlendMode(Slot &slot) {
+	if (slot.isHidden()) return BlendMode_Hidden;
+	SlotPose &pose = slot.getAppliedPose();
+	BlendMode blendMode = pose.getBlendMode();
+	if (BlendMode_isSpecial(blendMode)) return pose.getBlendFallback();
+	if (blendMode == BlendMode_Additive && !(pose.getBlendAmount() * 255 + 0.5f >= 1)) return BlendMode_Normal;
+	return blendMode;
+}
+
 static RenderCommand *createRenderCommand(BlockAllocator &allocator, int numVertices, int32_t numIndices, BlendMode blendMode, void *texture) {
 	RenderCommand *cmd = allocator.allocate<RenderCommand>(1);
 	cmd->positions = allocator.allocate<float>(numVertices << 1);
@@ -150,9 +162,10 @@ RenderCommand *SkeletonRenderer::render(Skeleton &skeleton) {
 			continue;
 		}
 
-		// Early out if the slot color is 0, the bone is not active, or the slot is hidden (BlendMode_Hidden draws nothing, but its
-		// clipping attachment still applies).
-		if ((slot.getAppliedPose().getColor().a == 0 || !slot.getBone().isActive() || slot.getData().getBlendMode() == BlendMode_Hidden) &&
+		// Early out if the slot color is 0, the bone is not active, or the slot isn't drawn (a hidden slot or fallback draws
+		// nothing, but its clipping attachment still applies).
+		BlendMode blendMode = drawBlendMode(slot);
+		if ((slot.getAppliedPose().getColor().a == 0 || !slot.getBone().isActive() || blendMode == BlendMode_Hidden) &&
 			!attachment->getRTTI().isExactly(ClippingAttachment::rtti)) {
 			clipper.clipEnd(slot);
 			continue;
@@ -252,7 +265,7 @@ RenderCommand *SkeletonRenderer::render(Skeleton &skeleton) {
 			continue;
 		}
 
-		RenderCommand *cmd = createRenderCommand(_allocator, verticesCount, indicesCount, slot.getData().getBlendMode(), texture);
+		RenderCommand *cmd = createRenderCommand(_allocator, verticesCount, indicesCount, blendMode, texture);
 		_renderCommands.add(cmd);
 		memcpy(cmd->positions, vertices->buffer(), (verticesCount << 1) * sizeof(float));
 		memcpy(cmd->uvs, uvs->buffer(), (verticesCount << 1) * sizeof(float));

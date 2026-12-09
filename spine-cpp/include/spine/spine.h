@@ -43,6 +43,8 @@
 #include <spine/AttachmentTimeline.h>
 #include <spine/AttachmentType.h>
 #include <spine/BlendMode.h>
+#include <spine/BlendPose.h>
+#include <spine/BlendTimeline.h>
 #include <spine/Bone.h>
 #include <spine/BoneData.h>
 #include <spine/BoneLocal.h>

@@ -33,11 +33,12 @@
 #define Spine_GroupPose_h
 
 #include <spine/Pose.h>
+#include <spine/BlendPose.h>
 #include <spine/Color.h>
 
 namespace spine {
 	/// Stores a group's pose.
-	class SP_API GroupPose : public Pose<GroupPose> {
+	class SP_API GroupPose : public BlendPose, public Pose<GroupPose> {
 		friend class Group;
 		friend class GroupClipTimeline;
 		friend class SkeletonJson;

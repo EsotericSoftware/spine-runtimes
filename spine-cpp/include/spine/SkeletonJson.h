@@ -39,6 +39,8 @@
 namespace spine {
 	class Timeline;
 	class CurveTimeline;
+	class BlendPose;
+	class BlendTimeline;
 	class CurveTimeline1;
 	class StyleArrayTimeline;
 	class VertexAttachment;
@@ -99,7 +101,7 @@ namespace spine {
 
 		Style *readStyle(Json *map, SkeletonData *skeletonData);
 
-		static Sequence *readSequence(Json *map);
+		Sequence *readSequence(Json *map);
 
 		bool readVertices(Json *map, VertexAttachment *attachment, int verticesLength, SkeletonData *skeletonData);
 
@@ -112,6 +114,10 @@ namespace spine {
 		bool readStyleArrayTimeline(Array<Timeline *> &timelines, Json *keyMap, StyleArrayTimeline *timeline, int scaled);
 
 		bool readColorTimeline(Array<Timeline *> &timelines, Json *keyMap, CurveTimeline *timeline, int n);
+
+		bool readBlend(Json *map, BlendPose &pose);
+
+		bool readBlendTimeline(Array<Timeline *> &timelines, Json *keyMap, BlendTimeline *timeline);
 
 		void readTimeline(Array<Timeline *> &timelines, Json *keyMap, CurveTimeline1 *timeline, float defaultValue, float scale);
 

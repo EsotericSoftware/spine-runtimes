@@ -38,6 +38,7 @@
 #include <spine/AttachmentLoader.h>
 #include <spine/AttachmentTimeline.h>
 #include <spine/AttachmentType.h>
+#include <spine/BlendTimeline.h>
 #include <spine/BoneData.h>
 #include <spine/BonePose.h>
 #include <spine/BoundingBoxAttachment.h>
@@ -361,18 +362,7 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 			data->_setupPose._clipThreshold = input.readFloat();
 			data->_setupPose._clipSoftness = input.readFloat();
 		}
-		if ((flags & 128) != 0) {
-			int blend = input.readByte();
-			if ((blend & 31) > BlendMode_Hidden) BINARY_ERROR("Invalid group blend mode: ", data->getName());
-			data->setBlendMode((BlendMode) (blend & 31));
-			data->_blendSpill = (blend & 64) != 0;
-			if ((blend & 128) != 0) {
-				int fallback = input.readByte() & 0xff;
-				if (fallback > BlendMode_Hidden || !data->setBlendFallback((BlendMode) fallback))
-					BINARY_ERROR("Invalid group blend fallback: ", data->getName());
-			}
-			if (BlendMode_hasAmount(data->getBlendMode())) input.readFloat();// The blend amount isn't ported yet.
-		}
+		if ((flags & 128) != 0 && !readBlend(input, data->_setupPose, input.readByte(), data->getName())) return false;
 	}
 
 	// Slots.
@@ -394,15 +384,8 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 
 		data->_attachmentName = input.readStringRef();
 		int flags = input.readByte();
-		if ((flags & 31) > BlendMode_Hidden) BINARY_ERROR("Invalid slot blend mode: ", slotName);
-		data->_blendMode = (BlendMode) (flags & 31);
 		data->_visible = (flags & 32) == 0;
-		data->_blendSpill = (flags & 64) != 0;
-		if ((flags & 128) != 0) {
-			int fallback = input.readByte() & 0xff;
-			if (fallback > BlendMode_Hidden || !data->setBlendFallback((BlendMode) fallback)) BINARY_ERROR("Invalid slot blend fallback: ", slotName);
-		}
-		if (BlendMode_hasAmount(data->_blendMode)) input.readFloat();// The blend amount isn't ported yet.
+		if (!readBlend(input, data->_setupPose, flags, slotName)) return false;
 
 		int nn = readCount(input);
 		Array<GroupData *> &slotGroups = data->_groups.setSize(nn, NULL);
@@ -413,10 +396,12 @@ bool SkeletonBinary::readSkeletonData(DataInput &input, SkeletonData *skeletonDa
 	for (int i = 0, nn = (int) groups.size(); i < nn; i++) {
 		int source = input.readInt(true);
 		if (source == 0) continue;
+		int index = (source & 1) != 0 ? source >> 1 : (source >> 1) - 1;
+		if (index < 0 || index >= ((source & 1) != 0 ? (int) slots.size() : nn)) BINARY_ERROR("Invalid group clip source: ", String().append(source));
 		if ((source & 1) != 0)
-			groups[i]->_clipSlot = slots[source >> 1];
+			groups[i]->_clipSlot = slots[index];
 		else
-			groups[i]->_clipGroup = groups[(source >> 1) - 1];
+			groups[i]->_clipGroup = groups[index];
 	}
 
 	// Constraints.
@@ -1261,10 +1246,17 @@ void SkeletonBinary::readContours(DataInput &input, Array<int> &contours) {
 
 Sequence *SkeletonBinary::readSequence(DataInput &input, bool hasPathSuffix) {
 	if (!hasPathSuffix) return new (__FILE__, __LINE__) Sequence(1, false);
-	Sequence *sequence = new (__FILE__, __LINE__) Sequence(readCount(input), true);
+	int count = readCount(input);
+	Sequence *sequence = new (__FILE__, __LINE__) Sequence(count, true);
 	sequence->setStart(input.readInt(true));
 	sequence->setDigits(input.readInt(true));
 	sequence->setSetupIndex(input.readInt(true));
+	if ((count == 0 || sequence->getSetupIndex() < 0) && !input.overflow) {
+		// The reference runtime fails when posing: stop reading, the callers discard the attachment when the input overflowed.
+		setError("Invalid sequence count or setup index: ", String().append(count).append(", ").append(sequence->getSetupIndex()));
+		input.overflow = true;
+		input.cursor = input.end;
+	}
 	return sequence;
 }
 
@@ -1394,7 +1386,7 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 					readColorTimeline(input, timelines, new (__FILE__, __LINE__) SlotAlphaTimeline(frameCount, readCount(input), slotIndex), 1);
 					break;
 				case SLOT_BLEND:
-					skipBlendTimeline(input, frameCount);
+					readBlendTimeline(input, timelines, new (__FILE__, __LINE__) SlotBlendTimeline(frameCount, readCount(input), slotIndex));
 					break;
 				default:
 					BINARY_ERROR("Invalid slot timeline type: ", String().append(timelineType));
@@ -1429,7 +1421,7 @@ bool SkeletonBinary::readTimelines(DataInput &input, SkeletonData &skeletonData,
 					readTimeline(input, timelines, new (__FILE__, __LINE__) GroupClipTimeline(frameCount, readCount(input), groupIndex), 2, 1);
 					break;
 				case GROUP_BLEND:
-					skipBlendTimeline(input, frameCount);
+					readBlendTimeline(input, timelines, new (__FILE__, __LINE__) GroupBlendTimeline(frameCount, readCount(input), groupIndex));
 					break;
 				default:
 					BINARY_ERROR("Invalid group timeline type: ", String().append(timelineType));
@@ -1975,19 +1967,50 @@ void SkeletonBinary::skipCurves(DataInput &input, int frameCount, int valueBytes
 	}
 }
 
-/// Blend timelines aren't ported yet: slots and groups keep the blend mode and amount they have.
-void SkeletonBinary::skipBlendTimeline(DataInput &input, int frameCount) {
-	if (frameCount == 0) {// Java throws for curve timelines without frames.
+/// Reads the blend mode, spill, fallback, and amount of a BlendPose. Returns false with an error for an invalid mode or fallback,
+/// where the reference runtime throws.
+bool SkeletonBinary::readBlend(DataInput &input, BlendPose &pose, int blend, const String &name) {
+	if ((blend & 31) > BlendMode_Hidden) BINARY_ERROR("Invalid blend mode: ", name);
+	pose._blendMode = (BlendMode) (blend & 31);
+	pose._blendSpill = (blend & 64) != 0;
+	if ((blend & 128) != 0) {
+		int fallback = input.readByte();
+		if (fallback < 0 || fallback > BlendMode_Hidden || !pose.setBlendFallback((BlendMode) fallback))
+			BINARY_ERROR("Invalid blend fallback: ", name);
+	}
+	if (BlendMode_hasAmount(pose._blendMode)) pose._blendAmount = input.readFloat();
+	return true;
+}
+
+void SkeletonBinary::readBlendTimeline(DataInput &input, Array<Timeline *> &timelines, BlendTimeline *timeline) {
+	timelines.add(timeline);
+	if (timeline->getFrameCount() == 0) {// Java throws for curve timelines without frames.
 		input.overflow = true;
 		return;
 	}
-	input.readInt(true);// Bezier count.
-	input.skip(8);      // Time and amount.
-	for (int frame = 0; !input.overflow; frame++) {
-		if ((input.readByte() & 128) != 0) input.readByte();// Mode and spill, then the fallback.
-		if (frame == frameCount - 1) break;
-		input.skip(8);
-		if (input.readByte() == CURVE_BEZIER) input.skip(16);
+	float time = input.readFloat(), amount = input.readFloat();
+	for (int frame = 0, bezier = 0, frameLast = (int) timeline->getFrameCount() - 1; !input.overflow; frame++) {
+		int blend = input.readByte(), fallback = (blend & 128) != 0 ? input.readByte() : (int) BlendMode_Normal;
+		if ((blend & 31) > BlendMode_Hidden || fallback < 0 || fallback > BlendMode_Hidden ||
+			!timeline->setFrame(frame, time, (BlendMode) (blend & 31), (BlendMode) fallback, (blend & 64) != 0, amount)) {
+			// The reference runtime throws.
+			setError("Invalid blend timeline mode: ", String().append(blend & 31).append(", fallback: ").append(fallback));
+			input.overflow = true;
+			input.cursor = input.end;
+			return;
+		}
+		if (frame == frameLast) break;
+		float time2 = input.readFloat(), amount2 = input.readFloat();
+		switch (input.readByte()) {
+			case CURVE_STEPPED:
+				timeline->setStepped(frame);
+				break;
+			case CURVE_BEZIER:
+				setBezier(input, timeline, bezier++, frame, 0, time, time2, amount, amount2, 1);
+				break;
+		}
+		time = time2;
+		amount = amount2;
 	}
 }
 

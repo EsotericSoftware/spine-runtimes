@@ -105,6 +105,11 @@ namespace spine {
 		/// The bone this slot belongs to.
 		Bone &getBone();
 
+		/// True if the slot's attachment isn't drawn because the applied blend mode of the slot, or of a group the attachment is in,
+		/// is BlendMode_Hidden. The groups are the attachment's own (Attachment::hasGroups()), else the slot's
+		/// (SlotData::getGroups()).
+		bool isHidden();
+
 		void setupPose() override;
 
 		virtual void resetConstrained(Skeleton &skeleton) override;

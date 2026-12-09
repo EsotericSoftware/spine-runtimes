@@ -60,6 +60,7 @@ void SlotPose::set(SlotPose &pose, bool copyDeform) {
 	if (_hasDarkColor) _darkColor.set(pose._darkColor);
 	_attachment = pose._attachment;
 	_sequenceIndex = pose._sequenceIndex;
+	setBlend(pose);
 
 	if (copyDeform) {
 		_deform = &_deformOwned;

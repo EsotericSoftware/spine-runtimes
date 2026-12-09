@@ -287,7 +287,7 @@ namespace spine {
 		bool getBounds(float &outX, float &outY, float &outWidth, float &outHeight);
 
 		/// Returns the axis aligned bounding box (AABB) of the region, mesh, and shape attachments for the applied pose, except those
-		/// of slots with BlendMode_Hidden. When nothing is bounded, like the reference runtime the result starts from the int limits:
+		/// that are hidden (Slot::isHidden()). When nothing is bounded, like the reference runtime the result starts from the int limits:
 		/// x and y are 2147483648 and width and height -4294967296.
 		/// @param outX The horizontal distance between the skeleton origin and the left side of the AABB.
 		/// @param outY The vertical distance between the skeleton origin and the bottom side of the AABB.

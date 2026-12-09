@@ -44,6 +44,7 @@ void GroupPose::set(GroupPose &pose) {
 	if (_hasDarkColor) _darkColor.set(pose._darkColor);
 	_clipThreshold = pose._clipThreshold;
 	_clipSoftness = pose._clipSoftness;
+	setBlend(pose);
 }
 
 Color &GroupPose::getColor() {

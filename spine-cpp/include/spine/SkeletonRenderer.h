@@ -47,6 +47,8 @@ namespace spine {
 		int32_t numVertices;
 		uint16_t *indices;
 		int32_t numIndices;
+		/// A simple blend mode (BlendMode_isSimple()): special modes are replaced by their fallback and hidden slots aren't drawn.
+		/// Renderers draw the modes they don't support as BlendMode_Normal.
 		BlendMode blendMode;
 		void *texture;
 		RenderCommand *next;

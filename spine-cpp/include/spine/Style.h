@@ -78,7 +78,8 @@ namespace spine {
 		Color &getColor();
 		void setColor(float r, float g, float b, float a);
 
-		/// The blend mode used instead of the slot's SlotData::getBlendMode(). Only valid if hasBlend() is true.
+		/// The blend mode used instead of the slot's BlendPose::getBlendMode(), a simple mode. Not keyable. Only valid if hasBlend() is
+		/// true.
 		BlendMode getBlend();
 
 		/// False if the slot's blend mode is used.
