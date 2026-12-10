@@ -165,12 +165,12 @@ func _test_blending_and_custom_material():
 	background.mesh = background_mesh
 	background.position.z = -1.0
 	viewport.add_child(background)
-	slot.get_data().set_blend_mode(SpineConstant.BlendMode_Normal)
+	slot.get_pose().set_blend_mode(SpineConstant.BlendMode_Normal)
 	var normal := _sample(await _render_image(), GRAY_X)
 	for unsupported in [SpineConstant.BlendMode_Multiply, SpineConstant.BlendMode_Screen]:
-		slot.get_data().set_blend_mode(unsupported)
+		slot.get_pose().set_blend_mode(unsupported)
 		_assert_close("unsupported mode explicitly falls back to normal", normal, _sample(await _render_image(), GRAY_X))
-	slot.get_data().set_blend_mode(SpineConstant.BlendMode_Normal)
+	slot.get_pose().set_blend_mode(SpineConstant.BlendMode_Normal)
 	var light := DirectionalLight3D.new()
 	light.light_energy = 16.0
 	viewport.add_child(light)
@@ -182,7 +182,7 @@ func _test_blending_and_custom_material():
 	_assert_close("opaque 3D depth occludes transparent Spine", occluded, _sample(await _render_image(), GRAY_X))
 	sprite.visible = true
 	background.position.z = -1.0
-	slot.get_data().set_blend_mode(SpineConstant.BlendMode_Additive)
+	slot.get_pose().set_blend_mode(SpineConstant.BlendMode_Additive)
 	var additive := _sample(await _render_image(), GRAY_X)
 	_assert_not_equal("additive differs honestly from normal", normal, additive)
 
@@ -240,7 +240,7 @@ func _test_premultiplied_atlas():
 			clipping.get_pose().set_attachment(null)
 			clipping.get_applied_pose().set_attachment(null)
 			var target_slot := target.get_skeleton().find_slot("slot")
-			target_slot.get_data().set_blend_mode(blend)
+			target_slot.get_pose().set_blend_mode(blend)
 			_set_colors(target, target_slot, SLOT_LIGHT, SLOT_DARK, true)
 			var rendered := await _render_image()
 			if not pma:
@@ -384,7 +384,7 @@ func _reset_fixture_state():
 	sprite.get_animation_state().clear_tracks()
 	sprite.get_skeleton().set_to_setup_pose()
 	sprite.get_skeleton().set_attachment("slot", "region")
-	slot.get_data().set_blend_mode(SpineConstant.BlendMode_Normal)
+	slot.get_pose().set_blend_mode(SpineConstant.BlendMode_Normal)
 	_set_clipping(false)
 	_set_slot_colors(SLOT_LIGHT, SLOT_DARK, true)
 

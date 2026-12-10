@@ -47,6 +47,62 @@ void SpineSlotPose::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_sequence_index", "v"), &SpineSlotPose::set_sequence_index);
 	ClassDB::bind_method(D_METHOD("get_deform"), &SpineSlotPose::get_deform);
 	ClassDB::bind_method(D_METHOD("set_deform", "v"), &SpineSlotPose::set_deform);
+	ClassDB::bind_method(D_METHOD("get_blend_mode"), &SpineSlotPose::get_blend_mode);
+	ClassDB::bind_method(D_METHOD("set_blend_mode", "v"), &SpineSlotPose::set_blend_mode);
+	ClassDB::bind_method(D_METHOD("get_blend_fallback"), &SpineSlotPose::get_blend_fallback);
+	ClassDB::bind_method(D_METHOD("set_blend_fallback", "v"), &SpineSlotPose::set_blend_fallback);
+	ClassDB::bind_method(D_METHOD("get_blend_spill"), &SpineSlotPose::get_blend_spill);
+	ClassDB::bind_method(D_METHOD("set_blend_spill", "v"), &SpineSlotPose::set_blend_spill);
+	ClassDB::bind_method(D_METHOD("get_blend_amount"), &SpineSlotPose::get_blend_amount);
+	ClassDB::bind_method(D_METHOD("set_blend_amount", "v"), &SpineSlotPose::set_blend_amount);
+}
+
+SpineConstant::BlendMode SpineSlotPose::get_blend_mode() {
+	SPINE_CHECK(get_spine_object(), SpineConstant::BlendMode_Normal)
+	return (SpineConstant::BlendMode) get_spine_object()->getBlendMode();
+}
+
+void SpineSlotPose::set_blend_mode(SpineConstant::BlendMode v) {
+	SPINE_CHECK(get_spine_object(), )
+	if (v < SpineConstant::BlendMode_Normal || v > SpineConstant::BlendMode_Hidden) {
+		ERR_PRINT("Invalid blend mode.");
+		return;
+	}
+	get_spine_object()->setBlendMode((spine::BlendMode) v);
+}
+
+SpineConstant::BlendMode SpineSlotPose::get_blend_fallback() {
+	SPINE_CHECK(get_spine_object(), SpineConstant::BlendMode_Normal)
+	return (SpineConstant::BlendMode) get_spine_object()->getBlendFallback();
+}
+
+bool SpineSlotPose::set_blend_fallback(SpineConstant::BlendMode v) {
+	SPINE_CHECK(get_spine_object(), false)
+	if (v < SpineConstant::BlendMode_Normal || v > SpineConstant::BlendMode_Hidden || !get_spine_object()->setBlendFallback((spine::BlendMode) v)) {
+		ERR_PRINT("The blend fallback must be a simple blend mode or BlendMode_Hidden.");
+		return false;
+	}
+	return true;
+}
+
+bool SpineSlotPose::get_blend_spill() {
+	SPINE_CHECK(get_spine_object(), false)
+	return get_spine_object()->getBlendSpill();
+}
+
+void SpineSlotPose::set_blend_spill(bool v) {
+	SPINE_CHECK(get_spine_object(), )
+	get_spine_object()->setBlendSpill(v);
+}
+
+float SpineSlotPose::get_blend_amount() {
+	SPINE_CHECK(get_spine_object(), 1)
+	return get_spine_object()->getBlendAmount();
+}
+
+void SpineSlotPose::set_blend_amount(float v) {
+	SPINE_CHECK(get_spine_object(), )
+	get_spine_object()->setBlendAmount(v);
 }
 
 Color SpineSlotPose::get_color() {

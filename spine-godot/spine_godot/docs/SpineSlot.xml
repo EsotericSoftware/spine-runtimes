@@ -37,5 +37,11 @@
 				Returns the applied pose for this slot, containing color, attachment, and deform data as last applied by the animation state.
 			</description>
 		</method>
+		<method name="is_hidden">
+			<return type="bool" />
+			<description>
+				Returns true if the slot's attachment isn't drawn because the applied blend mode of the slot, or of a group the attachment is in, is BlendMode_Hidden. The groups are the attachment's own, else the slot's.
+			</description>
+		</method>
 	</methods>
 </class>

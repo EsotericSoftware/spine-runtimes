@@ -33,6 +33,7 @@
 
 #include "SpineCommon.h"
 #include "SpineAttachment.h"
+#include "SpineConstant.h"
 #include <spine/SlotPose.h>
 
 class SpineSprite;
@@ -61,4 +62,16 @@ public:
 
 	Array get_deform();
 	void set_deform(const Array &v);
+
+	SpineConstant::BlendMode get_blend_mode();
+	void set_blend_mode(SpineConstant::BlendMode v);
+
+	SpineConstant::BlendMode get_blend_fallback();
+	bool set_blend_fallback(SpineConstant::BlendMode v);
+
+	bool get_blend_spill();
+	void set_blend_spill(bool v);
+
+	float get_blend_amount();
+	void set_blend_amount(float v);
 };

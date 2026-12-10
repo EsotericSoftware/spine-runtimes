@@ -85,5 +85,57 @@
 				Sets values to deform the slot's attachment. For an unweighted mesh, the entries are local positions for each vertex. For a weighted mesh, the entries are an offset for each vertex which will be added to the mesh's local vertex positions.
 			</description>
 		</method>
+		<method name="get_blend_mode">
+			<return type="int" enum="SpineConstant.BlendMode" />
+			<description>
+				Returns the blend mode for drawing the slot's attachment. BlendMode_Hidden doesn't draw it, eg for a group's clip slot. A special mode (BlendMode_DarkerColor to BlendMode_Luminosity) blends with what the innermost combined group around the slot has drawn below it, else the blend fallback is used. Keyable.
+			</description>
+		</method>
+		<method name="set_blend_mode">
+			<return type="void" />
+			<param index="0" name="v" type="int" enum="SpineConstant.BlendMode" />
+			<description>
+				Sets the blend mode for drawing the slot's attachment.
+			</description>
+		</method>
+		<method name="get_blend_fallback">
+			<return type="int" enum="SpineConstant.BlendMode" />
+			<description>
+				Returns the blend mode used instead of a special blend mode when the slot isn't in a combined group or the renderer doesn't support the mode: a simple mode (BlendMode_Normal to BlendMode_LinearBurn), or BlendMode_Hidden to not draw the attachment. SpineSprite and SpineSprite3D always use it for special modes.
+			</description>
+		</method>
+		<method name="set_blend_fallback">
+			<return type="bool" />
+			<param index="0" name="v" type="int" enum="SpineConstant.BlendMode" />
+			<description>
+				Sets the blend fallback. Returns false and changes nothing for a special blend mode.
+			</description>
+		</method>
+		<method name="get_blend_spill">
+			<return type="bool" />
+			<description>
+				For a special blend mode: when false, nothing is drawn where the combined group has drawn nothing below the slot's attachment. When true, it is drawn as normal there.
+			</description>
+		</method>
+		<method name="set_blend_spill">
+			<return type="void" />
+			<param index="0" name="v" type="bool" />
+			<description>
+				Sets the blend spill.
+			</description>
+		</method>
+		<method name="get_blend_amount">
+			<return type="float" />
+			<description>
+				Returns how much of the blend mode is drawn, 0 to 1, for modes that have an amount: additive, color burn, color dodge, vivid light, linear light, pin light, hard mix, difference, and divide. For BlendMode_Additive, 0 draws as BlendMode_Normal: SpineSprite and SpineSprite3D draw fully additive unless this is 0. Default 1.
+			</description>
+		</method>
+		<method name="set_blend_amount">
+			<return type="void" />
+			<param index="0" name="v" type="float" />
+			<description>
+				Sets the blend amount.
+			</description>
+		</method>
 	</methods>
 </class>

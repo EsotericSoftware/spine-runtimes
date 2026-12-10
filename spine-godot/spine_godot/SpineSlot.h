@@ -41,6 +41,18 @@
 class SpineSkeleton;
 class SpineSprite;
 
+/// The blend mode to draw a slot's attachment with, without combined groups, or BlendMode_Hidden to not draw it, like
+/// spine::SkeletonRenderer: a hidden slot (spine::Slot::isHidden()) isn't drawn, a special mode uses its fallback, and additive
+/// with a blend amount that rounds to 0 of 255 draws as normal.
+inline spine::BlendMode spine_draw_blend_mode(spine::Slot &slot) {
+	if (slot.isHidden()) return spine::BlendMode_Hidden;
+	spine::SlotPose &pose = slot.getAppliedPose();
+	spine::BlendMode blend_mode = pose.getBlendMode();
+	if (spine::BlendMode_isSpecial(blend_mode)) return pose.getBlendFallback();
+	if (blend_mode == spine::BlendMode_Additive && !(pose.getBlendAmount() * 255 + 0.5f >= 1)) return spine::BlendMode_Normal;
+	return blend_mode;
+}
+
 class SpineSlot : public SpineControllerOwnedObject<spine::Slot> {
 	GDCLASS(SpineSlot, SpineObjectWrapper)
 
@@ -61,4 +73,6 @@ public:
 	Ref<SpineSlotPose> get_pose();
 
 	Ref<SpineSlotPose> get_applied_pose();
+
+	bool is_hidden();
 };

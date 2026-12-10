@@ -42,6 +42,12 @@ void SpineSlot::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_bone"), &SpineSlot::get_bone);
 	ClassDB::bind_method(D_METHOD("get_pose"), &SpineSlot::get_pose);
 	ClassDB::bind_method(D_METHOD("get_applied_pose"), &SpineSlot::get_applied_pose);
+	ClassDB::bind_method(D_METHOD("is_hidden"), &SpineSlot::is_hidden);
+}
+
+bool SpineSlot::is_hidden() {
+	SPINE_CHECK(get_spine_object(), false)
+	return get_spine_object()->isHidden();
 }
 
 void SpineSlot::set_to_setup_pose() {

@@ -117,9 +117,14 @@ void SpineSlotData::set_attachment_name(const String &v) {
 
 SpineConstant::BlendMode SpineSlotData::get_blend_mode() {
 	SPINE_CHECK(get_spine_object(), SpineConstant::BlendMode_Normal)
-	return (SpineConstant::BlendMode) get_spine_object()->getBlendMode();
+	return (SpineConstant::BlendMode) get_spine_object()->getSetupPose().getBlendMode();
 }
+
 void SpineSlotData::set_blend_mode(SpineConstant::BlendMode v) {
 	SPINE_CHECK(get_spine_object(), )
-	get_spine_object()->setBlendMode((spine::BlendMode) v);
+	if (v < SpineConstant::BlendMode_Normal || v > SpineConstant::BlendMode_Hidden) {
+		ERR_PRINT("Invalid blend mode.");
+		return;
+	}
+	get_spine_object()->getSetupPose().setBlendMode((spine::BlendMode) v);
 }

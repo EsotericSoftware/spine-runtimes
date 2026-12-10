@@ -18,7 +18,7 @@
 		<method name="get_blend_mode">
 			<return type="int" enum="SpineConstant.BlendMode" />
 			<description>
-				The blend mode for drawing the slot's attachment.
+				Deprecated: use the slot pose's blend mode (SpineSlotPose.get_blend_mode()). Returns the setup pose's blend mode for drawing the slot's attachment.
 			</description>
 		</method>
 		<method name="get_bone_data">
@@ -67,6 +67,7 @@
 			<return type="void" />
 			<argument index="0" name="v" type="int" enum="SpineConstant.BlendMode" />
 			<description>
+				Deprecated: use the slot pose's blend mode (SpineSlotPose.set_blend_mode()). Sets the setup pose's blend mode, which slots use after their next setup pose.
 			</description>
 		</method>
 		<method name="set_color">

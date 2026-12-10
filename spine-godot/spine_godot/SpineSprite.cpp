@@ -35,6 +35,7 @@
 #include "SpineSkeleton.h"
 #include "SpineRendererObject.h"
 #include "SpineSlotNode.h"
+#include "SpineSlot.h"
 
 #ifdef SPINE_GODOT_EXTENSION
 #include <godot_cpp/core/memory.hpp>
@@ -110,8 +111,9 @@ enum SpineCanvasBlend {
 	SpineCanvasBlend_Count
 };
 
-// Maps a Spine blend mode to the nearest canvas material. Blend modes without a Godot equivalent (darken, lighten, exclusion,
-// linear burn) draw as normal. Hidden slots aren't drawn.
+// Maps a Spine blend mode to the nearest canvas material. Blend modes without a Godot equivalent (multiply2, darken, lighten,
+// exclusion, linear burn) draw as normal. Special modes are replaced by their fallback and hidden slots aren't drawn
+// (spine_draw_blend_mode).
 static SpineCanvasBlend get_canvas_blend(spine::BlendMode blend_mode) {
 	switch (blend_mode) {
 		case spine::BlendMode_Additive:
@@ -1029,8 +1031,9 @@ void SpineSprite::update_meshes(Ref<SpineSkeleton> skeleton_ref) {
 			skeleton_clipper->clipEnd(*slot);
 			continue;
 		}
-		// Hidden slots aren't drawn, but their clipping attachments still clip.
-		if (slot->getData().getBlendMode() == spine::BlendMode_Hidden && !attachment->getRTTI().isExactly(spine::ClippingAttachment::rtti)) {
+		// Hidden slots aren't drawn, but their clipping attachments still clip. Special blend modes use their fallback.
+		spine::BlendMode slot_blend_mode = spine_draw_blend_mode(*slot);
+		if (slot_blend_mode == spine::BlendMode_Hidden && !attachment->getRTTI().isExactly(spine::ClippingAttachment::rtti)) {
 			skeleton_clipper->clipEnd(*slot);
 			continue;
 		}
@@ -1144,7 +1147,7 @@ void SpineSprite::update_meshes(Ref<SpineSkeleton> skeleton_ref) {
 
 			mesh_instance->renderer_object = renderer_object;
 
-			SpineCanvasBlend blend_mode = get_canvas_blend(slot->getData().getBlendMode());
+			SpineCanvasBlend blend_mode = get_canvas_blend(slot_blend_mode);
 			Ref<Material> custom_material;
 
 			// See if we have a slot node for this slot with a custom material

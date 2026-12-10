@@ -81,6 +81,19 @@
   - `Style` and `Stroke` block offsets renamed to block indices: `getOffset()` is `getBlockIndex()`, `getTrimOffset()` / `getFeatherOffset()` / `getDashOffset()` / `getTaperOffset()` are `getBlockTrim()` / `getBlockFeather()` / `getBlockDash()` / `getBlockTaper()`, `getStopsOffset()` and `getSequenceOffset()` are replaced by `getBlockGradient()` + `Style::GRADIENT_STOPS` and `getBlockTexture()` + `Style::TEXTURE_SEQUENCE`. Style timelines' `getOffset()` is `getBlockIndex()`.
   - `RenderCommand::blendMode` is always a simple mode: renderers should draw the modes they don't support as normal.
 
+### Godot
+
+- **Additions**
+  - `SpineSlotPose.get/set_blend_mode()`, `get/set_blend_fallback()`, `get/set_blend_spill()`, `get/set_blend_amount()` and `SpineSlot.is_hidden()`. `SpineSprite` and `SpineSprite3D` draw the applied pose's blend mode, special modes with their fallback, and skip slots hidden by their own or a group's blend mode.
+
+- **Deprecations**
+  - `SpineSlotData.get/set_blend_mode()` change the setup pose's blend mode, which slots use only after their next setup pose: use `SpineSlotPose.set_blend_mode()`.
+
+### UE
+
+- **Changes**
+  - `USpineSkeletonRendererComponent` and `USpineWidget` draw the applied pose's blend mode, special modes with their fallback, and skip slots hidden by their own or a group's blend mode.
+
 # 4.3
 
 ## C

@@ -39,6 +39,7 @@
 #include "SpineSkin.h"
 #include "SpineTrackEntry.h"
 #include "SpineSlotNode3D.h"
+#include "SpineSlot.h"
 
 #ifdef SPINE_GODOT_EXTENSION
 #include <godot_cpp/classes/engine.hpp>
@@ -979,8 +980,9 @@ void SpineSprite3D::update_render_items(Ref<SpineSkeleton> skeleton_ref) {
 			skeleton_clipper->clipEnd(*slot);
 			continue;
 		}
-		// Hidden slots aren't drawn, but their clipping attachments still clip.
-		if (slot->getData().getBlendMode() == spine::BlendMode_Hidden && !attachment->getRTTI().isExactly(spine::ClippingAttachment::rtti)) {
+		// Hidden slots aren't drawn, but their clipping attachments still clip. Special blend modes use their fallback.
+		spine::BlendMode slot_blend_mode = spine_draw_blend_mode(*slot);
+		if (slot_blend_mode == spine::BlendMode_Hidden && !attachment->getRTTI().isExactly(spine::ClippingAttachment::rtti)) {
 			skeleton_clipper->clipEnd(*slot);
 			continue;
 		}
@@ -1059,7 +1061,7 @@ void SpineSprite3D::update_render_items(Ref<SpineSkeleton> skeleton_ref) {
 		}
 
 		if (indices->size() > 0) {
-			spine::BlendMode blend = slot->getData().getBlendMode();
+			spine::BlendMode blend = slot_blend_mode;
 			Ref<ShaderMaterial> override_material;
 			if (has_helpers) {
 				auto &helpers = slot_nodes[slot->getData().getIndex()];
