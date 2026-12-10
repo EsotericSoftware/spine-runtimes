@@ -44,6 +44,18 @@
 
 using namespace spine;
 
+/// The blend mode to draw a slot's attachment with, without combined groups, or BlendMode_Hidden to not draw it, like
+/// spine::SkeletonRenderer: a hidden slot (Slot::isHidden()) isn't drawn, a special mode uses its fallback, and additive with a
+/// blend amount that rounds to 0 of 255 draws as normal.
+static BlendMode drawBlendMode(Slot &slot) {
+	if (slot.isHidden()) return BlendMode_Hidden;
+	SlotPose &pose = slot.getAppliedPose();
+	BlendMode blendMode = pose.getBlendMode();
+	if (BlendMode_isSpecial(blendMode)) return pose.getBlendFallback();
+	if (blendMode == BlendMode_Additive && !(pose.getBlendAmount() * 255 + 0.5f >= 1)) return BlendMode_Normal;
+	return blendMode;
+}
+
 static int brushNameId = 0;
 
 // Workaround for https://github.com/EsotericSoftware/spine-runtimes/issues/1458
@@ -306,8 +318,9 @@ void SSpineWidget::UpdateMesh(int32 LayerId, FSlateWindowElementList &OutDrawEle
 			clipper.clipEnd(*slot);
 			continue;
 		}
-		// Hidden slots aren't drawn, but their clipping attachments still clip.
-		if (slot->getData().getBlendMode() == BlendMode_Hidden && !attachment->getRTTI().isExactly(ClippingAttachment::rtti)) {
+		// Hidden slots aren't drawn, but their clipping attachments still clip. Special blend modes use their fallback.
+		BlendMode slotBlendMode = drawBlendMode(*slot);
+		if (slotBlendMode == BlendMode_Hidden && !attachment->getRTTI().isExactly(ClippingAttachment::rtti)) {
 			clipper.clipEnd(*slot);
 			continue;
 		}
@@ -351,7 +364,7 @@ void SSpineWidget::UpdateMesh(int32 LayerId, FSlateWindowElementList &OutDrawEle
 		// to the correct skeleton data yet, we won't find any regions.
 		// ignore regions for which we can't find a material
 		UMaterialInstanceDynamic *material = nullptr;
-		switch (slot->getData().getBlendMode()) {
+		switch (slotBlendMode) {
 			case BlendMode_Normal:
 				if (!widget->pageToNormalBlendMaterial.Contains(attachmentAtlasRegion->getPage())) {
 					clipper.clipEnd(*slot);
