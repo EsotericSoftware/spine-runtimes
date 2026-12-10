@@ -721,17 +721,18 @@ float4 sampled(thread const float& record, thread const float4& r0, thread const
         _1930 = p;
     }
     float2 at = _1930;
-    float tileY = floor(r1.x * 0.25);
-    float tileX = r1.x - (tileY * 4.0);
+    float tiles = mod(r1.x, 16.0);
+    float tileY = floor(tiles * 0.25);
+    float tileX = tiles - (tileY * 4.0);
     float2 st = float2(dot(r0.xy, at) + r2.z, dot(r0.zw, at) + r2.w);
     float param_1 = st.x;
     float param_2 = tileX;
     float param_3 = st.y;
     float param_4 = tileY;
     float2 uv = r1.zw + (float2(tile(param_1, param_2), tile(param_3, param_4)) * r2.xy);
-    if ((type == 5.0) || (type == 6.0)) {
+    if (type >= 5.0) {
         float2 param_5 = uv;
-        return float4(sample0(u_feather, u_featherSmplr, param_5).x);
+        return float4(abs((r1.x * 0.0625) - sample0(u_feather, u_featherSmplr, param_5).x));
     }
     float2 stdx = float2(dot(r0.xy, dpdx), dot(r0.zw, dpdx));
     float2 stdy = float2(dot(r0.xy, dpdy), dot(r0.zw, dpdy));
@@ -740,12 +741,12 @@ float4 sampled(thread const float& record, thread const float4& r0, thread const
     float2 param_8 = stdy * r2.xy;
     float4 color = paintSample(param_6, param_7, param_8, u_paint, u_paintSmplr);
     if (_1848.u_flags.x == 2.0) {
-        float _2040 = color.w;
-        float4 _2041 = color;
-        float3 _2043 = _2041.xyz * _2040;
-        color.x = _2043.x;
-        color.y = _2043.y;
-        color.z = _2043.z;
+        float _2046 = color.w;
+        float4 _2047 = color;
+        float3 _2049 = _2047.xyz * _2046;
+        color.x = _2049.x;
+        color.y = _2049.y;
+        color.z = _2049.z;
     }
     if (tileX == 3.0) {
         float param_9 = st.x;
@@ -788,14 +789,14 @@ float4 paint(thread float& record, thread const float2& p, thread const float2& 
                 t = (length(d) * r0.z) - r0.w;
                 if (none) {
                     float d2 = dot(d, d);
-                    float2 _2173;
+                    float2 _2179;
                     if (d2 > 0.0) {
-                        _2173 = d * (r0.z * rsqrt(d2));
+                        _2179 = d * (r0.z * rsqrt(d2));
                     }
                     else {
-                        _2173 = float2(r0.z, 0.0);
+                        _2179 = float2(r0.z, 0.0);
                     }
-                    float2 dt = _2173;
+                    float2 dt = _2179;
                     float param_4 = t;
                     float param_5 = abs(dot(dt, dpdx)) + abs(dot(dt, dpdy));
                     float param_6 = r0.w;
@@ -850,7 +851,28 @@ float4 paint(thread float& record, thread const float2& p, thread const float2& 
     float2 param_25 = p;
     float2 param_26 = dpdx;
     float2 param_27 = dpdy;
-    return color * sampled(param_22, param_23, param_24, param_25, param_26, param_27, u_data, u_dataSmplr, u_paint, u_paintSmplr, v_position, _1848, u_feather, u_featherSmplr);
+    color *= sampled(param_22, param_23, param_24, param_25, param_26, param_27, u_data, u_dataSmplr, u_paint, u_paintSmplr, v_position, _1848, u_feather, u_featherSmplr);
+    bool _2367 = r1.y == 4.0;
+    bool _2373;
+    if (_2367) {
+        _2373 = r1.x >= 16.0;
+    }
+    else {
+        _2373 = _2367;
+    }
+    if (_2373) {
+        record += floor(r1.x * 0.0625);
+        float param_28 = record;
+        float param_29 = record + 1.0;
+        float param_30 = record;
+        float4 param_31 = fetch(param_28, u_data, u_dataSmplr);
+        float4 param_32 = fetch(param_29, u_data, u_dataSmplr);
+        float2 param_33 = p;
+        float2 param_34 = dpdx;
+        float2 param_35 = dpdy;
+        color *= sampled(param_30, param_31, param_32, param_33, param_34, param_35, u_data, u_dataSmplr, u_paint, u_paintSmplr, v_position, _1848, u_feather, u_featherSmplr);
+    }
+    return color;
 }
 
 static inline __attribute__((always_inline))
@@ -889,15 +911,15 @@ float4 shapeColor(thread const float4& slab, thread const float2& dpdx, thread c
             polygonRecord = polygonBits - 1.0;
         }
     }
-    float4 _2691;
+    float4 _2735;
     if (featherRecord >= 0.0) {
         float param_1 = featherRecord;
-        _2691 = fetch(param_1, u_data, u_dataSmplr);
+        _2735 = fetch(param_1, u_data, u_dataSmplr);
     }
     else {
-        _2691 = float4(-1.0, 0.0, 0.0, 0.0);
+        _2735 = float4(-1.0, 0.0, 0.0, 0.0);
     }
-    float4 feather = _2691;
+    float4 feather = _2735;
     float2 p = v_local - feather.yz;
     float4 param_2 = slab;
     float2 param_3 = p;
@@ -913,21 +935,21 @@ float4 shapeColor(thread const float4& slab, thread const float2& dpdx, thread c
     }
     float param_9 = slab.z;
     float4 color = fetch(param_9, u_data, u_dataSmplr);
-    float4 _2741;
+    float4 _2785;
     if (paintRecord >= 0.0) {
         float param_10 = paintRecord;
         float2 param_11 = p;
         float2 param_12 = dpdx;
         float2 param_13 = dpdy;
         bool param_14 = gradient;
-        float4 _2754 = paint(param_10, param_11, param_12, param_13, param_14, u_data, u_dataSmplr, u_paint, u_paintSmplr, v_position, _1848, u_feather, u_featherSmplr);
+        float4 _2798 = paint(param_10, param_11, param_12, param_13, param_14, u_data, u_dataSmplr, u_paint, u_paintSmplr, v_position, _1848, u_feather, u_featherSmplr);
         gradient = param_14;
-        _2741 = _2754;
+        _2785 = _2798;
     }
     else {
-        _2741 = float4(1.0);
+        _2785 = float4(1.0);
     }
-    float4 paintColor = _2741;
+    float4 paintColor = _2785;
     if (dark) {
         float param_15 = slab.z + 2.0;
         float4 darkColor = fetch(param_15, u_data, u_dataSmplr);
@@ -960,14 +982,14 @@ static inline __attribute__((always_inline))
 float4 remapSource(thread const float& value, thread const float& alpha, constant Uniforms& _1848) {
     bool _inverse = mod(_1848.u_clipMap.w, 2.0) == 1.0;
     float none = float(_inverse);
-    float _2451;
+    float _2495;
     if (_inverse) {
-        _2451 = alpha - value;
+        _2495 = alpha - value;
     }
     else {
-        _2451 = value;
+        _2495 = value;
     }
-    float2 c = float2(_2451) + (float2(none, 1.0 - none) * (1.0 - alpha));
+    float2 c = float2(_2495) + (float2(none, 1.0 - none) * (1.0 - alpha));
     float2 dx = dfdx(c);
     float2 dy = dfdy(c);
     float2 perPixel = sqrt((dx * dx) + (dy * dy));
@@ -981,14 +1003,14 @@ float4 remapSource(thread const float& value, thread const float& alpha, constan
     float param_4 = 1.0 - none;
     float param_5 = 0.0;
     float range = clipRemap(param_4, param_5, _1848) - background;
-    float _2514;
+    float _2558;
     if (range != 0.0) {
-        _2514 = fast::min(1.0 - ((full - over) / range), 1.0);
+        _2558 = fast::min(1.0 - ((full - over) / range), 1.0);
     }
     else {
-        _2514 = 0.0;
+        _2558 = 0.0;
     }
-    float a = _2514;
+    float a = _2558;
     return float4(float3(over - ((1.0 - a) * background)), a);
 }
 
@@ -1007,14 +1029,14 @@ float4 coverageOutput(thread const float4& color, constant Uniforms& _1848) {
     if (_1848.u_flags.z == 1.0) {
         return float4(color.w);
     }
-    float _2575;
+    float _2619;
     if (_1848.u_flags.z == 3.0) {
-        _2575 = color.w - value;
+        _2619 = color.w - value;
     }
     else {
-        _2575 = value;
+        _2619 = value;
     }
-    return float4(float3(_2575), color.w);
+    return float4(float3(_2619), color.w);
 }
 
 static inline __attribute__((always_inline))
@@ -1054,8 +1076,8 @@ static inline __attribute__((always_inline))
 float4 preblendOutput(thread const float4& color, constant Uniforms& _1848) {
     float4 param = color;
     float param_1 = _1848.u_flags.y;
-    float4 _2599 = spinePreblend(param, param_1);
-    return _2599;
+    float4 _2643 = spinePreblend(param, param_1);
+    return _2643;
 }
 
 fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _1848 [[buffer(0)]], texture2d<float> u_data [[texture(0)]], texture2d<float> u_paint [[texture(1)]], texture2d<float> u_feather [[texture(2)]], texture2d<float> u_clip [[texture(3)]], sampler u_dataSmplr [[sampler(0)]], sampler u_paintSmplr [[sampler(1)]], sampler u_featherSmplr [[sampler(2)]], sampler u_clipSmplr [[sampler(3)]], float4 gl_FragCoord [[position]]) {
@@ -1081,11 +1103,11 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _1848 [[bu
             bool param_5;
             bool param_6;
             float param_7;
-            float4 _2865 = shapeColor(param_2, param_3, param_4, param_5, param_6, param_7, u_data, u_dataSmplr, u_paint, u_paintSmplr, in.v_position, _1848, u_feather, u_featherSmplr, in.v_local, gl_FragCoord);
+            float4 _2909 = shapeColor(param_2, param_3, param_4, param_5, param_6, param_7, u_data, u_dataSmplr, u_paint, u_paintSmplr, in.v_position, _1848, u_feather, u_featherSmplr, in.v_local, gl_FragCoord);
             covered = param_5;
             gradient = param_6;
             polygonRecord = param_7;
-            color = _2865;
+            color = _2909;
         }
         float4 param_8 = color;
         out.fragColor = coverageOutput(param_8, _1848);
@@ -1104,33 +1126,33 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _1848 [[bu
     bool param_14;
     bool param_15;
     float param_16;
-    float4 _2897 = shapeColor(param_11, param_12, param_13, param_14, param_15, param_16, u_data, u_dataSmplr, u_paint, u_paintSmplr, in.v_position, _1848, u_feather, u_featherSmplr, in.v_local, gl_FragCoord);
+    float4 _2941 = shapeColor(param_11, param_12, param_13, param_14, param_15, param_16, u_data, u_dataSmplr, u_paint, u_paintSmplr, in.v_position, _1848, u_feather, u_featherSmplr, in.v_local, gl_FragCoord);
     covered = param_14;
     gradient = param_15;
     polygonRecord = param_16;
-    float4 color_1 = _2897;
+    float4 color_1 = _2941;
     if (!covered) {
         float4 param_17 = float4(0.0);
         float param_18 = _1848.u_flags.y;
-        float4 _2909 = spinePreblend(param_17, param_18);
-        out.fragColor = _2909;
+        float4 _2953 = spinePreblend(param_17, param_18);
+        out.fragColor = _2953;
         return out;
     }
-    bool _2912 = true && gradient;
-    bool _2919;
-    if (_2912) {
-        _2919 = color_1.w > 0.996078431606292724609375;
+    bool _2956 = true && gradient;
+    bool _2963;
+    if (_2956) {
+        _2963 = color_1.w > 0.996078431606292724609375;
     }
     else {
-        _2919 = _2912;
+        _2963 = _2956;
     }
-    if (_2919) {
-        float4 _2922 = color_1;
+    if (_2963) {
+        float4 _2966 = color_1;
         float2 param_19 = gl_FragCoord.xy + float2(0.0);
-        float3 _2934 = fast::clamp(_2922.xyz + float3(dither(param_19) * 0.0039215688593685626983642578125), float3(0.0), float3(1.0));
-        color_1.x = _2934.x;
-        color_1.y = _2934.y;
-        color_1.z = _2934.z;
+        float3 _2978 = fast::clamp(_2966.xyz + float3(dither(param_19) * 0.0039215688593685626983642578125), float3(0.0), float3(1.0));
+        color_1.x = _2978.x;
+        color_1.y = _2978.y;
+        color_1.z = _2978.z;
     }
     float param_20 = polygonRecord;
     out.fragColor = color_1 * clipSample(param_20, u_data, u_dataSmplr, in.v_position, _1848, u_clip, u_clipSmplr);

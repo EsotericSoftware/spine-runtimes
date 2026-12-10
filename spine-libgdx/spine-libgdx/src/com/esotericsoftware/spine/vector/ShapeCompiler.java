@@ -87,7 +87,7 @@ abstract class ShapeCompiler {
 	int viewportX, viewportY, viewportWidth, viewportHeight;
 	final float[] inverse = new float[9], corners = new float[12];
 	int frameId = -1;
-	boolean covering, coverageColor, omitFeathers, omitted;
+	boolean covering, coverageColor, omitFeathers, omitted, featherJob;
 	/** The styles {@link #compile(RenderSnapshot, int)} compiles, from start to before end. */
 	int styleStart, styleEnd = Integer.MAX_VALUE;
 
@@ -101,7 +101,7 @@ abstract class ShapeCompiler {
 	 * shared. */
 	long compileUses, abortedFrom, abortedTo;
 	int cacheToleranceCount;
-	final float[] cacheTolerance = new float[9];
+	final float[] cacheTolerance = new float[9], visibleBounds = new float[4];
 	private final float[] temp = new float[6], hullBounds = new float[4], styleBounds = new float[4];
 	private float[] shapeHull, styleHull;
 	float[] anchors = emptyf;
@@ -131,10 +131,10 @@ abstract class ShapeCompiler {
 		dasher.binner = binner;
 	}
 
-	/** Tries to bin a feathered style without paint at reduced resolution.
+	/** Tries to bin a feathered style's blur at reduced resolution and draw with it.
 	 * @return False when it didn't, so the style bins at full resolution. */
 	boolean bufferFeather (ShapeAttachment shape, Style style, int styleIndex, float[] points, float[] block,
-		@Null ShapeCaches shapeCaches, Space space, Space bone, boolean world, boolean stroke, Feather feather,
+		@Null ShapeCaches shapeCaches, Space space, Space bone, boolean world, @Null Stroke stroke, float pad, Feather feather,
 		float featherStrength, float r, float g, float b, float a) {
 		return false;
 	}
@@ -458,8 +458,11 @@ abstract class ShapeCompiler {
 		Stroke stroke = style instanceof Stroke s ? s : null;
 		Feather feather = style.feather;
 		float featherStrength = feather == null ? 0 : block[style.blockFeather];
-		Paint gradient = style.gradient, texture = style.texture;
-		if (gradient != null && gradient.stops.length == 0) gradient = null;
+		Paint gradient = null, texture = null;
+		if (!featherJob) {
+			gradient = gradient(style);
+			texture = style.texture;
+		}
 		TextureRegion region = null;
 
 		Space bone = space;
@@ -525,16 +528,19 @@ abstract class ShapeCompiler {
 		}
 		styleHull = rigid ? rigidHull : list == null ? shapeHull : listBounds(shape, style, list, staticShape);
 
-		if (feather != null && gradient == null && texture == null && bufferFeather(shape, style, styleIndex, points, block,
-			shapeCaches, space, bone, world, stroke != null, feather, featherStrength, r, g, b, a)) return;
-
 		float pad = stroke == null ? 0 : Stroke.reach(width, stroke.join, miterLimit);
-		if (!visible(world, bone, pad, feather, featherStrength)) return;
+		boolean inner = false;
+		if (feather != null) {
+			if (bufferFeather(shape, style, styleIndex, points, block, shapeCaches, space, bone, world, stroke, pad, feather,
+				featherStrength, r, g, b, a)) {
+				return;
+			}
+			inner = feather.inner && !featherJob;
+		}
+		if (!visible(world, bone, pad, inner ? null : feather, featherStrength)) return;
 
 		if (texture != null) {
-			TextureRegion[] regions = texture.sequence.getRegions();
-			int index = Math.min(Math.max((int)block[style.blockTexture + Style.TEXTURE_SEQUENCE], 0), regions.length - 1);
-			region = regions[index];
+			region = region(style, texture, block);
 			paintTexture(region.getTexture());
 		}
 		float[] anchors = this.anchors, featherPoints = feather != null && world ? mapAnchors(anchors, feather.anchor, 4) : null;
@@ -565,9 +571,10 @@ abstract class ShapeCompiler {
 					binOffX = ox;
 					binOffY = oy;
 				}
-				if (feather.inner && !paths) reach = featherStrength + (float)Math.sqrt(ox * ox + oy * oy);
+				if (inner && !paths) reach = featherStrength + (float)Math.sqrt(ox * ox + oy * oy);
 			}
-			cache = select(shapeCaches.style(styleIndex), sharedCaptures(shapeCaches, false, styleIndex), key, bone, extras, reach);
+			cache = select(featherJob ? shapeCaches.feather(styleIndex) : shapeCaches.style(styleIndex),
+				sharedCaptures(shapeCaches, featherJob, styleIndex), key, bone, extras, reach);
 		}
 		int recordFloats = SlabPainter.recordFloats(gradient) + SlabPainter.recordFloats(texture) + (feather == null ? 0 : 4);
 		int cached = prepareCache(shapeCaches != null, cache, recordFloats, true, r, g, b, a);
@@ -575,32 +582,28 @@ abstract class ShapeCompiler {
 			binner.droppedContent++;
 			return;
 		}
-		beginStyle(texture != null, gradient != null, feather != null && feather.inner);
+		beginStyle(texture != null, gradient != null, inner);
 
 		int featherRecord = -1, paintRecord = -1;
 		float slideX = 0, slideY = 0;
 		if (feather != null) {
-			if (cached == CACHE_HIT && !feather.inner && !paths) {
+			if (cached == CACHE_HIT && !inner && !paths) {
 				BinCapture capture = cache.capture;
 				slideX = binOffX - capture.featherX;
 				slideY = binOffY - capture.featherY;
 				featherRecord = painter.feather(featherStrength, capture.featherX, capture.featherY);
 			} else {
 				if (world)
-					featherRecord = painter.featherAnchored(featherPoints, 0, featherStrength, feather.inner);
+					featherRecord = painter.featherAnchored(featherPoints, 0, featherStrength, inner);
 				else
-					featherRecord = painter.featherAnchored(anchors, feather.anchor, featherStrength, feather.inner);
+					featherRecord = painter.featherAnchored(anchors, feather.anchor, featherStrength, inner);
 				if (cached == CACHE_CAPTURE) {
 					cache.capture.featherX = binOffX;
 					cache.capture.featherY = binOffY;
 				}
 			}
 		}
-		if (gradient != null) paintRecord = paint(gradient, null, world, block, style.blockGradient);
-		if (texture != null) {
-			int textureRecord = paint(texture, region, world, block, style.blockTexture);
-			paintRecord = paintRecord == -1 ? textureRecord : painter.chain(paintRecord, textureRecord);
-		}
+		paintRecord = paints(style, gradient, texture, region, world, block);
 
 		if (cached == CACHE_HIT) {
 			binner.emitCached(cache, bone, r, g, b, a, paintRecord, featherRecord, slideX, slideY);
@@ -611,7 +614,7 @@ abstract class ShapeCompiler {
 
 		binner.begin(bone, r, g, b, a, paintRecord, featherRecord);
 		if (stroke == null) {
-			fill(shape, list, points, -1);
+			fill(shape, list, points);
 			return;
 		}
 		stroker.begin(left, right, stroke.join, stroke.cap, miterLimit, bone.pixelSize);
@@ -644,8 +647,7 @@ abstract class ShapeCompiler {
 		stream(shape, list, points, head);
 	}
 
-	/** @param inversePad Not negative to bin the inverse, padded by this. */
-	void fill (ShapeAttachment shape, @Null int[] list, float[] points, float inversePad) {
+	void fill (ShapeAttachment shape, @Null int[] list, float[] points) {
 		int[] contours = entryContours;
 		int count = contours.length, length = entryControlLength;
 		if (fillCut || fillWorld) {
@@ -672,10 +674,7 @@ abstract class ShapeCompiler {
 			length = buffer.size;
 			list = null;
 		}
-		if (inversePad < 0)
-			binner.fill(points, contours, count, list, length);
-		else
-			binner.fillInverse(points, contours, count, list, length, inversePad);
+		binner.fill(points, contours, count, list, length);
 	}
 
 	private float[] points (RenderSnapshot snapshot, int entry, ShapeAttachment shape) {
@@ -741,6 +740,16 @@ abstract class ShapeCompiler {
 		float[] block = entryBlock = size(entryBlock, count);
 		System.arraycopy(snapshot.geometry, offset, block, 0, count);
 		return block;
+	}
+
+	int paints (Style style, @Null Paint gradient, @Null Paint texture, @Null TextureRegion region, boolean world, float[] block) {
+		int paintRecord = -1;
+		if (gradient != null) paintRecord = paint(gradient, null, world, block, style.blockGradient);
+		if (texture != null) {
+			int textureRecord = paint(texture, region, world, block, style.blockTexture);
+			paintRecord = paintRecord == -1 ? textureRecord : painter.chain(paintRecord, textureRecord);
+		}
+		return paintRecord;
 	}
 
 	private int paint (Paint paint, @Null TextureRegion region, boolean world, float[] block, int blockPaint) {
@@ -959,7 +968,7 @@ abstract class ShapeCompiler {
 		return styleBounds;
 	}
 
-	boolean visible (boolean world, Space bone, float pad, @Null Feather feather, float featherStrength) {
+	boolean visible (boolean world, Space bone, float pad, @Null Feather outer, float featherStrength) {
 		float[] hull = styleHull;
 		float minX = hull[0], minY = hull[1], maxX = hull[2], maxY = hull[3];
 		if (minX > maxX) return false;
@@ -972,8 +981,8 @@ abstract class ShapeCompiler {
 			minY = Math.min(cx, dx) + Math.min(cy, dy) + t.ty;
 			maxY = Math.max(cx, dx) + Math.max(cy, dy) + t.ty;
 		}
-		if (feather != null && !feather.inner) {
-			int p = feather.anchor;
+		if (outer != null) {
+			int p = outer.anchor;
 			float[] anchors = this.anchors;
 			float offX = anchors[p + 2] - anchors[p], offY = anchors[p + 3] - anchors[p + 1];
 			if (world) {
@@ -987,12 +996,17 @@ abstract class ShapeCompiler {
 			minY += offY - featherStrength;
 			maxY += offY + featherStrength;
 		}
-		float padX = pad + bone.aaPadX, padY = pad + bone.aaPadY;
+		float[] reach = visibleBounds;
+		reach[0] = minX -= pad;
+		reach[1] = minY -= pad;
+		reach[2] = maxX += pad;
+		reach[3] = maxY += pad;
+		float padX = bone.aaPadX, padY = bone.aaPadY;
 		return !binner.culled(bone.a, bone.b, bone.c, bone.d, bone.worldX, bone.worldY, minX - padX, minY - padY, maxX + padX,
 			maxY + padY);
 	}
 
-	private void updateStrokeSpace (Space bone) {
+	void updateStrokeSpace (Space bone) {
 		float det = bone.a * bone.d - bone.b * bone.c;
 		axes(bone.a, bone.b, bone.c, bone.d, det < 0 ? -1 : 1);
 		float ux = frameUX, uy = frameUY, vx = frameVX, vy = frameVY;
@@ -1044,7 +1058,7 @@ abstract class ShapeCompiler {
 			key = hashInt(key, trim.sequential ? 1 : 0);
 		}
 		if (feather != null) {
-			if (feather.inner)
+			if (feather.inner && !featherJob)
 				key = hashInt(key, 1);
 			else if (!paths) // Path captures don't depend on outer feathers.
 				key = hash(key, featherStrength);
@@ -1228,7 +1242,8 @@ abstract class ShapeCompiler {
 		cacheTolerance[extras + 1] = bone.aaPadY;
 		cacheTolerance[extras + 2] = bone.pixelSize;
 		cacheTolerance[extras + 3] = bone.padScale; // The pads include it, binning reads them unscaled too.
-		return extras + 4;
+		cacheTolerance[extras + 4] = VECTOR_CONTOUR_DROP * bone.pixelSize * binner.dropScale;
+		return extras + 5;
 	}
 
 	ShapeCaches shapeCaches (ShapeAttachment shape) {
@@ -1243,6 +1258,16 @@ abstract class ShapeCompiler {
 			touched.add(shapeCaches);
 		}
 		return shapeCaches;
+	}
+
+	static @Null Paint gradient (Style style) {
+		Paint gradient = style.gradient;
+		return gradient != null && gradient.stops.length == 0 ? null : gradient;
+	}
+
+	static TextureRegion region (Style style, Paint texture, float[] block) {
+		TextureRegion[] regions = texture.sequence.getRegions();
+		return regions[Math.min(Math.max((int)block[style.blockTexture + Style.TEXTURE_SEQUENCE], 0), regions.length - 1)];
 	}
 
 	/** The view's maximum over minimum scale, 1 within rounding of uniform. Capped: pads of nearly edge-on views would cover the

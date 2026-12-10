@@ -53,7 +53,7 @@ public class Capabilities {
 
 	public final int maxClipPageSize;
 	public final boolean vector;
-	/** Solid feathers wider than {@link RenderSettings#VECTOR_FEATHER_BUFFER} render at reduced resolution into a feather
+	/** Feathers with a radius over {@link RenderSettings#VECTOR_FEATHER_BUFFER} blur at reduced resolution into a feather
 	 * atlas. */
 	public final boolean bufferedFeathers;
 	/** Clip render targets and clip sampling raster shaders. */

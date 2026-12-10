@@ -63,6 +63,7 @@ class Binner extends Sink {
 
 	float pixelsPerUnit, viewX, viewY, viewWidth, viewHeight;
 	float padScale = 1; // See Space#padScale.
+	float dropScale = 1; // Bin pixels per screen pixel.
 	int maxDataFloats = 1024 * DATA_WIDTH * 4, maxBatchSlabs = MAX_SLABS;
 	boolean rotated, drop; // Rotated: (x,y) -> (y,-x), a plain swap would reverse winding.
 	/** A shape dropped for the rest of a data or mesh page holding other content: the next page may fit it. */
@@ -114,7 +115,7 @@ class Binner extends Sink {
 	private float mx0, my0, mcx, mcy, mendX, mendY, mminX, mmaxX, mminY, mmaxY;
 	private int msegments;
 	private int cstart;
-	private float cminX, cmaxX, cminY, cmaxY, dropLocal, sminX, smaxX, sminY, smaxY;
+	private float cminX, cmaxX, cminY, cmaxY, dropLocal, mergeLocal, sminX, smaxX, sminY, smaxY;
 	private int[] eventSegment = emptyi, activeIndex = emptyi;
 	private int[] mergeMark = emptyi;
 	private int mergeId;
@@ -296,7 +297,9 @@ class Binner extends Sink {
 		this.featherRecord = featherRecord;
 		recordEnd = dataSize;
 		limitExceeded = drop = pageFull = false;
-		dropLocal = VECTOR_CONTOUR_DROP * bone.pixelSize;
+		float drop = VECTOR_CONTOUR_DROP * bone.pixelSize;
+		dropLocal = drop * dropScale;
+		mergeLocal = Math.min(drop * 0.5f, dropLocal); // Merge never spans a kept contour.
 		segmentsSize = 0;
 		x = y = startX = startY = 0;
 		cstart = 0;
@@ -578,7 +581,7 @@ class Binner extends Sink {
 		int kept = 0;
 		float[] items = data;
 		if (items.length < dataSize + count * 8) data = items = grow(items, dataSize, count * 8);
-		float mergeLocal = inner ? 0 : dropLocal * 0.5f;
+		float mergeLocal = inner ? 0 : this.mergeLocal;
 		msegments = 0;
 		for (int i = 0, n = count * 6; i < n; i += 6) {
 			float x0 = s[i], y0 = s[i + 1], x1 = s[i + 2], y1 = s[i + 3], x2 = s[i + 4], y2 = s[i + 5];
@@ -1364,137 +1367,6 @@ class Binner extends Sink {
 		end();
 	}
 
-	void fillInverse (float[] points, int[] contours, int contourCount, @Null int[] list, int controlLength, float pad) {
-		boolean rotated = this.rotated;
-		float dropLocal = this.dropLocal;
-		float area = 0; // Sign only: the rect must wind with the contours.
-		for (int ci = 0, cn = list == null ? contourCount : list.length; ci < cn; ci++) {
-			int c = list == null ? ci : list[ci];
-			int entry = contours[c], p = entry >> 1;
-			int n = ((c + 1 < contourCount ? contours[c + 1] >> 1 : controlLength) - p - 2) >> 2;
-			if (n == 0) continue;
-			float[] items = segments;
-			if (items.length < segmentsSize + n * 6 + 6) {
-				items = growSegments(n * 6 + 6);
-				if (items == null) break;
-			}
-			int start = segmentsSize, i = start;
-			float sx = points[p], sy = points[p + 1];
-			int pe = p + n * 4;
-			float ex = points[pe], ey = points[pe + 1];
-			float carea = 0;
-			float minX, maxX, minY, maxY;
-			if (rotated) {
-				minX = maxX = ey;
-				minY = maxY = -ex;
-			} else {
-				minX = maxX = ex;
-				minY = maxY = ey;
-			}
-			for (int q = pe - 4; q >= p; q -= 4, i += 6) {
-				float x0 = points[q], y0 = points[q + 1], cx = points[q + 2], cy = points[q + 3];
-				float x1 = points[q + 4], y1 = points[q + 5];
-				carea += 2 * (x0 * cy - y0 * cx + cx * y1 - cy * x1) + x0 * y1 - y0 * x1;
-				float bcx, bcy, bx, by;
-				if (rotated) {
-					items[i] = y1;
-					items[i + 1] = -x1;
-					bcx = cy;
-					bcy = -cx;
-					bx = y0;
-					by = -x0;
-				} else {
-					items[i] = x1;
-					items[i + 1] = y1;
-					bcx = cx;
-					bcy = cy;
-					bx = x0;
-					by = y0;
-				}
-				items[i + 2] = bcx;
-				items[i + 3] = bcy;
-				items[i + 4] = bx;
-				items[i + 5] = by;
-				if (bcx < minX) minX = bcx;
-				if (bx < minX) minX = bx;
-				if (bcx > maxX) maxX = bcx;
-				if (bx > maxX) maxX = bx;
-				if (bcy < minY) minY = bcy;
-				if (by < minY) minY = by;
-				if (bcy > maxY) maxY = bcy;
-				if (by > maxY) maxY = by;
-			}
-			if (ex != sx || ey != sy) {
-				carea += 3 * (ex * sy - ey * sx);
-				float mx = (ex + sx) * 0.5f, my = (ey + sy) * 0.5f;
-				float bcx, bcy, bx, by;
-				if (rotated) {
-					items[i] = sy;
-					items[i + 1] = -sx;
-					bcx = my;
-					bcy = -mx;
-					bx = ey;
-					by = -ex;
-				} else {
-					items[i] = sx;
-					items[i + 1] = sy;
-					bcx = mx;
-					bcy = my;
-					bx = ex;
-					by = ey;
-				}
-				items[i + 2] = bcx;
-				items[i + 3] = bcy;
-				items[i + 4] = bx;
-				items[i + 5] = by;
-				i += 6;
-				if (bcx < minX) minX = bcx;
-				if (bx < minX) minX = bx;
-				if (bcx > maxX) maxX = bcx;
-				if (bx > maxX) maxX = bx;
-				if (bcy < minY) minY = bcy;
-				if (by < minY) minY = by;
-				if (bcy > maxY) maxY = bcy;
-				if (by > maxY) maxY = by;
-			}
-			segmentsSize = i;
-			// dropContour, inlined.
-			float width = maxX - minX, height = maxY - minY;
-			if ((width > height ? width : height) < dropLocal)
-				segmentsSize = start;
-			else {
-				area += carea;
-				if (minX < sminX) sminX = minX;
-				if (maxX > smaxX) smaxX = maxX;
-				if (minY < sminY) sminY = minY;
-				if (maxY > smaxY) smaxY = maxY;
-			}
-		}
-		if (sminX != Float.MAX_VALUE && (segments.length >= segmentsSize + 24 || growSegments(24) != null)) {
-			float x0 = sminX - pad, y0 = sminY - pad, x1 = smaxX + pad, y1 = smaxY + pad;
-			float[] items = segments;
-			int i = segmentsSize;
-			if (area >= 0) {
-				i = rectEdge(items, i, x0, y0, x1, y0);
-				i = rectEdge(items, i, x1, y0, x1, y1);
-				i = rectEdge(items, i, x1, y1, x0, y1);
-				i = rectEdge(items, i, x0, y1, x0, y0);
-			} else {
-				i = rectEdge(items, i, x0, y0, x0, y1);
-				i = rectEdge(items, i, x0, y1, x1, y1);
-				i = rectEdge(items, i, x1, y1, x1, y0);
-				i = rectEdge(items, i, x1, y0, x0, y0);
-			}
-			segmentsSize = i;
-			sminX = x0;
-			sminY = y0;
-			smaxX = x1;
-			smaxY = y1;
-		}
-		cstart = segmentsSize;
-		end();
-	}
-
 	private void quad (float y0, float y1, float minBottom, float maxBottom, float minTop, float maxTop, int record, int count) {
 		if (capture != null) captureQuad(y0, y1, minBottom, maxBottom, minTop, maxTop, record, count);
 		int i = verticesSize;
@@ -1595,16 +1467,6 @@ class Binner extends Sink {
 		float w = Math.min(maxX, viewX + viewWidth) - Math.max(minX, viewX);
 		float h = Math.min(maxY, viewY + viewHeight) - Math.max(minY, viewY);
 		return w > 0 && h > 0 ? w * h / ((maxX - minX) * (maxY - minY)) : 0;
-	}
-
-	static private int rectEdge (float[] items, int i, float x0, float y0, float x1, float y1) {
-		items[i] = x0;
-		items[i + 1] = y0;
-		items[i + 2] = (x0 + x1) * 0.5f;
-		items[i + 3] = (y0 + y1) * 0.5f;
-		items[i + 4] = x1;
-		items[i + 5] = y1;
-		return i + 6;
 	}
 
 	static private void sort (float[] keys, int[] values, int lo, int hi) {

@@ -41,8 +41,8 @@ import com.esotericsoftware.spine.vector.Paint.Tile;
 
 /** Writes paint and feather records into the data page, in bin space, for the vector shader. */
 class SlabPainter extends Painter {
-	/** Mirrored in vector.frag. A gradient record's second texel w is the texel offset of a texture record multiplying it, 0 for
-	 * none. */
+	/** A record's second texel links the record multiplying it, by texel offset: a gradient's w, a texture's x / 16, above the
+	 * tiles. A feather page record's x is 16 when inverted (inner). */
 	static final int RECORD_LINEAR = 0, RECORD_RADIAL = 1, RECORD_FOCAL = 2, RECORD_CONIC = 3, RECORD_TEXTURE = 4,
 		RECORD_FEATHER = 5, RECORD_FEATHER_WINDOW = 6;
 	static final int TEXTURE_FLOATS = 12;
@@ -200,6 +200,29 @@ class SlabPainter extends Painter {
 			b = b1;
 			a = a1;
 		}
+	}
+
+	/** Writes a feather page record, mapped by {@link SlabCompiler#resolvePages()}, ending the paint record's chain.
+	 * @param paintRecord -1 for none. */
+	int featherPage (int paintRecord, boolean inner) {
+		Binner binner = this.binner;
+		int texel = binner.record();
+		binner.addData(0, 0, 0, 0);
+		binner.addData2(inner ? 16 : 0, 0, 0, 0, 0, 0, 0, 0);
+		if (paintRecord != -1) {
+			float[] data = binner.data;
+			int record = paintRecord;
+			if (data[((record + 1) << 2) + 1] < RECORD_TEXTURE) { // A gradient.
+				int link = (record + 1 << 2) + 3;
+				if (data[link] == 0) {
+					data[link] = texel - record;
+					return texel;
+				}
+				record += (int)data[link];
+			}
+			data[(record + 1) << 2] += (texel - record) * 16;
+		}
+		return texel;
 	}
 
 	int feather (float strength, float binX, float binY) {

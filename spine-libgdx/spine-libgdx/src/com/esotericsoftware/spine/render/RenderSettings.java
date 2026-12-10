@@ -68,9 +68,13 @@ public class RenderSettings {
 	 * feathers show stepping. */
 	static public final int VECTOR_FEATHER_QUALITY = 3;
 
-	/** Screen pixels above which solid color feathers render at reduced resolution into a feather atlas and are upscaled, 0 to
-	 * disable. Lower for less fill, raise or disable to keep feathers analytic. */
-	static public final float VECTOR_FEATHER_BUFFER = 64;
+	/** Feather radius in screen pixels above which feathers blur at reduced resolution into a feather atlas, 0 to disable. Lower
+	 * for less fill, raise for fewer passes, or disable to keep feathers analytic. */
+	static public final float VECTOR_FEATHER_BUFFER = 32;
+
+	/** Samples taken over a buffered feather's blur width, regardless of how wide the blur is on screen. At most twice
+	 * {@link #VECTOR_FEATHER_BUFFER}. Raise for accuracy, lower for less fill and smaller atlas pages. */
+	static public final float VECTOR_FEATHER_RESOLUTION = 16;
 
 	/** Dithers alpha to hide RGBA8 banding in broad feathers, adding noise to all partial alpha, including AA edges. */
 	static public final boolean VECTOR_ALPHA_DITHER = false;
