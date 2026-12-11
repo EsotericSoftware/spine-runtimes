@@ -67,7 +67,7 @@ export class Slider extends Constraint<Slider, SliderData, SliderPose> {
 			if (data.local) bone.appliedPose.validateLocalTransform(skeleton);
 			p.time = data.offset
 				+ (data.property.value(skeleton, bone.appliedPose, data.local, Slider.offsets) - data.property.offset) * data.scale;
-			if (data.loop)
+			if (data.loop && animation.duration !== 0)
 				p.time = animation.duration + (p.time % animation.duration);
 			else
 				p.time = Math.max(0, p.time);

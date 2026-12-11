@@ -117,7 +117,7 @@ void Slider::update(Skeleton &skeleton, Physics physics) {
 		if (_data._local) _bone->_appliedPose->validateLocalTransform(skeleton);
 		p._time = _data._offset +
 			(_data._property->value(skeleton, *_bone->_appliedPose, _data._local, _offsets) - _data._property->_offset) * _data._scale;
-		if (_data._loop)
+		if (_data._loop && animation->getDuration() != 0)
 			p._time = animation->getDuration() + MathUtil::fmod(p._time, animation->getDuration());
 		else
 			p._time = MathUtil::max(0.0f, p._time);
