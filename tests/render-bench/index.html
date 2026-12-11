@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Spine renderer benchmark</title>
+	<style>
+		body { margin: 0; background: #222; color: #ddd; font: 13px sans-serif; }
+		canvas { position: fixed; left: 0; top: 0; width: 100%; height: 100%; }
+		#overlay { position: fixed; left: 0; top: 0; right: 0; padding: 6px; background: rgba(0, 0, 0, 0.7); }
+		table { border-collapse: collapse; } td, th { padding: 2px 6px; border-bottom: 1px solid #555; text-align: right; }
+	</style>
+</head>
+<body>
+	<canvas id="canvas"></canvas>
+	<div id="overlay"><div id="status">Loading...</div><div id="results"></div></div>
+	<script>
+		// The runtime build: ?runtime=<url>, default the spine-webgl IIFE build of this checkout.
+		const runtime = new URLSearchParams(location.search).get("runtime") || "../../spine-ts/spine-webgl/dist/iife/spine-webgl.js";
+		const s = document.createElement("script");
+		s.src = runtime;
+		s.onload = () => {
+			const b = document.createElement("script");
+			b.src = "bench.js";
+			document.body.appendChild(b);
+		};
+		document.body.appendChild(s);
+	</script>
+</body>
+</html>

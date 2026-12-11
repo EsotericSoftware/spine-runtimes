@@ -9,9 +9,10 @@
     "@mariozechner/lsp-cli": "^0.1.3"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.1.1",
     "@types/node": "^20.0.0",
+    "playwright-core": "^1.55.0",
     "tsx": "^4.0.0",
-    "typescript-formatter": "^7.2.2",
-    "@biomejs/biome": "^2.1.1"
+    "typescript-formatter": "^7.2.2"
   }
 }
