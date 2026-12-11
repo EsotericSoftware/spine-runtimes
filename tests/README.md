@@ -127,6 +127,8 @@ differently, as JavaScript computes the keys in doubles.
 - `fullscreen`: the `export-copy/shapes.json` fixture zoomed so its shapes cover the view: the vector shader's per pixel cost.
 - `crowd`: 20 animated copies of the shapes fixture: CPU compile and upload cost.
 - `blend`: 20 copies of `blend/blend-modes.json`: offscreen passes for groups, group clips, and special blend modes.
+- `clips`: 20 copies of `render/group-clips.json`, the blend modes fixture with group clips on its combined groups (not run by
+  default: `--scenes clips`).
 - `spineboy`: 20 animated spineboys, raster only.
 
 Run it in headless Chromium (SwiftShader without a GPU, so times only compare runs on the same machine):
@@ -134,7 +136,8 @@ Run it in headless Chromium (SwiftShader without a GPU, so times only compare ru
 npx tsx src/render-bench.ts --out output/render-bench/before --shots
 npx tsx src/render-bench.ts --out output/render-bench/after --compare output/render-bench/before
 ```
-`--compare` diffs each scene's first frame against an earlier run's screenshots (`--tolerance`, default 2 per channel) and
+`--runtime <path>` runs another spine-webgl IIFE build (relative to the repository root), eg one built from an earlier commit, to
+diff a change's screenshots against the build before it. `--compare` diffs each scene's first frame against an earlier run's screenshots (`--tolerance`, default 2 per channel) and
 writes `<scene>-diff.png` for scenes that differ. `--serve <port>` only serves the repository root, to open
 `tests/render-bench/index.html` on another device; the page then sizes the canvas to the window at the device pixel ratio and
 lists its results as JSON. `RenderBench bench <spine root>` (Java and TS) measures the compiler's CPU time for the same scenes.

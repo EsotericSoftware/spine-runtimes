@@ -4,6 +4,7 @@
 // - fullscreen: the shapes fixture zoomed so its shapes cover the whole view (per pixel vector shader cost).
 // - crowd: 20 animated copies of the shapes fixture in a grid (CPU compile and upload cost).
 // - blend: 20 copies of the blend modes fixture (offscreen passes: groups, group clips, special blend modes).
+// - clips: 20 copies of the blend modes fixture with group clips on its combined groups (not in the default set).
 // - spineboy: 20 animated spineboys (raster only reference).
 //
 // Query parameters: scenes=<comma list>, frames=<n> (default 120), warmup=<n> (default 20), size=<w>x<h> (default the
@@ -21,6 +22,7 @@ const SCENES = {
 	fullscreen: { file: FIXTURES + "/export-copy/shapes.json", anim: "anim", time: 0.5, count: 1, fit: "cover", animate: false },
 	crowd: { file: FIXTURES + "/export-copy/shapes.json", anim: "anim", time: 0, count: 20, fit: "grid", animate: true },
 	blend: { file: FIXTURES + "/blend/blend-modes.json", anim: null, time: 0, count: 20, fit: "grid", animate: false },
+	clips: { file: FIXTURES + "/render/group-clips.json", anim: null, time: 0, count: 20, fit: "grid", animate: false },
 	spineboy: { file: ASSETS + "/spineboy-pro.json", atlas: ASSETS + "/spineboy-pma.atlas", anim: "walk", time: 0, count: 20, fit: "grid", animate: true }
 };
 

@@ -72,6 +72,7 @@ public class RenderBench extends ApplicationAdapter {
 		new Scene("fullscreen", "tests/fixtures/export-copy/shapes.json", null, "anim", 0.5f, 1, true, false),
 		new Scene("crowd", "tests/fixtures/export-copy/shapes.json", null, "anim", 0, 20, false, true),
 		new Scene("blend", "tests/fixtures/blend/blend-modes.json", null, null, 0, 20, false, false),
+		new Scene("clips", "tests/fixtures/render/group-clips.json", null, null, 0, 20, false, false),
 		new Scene("spineboy", "spine-ts/assets/spineboy-pro.json", "spine-ts/assets/spineboy-pma.atlas", "walk", 0, 20, false, true)};
 
 	final String mode, root, sceneName;

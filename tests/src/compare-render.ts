@@ -9,7 +9,7 @@
 //
 // Uses the newest headless test jar in spine-libgdx/spine-libgdx-tests/build/libs (./gradlew :spine-libgdx-tests:fatJar).
 //
-// Usage: npx tsx src/compare-render.ts [--scenes fullscreen,crowd,blend,spineboy] [--frames 0,7] [--tolerance 1e-3]
+// Usage: npx tsx src/compare-render.ts [--scenes fullscreen,crowd,blend,clips,spineboy] [--frames 0,7] [--tolerance 1e-3]
 //        [--max 20]
 
 import { execFileSync } from 'node:child_process';
@@ -112,7 +112,7 @@ function compareShaders (): string[] {
 
 function main () {
 	const jar = newestJar();
-	const scenes = arg('scenes', 'fullscreen,crowd,blend,spineboy').split(',');
+	const scenes = arg('scenes', 'fullscreen,crowd,blend,clips,spineboy').split(',');
 	const frames = arg('frames', '0,7').split(',');
 	const tolerance = Number(arg('tolerance', '1e-3'));
 	const max = Number(arg('max', '20'));

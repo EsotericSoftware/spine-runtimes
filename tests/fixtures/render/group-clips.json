@@ -1,0 +1,877 @@
+{
+	"skeleton": {
+		"spine": "5.0.00"
+	},
+	"bones": [
+		{
+			"name": "root"
+		},
+		{
+			"name": "b0",
+			"parent": "root",
+			"x": 5,
+			"y": 3
+		},
+		{
+			"name": "b1",
+			"parent": "root",
+			"rotation": 30,
+			"scaleX": 1.5
+		},
+		{
+			"name": "b2",
+			"parent": "root",
+			"x": -20,
+			"y": 10
+		}
+	],
+	"groups": [
+		{
+			"name": "combined",
+			"combine": true,
+			"blend": "colorDodge",
+			"blendFallback": "screen",
+			"blendSpill": true,
+			"blendAmount": 0.4,
+			"clipGroup": "clipGroup"
+		},
+		{
+			"name": "inner",
+			"combine": true,
+			"blend": "multiply2",
+			"clipGroup": "clipGroup",
+			"clipInverse": true
+		},
+		{
+			"name": "hiddenGroup",
+			"blend": "hidden"
+		},
+		{
+			"name": "keyed",
+			"combine": true,
+			"blend": "additive",
+			"blendAmount": 0.25,
+			"blendFallback": "multiply",
+			"clipGroup": "clipGroup"
+		},
+		{
+			"name": "clipGroup",
+			"blend": "hidden",
+			"clipGroup": "clipGroup"
+		}
+	],
+	"slots": [
+		{
+			"name": "normal",
+			"bone": "b0",
+			"attachment": "r"
+		},
+		{
+			"name": "additive",
+			"bone": "b1",
+			"attachment": "r",
+			"blend": "additive",
+			"blendAmount": 0.5
+		},
+		{
+			"name": "multiply",
+			"bone": "b2",
+			"attachment": "r",
+			"blend": "multiply",
+			"groups": [
+				"combined"
+			]
+		},
+		{
+			"name": "multiply2",
+			"bone": "b0",
+			"attachment": "r",
+			"blend": "multiply2"
+		},
+		{
+			"name": "screen",
+			"bone": "b1",
+			"attachment": "r",
+			"blend": "screen",
+			"groups": [
+				"combined",
+				"inner"
+			]
+		},
+		{
+			"name": "darken",
+			"bone": "b2",
+			"attachment": "r",
+			"blend": "darken",
+			"groups": [
+				"hiddenGroup"
+			]
+		},
+		{
+			"name": "lighten",
+			"bone": "b0",
+			"attachment": "r",
+			"blend": "lighten",
+			"groups": [
+				"keyed"
+			]
+		},
+		{
+			"name": "subtract",
+			"bone": "b1",
+			"attachment": "r",
+			"blend": "subtract",
+			"groups": [
+				"keyed",
+				"clipGroup"
+			]
+		},
+		{
+			"name": "exclusion",
+			"bone": "b2",
+			"attachment": "r",
+			"blend": "exclusion"
+		},
+		{
+			"name": "linearBurn",
+			"bone": "b0",
+			"attachment": "r",
+			"blend": "linearBurn"
+		},
+		{
+			"name": "darkerColor",
+			"bone": "b1",
+			"attachment": "r",
+			"blend": "darkerColor",
+			"blendFallback": "normal",
+			"blendSpill": true
+		},
+		{
+			"name": "colorBurn",
+			"bone": "b2",
+			"attachment": "r",
+			"blend": "colorBurn",
+			"blendAmount": 0,
+			"blendFallback": "additive"
+		},
+		{
+			"name": "lighterColor",
+			"bone": "b0",
+			"attachment": "r",
+			"blend": "lighterColor",
+			"blendFallback": "multiply",
+			"blendSpill": true
+		},
+		{
+			"name": "colorDodge",
+			"bone": "b1",
+			"attachment": "r",
+			"blend": "colorDodge",
+			"blendAmount": 0.25,
+			"blendFallback": "multiply2",
+			"groups": [
+				"combined"
+			]
+		},
+		{
+			"name": "overlay",
+			"bone": "b2",
+			"attachment": "r",
+			"blend": "overlay",
+			"blendFallback": "hidden",
+			"blendSpill": true
+		},
+		{
+			"name": "softLight",
+			"bone": "b0",
+			"attachment": "r",
+			"blend": "softLight",
+			"blendFallback": "darken"
+		},
+		{
+			"name": "hardLight",
+			"bone": "b1",
+			"attachment": "r",
+			"blend": "hardLight",
+			"blendFallback": "lighten",
+			"blendSpill": true
+		},
+		{
+			"name": "vividLight",
+			"bone": "b2",
+			"attachment": "r",
+			"blend": "vividLight",
+			"blendAmount": 0.6,
+			"blendFallback": "subtract"
+		},
+		{
+			"name": "linearLight",
+			"bone": "b0",
+			"attachment": "r",
+			"blend": "linearLight",
+			"blendAmount": 0.9,
+			"blendFallback": "exclusion",
+			"blendSpill": true
+		},
+		{
+			"name": "pinLight",
+			"bone": "b1",
+			"attachment": "r",
+			"blend": "pinLight",
+			"blendAmount": 0.3,
+			"blendFallback": "linearBurn"
+		},
+		{
+			"name": "hardMix",
+			"bone": "b2",
+			"attachment": "r",
+			"blend": "hardMix",
+			"blendAmount": 0.125,
+			"blendFallback": "normal",
+			"blendSpill": true
+		},
+		{
+			"name": "difference",
+			"bone": "b0",
+			"attachment": "r",
+			"blend": "difference",
+			"blendAmount": 1,
+			"blendFallback": "additive"
+		},
+		{
+			"name": "divide",
+			"bone": "b1",
+			"attachment": "r",
+			"blend": "divide",
+			"blendAmount": 0.75,
+			"blendFallback": "multiply",
+			"blendSpill": true
+		},
+		{
+			"name": "hue",
+			"bone": "b2",
+			"attachment": "r",
+			"blend": "hue",
+			"blendFallback": "multiply2",
+			"groups": [
+				"combined"
+			]
+		},
+		{
+			"name": "saturation",
+			"bone": "b0",
+			"attachment": "r",
+			"blend": "saturation",
+			"blendFallback": "screen",
+			"blendSpill": true
+		},
+		{
+			"name": "color",
+			"bone": "b1",
+			"attachment": "r",
+			"blend": "color",
+			"blendFallback": "darken"
+		},
+		{
+			"name": "luminosity",
+			"bone": "b2",
+			"attachment": "r",
+			"blend": "luminosity",
+			"blendFallback": "lighten",
+			"blendSpill": true
+		},
+		{
+			"name": "hidden",
+			"bone": "b0",
+			"attachment": "r",
+			"blend": "hidden"
+		},
+		{
+			"name": "ownGroups",
+			"bone": "b1",
+			"attachment": "r"
+		},
+		{
+			"name": "noGroups",
+			"bone": "b2",
+			"attachment": "r",
+			"groups": [
+				"hiddenGroup"
+			]
+		},
+		{
+			"name": "clip",
+			"bone": "root",
+			"attachment": "c",
+			"blend": "hidden"
+		},
+		{
+			"name": "after",
+			"bone": "b0",
+			"attachment": "r",
+			"blend": "lighterColor",
+			"blendFallback": "additive"
+		}
+	],
+	"skins": [
+		{
+			"name": "default",
+			"attachments": {
+				"normal": {
+					"r": {
+						"x": 0,
+						"y": 0,
+						"rotation": 0,
+						"width": 10,
+						"height": 8
+					}
+				},
+				"additive": {
+					"r": {
+						"x": 3,
+						"y": -1,
+						"rotation": 7,
+						"width": 11,
+						"height": 8
+					}
+				},
+				"multiply": {
+					"r": {
+						"x": 6,
+						"y": -2,
+						"rotation": 14,
+						"width": 12,
+						"height": 8
+					}
+				},
+				"multiply2": {
+					"r": {
+						"x": 9,
+						"y": -3,
+						"rotation": 21,
+						"width": 13,
+						"height": 8
+					}
+				},
+				"screen": {
+					"r": {
+						"x": 12,
+						"y": -4,
+						"rotation": 28,
+						"width": 14,
+						"height": 8
+					}
+				},
+				"darken": {
+					"r": {
+						"x": 15,
+						"y": -5,
+						"rotation": 35,
+						"width": 15,
+						"height": 8
+					}
+				},
+				"lighten": {
+					"r": {
+						"x": 18,
+						"y": -6,
+						"rotation": 42,
+						"width": 16,
+						"height": 8
+					}
+				},
+				"subtract": {
+					"r": {
+						"x": 21,
+						"y": -7,
+						"rotation": 49,
+						"width": 17,
+						"height": 8
+					}
+				},
+				"exclusion": {
+					"r": {
+						"x": 24,
+						"y": -8,
+						"rotation": 56,
+						"width": 18,
+						"height": 8
+					}
+				},
+				"linearBurn": {
+					"r": {
+						"x": 27,
+						"y": -9,
+						"rotation": 63,
+						"width": 19,
+						"height": 8
+					}
+				},
+				"darkerColor": {
+					"r": {
+						"x": 30,
+						"y": -10,
+						"rotation": 70,
+						"width": 20,
+						"height": 8
+					}
+				},
+				"colorBurn": {
+					"r": {
+						"x": 33,
+						"y": -11,
+						"rotation": 77,
+						"width": 21,
+						"height": 8
+					}
+				},
+				"lighterColor": {
+					"r": {
+						"x": 36,
+						"y": -12,
+						"rotation": 84,
+						"width": 22,
+						"height": 8
+					}
+				},
+				"colorDodge": {
+					"r": {
+						"x": 39,
+						"y": -13,
+						"rotation": 91,
+						"width": 23,
+						"height": 8
+					}
+				},
+				"overlay": {
+					"r": {
+						"x": 42,
+						"y": -14,
+						"rotation": 98,
+						"width": 24,
+						"height": 8
+					}
+				},
+				"softLight": {
+					"r": {
+						"x": 45,
+						"y": -15,
+						"rotation": 105,
+						"width": 25,
+						"height": 8
+					}
+				},
+				"hardLight": {
+					"r": {
+						"x": 48,
+						"y": -16,
+						"rotation": 112,
+						"width": 26,
+						"height": 8
+					}
+				},
+				"vividLight": {
+					"r": {
+						"x": 51,
+						"y": -17,
+						"rotation": 119,
+						"width": 27,
+						"height": 8
+					}
+				},
+				"linearLight": {
+					"r": {
+						"x": 54,
+						"y": -18,
+						"rotation": 126,
+						"width": 28,
+						"height": 8
+					}
+				},
+				"pinLight": {
+					"r": {
+						"x": 57,
+						"y": -19,
+						"rotation": 133,
+						"width": 29,
+						"height": 8
+					}
+				},
+				"hardMix": {
+					"r": {
+						"x": 60,
+						"y": -20,
+						"rotation": 140,
+						"width": 30,
+						"height": 8
+					}
+				},
+				"difference": {
+					"r": {
+						"x": 63,
+						"y": -21,
+						"rotation": 147,
+						"width": 31,
+						"height": 8
+					}
+				},
+				"divide": {
+					"r": {
+						"x": 66,
+						"y": -22,
+						"rotation": 154,
+						"width": 32,
+						"height": 8
+					}
+				},
+				"hue": {
+					"r": {
+						"x": 69,
+						"y": -23,
+						"rotation": 161,
+						"width": 33,
+						"height": 8
+					}
+				},
+				"saturation": {
+					"r": {
+						"x": 72,
+						"y": -24,
+						"rotation": 168,
+						"width": 34,
+						"height": 8
+					}
+				},
+				"color": {
+					"r": {
+						"x": 75,
+						"y": -25,
+						"rotation": 175,
+						"width": 35,
+						"height": 8
+					}
+				},
+				"luminosity": {
+					"r": {
+						"x": 78,
+						"y": -26,
+						"rotation": 182,
+						"width": 36,
+						"height": 8
+					}
+				},
+				"hidden": {
+					"r": {
+						"x": 81,
+						"y": -27,
+						"rotation": 189,
+						"width": 37,
+						"height": 8
+					}
+				},
+				"ownGroups": {
+					"r": {
+						"width": 12,
+						"height": 12,
+						"groups": [
+							"hiddenGroup"
+						]
+					},
+					"r2": {
+						"width": 14,
+						"height": 6
+					}
+				},
+				"noGroups": {
+					"r": {
+						"width": 12,
+						"height": 12,
+						"x": 30,
+						"groups": []
+					}
+				},
+				"clip": {
+					"c": {
+						"type": "clipping",
+						"end": "after",
+						"vertexCount": 4,
+						"vertices": [
+							-20,
+							-20,
+							40,
+							-20,
+							40,
+							40,
+							-20,
+							40
+						]
+					}
+				},
+				"after": {
+					"r": {
+						"width": 80,
+						"height": 30
+					}
+				}
+			}
+		}
+	],
+	"animations": {
+		"slotBlend": {
+			"slots": {
+				"normal": {
+					"blend": [
+						{
+							"mode": "additive",
+							"amount": 0.2,
+							"curve": [
+								0.25,
+								0.1,
+								0.75,
+								0.9
+							]
+						},
+						{
+							"time": 0.3,
+							"mode": "additive",
+							"amount": 0.8
+						},
+						{
+							"time": 0.5,
+							"mode": "colorBurn",
+							"fallback": "multiply",
+							"spill": true,
+							"amount": 0.1
+						},
+						{
+							"time": 0.7,
+							"mode": "colorBurn",
+							"fallback": "multiply",
+							"amount": 0.9,
+							"curve": "stepped"
+						},
+						{
+							"time": 0.9,
+							"mode": "hidden"
+						},
+						{
+							"time": 1.1,
+							"mode": "multiply2",
+							"amount": 0.5
+						}
+					]
+				},
+				"additive": {
+					"blend": [
+						{
+							"time": 0.4,
+							"mode": "additive",
+							"amount": 1
+						},
+						{
+							"time": 0.8,
+							"mode": "additive"
+						}
+					]
+				},
+				"colorDodge": {
+					"blend": [
+						{
+							"mode": "colorDodge",
+							"fallback": "lighten",
+							"amount": 0
+						},
+						{
+							"time": 0.5,
+							"mode": "difference",
+							"fallback": "hidden",
+							"spill": true,
+							"amount": 1
+						},
+						{
+							"time": 1,
+							"mode": "difference",
+							"amount": 0.25
+						}
+					]
+				},
+				"hidden": {
+					"blend": [
+						{
+							"time": 0.2
+						},
+						{
+							"time": 0.6,
+							"mode": "hidden"
+						}
+					]
+				},
+				"after": {
+					"blend": [
+						{
+							"mode": "lighterColor",
+							"fallback": "normal",
+							"amount": 0.5
+						},
+						{
+							"time": 1,
+							"mode": "luminosity",
+							"fallback": "hidden"
+						}
+					]
+				}
+			}
+		},
+		"groupBlend": {
+			"groups": {
+				"keyed": {
+					"blend": [
+						{
+							"mode": "additive",
+							"amount": 0.25,
+							"curve": [
+								0.25,
+								0.1,
+								0.75,
+								0.9
+							]
+						},
+						{
+							"time": 0.4,
+							"mode": "additive",
+							"amount": 0.75
+						},
+						{
+							"time": 0.6,
+							"mode": "hidden"
+						},
+						{
+							"time": 0.8,
+							"mode": "vividLight",
+							"fallback": "exclusion",
+							"spill": true,
+							"amount": 0.6
+						},
+						{
+							"time": 1,
+							"mode": "pinLight",
+							"amount": 0.4
+						}
+					]
+				},
+				"hiddenGroup": {
+					"blend": [
+						{
+							"mode": "hidden"
+						},
+						{
+							"time": 0.5,
+							"mode": "normal"
+						},
+						{
+							"time": 1,
+							"mode": "hidden"
+						}
+					]
+				},
+				"combined": {
+					"blend": [
+						{
+							"time": 0.25,
+							"mode": "colorDodge",
+							"fallback": "screen",
+							"spill": true,
+							"amount": 1
+						},
+						{
+							"time": 0.75,
+							"mode": "colorDodge",
+							"fallback": "screen",
+							"amount": 0
+						}
+					]
+				}
+			}
+		},
+		"mixed": {
+			"slots": {
+				"normal": {
+					"blend": [
+						{
+							"mode": "additive",
+							"amount": 0.6
+						},
+						{
+							"time": 1,
+							"mode": "divide",
+							"fallback": "darken",
+							"amount": 0.3
+						}
+					]
+				},
+				"colorDodge": {
+					"blend": [
+						{
+							"mode": "colorDodge",
+							"amount": 0.5
+						},
+						{
+							"time": 1,
+							"mode": "colorDodge",
+							"amount": 1
+						}
+					]
+				},
+				"hidden": {
+					"blend": [
+						{
+							"mode": "screen"
+						}
+					]
+				},
+				"ownGroups": {
+					"attachment": [
+						{
+							"time": 0.5,
+							"name": "r2"
+						}
+					]
+				}
+			},
+			"groups": {
+				"keyed": {
+					"blend": [
+						{
+							"mode": "additive",
+							"amount": 1
+						},
+						{
+							"time": 1,
+							"mode": "additive",
+							"amount": 0
+						}
+					]
+				},
+				"hiddenGroup": {
+					"blend": [
+						{
+							"time": 0.5,
+							"mode": "normal"
+						}
+					]
+				},
+				"clipGroup": {
+					"blend": [
+						{
+							"mode": "normal"
+						},
+						{
+							"time": 0.5,
+							"mode": "hidden"
+						}
+					]
+				}
+			}
+		}
+	}
+}

@@ -5,7 +5,7 @@
 //
 // Usage: npx tsx src/render-bench.ts [--scenes fullscreen,crowd,blend,spineboy] [--frames 120] [--warmup 20]
 //        [--size 1280x720] [--webgl1] [--out <dir>] [--shots] [--compare <dir with earlier shots>] [--tolerance 2]
-//        [--serve <port>]
+//        [--runtime <spine-webgl.js path relative to the repository root>] [--serve <port>]
 // --serve only serves the repository root (for opening tests/render-bench/index.html on another device) and waits.
 //
 // The browser is the Playwright headless shell: CHROMIUM=<path> or the newest one in ~/.cache/ms-playwright. Without a GPU
@@ -162,6 +162,8 @@ async function main () {
 		dpr: '1'
 	});
 	if (arg('webgl1')) query.set('webgl', '1');
+	const runtime = arg('runtime'); // Another spine-webgl IIFE build, relative to the repository root.
+	if (runtime) query.set('runtime', '/' + runtime);
 	if (shots) query.set('shots', '1');
 
 	const server = await serve(0);

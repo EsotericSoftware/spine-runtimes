@@ -49,6 +49,7 @@ const scenes: Scene[] = [
 	{ name: "fullscreen", file: "tests/fixtures/export-copy/shapes.json", atlas: null, animation: "anim", time: 0.5, count: 1, cover: true, animate: false },
 	{ name: "crowd", file: "tests/fixtures/export-copy/shapes.json", atlas: null, animation: "anim", time: 0, count: 20, cover: false, animate: true },
 	{ name: "blend", file: "tests/fixtures/blend/blend-modes.json", atlas: null, animation: null, time: 0, count: 20, cover: false, animate: false },
+	{ name: "clips", file: "tests/fixtures/render/group-clips.json", atlas: null, animation: null, time: 0, count: 20, cover: false, animate: false },
 	{ name: "spineboy", file: "spine-ts/assets/spineboy-pro.json", atlas: "spine-ts/assets/spineboy-pma.atlas", animation: "walk", time: 0, count: 20, cover: false, animate: true },
 ];
 

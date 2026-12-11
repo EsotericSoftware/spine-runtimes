@@ -31,3 +31,6 @@ comparing.
 
 All fixtures are 5.0.00 exports without atlases. `tests/java-load-all.sh` and `tests/compare-all.sh` load all fixtures
 except `malformed/`, plus the example exports, with the regionless `-` attachment loader.
+
+`render/group-clips.json` is `blend/blend-modes.json` with group clips on its combined groups (`combined`, `keyed`, and an inverse
+clip on `inner`), for the renderer benchmark and the Java/TS render command comparison (see `tests/README.md`).
