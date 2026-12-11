@@ -134,7 +134,7 @@ A DRAW points to a state block (`STATE_*`) and carries a texture binding and geo
 - A resource id.
 - `~index` into `objects` (decode with `RenderCommands.objectBinding`).
 
-Raster draws with equal state share a state offset. A raster batch can continue while both the state offset **and** the texture binding are unchanged.
+Raster draws with identical state can optionally share an offset, as can composites. A batch of either can continue while both the state offset **and** the texture binding are unchanged.
 
 Dispatch on the geometry kind (`GEOMETRY_*`): raster triangles (section 6), `QUAD_COUNT` quads for composites, a slab range of a `MESH` resource, or an index range of a `POLYGON_MESH` resource. Backends without shaders read only a draw's blend, scissor, texture, and geometry.
 
@@ -309,7 +309,7 @@ Engines that draw later from meshes and materials can consume the stream as data
 - **Producers.** Every section's producer passes, in emission order, go into a per-camera command buffer that runs before the camera's main pass. Keep producers there, they carry their own cull and stencil flags. A target may have several passes, with other targets' passes between them: keep their order, and load rather than clear when a pass begins with `LOAD`.
 - **Runs.** Each run of the main pass becomes an ordered part, such as a renderer or a mesh with submeshes. Separators then become sort points between slots.
 - **Submeshes.** Merge adjacent draws with the same state offset and texture binding. Preserve repeated order such as `A, B, A`, don't collect draws by material. Where engine batching could fold non-adjacent repeats, give each submesh a distinct dummy property.
-- **Geometry.** Copy raster arrays with the color pair per vertex, and copy quads. Draw `SLABS` from the `MESH` resource, or copy them out of its upload. The vector vertex (`MESH_VERTEX_SIZE`) needs full float32 channels: `a_slab` must be exact up to `DATA_WIDTH` × `maxDataPageRows()`, so no half or normalized formats.
+- **Geometry.** Copy raster arrays with the color pair per vertex, and quads with their draw's color pair per vertex. Draw `SLABS` from the `MESH` resource, or copy them out of its upload. The vector vertex (`MESH_VERTEX_SIZE`) needs full float32 channels: `a_slab` must be exact up to `DATA_WIDTH` × `maxDataPageRows()`, so no half or normalized formats.
 - **Index limits.** Split before uint16 or an engine mesh limit into the next ordered part.
 - **Materials.** Use one material per (program, variant bits, blend). Values shared by every renderer under a camera, such as `u_viewport` and shared pages, can be per-camera globals.
 - **Per-camera lifetimes.** If several cameras' products can be in flight together, back each resource id with one object per camera, and per frame in flight for CPU-written kinds. Assign each camera's meshes, materials, textures, bounds, and producer buffer in one step, and keep them alive until that camera's draws finish.
@@ -349,7 +349,7 @@ Common mistakes:
 - Planning once and drawing for each camera, when `needsViewport()` is true.
 - Drawing producer passes with the host camera instead of the state's `u_projection`.
 - Folding an offset viewport into the projection without updating `u_viewport`.
-- Batching raster draws by state offset while ignoring the texture binding.
+- Batching draws by state offset while ignoring the texture binding.
 - Ringing CPU-written storage per frame while resetting per plan.
 - Collecting draws by material.
 - One plan per skeleton for vector crowds.

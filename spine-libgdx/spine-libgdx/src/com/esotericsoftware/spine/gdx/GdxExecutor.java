@@ -258,6 +258,7 @@ class GdxExecutor implements Disposable {
 				return c[i + RUN_MARKER];
 			}
 			draw(batch, i);
+			cursor = this.cursor; // A composite takes the draws that join it.
 			rasterState = this.rasterState;
 		}
 	}
@@ -517,8 +518,7 @@ class GdxExecutor implements Disposable {
 		batch.flush();
 		batch.setPmaMode(1); // Rasters set it again: rasterState is reset.
 		blendFunc(batch, blend);
-		Texture texture = texture(c[d + DRAW_TEXTURE]), clip = clipId == NONE ? null : texture(clipId);
-		Texture backdrop = backdropId == NONE ? null : texture(backdropId);
+		Texture clip = clipId == NONE ? null : texture(clipId), backdrop = backdropId == NONE ? null : texture(backdropId);
 		if (t[s + STATE_PROGRAM] == PROGRAM_COMPOSITE_SCREEN) {
 			ShaderProgram shader = programs.compositeScreen(backdrop != null);
 			batch.setShader(shader);
@@ -531,18 +531,26 @@ class GdxExecutor implements Disposable {
 			viewport(shader, values, u);
 		} else
 			beginComposite(batch, clip, backdrop, values, u);
-		float light = packLight(values, c[d + QUAD_COLOR]), dark = packDark(values, c[d + QUAD_COLOR]);
 		float[] quad = this.quad;
-		for (int q = 0, o = c[d + QUAD_VALUES], n = c[d + QUAD_COUNT]; q < n; q++) {
-			for (int i = 0; i < 24; i += 6, o += 4) {
-				quad[i] = values[o];
-				quad[i + 1] = values[o + 1];
-				quad[i + 2] = light;
-				quad[i + 3] = dark;
-				quad[i + 4] = values[o + 2];
-				quad[i + 5] = values[o + 3];
+		for (int joined = 1;; joined++) {
+			Texture texture = texture(c[d + DRAW_TEXTURE]);
+			float light = packLight(values, c[d + QUAD_COLOR]), dark = packDark(values, c[d + QUAD_COLOR]);
+			for (int q = 0, o = c[d + QUAD_VALUES], n = c[d + QUAD_COUNT]; q < n; q++) {
+				for (int i = 0; i < 24; i += 6, o += 4) {
+					quad[i] = values[o];
+					quad[i + 1] = values[o + 1];
+					quad[i + 2] = light;
+					quad[i + 3] = dark;
+					quad[i + 4] = values[o + 2];
+					quad[i + 5] = values[o + 3];
+				}
+				drawQuad(batch, texture, quad);
 			}
-			drawQuad(batch, texture, quad);
+			d = cursor;
+			if (c[d] != DRAW || c[d + DRAW_STATE] != s) break; // Following draws with this state join it.
+			cursor = d + DRAW_SIZE;
+			// NVIDIA waits for its driver thread at client array draws over 4096 vertex bytes: 42 quads fit.
+			if (gl30 == null && joined % 42 == 0) batch.flush();
 		}
 		batch.flush();
 		endComposite(batch, clip, backdrop);

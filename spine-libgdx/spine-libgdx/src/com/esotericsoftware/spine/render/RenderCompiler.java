@@ -121,6 +121,7 @@ public class RenderCompiler {
 
 	private int passState, passX, passY, passWidth, passHeight, targetX, targetY;
 	private int rasterState, rasterUniforms, rasterBlend, rasterPreblend, rasterJob, rasterClip, rasterScissor;
+	private int compositeState;
 	private int scissorOffset = -1;
 	private final int[] scissorRect = new int[4];
 
@@ -765,6 +766,7 @@ public class RenderCompiler {
 		this.targetY = targetY;
 		rasterState = -1;
 		rasterUniforms = -1;
+		compositeState = -1;
 	}
 
 	private void clipPasses () {
@@ -871,8 +873,8 @@ public class RenderCompiler {
 		int u = out.uniforms(plan.combined.val);
 		out.viewport(u, passX, passY, passWidth, passHeight);
 		out.values[u + UNIFORM_FLAGS] = 1; // As is: RGBA pages hold coverage in red, premultiplying would scale it by alpha.
-		int d = compositeDraw(u, 0, BLEND_MULTIPLY_DST, SCISSOR_OFF | CULL_OFF | STENCIL_OFF, bx, by, bw, bh, plan.clipX(parent),
-			plan.clipY(parent), resources.width(page), resources.height(page), plan.clipX(job), plan.clipY(job));
+		int d = compositeDraw(-1, u, 0, BLEND_MULTIPLY_DST, SCISSOR_OFF | CULL_OFF | STENCIL_OFF, bx, by, bw, bh,
+			plan.clipX(parent), plan.clipY(parent), resources.width(page), resources.height(page), plan.clipX(job), plan.clipY(job));
 		if (d == -1) return;
 		int[] c = out.commands;
 		c[d + DRAW_TEXTURE] = page;
@@ -978,7 +980,7 @@ public class RenderCompiler {
 				int u = out.uniforms(plan.combined.val);
 				out.viewport(u, passX, passY, passWidth, passHeight);
 				out.values[u + UNIFORM_FLAGS] = 1;
-				int d = compositeDraw(u, 0, BLEND_COMPOSITE, passState, bx, by, bw, bh, plan.scopeX(target), plan.scopeY(target),
+				int d = compositeDraw(-1, u, 0, BLEND_COMPOSITE, passState, bx, by, bw, bh, plan.scopeX(target), plan.scopeY(target),
 					resources.width(targetBuffer), resources.height(targetBuffer), targetX, targetY);
 				if (d != -1) {
 					int[] c = out.commands;
@@ -1047,10 +1049,10 @@ public class RenderCompiler {
 			int e = draws[d];
 			if (scope && special(entries, e)) break;
 			if (e < 0) {
-				if (vectorScissor == -1)
-					vector.emitBoundary(commands, resources, ~e, -1, 0, null, passState, passX, passY, passWidth, passHeight, 0, 0, 0,
-						0);
-				else {
+				if (vectorScissor == -1) {
+					vector.emitBoundary(commands, resources, ~e, -1, 0, null, passState, passX, passY, passWidth, passHeight, //
+						0, 0, 0, 0);
+				} else {
 					int[] rect = scissorRect(vectorScissor);
 					vector.emitBoundary(commands, resources, ~e, -1, 0, null, scissorFlags(passState), passX, passY, passWidth,
 						passHeight, rect[0] - targetX, rect[1] - targetY, rect[2], rect[3]);
@@ -1401,30 +1403,38 @@ public class RenderCompiler {
 			if (preblend != 0 && blend != BLEND_LIGHTEN) variant = COMPOSITE_PREBLEND; // Lighten's output is unchanged.
 		}
 
-		int clip = plan.alias(scopes[scope + SCOPE_CLIP]), clipPage = NONE;
-		int u = out.uniforms(plan.combined.val);
-		out.viewport(u, passX, passY, passWidth, passHeight);
-		out.vec4(u + UNIFORM_FLAGS, 1, preblend, fill, 0);
-		if (clip != -1) { // COMPOSITE_SCREEN maps window coordinates, COMPOSITE the buffer's UVs.
-			clipPage = resources.clipPage(plan.clipPage(clip));
-			int clipX = plan.clipX(clip), clipY = plan.clipY(clip);
-			if (plan.projective) {
-				float scaleX = 1f / resources.width(clipPage), scaleY = 1f / resources.height(clipPage);
-				out.vec4(u + UNIFORM_CLIP_MAP, scaleX, scaleY, (targetX - clipX) * scaleX, (targetY - clipY) * scaleY);
-			} else {
-				float clipW = resources.width(clipPage), clipH = resources.height(clipPage);
-				out.vec4(u + UNIFORM_CLIP_MAP, textureWidth / clipW, textureHeight / clipH, (originX - clipX) / clipW,
-					(originY - clipY) / clipH);
+		int clip = plan.alias(scopes[scope + SCOPE_CLIP]), clipPage = NONE, state = -1, u = -1;
+		// With one blend these have equal state in their target region.
+		boolean share = clip == -1 && backdrop == NONE && !plan.projective;
+		if (share && compositeState != -1 && out.states[compositeState + STATE_BLEND] == blend)
+			state = compositeState;
+		else {
+			u = out.uniforms(plan.combined.val);
+			out.viewport(u, passX, passY, passWidth, passHeight);
+			out.vec4(u + UNIFORM_FLAGS, 1, preblend, fill, 0);
+			if (clip != -1) { // COMPOSITE_SCREEN maps window coordinates, COMPOSITE the buffer's UVs.
+				clipPage = resources.clipPage(plan.clipPage(clip));
+				int clipX = plan.clipX(clip), clipY = plan.clipY(clip);
+				if (plan.projective) {
+					float scaleX = 1f / resources.width(clipPage), scaleY = 1f / resources.height(clipPage);
+					out.vec4(u + UNIFORM_CLIP_MAP, scaleX, scaleY, (targetX - clipX) * scaleX, (targetY - clipY) * scaleY);
+				} else {
+					float clipW = resources.width(clipPage), clipH = resources.height(clipPage);
+					out.vec4(u + UNIFORM_CLIP_MAP, textureWidth / clipW, textureHeight / clipH, (originX - clipX) / clipW,
+						(originY - clipY) / clipH);
+				}
 			}
 		}
-		int d = compositeDraw(u, variant, blend, passState, bx, by, bw, bh, originX, originY, textureWidth, textureHeight, targetX,
-			targetY);
+		int d = compositeDraw(state, u, variant, blend, passState, bx, by, bw, bh, originX, originY, textureWidth, textureHeight,
+			targetX, targetY);
 		if (d != -1) {
 			int[] c = out.commands;
+			state = c[d + DRAW_STATE];
+			if (share) compositeState = state;
 			c[d + DRAW_TEXTURE] = buffer;
 			c[d + DRAW_ORDER] = scopes[scope + SCOPE_DRAW_ORDER];
-			out.states[c[d + DRAW_STATE] + STATE_CLIP] = clipPage;
-			out.states[c[d + DRAW_STATE] + STATE_PAINT] = backdrop;
+			out.states[state + STATE_CLIP] = clipPage;
+			out.states[state + STATE_PAINT] = backdrop;
 			int pair = out.colors(geometry[color], geometry[color + 1], geometry[color + 2], geometry[color + 3],
 				geometry[color + 4], geometry[color + 5], geometry[color + 6]);
 			if (darkAlpha != 0) out.values[pair + 7] = (darkAlpha + 0.5f) * (1 / 255f); // Packing truncates.
@@ -1438,7 +1448,7 @@ public class RenderCompiler {
 	 * at window {@code targetX,targetY}: projective views draw COMPOSITE_SCREEN horizon clipped quads mapping window coordinates,
 	 * others a COMPOSITE quad with UVs.
 	 * @return The draw, or -1 when the horizon culls the rect. */
-	private int compositeDraw (int u, int variant, int blend, int flags, int bx, int by, int bw, int bh, int textureX,
+	private int compositeDraw (int state, int u, int variant, int blend, int flags, int bx, int by, int bw, int bh, int textureX,
 		int textureY, int textureWidth, int textureHeight, int targetX, int targetY) {
 		RenderPlan plan = this.plan;
 		CommandWriter out = commands;
@@ -1452,8 +1462,8 @@ public class RenderCompiler {
 		}
 		float width = textureWidth, height = textureHeight, u1 = (bx - textureX) / width, v1 = (by - textureY) / height;
 		plan.compositeQuad(bx, by, bw, bh, quads);
-		return quads(out.state(PROGRAM_COMPOSITE, variant, blend, flags, passX, passY, passWidth, passHeight, u), 1, u1, v1,
-			u1 + bw / width, v1 + bh / height);
+		if (state == -1) state = out.state(PROGRAM_COMPOSITE, variant, blend, flags, passX, passY, passWidth, passHeight, u);
+		return quads(state, 1, u1, v1, u1 + bw / width, v1 + bh / height);
 	}
 
 	private int quads (int state, int count, float u, float v, float u2, float v2) {

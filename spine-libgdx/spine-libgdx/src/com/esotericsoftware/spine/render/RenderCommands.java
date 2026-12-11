@@ -81,8 +81,9 @@ public class RenderCommands {
 	static public final int CLEAR_RECT = 1, CLEAR_VALUE = 5, CLEAR_SIZE = 6;
 
 	/** DRAW fields: the {@link #states} offset of its state, the texture binding, the geometry kind, the geometry, then the draw
-	 * order: the index of the draw's first slot in its skeleton's applied draw order, -1 for draws of no slot. Raster draws share
-	 * a state offset while the state is the same. Other draws may have their own state block even when equal. */
+	 * order: the index of the draw's first slot in its skeleton's applied draw order, -1 for draws of no slot. Raster draws, and
+	 * in affine views the composites of unclipped groups, share a state offset while the state is the same. Consecutive draws
+	 * with one state offset and texture can be drawn as one. Other draws may have their own state block even when equal. */
 	static public final int DRAW_STATE = 1, DRAW_TEXTURE = 2, DRAW_GEOMETRY = 3, DRAW_ORDER = 14, DRAW_SIZE = 15;
 	static public final int GEOMETRY_RASTER = 0, GEOMETRY_QUAD = 1, GEOMETRY_SLABS = 2, GEOMETRY_POLYGON = 3;
 	/** RASTER geometry: object indices and offsets of x,y positions and u,v UVs (float offsets, of the first vertex's x or u) and
