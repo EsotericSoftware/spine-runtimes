@@ -724,7 +724,16 @@ namespace Spine.Unity.Editor {
 
 			Matrix4x4[] bindPoses = new Matrix4x4[boneList.Count];
 			for (int i = 0; i < boneList.Count; i++) {
-				bindPoses[i] = boneList[i].worldToLocalMatrix;
+				// Match the constrained setup pose used to compute the mesh vertices.
+				BonePose pose = skeleton.Bones.Items[i].AppliedPose;
+				Matrix4x4 boneToWorld = Matrix4x4.identity;
+				boneToWorld.m00 = pose.A;
+				boneToWorld.m01 = pose.B;
+				boneToWorld.m03 = pose.WorldX;
+				boneToWorld.m10 = pose.C;
+				boneToWorld.m11 = pose.D;
+				boneToWorld.m13 = pose.WorldY;
+				bindPoses[i] = boneToWorld.inverse;
 			}
 
 			mesh.boneWeights = boneWeights;
