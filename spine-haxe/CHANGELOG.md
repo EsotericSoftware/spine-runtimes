@@ -5,6 +5,10 @@
 - Port of 92be332e: Clipping performance improvements.
 - Port of 50e82f31: Fixed constraints overwriting bone transforms from other constraints.
 - Port of f83b75ea: Fixed linked meshes in multiple slots used with a slider.
+- Port of 80fc67fa: Fixed overlapping edges and duplicate points.
+- Fixed `Triangulator` accepting ears containing concave vertices. See #3206.
+- Fixed slider crash with 1 frame animation.
+- Updated release automation to publish from `spine-haxe-x.y.z` tags via GitHub Actions.
 
 ## 4.3.1 - 2026-06-04
 
