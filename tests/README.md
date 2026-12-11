@@ -103,6 +103,42 @@ A file that only one runtime loads fails the run. After a binary format change, 
 
 Outside `--compare` mode both JSON writers format floats like Java's `String.format("%.6f", value)` (the C++ writer emulates Java's half-up rounding of the shortest decimal representation). Both write `long` values (property IDs) exactly. Bit-identical results need spine-cpp's `SPINE_STRICT_MATH` CMake option: trigonometry and `pow` in double precision rounded to float like Java, and `-ffp-contract=off` so clang doesn't fuse multiply-adds (its default on e.g. arm64). The default build uses the faster float functions.
 
+### Compare Java and TypeScript render commands
+
+Run:
+```bash
+(cd ../spine-libgdx && ./gradlew :spine-libgdx-tests:fatJar)
+npx tsx src/compare-render.ts [--scenes fullscreen,crowd,blend,spineboy] [--frames 0,7]
+```
+
+`RenderBench` (`spine-libgdx-tests` and `spine-ts/spine-core/tests/RenderBench.ts`) records the renderer benchmark scenes (see
+below) into a `RenderCompiler` with fixed GPU capabilities, plans them for a 1280x720 view, and dumps every section's records,
+state blocks, uniforms, the floats and indices the records reference (uploads, raster geometry, quads, group bounds), and the
+resource table. Object table indices print as `o`. The script compares the dumps token by token with a relative float tolerance,
+and checks that `spine-webgl/src/ShaderSources.ts` embeds the spine-libgdx shader files unchanged. Lines whose differing tokens
+are the same integers in another order pass as "reordered": slab segment lists can order segments with nearly equal sort keys
+differently, as JavaScript computes the keys in doubles.
+
+### Renderer benchmark
+
+`render-bench/index.html` renders four scenes with spine-webgl and reports CPU, frame, and GPU times (with
+`EXT_disjoint_timer_query_webgl2`), and per frame the GL draws, render target binds, clears, and upload bytes:
+
+- `fullscreen`: the `export-copy/shapes.json` fixture zoomed so its shapes cover the view: the vector shader's per pixel cost.
+- `crowd`: 20 animated copies of the shapes fixture: CPU compile and upload cost.
+- `blend`: 20 copies of `blend/blend-modes.json`: offscreen passes for groups, group clips, and special blend modes.
+- `spineboy`: 20 animated spineboys, raster only.
+
+Run it in headless Chromium (SwiftShader without a GPU, so times only compare runs on the same machine):
+```bash
+npx tsx src/render-bench.ts --out output/render-bench/before --shots
+npx tsx src/render-bench.ts --out output/render-bench/after --compare output/render-bench/before
+```
+`--compare` diffs each scene's first frame against an earlier run's screenshots (`--tolerance`, default 2 per channel) and
+writes `<scene>-diff.png` for scenes that differ. `--serve <port>` only serves the repository root, to open
+`tests/render-bench/index.html` on another device; the page then sizes the canvas to the window at the device pixel ratio and
+lists its results as JSON. `RenderBench bench <spine root>` (Java and TS) measures the compiler's CPU time for the same scenes.
+
 ## Debugging Port Failures
 
 When outputs differ, you can pinpoint the exact issue:

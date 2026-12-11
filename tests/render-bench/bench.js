@@ -269,8 +269,12 @@ async function main () {
 		results.push(await runScene(name, SCENES[name], canvas, context, gl, probe, am, frames, warmup, shots));
 		show(results, info);
 	}
-	document.getElementById("status").textContent = "Done.";
+	document.getElementById("status").textContent = "Done. Results to copy:";
 	window.benchResults = { renderer: info, userAgent: navigator.userAgent, results };
+	const text = document.createElement("textarea");
+	text.value = JSON.stringify(window.benchResults, (key, value) => key === "shot" ? undefined : value);
+	text.style.cssText = "width: 100%; height: 6em;";
+	document.getElementById("overlay").appendChild(text);
 	window.benchDone = true;
 }
 
