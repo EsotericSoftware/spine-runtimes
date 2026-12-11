@@ -27,7 +27,7 @@
  * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-import { DrawOrderFolderTimeline, DrawOrderTimeline, isConstraintTimeline, isSlotTimeline, MixFrom, PhysicsConstraintTimeline } from "./Animation.js";
+import { DeformTimeline, DrawOrderFolderTimeline, DrawOrderTimeline, isConstraintTimeline, isSlotTimeline, MixFrom, PhysicsConstraintTimeline, SequenceTimeline } from "./Animation.js";
 import type { Bone } from "./Bone.js";
 import { Constraint } from "./Constraint.js";
 import type { Physics } from "./Physics.js";
@@ -103,9 +103,18 @@ export class Slider extends Constraint<Slider, SliderData, SliderPose> {
 		const physicsCount = skeleton.physics.length;
 		for (let i = 0, n = data.animation.timelines.length; i < n; i++) {
 			const t = timelines[i];
-			if (isSlotTimeline(t))
+			if (isSlotTimeline(t)) {
 				skeleton.constrained(slots[t.slotIndex]);
-			else if (t instanceof DrawOrderTimeline || t instanceof DrawOrderFolderTimeline)
+				let timelineSlots: number[];
+				if (t instanceof DeformTimeline)
+					timelineSlots = t.attachment.timelineSlots;
+				else if (t instanceof SequenceTimeline)
+					timelineSlots = t.attachment.timelineSlots;
+				else
+					continue;
+				for (const slotIndex of timelineSlots)
+					skeleton.constrained(slots[slotIndex]);
+			} else if (t instanceof DrawOrderTimeline || t instanceof DrawOrderFolderTimeline)
 				skeleton.drawOrder.constrained();
 			else if (t instanceof PhysicsConstraintTimeline) {
 				if (t.constraintIndex === -1) {

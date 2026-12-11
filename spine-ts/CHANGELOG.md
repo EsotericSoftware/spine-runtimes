@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### spine-core
+
+- Port of f83b75ea: Fixed linked meshes in multiple slots used with a slider.
+
 ### spine-canvas
 
 - Added slot blend mode and clipping attachment support to triangle rendering, now backed by `SkeletonRendererCore`.
