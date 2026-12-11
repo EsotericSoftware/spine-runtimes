@@ -638,7 +638,10 @@ class SkeletonClipping {
 		var dir:Float = dx != 0 ? dx : dy, area:Float = 0;
 		var i:Int = 0;
 		while (i < n) {
-			var nx:Float = v[i], ny:Float = v[i + 1], ndx:Float = nx - x, ndy:Float = ny - y;
+			var nx:Float = v[i],
+				ny:Float = v[i + 1],
+				ndx:Float = nx - x,
+				ndy:Float = ny - y;
 			var ndir:Float = ndx != 0 ? ndx : ndy;
 			area += x * ny - nx * y;
 			var cross:Float = dx * ndy - dy * ndx;
