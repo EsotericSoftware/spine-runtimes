@@ -5,11 +5,24 @@
 ### spine-core
 
 - Port of f83b75ea: Fixed linked meshes in multiple slots used with a slider.
+- Port of 80fc67fa: Fixed overlapping edges and duplicate points.
+- Fixed `SkeletonClipping.clipTriangles()` without UVs advancing the triangle index incorrectly.
+- Fixed slider crash with 1 frame animation.
+- Fixed UTF8 decoding of base64 text data URIs.
 
 ### spine-canvas
 
 - Added slot blend mode and clipping attachment support to triangle rendering, now backed by `SkeletonRendererCore`.
 - Added blend/clipping examples and improved canvas example fitting.
+
+### spine-pixi-v8
+
+- Avoid batching unresolved sequence textures. See #3162.
+- Fixed accumulating null entries in `gpuSpineData`.
+
+### spine-construct3
+
+- Fixed several plugin issues: asset loading, zip drag and drop, bone follower attach/detach, custom skins, drag handle coordinates, collision sprite cleanup, and texture memory release after GPU upload.
 
 ## 4.3.13 - 2026-07-24
 
