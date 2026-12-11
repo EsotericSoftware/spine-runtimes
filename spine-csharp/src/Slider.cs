@@ -62,7 +62,7 @@ namespace Spine {
 				if (data.local) bone.appliedPose.ValidateLocalTransform(skeleton);
 				p.time = data.offset
 					+ (data.property.Value(skeleton, bone.appliedPose, data.local, offsets) - data.property.offset) * data.scale;
-				if (data.loop)
+				if (data.loop && animation.duration != 0)
 					p.time = animation.duration + (p.time % animation.duration);
 				else
 					p.time = Math.Max(0, p.time);
