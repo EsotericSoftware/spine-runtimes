@@ -397,7 +397,7 @@ vec2 window () {
 	// Returns lit color. Which passes to shade: RenderCommands.
 	// color: premultiplied, coverage and clips applied. Scale added light by color.a.
 	// world: skeleton plane position.
-	// target: pixel position in the pass's target, a combined group's buffer in its pass.
+	// target: pixel position in the pass's target, a page of combined groups' buffers in its pass.
 	vec4 shade (vec4 color, vec2 world, vec2 target);
 #endif
 

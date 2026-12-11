@@ -485,7 +485,7 @@ vec4 spineTint (vec4 textureColor, vec4 light, vec4 dark, float pmaMode) {
 		textureColor.a * light.a);
 }
 
-// Pixel position in the pass's target, a combined group's buffer in its pass. Not gl_FragCoord: the target may differ.
+// Pixel position in the pass's target, a page of combined groups' buffers in its pass. Not gl_FragCoord: the target may differ.
 // position: gl_Position.xyw (raster.vert's v_position with WINDOW). viewport: u_viewport.
 vec2 spineWindow (vec3 position, vec4 viewport) {
 	return position.xy / position.z * viewport.zw + viewport.xy;
@@ -938,7 +938,7 @@ vec2 window () {
 	// Returns lit color. Which passes to shade: RenderCommands.
 	// color: premultiplied, coverage and clips applied. Scale added light by color.a.
 	// world: skeleton plane position.
-	// target: pixel position in the pass's target, a combined group's buffer in its pass.
+	// target: pixel position in the pass's target, a page of combined groups' buffers in its pass.
 	vec4 shade (vec4 color, vec2 world, vec2 target);
 #endif
 

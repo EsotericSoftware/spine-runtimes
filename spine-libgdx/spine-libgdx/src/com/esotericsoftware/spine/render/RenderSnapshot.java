@@ -248,7 +248,7 @@ public class RenderSnapshot {
 			metrics.unsupportedShapes = 0;
 			metrics.unsupportedBlends = 0;
 			metrics.unsupportedGroups = 0;
-			metrics.droppedScopeBuffers = 0;
+			metrics.droppedGroupBuffers = 0;
 			metrics.droppedGroupClips = 0;
 		}
 	}

@@ -43,8 +43,9 @@ export class Metrics {
 	/** Groups and their content omitted during recording because a clip was unavailable. */
 	unsupportedGroups = 0;
 
-	/** Combined group buffers dropped by render target limits, budgets, or unavailable clipping. */
-	droppedScopeBuffers = 0;
+	/** Combined group and special blend mode buffers dropped by render target limits, budgets, or unavailable clipping, and special
+	 * blend modes drawn with their fallback because their backdrop copy was over budget. */
+	droppedGroupBuffers = 0;
 
 	/** Group clips dropped by size or atlas limits, or because a parent clip was dropped. */
 	droppedGroupClips = 0;
@@ -91,8 +92,8 @@ export class Metrics {
 	/** Currently allocated bytes for group clip textures. */
 	groupClipPageBytes = 0;
 
-	/** Currently allocated bytes for pooled combined group buffers. */
-	scopeBufferBytes = 0;
+	/** Currently allocated bytes for the pages of combined group buffers and special blend modes' backdrop copies. */
+	groupPageBytes = 0;
 
 	/** Currently allocated bytes for cached segment lists and slab geometry. With a
 	 * {@link BinCache}, only the compiler's private captures. */
@@ -117,7 +118,7 @@ export class Metrics {
 		this.unsupportedShapes = other.unsupportedShapes;
 		this.unsupportedBlends = other.unsupportedBlends;
 		this.unsupportedGroups = other.unsupportedGroups;
-		this.droppedScopeBuffers = other.droppedScopeBuffers;
+		this.droppedGroupBuffers = other.droppedGroupBuffers;
 		this.droppedGroupClips = other.droppedGroupClips;
 		this.droppedVectorContent = other.droppedVectorContent;
 		this.droppedFeathers = other.droppedFeathers;
@@ -134,7 +135,7 @@ export class Metrics {
 		this.featherPageBytes = other.featherPageBytes;
 		this.polygonClipPageBytes = other.polygonClipPageBytes;
 		this.groupClipPageBytes = other.groupClipPageBytes;
-		this.scopeBufferBytes = other.scopeBufferBytes;
+		this.groupPageBytes = other.groupPageBytes;
 		this.cacheBytes = other.cacheBytes;
 		this.cacheHits = other.cacheHits;
 		this.cacheMisses = other.cacheMisses;
@@ -150,7 +151,7 @@ export class Metrics {
 		this.unsupportedShapes += other.unsupportedShapes;
 		this.unsupportedBlends += other.unsupportedBlends;
 		this.unsupportedGroups += other.unsupportedGroups;
-		this.droppedScopeBuffers += other.droppedScopeBuffers;
+		this.droppedGroupBuffers += other.droppedGroupBuffers;
 		this.droppedGroupClips += other.droppedGroupClips;
 		this.droppedVectorContent += other.droppedVectorContent;
 		this.droppedFeathers += other.droppedFeathers;
@@ -167,7 +168,7 @@ export class Metrics {
 		this.featherPageBytes += other.featherPageBytes;
 		this.polygonClipPageBytes += other.polygonClipPageBytes;
 		this.groupClipPageBytes += other.groupClipPageBytes;
-		this.scopeBufferBytes += other.scopeBufferBytes;
+		this.groupPageBytes += other.groupPageBytes;
 		this.cacheBytes += other.cacheBytes;
 		this.cacheHits += other.cacheHits;
 		this.cacheMisses += other.cacheMisses;
@@ -195,8 +196,8 @@ export class Metrics {
 		return this.vectorPixels + this.segmentChecks / 3;
 	}
 
-	/** Total currently allocated data, feather, group clip, polygon clip, and group buffer texture bytes. */
+	/** Total currently allocated data, feather, group clip, polygon clip, and group page texture bytes. */
 	textureBytes (): number {
-		return this.dataPageBytes + this.featherPageBytes + this.polygonClipPageBytes + this.groupClipPageBytes + this.scopeBufferBytes;
+		return this.dataPageBytes + this.featherPageBytes + this.polygonClipPageBytes + this.groupClipPageBytes + this.groupPageBytes;
 	}
 }

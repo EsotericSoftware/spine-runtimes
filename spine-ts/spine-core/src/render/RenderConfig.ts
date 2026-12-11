@@ -118,7 +118,7 @@ export class RenderConfig {
 	/** The device capabilities, required for {@link Groups.Buffered} and {@link Shapes.Gpu}. */
 	capabilities: Capabilities | null = null;
 
-	/** Render target bytes shared by the sections between {@link RenderCompiler.reset | resets}: scope buffers, group and polygon
+	/** Render target bytes shared by the sections between {@link RenderCompiler.reset | resets}: group pages, group and polygon
 	 * clip pages, and buffered feather pages, at 1 byte per R8 texel and 4 per RGBA8 texel. Units (the skeletons and shapes of
 	 * {@link RenderCompiler.record} calls) beyond it compile as the next plan. A single unit's excess groups, clips, or shapes
 	 * drop whole. Budgets apply per compiler. Default 256MiB. */

@@ -107,8 +107,11 @@ public class RenderCompiler {
 	private float[] groupReach = emptyf;
 	private int groupDepth;
 
-	private int[] scopeBuffers = emptyi, clipPageLimits = emptyi;
-	private int buffersFrom = Integer.MAX_VALUE, buffersTo, backdropBuffer = -1;
+	int[] pageBuffers = emptyi;
+	private int[] pageLeft = emptyi;
+	private int[] scopeCursors = emptyi, scopeClips = emptyi, scopeScissors = emptyi, scopeBackdrops = emptyi;
+	private int[] clipPageLimits = emptyi;
+	private final IntArray backdropPages = new IntArray(), pendingScopes = new IntArray();
 	private int geometryObject, objectsStart, uvsStart, indicesStart, rasterPmaMode, white;
 	private final Vertices source = new Vertices();
 	private final float[] quads = new float[32], clipMap = new float[4];
@@ -343,10 +346,12 @@ public class RenderCompiler {
 			vector.emitFeathers(out, resources);
 		}
 		if (grouped) {
-			int scopeCount = snapshot.scopes.size / SCOPE_SIZE, length = scopeBuffers.length;
-			if (length < scopeCount) { // -1 unless obtained.
-				scopeBuffers = Arrays.copyOf(scopeBuffers, scopeCount);
-				Arrays.fill(scopeBuffers, length, scopeCount, -1);
+			int scopeCount = snapshot.scopes.size / SCOPE_SIZE;
+			if (scopeCursors.length < scopeCount) {
+				scopeCursors = new int[scopeCount];
+				scopeClips = new int[scopeCount];
+				scopeScissors = new int[scopeCount];
+				scopeBackdrops = new int[scopeCount];
 			}
 			clipPasses();
 		}
@@ -876,28 +881,141 @@ public class RenderCompiler {
 
 	private void scopePasses () {
 		RenderPlan plan = this.plan;
+		int pageCount = plan.scopePages.size / SCOPE_PAGE_SIZE;
+		if (pageBuffers.length < pageCount) {
+			pageBuffers = new int[pageCount];
+			pageLeft = new int[pageCount];
+		}
+		int[] order = plan.pageOrder.items;
+		for (int i = 0, n = plan.pageOrder.size; i < n; i++)
+			pagePasses(order[i]);
+	}
+
+	/** Draws each scope up to its next special composite, copies those backdrops, and resumes. */
+	private void pagePasses (int p) {
+		RenderPlan plan = this.plan;
 		CommandWriter out = commands;
-		int[] order = plan.scopeOrder.items, ranges = plan.scopeRanges, bounds = plan.scopeBounds;
-		buffersFrom = Math.min(buffersFrom, plan.scopeStart / SCOPE_SIZE);
-		buffersTo = Math.max(buffersTo, plan.scopeEnd / SCOPE_SIZE);
-		for (int i = 0, n = plan.scopeOrder.size; i < n; i++) {
-			int scope = order[i], bx = bounds[scope], by = bounds[scope + 1], bw = bounds[scope + 2], bh = bounds[scope + 3];
-			int buffer = resources.obtainBuffer(bw, bh, false);
-			scopeBuffers[scope / SCOPE_SIZE] = buffer;
-			out.passBegin(buffer, 0, 0, bw, bh, false);
-			scopeContext(bx, by);
-			out.clearRegion(0, 0, bw + 1, bh + 1, 0); // Guard right/top, composite sampling is texel aligned.
-			int r = (scope / SCOPE_SIZE) << 1;
-			stream(ranges[r], ranges[r + 1], scope);
-			clipper.clipEnd();
+		int[] ranges = plan.scopeRanges, draws = plan.draws, entries = plan.snapshot.entries, pages = plan.scopePages.items;
+		int[] scopes = plan.pageScopes;
+		int from = plan.pageStarts[p], to = plan.pageStarts[p + 1];
+		int width = pages[p * SCOPE_PAGE_SIZE + SCOPE_PAGE_WIDTH], height = pages[p * SCOPE_PAGE_SIZE + SCOPE_PAGE_HEIGHT];
+		int page = resources.obtainBuffer(width, height, false);
+		pageBuffers[p] = page;
+		pageLeft[p] = to - from;
+		for (int i = from; i < to; i++) {
+			int index = scopes[i] / SCOPE_SIZE;
+			scopeCursors[index] = ranges[index << 1];
+			scopeClips[index] = -1;
+			scopeScissors[index] = -1;
+		}
+		IntArray pending = pendingScopes;
+		for (boolean first = true;; first = false) {
+			if (first) {
+				out.passBegin(page, 0, 0, width, height, false);
+				out.clearRegion(0, 0, width, height, 0);
+			} else
+				resumePass(page, width, height);
+			pending.clear();
+			for (int i = from; i < to; i++) {
+				int scope = scopes[i], index = scope / SCOPE_SIZE, cursor = scopeCursors[index], end = ranges[(index << 1) + 1];
+				if (cursor >= end) continue;
+				scopeContext(scope);
+				if (scopeClips[index] != -1) startClip(scopeClips[index]);
+				if (!first) composite(entries[draws[cursor++] + ENTRY_SCOPE], scope); // Its backdrop was just copied.
+				cursor = scopeCursors[index] = stream(cursor, end, scope);
+				clipper.clipEnd();
+				out.unclamp();
+				if (cursor < end) pending.add(scope);
+			}
+			out.command(PASS_END);
+			releaseBackdrops();
+			if (pending.size == 0) break;
+			backdropPasses();
+		}
+	}
+
+	private void resumePass (int target, int width, int height) {
+		int p = commands.command(PASS_BEGIN);
+		int[] c = commands.commands;
+		c[p + PASS_TARGET] = target;
+		c[p + PASS_LOAD] = LOAD; // Not passBegin's keep, which would also load a pooled id's first pass.
+		c[p + PASS_REGION + 2] = width;
+		c[p + PASS_REGION + 3] = height;
+	}
+
+	private boolean special (int[] entries, int e) {
+		return e >= 0 && entries[e] == SCOPE_END && plan.scopeBlends[entries[e + ENTRY_SCOPE] / SCOPE_SIZE] >= BLEND_DARKER_COLOR;
+	}
+
+	/** A backdrop has its layer's rect on a buffer of its layer's size: the composite samples both with one set of coordinates. */
+	private void backdropPasses () {
+		RenderPlan plan = this.plan;
+		CommandWriter out = commands;
+		ResourceWriter resources = this.resources;
+		int[] pending = pendingScopes.items, bounds = plan.scopeBounds, regions = plan.scopeRegions, draws = plan.draws,
+			entries = plan.snapshot.entries;
+		for (int i = 0, n = pendingScopes.size; i < n; i++) {
+			if (pending[i] == -1) continue;
+			int layerPage = regions[entries[draws[scopeCursors[pending[i] / SCOPE_SIZE]] + ENTRY_SCOPE] / SCOPE_SIZE * 3];
+			int layerBuffer = pageBuffers[layerPage], p = layerPage * SCOPE_PAGE_SIZE;
+			int backdrop = resources.obtainBuffer(resources.width(layerBuffer), resources.height(layerBuffer), true);
+			backdropPages.add(backdrop);
+			int width = plan.scopePages.items[p + SCOPE_PAGE_WIDTH], height = plan.scopePages.items[p + SCOPE_PAGE_HEIGHT];
+			out.passBegin(backdrop, 0, 0, width, height, false);
+			out.clearRegion(0, 0, width, height, 0);
+			for (int j = i; j < n; j++) {
+				int target = pending[j];
+				if (target == -1) continue;
+				int layer = entries[draws[scopeCursors[target / SCOPE_SIZE]] + ENTRY_SCOPE], r = layer / SCOPE_SIZE * 3;
+				if (regions[r] != layerPage) continue;
+				pending[j] = -1;
+				scopeBackdrops[layer / SCOPE_SIZE] = backdrop;
+				int bx = bounds[layer], by = bounds[layer + 1], bw = bounds[layer + 2], bh = bounds[layer + 3];
+				int x = regions[r + 1], y = regions[r + 2], targetBuffer = buffer(target);
+				passContext(SCISSOR_OFF | STENCIL_OFF, plan.viewportX - bx + x, plan.viewportY - by + y, plan.viewportWidth,
+					plan.viewportHeight, bx - x, by - y);
+				out.clamp(x, y, bw + 1, bh + 1);
+				int u = out.uniforms(plan.combined.val);
+				out.viewport(u, passX, passY, passWidth, passHeight);
+				out.values[u + UNIFORM_FLAGS] = 1;
+				int d = compositeDraw(u, 0, BLEND_COMPOSITE, passState, bx, by, bw, bh, plan.scopeX(target), plan.scopeY(target),
+					resources.width(targetBuffer), resources.height(targetBuffer), targetX, targetY);
+				if (d != -1) {
+					int[] c = out.commands;
+					c[d + DRAW_TEXTURE] = targetBuffer;
+					c[d + QUAD_COLOR] = white();
+				}
+				out.unclamp();
+			}
 			out.command(PASS_END);
 		}
 	}
 
-	private void scopeContext (int bx, int by) {
+	private void releaseBackdrops () {
+		IntArray pages = backdropPages;
+		for (int i = 0, n = pages.size; i < n; i++)
+			resources.freeBuffer(pages.items[i], millis, false);
+		pages.clear();
+	}
+
+	private void scopeContext (int scope) {
 		RenderPlan plan = this.plan;
-		passContext(SCISSOR_OFF | STENCIL_OFF, plan.viewportX - bx, plan.viewportY - by, plan.viewportWidth, plan.viewportHeight,
-			bx, by);
+		int[] bounds = plan.scopeBounds, regions = plan.scopeRegions;
+		int originX = plan.scopeX(scope), originY = plan.scopeY(scope), r = scope / SCOPE_SIZE * 3;
+		passContext(SCISSOR_OFF | STENCIL_OFF, plan.viewportX - originX, plan.viewportY - originY, plan.viewportWidth,
+			plan.viewportHeight, originX, originY);
+		commands.clamp(regions[r + 1], regions[r + 2], bounds[scope + 2] + 1, bounds[scope + 3] + 1); // With the guard texel.
+	}
+
+	private int buffer (int scope) {
+		return pageBuffers[plan.scopeRegions[scope / SCOPE_SIZE * 3]];
+	}
+
+	private void startClip (int e) {
+		RenderSnapshot snapshot = plan.snapshot;
+		int[] entries = snapshot.entries;
+		clipper.clipStart((ClippingAttachment)snapshot.objects[entries[e + ENTRY_OBJECT]], snapshot.geometry,
+			entries[e + ENTRY_OFFSET], entries[e + ENTRY_COUNT]);
 	}
 
 	private void mainPass (int markerStart) {
@@ -914,15 +1032,20 @@ public class RenderCompiler {
 		out.command(PASS_END);
 	}
 
-	private void stream (int from, int to, int targetScope) {
+	/** A scope's stream stops before a special composite, keeping its polygon clip and vector scissor to resume.
+	 * @return Where it stopped, else {@code to}. */
+	private int stream (int from, int to, int targetScope) {
 		RenderSnapshot snapshot = plan.snapshot;
 		SkeletonClipper clipper = this.clipper;
 		int[] entries = snapshot.entries, draws = plan.draws;
 		float[] geometry = snapshot.geometry;
 		Object[] objects = snapshot.objects;
-		int vectorScissor = -1; // A boundary's vector content shares its scissor.
-		for (int d = from; d < to; d++) {
+		boolean scope = targetScope != -1;
+		int index = targetScope / SCOPE_SIZE, d = from;
+		int vectorScissor = scope ? scopeScissors[index] : -1; // A boundary's vector content shares its scissor.
+		for (; d < to; d++) {
 			int e = draws[d];
+			if (scope && special(entries, e)) break;
 			if (e < 0) {
 				if (vectorScissor == -1)
 					vector.emitBoundary(commands, resources, ~e, -1, 0, null, passState, passX, passY, passWidth, passHeight, 0, 0, 0,
@@ -939,14 +1062,20 @@ public class RenderCompiler {
 				clipper.clipStart((ClippingAttachment)objects[entries[e + ENTRY_OBJECT]], geometry, entries[e + ENTRY_OFFSET],
 					entries[e + ENTRY_COUNT]);
 				polygonClipStarted(e);
+				if (scope) scopeClips[index] = e;
 			}
-			case POLYGON_CLIP_END -> clipper.clipEnd();
+			case POLYGON_CLIP_END -> {
+				clipper.clipEnd();
+				if (scope) scopeClips[index] = -1;
+			}
 			case VECTOR -> vectorScissor = entries[e + ENTRY_SCISSOR];
 			case SCOPE_END -> composite(entries[e + ENTRY_SCOPE], targetScope);
 			case RASTER -> raster(e, entries[e + ENTRY_SCISSOR]);
 			default -> throw new IllegalStateException("Unexpected entry type: " + entries[e]);
 			}
 		}
+		if (scope) scopeScissors[index] = vectorScissor;
+		return d;
 	}
 
 	/** @param scissor The {@link RenderSnapshot#ENTRY_SCISSOR} to scissor the draw state to, or -1. */
@@ -1248,8 +1377,8 @@ public class RenderCompiler {
 		ResourceWriter resources = this.resources;
 		int[] scopes = snapshot.scopes.items, bounds = plan.scopeBounds;
 		int bx = bounds[scope], by = bounds[scope + 1], bw = bounds[scope + 2], bh = bounds[scope + 3];
-		int buffer = scopeBuffers[scope / SCOPE_SIZE];
-		int textureWidth = resources.width(buffer), textureHeight = resources.height(buffer);
+		int buffer = buffer(scope), textureWidth = resources.width(buffer), textureHeight = resources.height(buffer);
+		int originX = plan.scopeX(scope), originY = plan.scopeY(scope);
 
 		float[] geometry = snapshot.geometry;
 		int color = scopes[scope + SCOPE_COLOR];
@@ -1261,7 +1390,7 @@ public class RenderCompiler {
 		if (blend == BLEND_NORMAL)
 			blend = BLEND_COMPOSITE;
 		else if (blend >= BLEND_DARKER_COLOR) {
-			backdrop = backdrop(scope, targetScope, textureWidth, textureHeight);
+			backdrop = scopeBackdrops[scope / SCOPE_SIZE]; // Copied by backdropPasses.
 			variant = COMPOSITE_BACKDROP;
 			fill = amount * (1 / 255f);
 			boolean spill = scopes[scope + SCOPE_SPILL] != 0;
@@ -1284,11 +1413,12 @@ public class RenderCompiler {
 				out.vec4(u + UNIFORM_CLIP_MAP, scaleX, scaleY, (targetX - clipX) * scaleX, (targetY - clipY) * scaleY);
 			} else {
 				float clipW = resources.width(clipPage), clipH = resources.height(clipPage);
-				out.vec4(u + UNIFORM_CLIP_MAP, textureWidth / clipW, textureHeight / clipH, (bx - clipX) / clipW,
-					(by - clipY) / clipH);
+				out.vec4(u + UNIFORM_CLIP_MAP, textureWidth / clipW, textureHeight / clipH, (originX - clipX) / clipW,
+					(originY - clipY) / clipH);
 			}
 		}
-		int d = compositeDraw(u, variant, blend, passState, bx, by, bw, bh, bx, by, textureWidth, textureHeight, targetX, targetY);
+		int d = compositeDraw(u, variant, blend, passState, bx, by, bw, bh, originX, originY, textureWidth, textureHeight, targetX,
+			targetY);
 		if (d != -1) {
 			int[] c = out.commands;
 			c[d + DRAW_TEXTURE] = buffer;
@@ -1300,56 +1430,8 @@ public class RenderCompiler {
 			if (darkAlpha != 0) out.values[pair + 7] = (darkAlpha + 0.5f) * (1 / 255f); // Packing truncates.
 			c[d + QUAD_COLOR] = pair;
 		}
-		if (backdrop != NONE) {
-			resources.freeBuffer(backdrop, millis, false);
-			backdropBuffer = -1;
-		}
-		freeBuffer(scope, buffer, targetScope);
-	}
-
-	/** Copies the layer's region of the open scope pass's target to a buffer the layer's composite samples with its own texture
-	 * coordinates. The target's pass ends for the copy and resumes after.
-	 * @param width The layer's buffer texture size. */
-	private int backdrop (int scope, int targetScope, int width, int height) {
-		RenderPlan plan = this.plan;
-		CommandWriter out = commands;
-		ResourceWriter resources = this.resources;
-		int[] bounds = plan.scopeBounds;
-		int bx = bounds[scope], by = bounds[scope + 1], bw = bounds[scope + 2], bh = bounds[scope + 3];
-		int tx = bounds[targetScope], ty = bounds[targetScope + 1], tw = bounds[targetScope + 2], th = bounds[targetScope + 3];
-		int target = scopeBuffers[targetScope / SCOPE_SIZE];
-		out.command(PASS_END);
-
-		int backdrop = backdropBuffer = resources.obtainBuffer(width, height, true);
-		out.passBegin(backdrop, 0, 0, bw, bh, false);
-		scopeContext(bx, by);
-		out.clearRegion(0, 0, bw + 1, bh + 1, 0);
-		int u = out.uniforms(plan.combined.val);
-		out.viewport(u, passX, passY, passWidth, passHeight);
-		out.values[u + UNIFORM_FLAGS] = 1;
-		int d = compositeDraw(u, 0, BLEND_COMPOSITE, passState, bx, by, bw, bh, tx, ty, resources.width(target),
-			resources.height(target), bx, by);
-		if (d != -1) {
-			int[] c = out.commands;
-			c[d + DRAW_TEXTURE] = target;
-			c[d + QUAD_COLOR] = white();
-		}
-		out.command(PASS_END);
-
-		int p = out.command(PASS_BEGIN);
-		int[] c = out.commands;
-		c[p + PASS_TARGET] = target;
-		c[p + PASS_LOAD] = LOAD; // Not passBegin's keep, which would also load a pooled id's first pass.
-		c[p + PASS_REGION + 2] = tw;
-		c[p + PASS_REGION + 3] = th;
-		scopeContext(tx, ty);
-		return backdrop;
-	}
-
-	/** Frees at once a buffer composited in a scope pass: later passes run after it in every backend. */
-	private void freeBuffer (int scope, int buffer, int targetScope) {
-		resources.freeBuffer(buffer, millis, targetScope == -1);
-		scopeBuffers[scope / SCOPE_SIZE] = -1;
+		int page = plan.scopeRegions[scope / SCOPE_SIZE * 3];
+		if (--pageLeft[page] == 0) resources.freeBuffer(buffer, millis, targetScope == -1); // Main passes sample until reset.
 	}
 
 	/** Draws the window rect from a texture whose origin is at window {@code textureX,textureY}, in a pass whose target origin is
@@ -1409,18 +1491,13 @@ public class RenderCompiler {
 		scissorPushed = -1;
 		groupDepth = 0;
 		ResourceWriter resources = this.resources;
-		int[] scopeBuffers = this.scopeBuffers;
-		for (int i = buffersFrom, n = buffersTo; i < n; i++) { // Those an exception left obtained.
-			if (scopeBuffers[i] == -1) continue;
-			resources.freeBuffer(scopeBuffers[i], millis, false);
-			scopeBuffers[i] = -1;
+		int[] pageLeft = this.pageLeft;
+		for (int i = 0, n = pageLeft.length; i < n; i++) { // Those an exception left obtained.
+			if (pageLeft[i] == 0) continue;
+			resources.freeBuffer(pageBuffers[i], millis, false);
+			pageLeft[i] = 0;
 		}
-		buffersFrom = Integer.MAX_VALUE;
-		buffersTo = 0;
-		if (backdropBuffer != -1) {
-			resources.freeBuffer(backdropBuffer, millis, false);
-			backdropBuffer = -1;
-		}
+		releaseBackdrops();
 		resources.endClip(millis);
 		resources.endBuffers(millis);
 	}
@@ -1458,7 +1535,7 @@ public class RenderCompiler {
 		if (vector != null) vector.updateMetrics(resources);
 		if (paths != null) metrics.cacheBytes = paths.cacheBytes();
 		metrics.groupClipPageBytes = resources.clipPageBytes();
-		metrics.scopeBufferBytes = resources.bufferTexels() * 4;
+		metrics.groupPageBytes = resources.bufferTexels() * 4;
 		return metrics;
 	}
 

@@ -62,13 +62,16 @@ import com.esotericsoftware.spine.vector.SlabEmitter;
 class RenderPlan {
 	static final int CLIP_PAGE_WIDTH = 0, CLIP_PAGE_HEIGHT = 1, CLIP_PAGE_SIZE = 5;
 	static private final int CLIP_PAGE_SHELF_X = 2, CLIP_PAGE_SHELF_Y = 3, CLIP_PAGE_SHELF_HEIGHT = 4;
+	static final int SCOPE_PAGE_WIDTH = 0, SCOPE_PAGE_HEIGHT = 1, SCOPE_PAGE_LEVEL = 2, SCOPE_PAGE_SPECIAL = 3,
+		SCOPE_PAGE_SIZE = 4;
+	static private final int SHELF_PAGE = 0, SHELF_X = 1, SHELF_Y = 2, SHELF_HEIGHT = 3, SHELF_SIZE = 4;
 	static private final int UNAVAILABLE = -2;
 
 	/** A vector boundary draw while partitioning. */
 	static private final int BOUNDARY = Integer.MIN_VALUE;
 
 	static private final int PAD = 2;
-	/** Cleared texels around each packed clip region. */
+	/** Cleared texels around each packed clip and scope region. */
 	static final int BORDER = 1;
 
 	/** Compile input: the clip page device or precision limit. */
@@ -128,6 +131,14 @@ class RenderPlan {
 	/** At {@code scope / SCOPE_SIZE}: {@link RenderSnapshot#SCOPE_BLEND}, or the fallback when a special mode's backdrop doesn't
 	 * fit the target budget. */
 	int[] scopeBlends = emptyi;
+	/** At {@code scope / SCOPE_SIZE * 3}: page, x, y. */
+	int[] scopeRegions = emptyi;
+	/** {@link #SCOPE_PAGE_SIZE} ints per page. A level is 1 more than its scopes' highest child's. */
+	final IntArray scopePages = new IntArray();
+	/** Per page, the start of its live scopes in {@link #pageScopes}. */
+	int[] pageStarts = emptyi, pageScopes = emptyi;
+	/** Pages with live scopes in production order: by level, special modes last. */
+	final IntArray pageOrder = new IntArray();
 
 	/** Window x,y,w,h at {@code job}, 4 of CLIP_SIZE. */
 	int[] clipBounds = emptyi;
@@ -137,7 +148,8 @@ class RenderPlan {
 	int[] clipRegions = emptyi;
 	/** {@link #CLIP_PAGE_SIZE} ints per atlas page. */
 	final IntArray clipPages = new IntArray();
-	private final IntArray keptPages = new IntArray(), pageLimits = new IntArray(), savedPages = new IntArray();
+	private final IntArray keptPages = new IntArray(), pageLimits = new IntArray(), savedPages = new IntArray(),
+		savedScopePages = new IntArray();
 	/** At {@code job / CLIP_SIZE}: the first vector boundary of the job's shape sources (one per run of them), else -1. */
 	int[] clipCoverage = emptyi;
 	/** At {@code job / CLIP_SIZE}: a budget drop left the shape coverage partial, so the region must be cleared to hide its
@@ -145,9 +157,11 @@ class RenderPlan {
 	boolean[] clipPartial = emptyb;
 
 	private Metrics metrics;
-	private int droppedScopeBuffers, droppedGroupClips;
+	private int droppedGroupBuffers, droppedGroupClips;
 	private boolean degenerate;
 	private int[] counts = emptyi, streamPolygon = emptyi, streamScissor = emptyi, keyJobs = emptyi, previousJobs = emptyi;
+	private int[] levels = emptyi, shelves = emptyi, savedShelves = emptyi;
+	private int scopeLevels, savedLevels;
 	private boolean[] streamVector = emptyb;
 	private int mainSize, scopeSize, runStart, mainPolygon, mainScissor, polygonEntry, polygonEndEntry, compiledMain;
 	private boolean mainVector, scopeVector;
@@ -169,7 +183,7 @@ class RenderPlan {
 		metrics = snapshot.metrics;
 		view();
 		int retire = markerCount, end = to;
-		droppedScopeBuffers = metrics.droppedScopeBuffers;
+		droppedGroupBuffers = metrics.droppedGroupBuffers;
 		droppedGroupClips = metrics.droppedGroupClips;
 		for (boolean retry = false; !compile(from, end, vector, retry); retry = true) {
 			retire = Math.max(retire, markerCount);
@@ -190,7 +204,7 @@ class RenderPlan {
 		markerCount = 0;
 		omitted = false;
 		if (RENDER_METRICS) {
-			metrics.droppedScopeBuffers = droppedScopeBuffers;
+			metrics.droppedGroupBuffers = droppedGroupBuffers;
 			metrics.droppedGroupClips = droppedGroupClips;
 		}
 
@@ -209,6 +223,10 @@ class RenderPlan {
 		clipPartial = size(clipPartial, jobCount);
 		scopeRanges = size(scopeRanges, snapshot.scopes.size / SCOPE_SIZE << 1);
 		scopeBlends = size(scopeBlends, snapshot.scopes.size / SCOPE_SIZE);
+		scopeRegions = size(scopeRegions, snapshot.scopes.size / SCOPE_SIZE * 3);
+		levels = size(levels, snapshot.scopes.size / SCOPE_SIZE);
+		scopePages.clear();
+		scopeLevels = 0;
 		mainSize = 0;
 		scopeSize = 0;
 		runStart = 0;
@@ -267,6 +285,7 @@ class RenderPlan {
 		int[] ranges = scopeRanges;
 		for (int r = scopeStart / SCOPE_SIZE << 1, n = scopeEnd / SCOPE_SIZE << 1; r < n; r++)
 			ranges[r] += mainCount;
+		pageLists();
 		return true;
 	}
 
@@ -314,10 +333,10 @@ class RenderPlan {
 			clipCoverage[job / CLIP_SIZE] = first;
 		}
 
-		int[] order = scopeOrder.items, ranges = scopeRanges, bounds = scopeBounds;
+		int[] order = scopeOrder.items, ranges = scopeRanges;
 		for (int i = orderFrom, n = scopeOrder.size; i < n; i++) {
 			int scope = order[i], r = scope / SCOPE_SIZE << 1;
-			vector.viewport(viewportX - bounds[scope], viewportY - bounds[scope + 1], viewportWidth, viewportHeight);
+			vector.viewport(viewportX - scopeX(scope), viewportY - scopeY(scope), viewportWidth, viewportHeight);
 			clipper.clipEnd();
 			compileStream(vector, scopeDraws, ranges[r], ranges[r + 1], scope);
 			clipper.clipEnd();
@@ -364,8 +383,8 @@ class RenderPlan {
 			case VECTOR -> {
 				int job = alias(entries[e + ENTRY_CLIP]), x = 0, y = 0;
 				if (job != -1 && targetScope != -1) {
-					x = scopeBounds[targetScope];
-					y = scopeBounds[targetScope + 1];
+					x = scopeX(targetScope);
+					y = scopeY(targetScope);
 				}
 				vector.shape(snapshot, e, job, x, y, clipper);
 			}
@@ -424,26 +443,41 @@ class RenderPlan {
 	 * @return False when a later unit doesn't fit the target budget, its changes undone: the plan ends before it. */
 	private boolean fits (int unit, int entryFrom, int scopeFrom, int clipFrom) {
 		if (scopeFrom == scopeEnd && clipFrom == clipEnd) return true;
-		boolean first = unit == unitStart, clips = clipFrom < clipEnd;
+		boolean first = unit == unitStart, clips = clipFrom < clipEnd, scopes = scopeFrom < scopeEnd;
 		long budget = targetBudget;
 		boolean omitted = this.omitted;
-		int droppedScopes = metrics.droppedScopeBuffers, droppedClips = metrics.droppedGroupClips;
-		if (!first && clips) {
-			savedPages.clear();
-			savedPages.addAll(clipPages);
+		int droppedScopes = metrics.droppedGroupBuffers, droppedClips = metrics.droppedGroupClips;
+		if (!first) {
+			if (clips) {
+				savedPages.clear();
+				savedPages.addAll(clipPages);
+			}
+			if (scopes) {
+				savedScopePages.clear();
+				savedScopePages.addAll(scopePages);
+				savedShelves = size(savedShelves, shelves.length);
+				System.arraycopy(shelves, 0, savedShelves, 0, shelves.length);
+				savedLevels = scopeLevels;
+			}
 		}
 		bounds(scopeFrom, clipFrom);
 		if (clips) aliasClips(clipFrom);
-		if (budgetScopes(scopeFrom, first)) {
+		if (packScopes(scopeFrom, first)) {
 			if (!clips) return true;
 			liveClips(entryFrom);
 			if (packClips(clipFrom, first)) return true;
 			clipPages.clear();
 			clipPages.addAll(savedPages);
 		}
+		if (scopes) {
+			scopePages.clear();
+			scopePages.addAll(savedScopePages);
+			System.arraycopy(savedShelves, 0, shelves, 0, savedLevels * 2 * SHELF_SIZE);
+			scopeLevels = savedLevels;
+		}
 		targetBudget = budget;
 		this.omitted = omitted;
-		metrics.droppedScopeBuffers = droppedScopes;
+		metrics.droppedGroupBuffers = droppedScopes;
 		metrics.droppedGroupClips = droppedClips;
 		return false;
 	}
@@ -646,11 +680,17 @@ class RenderPlan {
 
 	/** A special blend mode also charges its backdrop copy. When only that doesn't fit, the scope uses its fallback.
 	 * @return False when a scope doesn't fit the target budget and isn't the first unit's. */
-	private boolean budgetScopes (int scopeStart, boolean first) {
-		int[] scopes = snapshot.scopes.items, bounds = scopeBounds, blends = scopeBlends;
+	private boolean packScopes (int scopeStart, boolean first) {
+		int[] scopes = snapshot.scopes.items, bounds = scopeBounds, blends = scopeBlends, levels = this.levels;
+		Arrays.fill(levels, scopeStart / SCOPE_SIZE, scopeEnd / SCOPE_SIZE, 0);
+		for (int s = scopeEnd - SCOPE_SIZE; s >= scopeStart; s -= SCOPE_SIZE) { // Children follow their parent.
+			int parent = scopes[s + SCOPE_PARENT];
+			if (parent != -1 && bounds[s + 2] > 0 && bounds[s + 3] > 0)
+				levels[parent / SCOPE_SIZE] = Math.max(levels[parent / SCOPE_SIZE], levels[s / SCOPE_SIZE] + 1);
+		}
 		for (int s = scopeStart, n = scopeEnd; s < n; s += SCOPE_SIZE) {
-			int parent = scopes[s + SCOPE_PARENT], blend = scopes[s + SCOPE_BLEND];
-			blends[s / SCOPE_SIZE] = blend;
+			int parent = scopes[s + SCOPE_PARENT], blend = scopes[s + SCOPE_BLEND], index = s / SCOPE_SIZE;
+			blends[index] = blend;
 			if (parent != -1 && bounds[parent + 2] <= 0) {
 				bounds[s + 2] = 0;
 				bounds[s + 3] = 0;
@@ -658,31 +698,122 @@ class RenderPlan {
 			}
 			int w = bounds[s + 2], h = bounds[s + 3];
 			if (w <= 0 || h <= 0) continue;
-			long need = (long)RenderResources.bufferSize(w) * RenderResources.bufferSize(h) * 4;
-			boolean fits = w <= maxScopeSize && h <= maxScopeSize;
-			if (fits && blend >= BLEND_DARKER_COLOR && need <= targetBudget && need << 1 > targetBudget) {
+			if (w <= maxScopeSize && h <= maxScopeSize) {
+				int special = blend >= BLEND_DARKER_COLOR ? 1 : 0;
+				if (place(s, levels[index], special)) continue;
 				if (!first) return false;
-				omitted = true;
-				if (RENDER_METRICS) metrics.droppedScopeBuffers++;
-				blends[s / SCOPE_SIZE] = blend = scopes[s + SCOPE_FALLBACK];
-				if (blend == BLEND_HIDDEN) {
-					bounds[s + 2] = 0;
-					bounds[s + 3] = 0;
-					continue;
+				if (special == 1) {
+					blends[index] = blend = scopes[s + SCOPE_FALLBACK];
+					if (blend != BLEND_HIDDEN && place(s, levels[index], 0)) {
+						omitted = true;
+						if (RENDER_METRICS) metrics.droppedGroupBuffers++;
+						continue;
+					}
 				}
 			}
-			if (blend >= BLEND_DARKER_COLOR) need <<= 1;
-			if (fits && need <= targetBudget)
-				targetBudget -= need;
-			else {
-				if (!first && fits) return false;
-				bounds[s + 2] = 0;
-				bounds[s + 3] = 0;
-				omitted = true;
-				if (RENDER_METRICS) metrics.droppedScopeBuffers++;
-			}
+			bounds[s + 2] = 0;
+			bounds[s + 3] = 0;
+			omitted = true;
+			if (RENDER_METRICS) metrics.droppedGroupBuffers++;
 		}
 		return true;
+	}
+
+	/** Charges page growth as the texture's, twice for a special page: its backdrop copy is a page of its size. */
+	private boolean place (int scope, int level, int special) {
+		int[] bounds = scopeBounds;
+		if (level >= scopeLevels) {
+			int slots = level + 1 << 1;
+			if (shelves.length < slots * SHELF_SIZE) shelves = Arrays.copyOf(shelves, slots * SHELF_SIZE);
+			for (int i = scopeLevels << 1; i < slots; i++)
+				shelves[i * SHELF_SIZE + SHELF_PAGE] = -1;
+			scopeLevels = level + 1;
+		}
+		int bw = bounds[scope + 2], bh = bounds[scope + 3], w = bw + BORDER * 2, h = bh + BORDER * 2;
+		// A texel of padding keeps the window's pixel parity, so derivatives' 2x2 quads match.
+		int px = BORDER - bounds[scope] & 1, py = BORDER - bounds[scope + 1] & 1;
+		int limit = Math.min(maxScopeSize, Math.max(BUDGET_GROUP_PAGE_SIZE, Math.max(w + px, h + py)));
+		int[] shelves = this.shelves;
+		int s = (level << 1 | special) * SHELF_SIZE, page = shelves[s + SHELF_PAGE];
+		if (page != -1) {
+			int x = shelves[s + SHELF_X], y = shelves[s + SHELF_Y], row = shelves[s + SHELF_HEIGHT], ax = x + px & 1;
+			if (x > 0 && x + ax + w > limit) {
+				x = 0;
+				y += row;
+				row = 0;
+				ax = px;
+			}
+			int ay = y + py & 1, p = page * SCOPE_PAGE_SIZE;
+			int[] pages = scopePages.items;
+			int width = pages[p + SCOPE_PAGE_WIDTH], height = pages[p + SCOPE_PAGE_HEIGHT];
+			int grownWidth = Math.max(width, x + ax + w), grownHeight = Math.max(height, y + ay + h);
+			if (grownWidth <= limit && grownHeight <= limit
+				&& charge(texels(grownWidth, grownHeight) - texels(width, height), special)) {
+				pages[p + SCOPE_PAGE_WIDTH] = grownWidth;
+				pages[p + SCOPE_PAGE_HEIGHT] = grownHeight;
+				region(scope, page, x + ax + BORDER, y + ay + BORDER);
+				shelves[s + SHELF_X] = x + ax + w;
+				shelves[s + SHELF_Y] = y;
+				shelves[s + SHELF_HEIGHT] = Math.max(row, ay + h);
+				return true;
+			}
+		}
+		if (w <= maxScopeSize && h <= maxScopeSize) {
+			int ax = w + px <= maxScopeSize ? px : 0, ay = h + py <= maxScopeSize ? py : 0;
+			if (charge(texels(w + ax, h + ay), special)) {
+				page = page(w + ax, h + ay, level, special);
+				region(scope, page, ax + BORDER, ay + BORDER);
+				shelves[s + SHELF_PAGE] = page;
+				shelves[s + SHELF_X] = w + ax;
+				shelves[s + SHELF_Y] = 0;
+				shelves[s + SHELF_HEIGHT] = h + ay;
+				return true;
+			}
+		}
+		if (!charge(texels(bw, bh), special)) return false;
+		region(scope, page(bw, bh, level, special), 0, 0); // The texture edge clamps.
+		return true;
+	}
+
+	private boolean charge (long texels, int special) {
+		long bytes = texels * (4 << special);
+		if (bytes > targetBudget) return false;
+		targetBudget -= bytes;
+		return true;
+	}
+
+	private void region (int scope, int page, int x, int y) {
+		int r = scope / SCOPE_SIZE * 3;
+		scopeRegions[r] = page;
+		scopeRegions[r + 1] = x;
+		scopeRegions[r + 2] = y;
+	}
+
+	private int page (int width, int height, int level, int special) {
+		int page = scopePages.size / SCOPE_PAGE_SIZE;
+		scopePages.add(width, height, level, special);
+		return page;
+	}
+
+	private void pageLists () {
+		int[] order = scopeOrder.items, regions = scopeRegions, pages = scopePages.items;
+		int count = scopeOrder.size, pageCount = scopePages.size / SCOPE_PAGE_SIZE;
+		int[] starts = pageStarts = size(pageStarts, pageCount + 1), list = pageScopes = size(pageScopes, count);
+		Arrays.fill(starts, 0, pageCount + 1, 0);
+		for (int i = 0; i < count; i++)
+			starts[regions[order[i] / SCOPE_SIZE * 3]]++;
+		for (int p = 1; p < pageCount; p++)
+			starts[p] += starts[p - 1];
+		for (int i = count - 1; i >= 0; i--)
+			list[--starts[regions[order[i] / SCOPE_SIZE * 3]]] = order[i];
+		starts[pageCount] = count;
+		IntArray pageOrder = this.pageOrder;
+		pageOrder.clear();
+		for (int level = 0; level < scopeLevels; level++)
+			for (int special = 0; special < 2; special++)
+				for (int p = 0; p < pageCount; p++)
+					if (starts[p] < starts[p + 1] && pages[p * SCOPE_PAGE_SIZE + SCOPE_PAGE_LEVEL] == level
+						&& pages[p * SCOPE_PAGE_SIZE + SCOPE_PAGE_SPECIAL] == special) pageOrder.add(p);
 	}
 
 	private void liveClips (int entryStart) {
@@ -913,7 +1044,7 @@ class RenderPlan {
 				if (unavailable(snapshot.scopes.items[scope + SCOPE_CLIP])) {
 					if (fill) {
 						omitted = true;
-						if (RENDER_METRICS) metrics.droppedScopeBuffers++;
+						if (RENDER_METRICS) metrics.droppedGroupBuffers++;
 					}
 					culledDepth++;
 					break;
@@ -1091,6 +1222,16 @@ class RenderPlan {
 		return clipBounds[job + 1] - clipRegions[job / CLIP_SIZE * 3 + 2] - BORDER;
 	}
 
+	/** Window X that maps to x 0 of the scope's page. */
+	int scopeX (int scope) {
+		return scopeBounds[scope] - scopeRegions[scope / SCOPE_SIZE * 3 + 1];
+	}
+
+	/** Window Y that maps to y 0 of the scope's page. */
+	int scopeY (int scope) {
+		return scopeBounds[scope + 1] - scopeRegions[scope / SCOPE_SIZE * 3 + 2];
+	}
+
 	/** True when the job couldn't be produced: its consumers were omitted. */
 	boolean unavailable (int job) {
 		return job >= clipStart && job < clipEnd && clipAlias[job / CLIP_SIZE] == UNAVAILABLE;
@@ -1157,6 +1298,10 @@ class RenderPlan {
 		vertices[o + 13] = flipped ? by : dy;
 		vertices[o + 14] = flipped ? 0 : 1;
 		vertices[o + 15] = flipped ? 1 : 0;
+	}
+
+	static private long texels (int width, int height) {
+		return (long)RenderResources.bufferSize(width) * RenderResources.bufferSize(height);
 	}
 
 	/** The first pixel whose center is at or after a window coordinate, within min and max. */

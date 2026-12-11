@@ -210,7 +210,7 @@ async function runScene (name, scene, canvas, context, gl, probe, am, frames, wa
 		metrics: firstMetrics && {
 			slabs: firstMetrics.slabs, segmentChecks: Math.round(firstMetrics.segmentChecks),
 			maxSegmentsPerPixel: firstMetrics.maxSegmentsPerPixel, vectorPixels: Math.round(firstMetrics.vectorPixels),
-			scopeBufferBytes: firstMetrics.scopeBufferBytes, groupClipPageBytes: firstMetrics.groupClipPageBytes,
+			groupPageBytes: firstMetrics.groupPageBytes, groupClipPageBytes: firstMetrics.groupClipPageBytes,
 			uploadBytes: firstMetrics.uploadBytes
 		},
 		shot

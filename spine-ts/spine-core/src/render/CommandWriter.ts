@@ -86,8 +86,7 @@ export class CommandWriter extends RenderCommands {
 		commands[r + 3] = y2 - y1;
 	}
 
-	/** Scissors the states appended until {@link unclamp} to the rect: unscissored states get it as their scissor, others their
-	 * scissor within it. For producer passes into a region of a shared target. */
+	/** Scissors states appended until {@link unclamp} to the rect, within their own scissor. */
 	clamp (x: number, y: number, width: number, height: number) {
 		this.clamping = true;
 		this.clampX = x;
@@ -100,7 +99,7 @@ export class CommandWriter extends RenderCommands {
 		this.clamping = false;
 	}
 
-	/** Appends a DRAW state, bindings {@link NONE}. A {@link clamp} rect applies. */
+	/** Appends a DRAW state, bindings {@link NONE}. */
 	state (program: number, variant: number, blend: number, flags: number, viewportX: number, viewportY: number,
 		viewportWidth: number, viewportHeight: number, uniforms: number): number {
 		const t = this.statesSize;

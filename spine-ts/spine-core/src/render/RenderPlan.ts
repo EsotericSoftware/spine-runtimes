@@ -47,6 +47,7 @@ import { RenderSnapshot } from "./RenderSnapshot.js";
 
 const CLIP_PAGE_SHELF_X = 2, CLIP_PAGE_SHELF_Y = 3, CLIP_PAGE_SHELF_HEIGHT = 4;
 const UNAVAILABLE = -2;
+const SHELF_PAGE = 0, SHELF_X = 1, SHELF_Y = 2, SHELF_HEIGHT = 3, SHELF_SIZE = 4;
 /** A vector boundary draw while partitioning. */
 const BOUNDARY = -2147483648;
 const PAD = 2;
@@ -74,7 +75,12 @@ export class RenderPlan {
 	static readonly CLIP_PAGE_WIDTH = 0;
 	static readonly CLIP_PAGE_HEIGHT = 1;
 	static readonly CLIP_PAGE_SIZE = 5;
-	/** Cleared texels around each packed clip region. */
+	static readonly SCOPE_PAGE_WIDTH = 0;
+	static readonly SCOPE_PAGE_HEIGHT = 1;
+	static readonly SCOPE_PAGE_LEVEL = 2;
+	static readonly SCOPE_PAGE_SPECIAL = 3;
+	static readonly SCOPE_PAGE_SIZE = 4;
+	/** Cleared texels around each packed clip and scope region. */
 	static readonly BORDER = 1;
 
 	/** Compile input: the clip page device or precision limit. */
@@ -143,6 +149,15 @@ export class RenderPlan {
 	/** At `scope / SCOPE_SIZE`: {@link RenderSnapshot.SCOPE_BLEND}, or the fallback when a special mode's backdrop doesn't fit the
 	 * target budget. */
 	scopeBlends: Int32Array = Utils.emptyi;
+	/** At `scope / SCOPE_SIZE * 3`: page, x, y. */
+	scopeRegions: Int32Array = Utils.emptyi;
+	/** {@link SCOPE_PAGE_SIZE} ints per page. A level is 1 more than its scopes' highest child's. */
+	readonly scopePages = new IntArray();
+	/** Per page, the start of its live scopes in {@link pageScopes}. */
+	pageStarts: Int32Array = Utils.emptyi;
+	pageScopes: Int32Array = Utils.emptyi;
+	/** Pages with live scopes in production order: by level, special modes last. */
+	readonly pageOrder = new IntArray();
 
 	/** Window x,y,w,h at `job`, 4 of CLIP_SIZE. */
 	clipBounds: Int32Array = Utils.emptyi;
@@ -155,13 +170,14 @@ export class RenderPlan {
 	private readonly keptPages = new IntArray();
 	private readonly pageLimits = new IntArray();
 	private readonly savedPages = new IntArray();
+	private readonly savedScopePages = new IntArray();
 	/** At `job / CLIP_SIZE`: the first vector boundary of the job's shape sources (one per run of them), else -1. */
 	clipCoverage: Int32Array = Utils.emptyi;
 	/** At `job / CLIP_SIZE`: a budget drop left the shape coverage partial, so the region must be cleared to hide its content. */
 	clipPartial: boolean[] = Utils.emptyb;
 
 	private metrics!: Metrics;
-	private droppedScopeBuffers = 0;
+	private droppedGroupBuffers = 0;
 	private droppedGroupClips = 0;
 	private degenerate = false;
 	private counts: Int32Array = Utils.emptyi;
@@ -170,6 +186,11 @@ export class RenderPlan {
 	private keyJobs: Int32Array = Utils.emptyi;
 	private previousJobs: Int32Array = Utils.emptyi;
 	private streamVector: boolean[] = Utils.emptyb;
+	private levels: Int32Array = Utils.emptyi;
+	private shelves: Int32Array = Utils.emptyi;
+	private savedShelves: Int32Array = Utils.emptyi;
+	private scopeLevels = 0;
+	private savedLevels = 0;
 	private mainSize = 0;
 	private scopeSize = 0;
 	private runStart = 0;
@@ -198,7 +219,7 @@ export class RenderPlan {
 		this.metrics = snapshot.metrics;
 		this.view();
 		let retire = this.markerCount, end = to;
-		this.droppedScopeBuffers = this.metrics.droppedScopeBuffers;
+		this.droppedGroupBuffers = this.metrics.droppedGroupBuffers;
 		this.droppedGroupClips = this.metrics.droppedGroupClips;
 		for (let retry = false; !this.compileUnits(from, end, vector, retry); retry = true) {
 			retire = Math.max(retire, this.markerCount);
@@ -219,7 +240,7 @@ export class RenderPlan {
 		this.markerCount = 0;
 		this.omitted = false;
 		if (RenderSettings.RENDER_METRICS) {
-			this.metrics.droppedScopeBuffers = this.droppedScopeBuffers;
+			this.metrics.droppedGroupBuffers = this.droppedGroupBuffers;
 			this.metrics.droppedGroupClips = this.droppedGroupClips;
 		}
 
@@ -238,6 +259,10 @@ export class RenderPlan {
 		this.clipPartial = Utils.sizeBooleans(this.clipPartial, jobCount);
 		this.scopeRanges = Utils.size(this.scopeRanges, snapshot.scopes.size / SCOPE_SIZE << 1);
 		this.scopeBlends = Utils.size(this.scopeBlends, snapshot.scopes.size / SCOPE_SIZE);
+		this.scopeRegions = Utils.size(this.scopeRegions, snapshot.scopes.size / SCOPE_SIZE * 3);
+		this.levels = Utils.size(this.levels, snapshot.scopes.size / SCOPE_SIZE);
+		this.scopePages.clear();
+		this.scopeLevels = 0;
 		this.mainSize = 0;
 		this.scopeSize = 0;
 		this.runStart = 0;
@@ -299,6 +324,7 @@ export class RenderPlan {
 		const ranges = this.scopeRanges;
 		for (let r = this.scopeStart / SCOPE_SIZE << 1, n = this.scopeEnd / SCOPE_SIZE << 1; r < n; r++)
 			ranges[r] += mainCount;
+		this.pageLists();
 		return true;
 	}
 
@@ -349,10 +375,10 @@ export class RenderPlan {
 			this.clipCoverage[job / CLIP_SIZE] = first;
 		}
 
-		const order = this.scopeOrder.items, ranges = this.scopeRanges, bounds = this.scopeBounds;
+		const order = this.scopeOrder.items, ranges = this.scopeRanges;
 		for (let i = orderFrom, n = this.scopeOrder.size; i < n; i++) {
 			const scope = order[i], r = scope / SCOPE_SIZE << 1;
-			vector.viewport(viewportX - bounds[scope], viewportY - bounds[scope + 1], viewportWidth, viewportHeight);
+			vector.viewport(viewportX - this.scopeX(scope), viewportY - this.scopeY(scope), viewportWidth, viewportHeight);
 			this.clipper.clipEnd();
 			this.compileStream(vector, this.scopeDraws, ranges[r], ranges[r + 1], scope);
 			this.clipper.clipEnd();
@@ -404,8 +430,8 @@ export class RenderPlan {
 					const job = this.alias(entries[e + ENTRY_CLIP]);
 					let x = 0, y = 0;
 					if (job !== -1 && targetScope !== -1) {
-						x = this.scopeBounds[targetScope];
-						y = this.scopeBounds[targetScope + 1];
+						x = this.scopeX(targetScope);
+						y = this.scopeY(targetScope);
 					}
 					vector.shape(snapshot, e, job, x, y, clipper);
 					break;
@@ -468,27 +494,42 @@ export class RenderPlan {
 	 * @returns False when a later unit doesn't fit the target budget, its changes undone: the plan ends before it. */
 	private fits (unit: number, entryFrom: number, scopeFrom: number, clipFrom: number): boolean {
 		if (scopeFrom === this.scopeEnd && clipFrom === this.clipEnd) return true;
-		const first = unit === this.unitStart, clips = clipFrom < this.clipEnd;
+		const first = unit === this.unitStart, clips = clipFrom < this.clipEnd, scopes = scopeFrom < this.scopeEnd;
 		const budget = this.targetBudget;
 		const omitted = this.omitted;
 		const metrics = this.metrics;
-		const droppedScopes = metrics.droppedScopeBuffers, droppedClips = metrics.droppedGroupClips;
-		if (!first && clips) {
-			this.savedPages.clear();
-			this.savedPages.addAll(this.clipPages);
+		const droppedScopes = metrics.droppedGroupBuffers, droppedClips = metrics.droppedGroupClips;
+		if (!first) {
+			if (clips) {
+				this.savedPages.clear();
+				this.savedPages.addAll(this.clipPages);
+			}
+			if (scopes) {
+				this.savedScopePages.clear();
+				this.savedScopePages.addAll(this.scopePages);
+				this.savedShelves = Utils.size(this.savedShelves, this.shelves.length);
+				this.savedShelves.set(this.shelves);
+				this.savedLevels = this.scopeLevels;
+			}
 		}
 		this.bounds(scopeFrom, clipFrom);
 		if (clips) this.aliasClips(clipFrom);
-		if (this.budgetScopes(scopeFrom, first)) {
+		if (this.packScopes(scopeFrom, first)) {
 			if (!clips) return true;
 			this.liveClips(entryFrom);
 			if (this.packClips(clipFrom, first)) return true;
 			this.clipPages.clear();
 			this.clipPages.addAll(this.savedPages);
 		}
+		if (scopes) {
+			this.scopePages.clear();
+			this.scopePages.addAll(this.savedScopePages);
+			this.shelves.set(this.savedShelves.subarray(0, this.savedLevels * 2 * SHELF_SIZE));
+			this.scopeLevels = this.savedLevels;
+		}
 		this.targetBudget = budget;
 		this.omitted = omitted;
-		metrics.droppedScopeBuffers = droppedScopes;
+		metrics.droppedGroupBuffers = droppedScopes;
 		metrics.droppedGroupClips = droppedClips;
 		return false;
 	}
@@ -696,12 +737,18 @@ export class RenderPlan {
 
 	/** A special blend mode also charges its backdrop copy. When only that doesn't fit, the scope uses its fallback.
 	 * @returns False when a scope doesn't fit the target budget and isn't the first unit's. */
-	private budgetScopes (scopeStart: number, first: boolean): boolean {
-		const scopes = this.snapshot.scopes.items, bounds = this.scopeBounds, blends = this.scopeBlends;
-		for (let s = scopeStart, n = this.scopeEnd; s < n; s += SCOPE_SIZE) {
+	private packScopes (scopeStart: number, first: boolean): boolean {
+		const scopes = this.snapshot.scopes.items, bounds = this.scopeBounds, blends = this.scopeBlends, levels = this.levels;
+		levels.fill(0, scopeStart / SCOPE_SIZE, this.scopeEnd / SCOPE_SIZE);
+		for (let s = this.scopeEnd - SCOPE_SIZE; s >= scopeStart; s -= SCOPE_SIZE) { // Children follow their parent.
 			const parent = scopes[s + SCOPE_PARENT];
+			if (parent !== -1 && bounds[s + 2] > 0 && bounds[s + 3] > 0)
+				levels[parent / SCOPE_SIZE] = Math.max(levels[parent / SCOPE_SIZE], levels[s / SCOPE_SIZE] + 1);
+		}
+		for (let s = scopeStart, n = this.scopeEnd; s < n; s += SCOPE_SIZE) {
+			const parent = scopes[s + SCOPE_PARENT], index = s / SCOPE_SIZE;
 			let blend = scopes[s + SCOPE_BLEND];
-			blends[s / SCOPE_SIZE] = blend;
+			blends[index] = blend;
 			if (parent !== -1 && bounds[parent + 2] <= 0) {
 				bounds[s + 2] = 0;
 				bounds[s + 3] = 0;
@@ -709,31 +756,126 @@ export class RenderPlan {
 			}
 			const w = bounds[s + 2], h = bounds[s + 3];
 			if (w <= 0 || h <= 0) continue;
-			let need = RenderResources.bufferSize(w) * RenderResources.bufferSize(h) * 4;
-			const fits = w <= this.maxScopeSize && h <= this.maxScopeSize;
-			if (fits && blend >= BLEND_DARKER_COLOR && need <= this.targetBudget && need * 2 > this.targetBudget) {
+			if (w <= this.maxScopeSize && h <= this.maxScopeSize) {
+				const special = blend >= BLEND_DARKER_COLOR ? 1 : 0;
+				if (this.place(s, levels[index], special)) continue;
 				if (!first) return false;
-				this.omitted = true;
-				if (RenderSettings.RENDER_METRICS) this.metrics.droppedScopeBuffers++;
-				blends[s / SCOPE_SIZE] = blend = scopes[s + SCOPE_FALLBACK];
-				if (blend === BLEND_HIDDEN) {
-					bounds[s + 2] = 0;
-					bounds[s + 3] = 0;
-					continue;
+				if (special === 1) {
+					blends[index] = blend = scopes[s + SCOPE_FALLBACK];
+					if (blend !== BLEND_HIDDEN && this.place(s, levels[index], 0)) {
+						this.omitted = true;
+						if (RenderSettings.RENDER_METRICS) this.metrics.droppedGroupBuffers++;
+						continue;
+					}
 				}
 			}
-			if (blend >= BLEND_DARKER_COLOR) need *= 2;
-			if (fits && need <= this.targetBudget)
-				this.targetBudget -= need;
-			else {
-				if (!first && fits) return false;
-				bounds[s + 2] = 0;
-				bounds[s + 3] = 0;
-				this.omitted = true;
-				if (RenderSettings.RENDER_METRICS) this.metrics.droppedScopeBuffers++;
-			}
+			bounds[s + 2] = 0;
+			bounds[s + 3] = 0;
+			this.omitted = true;
+			if (RenderSettings.RENDER_METRICS) this.metrics.droppedGroupBuffers++;
 		}
 		return true;
+	}
+
+	/** Charges page growth as the texture's, twice for a special page: its backdrop copy is a page of its size. */
+	private place (scope: number, level: number, special: number): boolean {
+		const bounds = this.scopeBounds, BORDER = RenderPlan.BORDER, maxScopeSize = this.maxScopeSize;
+		if (level >= this.scopeLevels) {
+			const slots = (level + 1) << 1;
+			if (this.shelves.length < slots * SHELF_SIZE) {
+				const shelves = new Int32Array(slots * SHELF_SIZE);
+				shelves.set(this.shelves);
+				this.shelves = shelves;
+			}
+			for (let i = this.scopeLevels << 1; i < slots; i++)
+				this.shelves[i * SHELF_SIZE + SHELF_PAGE] = -1;
+			this.scopeLevels = level + 1;
+		}
+		const bw = bounds[scope + 2], bh = bounds[scope + 3], w = bw + BORDER * 2, h = bh + BORDER * 2;
+		// A texel of padding keeps the window's pixel parity, so derivatives' 2x2 quads match.
+		const px = (BORDER - bounds[scope]) & 1, py = (BORDER - bounds[scope + 1]) & 1;
+		const limit = Math.min(maxScopeSize, Math.max(RenderSettings.BUDGET_GROUP_PAGE_SIZE, Math.max(w + px, h + py)));
+		const shelves = this.shelves, s = ((level << 1) | special) * SHELF_SIZE;
+		let page = shelves[s + SHELF_PAGE];
+		if (page !== -1) {
+			let x = shelves[s + SHELF_X], y = shelves[s + SHELF_Y], row = shelves[s + SHELF_HEIGHT], ax = (x + px) & 1;
+			if (x > 0 && x + ax + w > limit) {
+				x = 0;
+				y += row;
+				row = 0;
+				ax = px;
+			}
+			const ay = (y + py) & 1, p = page * RenderPlan.SCOPE_PAGE_SIZE, pages = this.scopePages.items;
+			const width = pages[p + RenderPlan.SCOPE_PAGE_WIDTH], height = pages[p + RenderPlan.SCOPE_PAGE_HEIGHT];
+			const grownWidth = Math.max(width, x + ax + w), grownHeight = Math.max(height, y + ay + h);
+			if (grownWidth <= limit && grownHeight <= limit
+				&& this.charge(RenderPlan.texels(grownWidth, grownHeight) - RenderPlan.texels(width, height), special)) {
+				pages[p + RenderPlan.SCOPE_PAGE_WIDTH] = grownWidth;
+				pages[p + RenderPlan.SCOPE_PAGE_HEIGHT] = grownHeight;
+				this.region(scope, page, x + ax + BORDER, y + ay + BORDER);
+				shelves[s + SHELF_X] = x + ax + w;
+				shelves[s + SHELF_Y] = y;
+				shelves[s + SHELF_HEIGHT] = Math.max(row, ay + h);
+				return true;
+			}
+		}
+		if (w <= maxScopeSize && h <= maxScopeSize) {
+			const ax = w + px <= maxScopeSize ? px : 0, ay = h + py <= maxScopeSize ? py : 0;
+			if (this.charge(RenderPlan.texels(w + ax, h + ay), special)) {
+				page = this.page(w + ax, h + ay, level, special);
+				this.region(scope, page, ax + BORDER, ay + BORDER);
+				shelves[s + SHELF_PAGE] = page;
+				shelves[s + SHELF_X] = w + ax;
+				shelves[s + SHELF_Y] = 0;
+				shelves[s + SHELF_HEIGHT] = h + ay;
+				return true;
+			}
+		}
+		if (!this.charge(RenderPlan.texels(bw, bh), special)) return false;
+		this.region(scope, this.page(bw, bh, level, special), 0, 0); // The texture edge clamps.
+		return true;
+	}
+
+	private charge (texels: number, special: number): boolean {
+		const bytes = texels * (4 << special);
+		if (bytes > this.targetBudget) return false;
+		this.targetBudget -= bytes;
+		return true;
+	}
+
+	private region (scope: number, page: number, x: number, y: number) {
+		const r = scope / SCOPE_SIZE * 3;
+		this.scopeRegions[r] = page;
+		this.scopeRegions[r + 1] = x;
+		this.scopeRegions[r + 2] = y;
+	}
+
+	private page (width: number, height: number, level: number, special: number): number {
+		const page = this.scopePages.size / RenderPlan.SCOPE_PAGE_SIZE;
+		this.scopePages.add(width, height, level, special);
+		return page;
+	}
+
+	private pageLists () {
+		const order = this.scopeOrder.items, regions = this.scopeRegions, pages = this.scopePages.items;
+		const count = this.scopeOrder.size, pageCount = this.scopePages.size / RenderPlan.SCOPE_PAGE_SIZE;
+		const starts = this.pageStarts = Utils.size(this.pageStarts, pageCount + 1);
+		const list = this.pageScopes = Utils.size(this.pageScopes, count);
+		starts.fill(0, 0, pageCount + 1);
+		for (let i = 0; i < count; i++)
+			starts[regions[order[i] / SCOPE_SIZE * 3]]++;
+		for (let p = 1; p < pageCount; p++)
+			starts[p] += starts[p - 1];
+		for (let i = count - 1; i >= 0; i--)
+			list[--starts[regions[order[i] / SCOPE_SIZE * 3]]] = order[i];
+		starts[pageCount] = count;
+		const pageOrder = this.pageOrder;
+		pageOrder.clear();
+		for (let level = 0; level < this.scopeLevels; level++)
+			for (let special = 0; special < 2; special++)
+				for (let p = 0; p < pageCount; p++)
+					if (starts[p] < starts[p + 1] && pages[p * RenderPlan.SCOPE_PAGE_SIZE + RenderPlan.SCOPE_PAGE_LEVEL] === level
+						&& pages[p * RenderPlan.SCOPE_PAGE_SIZE + RenderPlan.SCOPE_PAGE_SPECIAL] === special) pageOrder.add(p);
 	}
 
 	private liveClips (entryStart: number) {
@@ -973,7 +1115,7 @@ export class RenderPlan {
 					if (this.unavailable(snapshot.scopes.items[scope + SCOPE_CLIP])) {
 						if (fill) {
 							this.omitted = true;
-							if (RenderSettings.RENDER_METRICS) this.metrics.droppedScopeBuffers++;
+							if (RenderSettings.RENDER_METRICS) this.metrics.droppedGroupBuffers++;
 						}
 						culledDepth++;
 						break;
@@ -1152,6 +1294,16 @@ export class RenderPlan {
 		return this.clipBounds[job + 1] - this.clipRegions[job / CLIP_SIZE * 3 + 2] - RenderPlan.BORDER;
 	}
 
+	/** Window X that maps to x 0 of the scope's page. */
+	scopeX (scope: number): number {
+		return this.scopeBounds[scope] - this.scopeRegions[scope / SCOPE_SIZE * 3 + 1];
+	}
+
+	/** Window Y that maps to y 0 of the scope's page. */
+	scopeY (scope: number): number {
+		return this.scopeBounds[scope + 1] - this.scopeRegions[scope / SCOPE_SIZE * 3 + 2];
+	}
+
 	/** True when the job couldn't be produced: its consumers were omitted. */
 	unavailable (job: number): boolean {
 		return job >= this.clipStart && job < this.clipEnd && this.clipAlias[job / CLIP_SIZE] === UNAVAILABLE;
@@ -1219,6 +1371,10 @@ export class RenderPlan {
 		vertices[o + 13] = flipped ? by : dy;
 		vertices[o + 14] = flipped ? 0 : 1;
 		vertices[o + 15] = flipped ? 1 : 0;
+	}
+
+	private static texels (width: number, height: number): number {
+		return RenderResources.bufferSize(width) * RenderResources.bufferSize(height);
 	}
 
 	/** The first pixel whose center is at or after a window coordinate, within min and max. */

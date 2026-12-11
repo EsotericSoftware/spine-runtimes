@@ -355,10 +355,10 @@ export class SkeletonRenderer implements Disposable {
 
 		const metrics = this.metrics;
 		if (RenderSettings.RENDER_METRICS && !this.warnedDropped && (metrics.unsupportedShapes | metrics.unsupportedGroups
-			| metrics.droppedScopeBuffers | metrics.droppedGroupClips | metrics.droppedVectorContent) !== 0) {
+			| metrics.droppedGroupBuffers | metrics.droppedGroupClips | metrics.droppedVectorContent) !== 0) {
 			this.warnedDropped = true;
 			console.error(`SkeletonRenderer: Content omitted: unsupported by the device (shapes: ${metrics.unsupportedShapes}, groups: `
-				+ `${metrics.unsupportedGroups}), over resource limits (group buffers: ${metrics.droppedScopeBuffers}, clips: `
+				+ `${metrics.unsupportedGroups}), over resource limits (group buffers: ${metrics.droppedGroupBuffers}, clips: `
 				+ `${metrics.droppedGroupClips}, vector content: ${metrics.droppedVectorContent}). Over limits usually means many group `
 				+ "clips or combined groups covering large screen areas at once: raise RenderConfig.maxTargetBytes (vector data and "
 				+ "meshes: maxDataPageBytes, maxDataPages, maxMeshBytes; huge or extremely magnified shapes: "

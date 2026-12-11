@@ -120,6 +120,8 @@ Sections in a product are not self-contained: later sections may read what earli
 
 An offscreen target may have several passes, with other targets' passes between them, and later passes sample what earlier ones wrote. Store every pass's result. A `LOAD` pass leaves every texel it doesn't draw or clear as it was, outside its region too. A `DONT_CARE` pass may leave the rest of the attachment undefined.
 
+A `COLOR` target may hold many groups, each drawn scissored to its region: honor a state's scissor in producer passes too.
+
 The host target is never sampled. Its pass is always `LOAD`: it draws over what the host drew.
 
 A multisampled target resolves at least the pass region, which holds every texel later passes sample. Resolving the whole attachment is fine when the multisample attachment is stored at each pass's end and loaded by `LOAD` passes. On GL the resolve is `glBlitFramebuffer`, which honors the scissor test: disable it first.

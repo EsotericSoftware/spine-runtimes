@@ -50,7 +50,7 @@ import type { Metrics } from "./Metrics.js";
 import { Groups, PathFeathers, PolygonClips, type RenderConfig, Shapes } from "./RenderConfig.js";
 import { RenderCommands } from "./RenderCommands.js";
 import { RenderPlan } from "./RenderPlan.js";
-import type { RenderResources } from "./RenderResources.js";
+import { RenderResources } from "./RenderResources.js";
 import type { RenderSettings } from "./RenderSettings.js";
 import { RenderSnapshot } from "./RenderSnapshot.js";
 import { ResourceWriter } from "./ResourceWriter.js";
@@ -74,11 +74,11 @@ const {
 const {
 	RASTER, VECTOR, POLYGON_CLIP, POLYGON_CLIP_END, SEPARATOR, SCOPE, SCOPE_END, CLIP_SOURCE, ENTRY_SIZE, ENTRY_OBJECT,
 	ENTRY_DRAW_ORDER, ENTRY_OFFSET, ENTRY_COUNT, ENTRY_BLEND, ENTRY_TINT, ENTRY_CLIP, ENTRY_UVS, ENTRY_COLOR, ENTRY_INDEX_COUNT,
-	ENTRY_FLAGS, ENTRY_BLOCK, ENTRY_SCOPE, ENTRY_SCISSOR, VECTOR_FLAG_BLENDS, SCOPE_CLIP, SCOPE_COLOR,
+	ENTRY_FLAGS, ENTRY_BLOCK, ENTRY_SCOPE, ENTRY_SCISSOR, VECTOR_FLAG_BLENDS, SCOPE_PARENT, SCOPE_CLIP, SCOPE_COLOR,
 	SCOPE_DRAW_ORDER, SCOPE_BLEND, SCOPE_SPILL, SCOPE_AMOUNT, SCOPE_SIZE, CLIP_GROUP, CLIP_INVERSE, CLIP_PARENT, CLIP_ENTRY,
 	CLIP_COUNT, CLIP_LUMINANCE, CLIP_REMAP, CLIP_SIZE
 } = RenderSnapshot;
-const { CLIP_PAGE_SIZE, BORDER } = RenderPlan;
+const { CLIP_PAGE_SIZE, BORDER, SCOPE_PAGE_WIDTH, SCOPE_PAGE_HEIGHT, SCOPE_PAGE_SIZE } = RenderPlan;
 
 /** Emits skeleton and shape rendering plans as {@link RenderCommands} for a backend, retaining the resources they reference in
  * {@link RenderResources}. Without {@link Groups.Buffered} groups no resources are used.
@@ -150,11 +150,17 @@ export class RenderCompiler {
 	private groupReach: Float32Array = Utils.emptyf;
 	private groupDepth = 0;
 
-	private scopeBuffers: Int32Array = Utils.emptyi;
+	/** @internal */
+	pageBuffers: Int32Array = Utils.emptyi;
+	/** Per page, its scopes not yet composited. */
+	private pageLeft: Int32Array = Utils.emptyi;
+	private scopeCursors: Int32Array = Utils.emptyi;
+	private scopeClips: Int32Array = Utils.emptyi;
+	private scopeScissors: Int32Array = Utils.emptyi;
+	private scopeBackdrops: Int32Array = Utils.emptyi;
 	private clipPageLimits: Int32Array = Utils.emptyi;
-	private buffersFrom = INT_MAX;
-	private buffersTo = 0;
-	private backdropBuffer = -1;
+	private readonly backdropPages = new IntArray(0);
+	private readonly pendingScopes = new IntArray(0);
 	private geometryObject = 0;
 	private objectsStart = 0;
 	private uvsStart = 0;
@@ -403,12 +409,12 @@ export class RenderCompiler {
 			// biome-ignore-end lint/style/noNonNullAssertion: vectorWork requires an emitter.
 		}
 		if (grouped) {
-			const scopeCount = snapshot.scopes.size / SCOPE_SIZE, length = this.scopeBuffers.length;
-			if (length < scopeCount) { // -1 unless obtained.
-				const buffers = new Int32Array(scopeCount);
-				buffers.set(this.scopeBuffers);
-				buffers.fill(-1, length);
-				this.scopeBuffers = buffers;
+			const scopeCount = snapshot.scopes.size / SCOPE_SIZE;
+			if (this.scopeCursors.length < scopeCount) {
+				this.scopeCursors = new Int32Array(scopeCount);
+				this.scopeClips = new Int32Array(scopeCount);
+				this.scopeScissors = new Int32Array(scopeCount);
+				this.scopeBackdrops = new Int32Array(scopeCount);
 			}
 			this.clipPasses();
 		}
@@ -958,28 +964,143 @@ export class RenderCompiler {
 
 	private scopePasses () {
 		const plan = this.renderPlan;
+		const pageCount = plan.scopePages.size / SCOPE_PAGE_SIZE;
+		if (this.pageBuffers.length < pageCount) {
+			this.pageBuffers = new Int32Array(pageCount);
+			this.pageLeft = new Int32Array(pageCount);
+		}
+		const order = plan.pageOrder.items;
+		for (let i = 0, n = plan.pageOrder.size; i < n; i++)
+			this.pagePasses(order[i]);
+	}
+
+	/** Draws each scope up to its next special composite, copies those backdrops, and resumes. */
+	private pagePasses (p: number) {
+		const plan = this.renderPlan;
 		const out = this.commands;
-		const order = plan.scopeOrder.items, ranges = plan.scopeRanges, bounds = plan.scopeBounds;
-		this.buffersFrom = Math.min(this.buffersFrom, plan.scopeStart / SCOPE_SIZE);
-		this.buffersTo = Math.max(this.buffersTo, plan.scopeEnd / SCOPE_SIZE);
-		for (let i = 0, n = plan.scopeOrder.size; i < n; i++) {
-			const scope = order[i], bx = bounds[scope], by = bounds[scope + 1], bw = bounds[scope + 2], bh = bounds[scope + 3];
-			const buffer = this.resources.obtainBuffer(bw, bh, false);
-			this.scopeBuffers[scope / SCOPE_SIZE] = buffer;
-			out.passBegin(buffer, 0, 0, bw, bh, false);
-			this.scopeContext(bx, by);
-			out.clearRegion(0, 0, bw + 1, bh + 1, 0); // Guard right/top, composite sampling is texel aligned.
-			const r = (scope / SCOPE_SIZE) << 1;
-			this.stream(ranges[r], ranges[r + 1], scope);
-			this.clipper.clipEnd();
+		const ranges = plan.scopeRanges, draws = plan.draws, entries = plan.snapshot.entries, pages = plan.scopePages.items;
+		const scopes = plan.pageScopes;
+		const from = plan.pageStarts[p], to = plan.pageStarts[p + 1];
+		const width = pages[p * SCOPE_PAGE_SIZE + SCOPE_PAGE_WIDTH], height = pages[p * SCOPE_PAGE_SIZE + SCOPE_PAGE_HEIGHT];
+		const page = this.resources.obtainBuffer(width, height, false);
+		this.pageBuffers[p] = page;
+		this.pageLeft[p] = to - from;
+		for (let i = from; i < to; i++) {
+			const index = scopes[i] / SCOPE_SIZE;
+			this.scopeCursors[index] = ranges[index << 1];
+			this.scopeClips[index] = -1;
+			this.scopeScissors[index] = -1;
+		}
+		const pending = this.pendingScopes;
+		for (let first = true; ; first = false) {
+			if (first) {
+				out.passBegin(page, 0, 0, width, height, false);
+				out.clearRegion(0, 0, width, height, 0);
+			} else
+				this.resumePass(page, width, height);
+			pending.clear();
+			for (let i = from; i < to; i++) {
+				const scope = scopes[i], index = scope / SCOPE_SIZE, end = ranges[(index << 1) + 1];
+				let cursor = this.scopeCursors[index];
+				if (cursor >= end) continue;
+				this.scopeContext(scope);
+				if (this.scopeClips[index] !== -1) this.startClip(this.scopeClips[index]);
+				if (!first) this.composite(entries[draws[cursor++] + ENTRY_SCOPE], scope); // Its backdrop was just copied.
+				cursor = this.scopeCursors[index] = this.stream(cursor, end, scope);
+				this.clipper.clipEnd();
+				out.unclamp();
+				if (cursor < end) pending.add(scope);
+			}
+			out.command(PASS_END);
+			this.releaseBackdrops();
+			if (pending.size === 0) break;
+			this.backdropPasses();
+		}
+	}
+
+	private resumePass (target: number, width: number, height: number) {
+		const p = this.commands.command(PASS_BEGIN);
+		const c = this.commands.commands;
+		c[p + PASS_TARGET] = target;
+		c[p + PASS_LOAD] = LOAD; // Not passBegin's keep, which would also load a pooled id's first pass.
+		c[p + PASS_REGION + 2] = width;
+		c[p + PASS_REGION + 3] = height;
+	}
+
+	private special (entries: Int32Array, e: number): boolean {
+		return e >= 0 && entries[e] === SCOPE_END
+			&& this.renderPlan.scopeBlends[entries[e + ENTRY_SCOPE] / SCOPE_SIZE] >= BLEND_DARKER_COLOR;
+	}
+
+	/** A backdrop has its layer's rect on a buffer of its layer's size: the composite samples both with one set of coordinates. */
+	private backdropPasses () {
+		const plan = this.renderPlan;
+		const out = this.commands;
+		const resources = this.resources;
+		const pending = this.pendingScopes.items, bounds = plan.scopeBounds, regions = plan.scopeRegions, draws = plan.draws;
+		const entries = plan.snapshot.entries;
+		for (let i = 0, n = this.pendingScopes.size; i < n; i++) {
+			if (pending[i] === -1) continue;
+			const layerPage = regions[(entries[draws[this.scopeCursors[pending[i] / SCOPE_SIZE]] + ENTRY_SCOPE] / SCOPE_SIZE) * 3];
+			const layerBuffer = this.pageBuffers[layerPage], p = layerPage * SCOPE_PAGE_SIZE;
+			const backdrop = resources.obtainBuffer(resources.width(layerBuffer), resources.height(layerBuffer), true);
+			this.backdropPages.add(backdrop);
+			const width = plan.scopePages.items[p + SCOPE_PAGE_WIDTH], height = plan.scopePages.items[p + SCOPE_PAGE_HEIGHT];
+			out.passBegin(backdrop, 0, 0, width, height, false);
+			out.clearRegion(0, 0, width, height, 0);
+			for (let j = i; j < n; j++) {
+				const target = pending[j];
+				if (target === -1) continue;
+				const layer = entries[draws[this.scopeCursors[target / SCOPE_SIZE]] + ENTRY_SCOPE], r = (layer / SCOPE_SIZE) * 3;
+				if (regions[r] !== layerPage) continue;
+				pending[j] = -1;
+				this.scopeBackdrops[layer / SCOPE_SIZE] = backdrop;
+				const bx = bounds[layer], by = bounds[layer + 1], bw = bounds[layer + 2], bh = bounds[layer + 3];
+				const x = regions[r + 1], y = regions[r + 2], targetBuffer = this.buffer(target);
+				this.passContext(SCISSOR_OFF | STENCIL_OFF, plan.viewportX - bx + x, plan.viewportY - by + y, plan.viewportWidth,
+					plan.viewportHeight, bx - x, by - y);
+				out.clamp(x, y, bw + 1, bh + 1);
+				const u = out.uniforms(plan.combined.values);
+				out.viewport(u, this.passX, this.passY, this.passWidth, this.passHeight);
+				out.values[u + UNIFORM_FLAGS] = 1;
+				const d = this.compositeDraw(u, 0, BLEND_COMPOSITE, this.passState, bx, by, bw, bh, plan.scopeX(target),
+					plan.scopeY(target), resources.width(targetBuffer), resources.height(targetBuffer), this.targetX, this.targetY);
+				if (d !== -1) {
+					const c = out.commands;
+					c[d + DRAW_TEXTURE] = targetBuffer;
+					c[d + QUAD_COLOR] = this.whitePair();
+				}
+				out.unclamp();
+			}
 			out.command(PASS_END);
 		}
 	}
 
-	private scopeContext (bx: number, by: number) {
+	private releaseBackdrops () {
+		const pages = this.backdropPages;
+		for (let i = 0, n = pages.size; i < n; i++)
+			this.resources.freeBuffer(pages.items[i], this.millis, false);
+		pages.clear();
+	}
+
+	private scopeContext (scope: number) {
 		const plan = this.renderPlan;
-		this.passContext(SCISSOR_OFF | STENCIL_OFF, plan.viewportX - bx, plan.viewportY - by, plan.viewportWidth,
-			plan.viewportHeight, bx, by);
+		const bounds = plan.scopeBounds, regions = plan.scopeRegions;
+		const originX = plan.scopeX(scope), originY = plan.scopeY(scope), r = (scope / SCOPE_SIZE) * 3;
+		this.passContext(SCISSOR_OFF | STENCIL_OFF, plan.viewportX - originX, plan.viewportY - originY, plan.viewportWidth,
+			plan.viewportHeight, originX, originY);
+		this.commands.clamp(regions[r + 1], regions[r + 2], bounds[scope + 2] + 1, bounds[scope + 3] + 1); // With the guard texel.
+	}
+
+	private buffer (scope: number): number {
+		return this.pageBuffers[this.renderPlan.scopeRegions[(scope / SCOPE_SIZE) * 3]];
+	}
+
+	private startClip (e: number) {
+		const snapshot = this.renderPlan.snapshot;
+		const entries = snapshot.entries;
+		this.clipper.clipStart(snapshot.objects[entries[e + ENTRY_OBJECT]] as ClippingAttachment, snapshot.geometry,
+			entries[e + ENTRY_OFFSET], entries[e + ENTRY_COUNT]);
 	}
 
 	private mainPass (markerStart: number) {
@@ -996,15 +1117,20 @@ export class RenderCompiler {
 		out.command(PASS_END);
 	}
 
-	private stream (from: number, to: number, targetScope: number) {
+	/** A scope's stream stops before a special composite, keeping its polygon clip and vector scissor to resume.
+	 * @returns Where it stopped, else `to`. */
+	private stream (from: number, to: number, targetScope: number): number {
 		const snapshot = this.renderPlan.snapshot;
 		const clipper = this.clipper;
 		const entries = snapshot.entries, draws = this.renderPlan.draws;
 		const geometry = snapshot.geometry;
 		const objects = snapshot.objects;
-		let vectorScissor = -1; // A boundary's vector content shares its scissor.
-		for (let d = from; d < to; d++) {
+		const scope = targetScope !== -1, index = targetScope / SCOPE_SIZE;
+		let vectorScissor = scope ? this.scopeScissors[index] : -1; // A boundary's vector content shares its scissor.
+		let d = from;
+		for (; d < to; d++) {
 			const e = draws[d];
+			if (scope && this.special(entries, e)) break;
 			if (e < 0) {
 				// biome-ignore lint/style/noNonNullAssertion: boundaries are planned only with GPU shapes.
 				const vector = this.vector!;
@@ -1024,9 +1150,11 @@ export class RenderCompiler {
 					clipper.clipStart(objects[entries[e + ENTRY_OBJECT]] as ClippingAttachment, geometry, entries[e + ENTRY_OFFSET],
 						entries[e + ENTRY_COUNT]);
 					this.polygonClipStarted(e);
+					if (scope) this.scopeClips[index] = e;
 					break;
 				case POLYGON_CLIP_END:
 					clipper.clipEnd();
+					if (scope) this.scopeClips[index] = -1;
 					break;
 				case VECTOR:
 					vectorScissor = entries[e + ENTRY_SCISSOR];
@@ -1041,6 +1169,8 @@ export class RenderCompiler {
 					throw new Error(`Unexpected entry type: ${entries[e]}`);
 			}
 		}
+		if (scope) this.scopeScissors[index] = vectorScissor;
+		return d;
 	}
 
 	/** @param scissor The {@link RenderSnapshot.ENTRY_SCISSOR} to scissor the draw state to, or -1. */
@@ -1357,8 +1487,8 @@ export class RenderCompiler {
 		const resources = this.resources;
 		const scopes = snapshot.scopes.items, bounds = plan.scopeBounds;
 		const bx = bounds[scope], by = bounds[scope + 1], bw = bounds[scope + 2], bh = bounds[scope + 3];
-		const buffer = this.scopeBuffers[scope / SCOPE_SIZE];
-		const textureWidth = resources.width(buffer), textureHeight = resources.height(buffer);
+		const buffer = this.buffer(scope), textureWidth = resources.width(buffer), textureHeight = resources.height(buffer);
+		const originX = plan.scopeX(scope), originY = plan.scopeY(scope);
 
 		const geometry = snapshot.geometry;
 		const color = scopes[scope + SCOPE_COLOR];
@@ -1370,7 +1500,7 @@ export class RenderCompiler {
 		if (blend === BLEND_NORMAL)
 			blend = BLEND_COMPOSITE;
 		else if (blend >= BLEND_DARKER_COLOR) {
-			backdrop = this.backdrop(scope, targetScope, textureWidth, textureHeight);
+			backdrop = this.scopeBackdrops[scope / SCOPE_SIZE]; // Copied by backdropPasses.
 			variant = COMPOSITE_BACKDROP;
 			fill = amount * (1 / 255);
 			const spill = scopes[scope + SCOPE_SPILL] !== 0;
@@ -1394,11 +1524,12 @@ export class RenderCompiler {
 				out.vec4(u + UNIFORM_CLIP_MAP, scaleX, scaleY, (this.targetX - clipX) * scaleX, (this.targetY - clipY) * scaleY);
 			} else {
 				const clipW = resources.width(clipPage), clipH = resources.height(clipPage);
-				out.vec4(u + UNIFORM_CLIP_MAP, textureWidth / clipW, textureHeight / clipH, (bx - clipX) / clipW, (by - clipY) / clipH);
+				out.vec4(u + UNIFORM_CLIP_MAP, textureWidth / clipW, textureHeight / clipH, (originX - clipX) / clipW,
+					(originY - clipY) / clipH);
 			}
 		}
-		const d = this.compositeDraw(u, variant, blend, this.passState, bx, by, bw, bh, bx, by, textureWidth, textureHeight,
-			this.targetX, this.targetY);
+		const d = this.compositeDraw(u, variant, blend, this.passState, bx, by, bw, bh, originX, originY, textureWidth,
+			textureHeight, this.targetX, this.targetY);
 		if (d !== -1) {
 			const c = out.commands;
 			c[d + DRAW_TEXTURE] = buffer;
@@ -1410,56 +1541,8 @@ export class RenderCompiler {
 			if (darkAlpha !== 0) out.values[pair + 7] = (darkAlpha + 0.5) * (1 / 255); // Packing truncates.
 			c[d + QUAD_COLOR] = pair;
 		}
-		if (backdrop !== NONE) {
-			resources.freeBuffer(backdrop, this.millis, false);
-			this.backdropBuffer = -1;
-		}
-		this.freeBuffer(scope, buffer, targetScope);
-	}
-
-	/** Copies the layer's region of the open scope pass's target to a buffer the layer's composite samples with its own texture
-	 * coordinates. The target's pass ends for the copy and resumes after.
-	 * @param width The layer's buffer texture size. */
-	private backdrop (scope: number, targetScope: number, width: number, height: number): number {
-		const plan = this.renderPlan;
-		const out = this.commands;
-		const resources = this.resources;
-		const bounds = plan.scopeBounds;
-		const bx = bounds[scope], by = bounds[scope + 1], bw = bounds[scope + 2], bh = bounds[scope + 3];
-		const tx = bounds[targetScope], ty = bounds[targetScope + 1], tw = bounds[targetScope + 2], th = bounds[targetScope + 3];
-		const target = this.scopeBuffers[targetScope / SCOPE_SIZE];
-		out.command(PASS_END);
-
-		const backdrop = this.backdropBuffer = resources.obtainBuffer(width, height, true);
-		out.passBegin(backdrop, 0, 0, bw, bh, false);
-		this.scopeContext(bx, by);
-		out.clearRegion(0, 0, bw + 1, bh + 1, 0);
-		const u = out.uniforms(plan.combined.values);
-		out.viewport(u, this.passX, this.passY, this.passWidth, this.passHeight);
-		out.values[u + UNIFORM_FLAGS] = 1;
-		const d = this.compositeDraw(u, 0, BLEND_COMPOSITE, this.passState, bx, by, bw, bh, tx, ty, resources.width(target),
-			resources.height(target), bx, by);
-		if (d !== -1) {
-			const c = out.commands;
-			c[d + DRAW_TEXTURE] = target;
-			c[d + QUAD_COLOR] = this.whitePair();
-		}
-		out.command(PASS_END);
-
-		const p = out.command(PASS_BEGIN);
-		const c = out.commands;
-		c[p + PASS_TARGET] = target;
-		c[p + PASS_LOAD] = LOAD; // Not passBegin's keep, which would also load a pooled id's first pass.
-		c[p + PASS_REGION + 2] = tw;
-		c[p + PASS_REGION + 3] = th;
-		this.scopeContext(tx, ty);
-		return backdrop;
-	}
-
-	/** Frees at once a buffer composited in a scope pass: later passes run after it in every backend. */
-	private freeBuffer (scope: number, buffer: number, targetScope: number) {
-		this.resources.freeBuffer(buffer, this.millis, targetScope === -1);
-		this.scopeBuffers[scope / SCOPE_SIZE] = -1;
+		const page = plan.scopeRegions[scope / SCOPE_SIZE * 3];
+		if (--this.pageLeft[page] === 0) resources.freeBuffer(buffer, this.millis, targetScope === -1); // Main passes sample until reset.
 	}
 
 	/** Draws the window rect from a texture whose origin is at window `textureX,textureY`, in a pass whose target origin is at
@@ -1521,18 +1604,13 @@ export class RenderCompiler {
 		this.clipPathPushed = false;
 		this.scissorPushed = -1;
 		this.groupDepth = 0;
-		const scopeBuffers = this.scopeBuffers;
-		for (let i = this.buffersFrom, n = this.buffersTo; i < n; i++) { // Those an exception left obtained.
-			if (scopeBuffers[i] === -1) continue;
-			resources.freeBuffer(scopeBuffers[i], this.millis, false);
-			scopeBuffers[i] = -1;
+		const pageLeft = this.pageLeft;
+		for (let i = 0, n = pageLeft.length; i < n; i++) { // Those an exception left obtained.
+			if (pageLeft[i] === 0) continue;
+			resources.freeBuffer(this.pageBuffers[i], this.millis, false);
+			pageLeft[i] = 0;
 		}
-		this.buffersFrom = INT_MAX;
-		this.buffersTo = 0;
-		if (this.backdropBuffer !== -1) {
-			resources.freeBuffer(this.backdropBuffer, this.millis, false);
-			this.backdropBuffer = -1;
-		}
+		this.releaseBackdrops();
 		resources.endClip(this.millis);
 		resources.endBuffers(this.millis);
 	}
@@ -1571,7 +1649,7 @@ export class RenderCompiler {
 		if (this.vector != null) this.vector.updateMetrics(resources);
 		if (this.paths != null) metrics.cacheBytes = this.paths.cacheBytes();
 		metrics.groupClipPageBytes = resources.clipPageBytes();
-		metrics.scopeBufferBytes = resources.bufferTexels() * 4;
+		metrics.groupPageBytes = resources.bufferTexels() * 4;
 		return metrics;
 	}
 

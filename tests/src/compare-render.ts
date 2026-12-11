@@ -7,10 +7,11 @@
 //
 // Also checks that spine-webgl's ShaderSources.ts embeds the spine-libgdx shader files unchanged.
 //
-// Uses the newest headless test jar in spine-libgdx/spine-libgdx-tests/build/libs (./gradlew :spine-libgdx-tests:fatJar).
+// Uses the newest headless test jar in spine-libgdx/spine-libgdx-tests/build/libs (./gradlew :spine-libgdx-tests:fatJar), or
+// a java argument file (eg -cp and an IDE's classpath) given with --java-args.
 //
 // Usage: npx tsx src/compare-render.ts [--scenes fullscreen,crowd,blend,clips,spineboy] [--frames 0,7] [--tolerance 1e-3]
-//        [--max 20]
+//        [--max 20] [--java-args file]
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -19,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SPINE_ROOT = resolve(__dirname, '../..');
-const TSX = join(SPINE_ROOT, 'tests', 'node_modules', '.bin', 'tsx');
+const TSX = join(SPINE_ROOT, 'tests', 'node_modules', 'tsx', 'dist', 'cli.mjs'); // Run by node: Windows can't spawn .bin shims.
 
 function arg (name: string, fallback: string): string {
 	const i = process.argv.indexOf('--' + name);
@@ -103,7 +104,7 @@ function compareShaders (): string[] {
 			differing.push(`${name}: not in spine-libgdx`);
 			continue;
 		}
-		const java = readFileSync(join(dir, name), 'utf8').replace(/^\/\*{3}[\s\S]*?\*\/\n\n?/, '').trim();
+		const java = readFileSync(join(dir, name), 'utf8').replace(/\r\n/g, '\n').replace(/^\/\*{3}[\s\S]*?\*\/\n\n?/, '').trim();
 		const ts = match[2].replace(/\\`/g, '`').replace(/\\\$/g, '$').trim();
 		if (java !== ts) differing.push(`${name}: differs`);
 	}
@@ -111,7 +112,8 @@ function compareShaders (): string[] {
 }
 
 function main () {
-	const jar = newestJar();
+	const javaArgs = arg('java-args', '');
+	const classpath = javaArgs ? ['@' + resolve(javaArgs)] : ['-cp', newestJar()];
 	const scenes = arg('scenes', 'fullscreen,crowd,blend,clips,spineboy').split(',');
 	const frames = arg('frames', '0,7').split(',');
 	const tolerance = Number(arg('tolerance', '1e-3'));
@@ -125,8 +127,8 @@ function main () {
 	}
 	for (const scene of scenes) {
 		for (const frame of frames) {
-			const java = run('java', ['-cp', jar, 'com.esotericsoftware.spine.RenderBench', 'dump', SPINE_ROOT, scene, frame]).trimEnd().split('\n');
-			const ts = run(TSX, [join(SPINE_ROOT, 'spine-ts', 'spine-core', 'tests', 'RenderBench.ts'), 'dump', SPINE_ROOT, scene, frame])
+			const java = run('java', [...classpath, 'com.esotericsoftware.spine.RenderBench', 'dump', SPINE_ROOT, scene, frame]).trimEnd().split('\n');
+			const ts = run(process.execPath, [TSX, join(SPINE_ROOT, 'spine-ts', 'spine-core', 'tests', 'RenderBench.ts'), 'dump', SPINE_ROOT, scene, frame])
 				.trimEnd().split('\n');
 			const notes: string[] = [];
 			const differences = compare(java, ts, tolerance, max, notes);

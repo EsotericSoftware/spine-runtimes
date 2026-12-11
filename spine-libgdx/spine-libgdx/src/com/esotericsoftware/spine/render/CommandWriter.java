@@ -88,8 +88,7 @@ public final class CommandWriter extends RenderCommands { // Ports: use internal
 		commands[r + 3] = y2 - y1;
 	}
 
-	/** Scissors the states appended until {@link #unclamp()} to the rect: unscissored states get it as their scissor, others
-	 * their scissor within it. For producer passes into a region of a shared target. */
+	/** Scissors states appended until {@link #unclamp()} to the rect, within their own scissor. */
 	public void clamp (int x, int y, int width, int height) {
 		clamping = true;
 		clampX = x;
@@ -102,7 +101,7 @@ public final class CommandWriter extends RenderCommands { // Ports: use internal
 		clamping = false;
 	}
 
-	/** Appends a DRAW state, bindings {@link #NONE}. A {@link #clamp(int, int, int, int)} rect applies. */
+	/** Appends a DRAW state, bindings {@link #NONE}. */
 	public int state (int program, int variant, int blend, int flags, int viewportX, int viewportY, int viewportWidth,
 		int viewportHeight, int uniforms) {
 		int t = statesSize;

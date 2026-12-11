@@ -93,7 +93,7 @@ export class RenderSettings {
 	 * polygon clip pools reclaim. */
 	static readonly EVICT_IDLE_FRAMES = 240;
 
-	/** Idle milliseconds before pooled scope targets and unused or oversized group clip pages are reclaimed. */
+	/** Idle milliseconds before pooled group pages and unused or oversized group clip pages are reclaimed. */
 	static readonly EVICT_IDLE_MILLIS = 3000;
 
 	/** Maximum quadratic Bezier segments a vector shape may be subdivided into, else it drops whole, bounding extreme
@@ -105,6 +105,10 @@ export class RenderSettings {
 
 	/** Preferred group and polygon clip page dimension. Pages stretch within device limits, clips beyond that drop whole. */
 	static readonly BUDGET_CLIP_PAGE_SIZE = 4096;
+
+	/** Preferred width of the pages combined groups' buffers share, including a slot's special blend mode buffer, capped by the
+	 * device texture limit. Wider buffers start a row of their own. */
+	static readonly BUDGET_GROUP_PAGE_SIZE = 4096;
 
 	/** Times the vector CPU stages per shape into the {@link Metrics} stage times. Requires {@link RENDER_METRICS}. */
 	static readonly DEBUG_PROFILE = false;
