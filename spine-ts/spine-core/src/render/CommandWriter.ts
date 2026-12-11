@@ -38,6 +38,11 @@ import { RenderCommands } from "./RenderCommands.js";
 /** Internal. Appends {@link RenderCommands} records for {@link RenderCompiler} and its emitters. */
 export class CommandWriter extends RenderCommands {
 	private readonly passTargets = new IntArray();
+	private clamping = false;
+	private clampX = 0;
+	private clampY = 0;
+	private clampWidth = 0;
+	private clampHeight = 0;
 
 	/** Appends a record with zeroed fields, returning its offset. */
 	command (op: number): number {
@@ -81,7 +86,21 @@ export class CommandWriter extends RenderCommands {
 		commands[r + 3] = y2 - y1;
 	}
 
-	/** Appends a DRAW state, bindings {@link NONE}. */
+	/** Scissors the states appended until {@link unclamp} to the rect: unscissored states get it as their scissor, others their
+	 * scissor within it. For producer passes into a region of a shared target. */
+	clamp (x: number, y: number, width: number, height: number) {
+		this.clamping = true;
+		this.clampX = x;
+		this.clampY = y;
+		this.clampWidth = width;
+		this.clampHeight = height;
+	}
+
+	unclamp () {
+		this.clamping = false;
+	}
+
+	/** Appends a DRAW state, bindings {@link NONE}. A {@link clamp} rect applies. */
 	state (program: number, variant: number, blend: number, flags: number, viewportX: number, viewportY: number,
 		viewportWidth: number, viewportHeight: number, uniforms: number): number {
 		const t = this.statesSize;
@@ -100,6 +119,14 @@ export class CommandWriter extends RenderCommands {
 		states[t + RenderCommands.STATE_SCISSOR + 1] = 0;
 		states[t + RenderCommands.STATE_SCISSOR + 2] = 0;
 		states[t + RenderCommands.STATE_SCISSOR + 3] = 0;
+		if (this.clamping) {
+			if ((flags & RenderCommands.SCISSOR_MASK) === RenderCommands.SCISSOR_OFF)
+				states[t + RenderCommands.STATE_FLAGS] = (flags & ~RenderCommands.SCISSOR_MASK) | RenderCommands.SCISSOR_RECT;
+			states[t + RenderCommands.STATE_SCISSOR] = this.clampX;
+			states[t + RenderCommands.STATE_SCISSOR + 1] = this.clampY;
+			states[t + RenderCommands.STATE_SCISSOR + 2] = this.clampWidth;
+			states[t + RenderCommands.STATE_SCISSOR + 3] = this.clampHeight;
+		}
 		states[t + RenderCommands.STATE_UNIFORMS] = uniforms;
 		states[t + RenderCommands.STATE_DATA] = RenderCommands.NONE;
 		states[t + RenderCommands.STATE_PAINT] = RenderCommands.NONE;
@@ -109,6 +136,13 @@ export class CommandWriter extends RenderCommands {
 	}
 
 	scissor (state: number, x: number, y: number, width: number, height: number) {
+		if (this.clamping) {
+			const x2 = Math.min(x + width, this.clampX + this.clampWidth), y2 = Math.min(y + height, this.clampY + this.clampHeight);
+			x = Math.max(x, this.clampX);
+			y = Math.max(y, this.clampY);
+			width = Math.max(x2 - x, 0);
+			height = Math.max(y2 - y, 0);
+		}
 		const states = this.states;
 		states[state + RenderCommands.STATE_SCISSOR] = x;
 		states[state + RenderCommands.STATE_SCISSOR + 1] = y;
@@ -239,5 +273,6 @@ export class CommandWriter extends RenderCommands {
 	override clear () {
 		super.clear();
 		this.passTargets.clear();
+		this.clamping = false;
 	}
 }

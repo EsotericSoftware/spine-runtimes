@@ -39,6 +39,8 @@ import com.badlogic.gdx.utils.IntArray;
 /** Internal. Appends {@link RenderCommands} records for {@link RenderCompiler} and its emitters. */
 public final class CommandWriter extends RenderCommands { // Ports: use internal/friend access on RenderCommands.
 	private final IntArray passTargets = new IntArray();
+	private boolean clamping;
+	private int clampX, clampY, clampWidth, clampHeight;
 
 	CommandWriter () {
 	}
@@ -86,7 +88,21 @@ public final class CommandWriter extends RenderCommands { // Ports: use internal
 		commands[r + 3] = y2 - y1;
 	}
 
-	/** Appends a DRAW state, bindings {@link #NONE}. */
+	/** Scissors the states appended until {@link #unclamp()} to the rect: unscissored states get it as their scissor, others
+	 * their scissor within it. For producer passes into a region of a shared target. */
+	public void clamp (int x, int y, int width, int height) {
+		clamping = true;
+		clampX = x;
+		clampY = y;
+		clampWidth = width;
+		clampHeight = height;
+	}
+
+	public void unclamp () {
+		clamping = false;
+	}
+
+	/** Appends a DRAW state, bindings {@link #NONE}. A {@link #clamp(int, int, int, int)} rect applies. */
 	public int state (int program, int variant, int blend, int flags, int viewportX, int viewportY, int viewportWidth,
 		int viewportHeight, int uniforms) {
 		int t = statesSize;
@@ -105,6 +121,13 @@ public final class CommandWriter extends RenderCommands { // Ports: use internal
 		states[t + STATE_SCISSOR + 1] = 0;
 		states[t + STATE_SCISSOR + 2] = 0;
 		states[t + STATE_SCISSOR + 3] = 0;
+		if (clamping) {
+			if ((flags & SCISSOR_MASK) == SCISSOR_OFF) states[t + STATE_FLAGS] = flags & ~SCISSOR_MASK | SCISSOR_RECT;
+			states[t + STATE_SCISSOR] = clampX;
+			states[t + STATE_SCISSOR + 1] = clampY;
+			states[t + STATE_SCISSOR + 2] = clampWidth;
+			states[t + STATE_SCISSOR + 3] = clampHeight;
+		}
 		states[t + STATE_UNIFORMS] = uniforms;
 		states[t + STATE_DATA] = NONE;
 		states[t + STATE_PAINT] = NONE;
@@ -114,6 +137,13 @@ public final class CommandWriter extends RenderCommands { // Ports: use internal
 	}
 
 	public void scissor (int state, int x, int y, int width, int height) {
+		if (clamping) {
+			int x2 = Math.min(x + width, clampX + clampWidth), y2 = Math.min(y + height, clampY + clampHeight);
+			x = Math.max(x, clampX);
+			y = Math.max(y, clampY);
+			width = Math.max(x2 - x, 0);
+			height = Math.max(y2 - y, 0);
+		}
 		int[] states = this.states;
 		states[state + STATE_SCISSOR] = x;
 		states[state + STATE_SCISSOR + 1] = y;
@@ -240,5 +270,6 @@ public final class CommandWriter extends RenderCommands { // Ports: use internal
 	void clear () {
 		super.clear();
 		passTargets.clear();
+		clamping = false;
 	}
 }
