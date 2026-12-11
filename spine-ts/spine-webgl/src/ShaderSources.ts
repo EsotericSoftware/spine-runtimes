@@ -963,10 +963,10 @@ vec4 sampled (float record, vec4 r0, vec4 r1, vec2 p, vec2 dpdx, vec2 dpdy) {
 	vec4 r2 = fetch(record + 2.0);
 	float type = r1.y;
 	vec2 at = type == RECORD_FEATHER_WINDOW ? window() : p;
-	float tileY = floor(r1.x * 0.25), tileX = r1.x - tileY * 4.0;
+	float tiles = mod(r1.x, 16.0), tileY = floor(tiles * 0.25), tileX = tiles - tileY * 4.0;
 	vec2 st = vec2(dot(r0.xy, at) + r2.z, dot(r0.zw, at) + r2.w);
 	vec2 uv = r1.zw + vec2(tile(st.x, tileX), tile(st.y, tileY)) * r2.xy;
-	if (type == RECORD_FEATHER || type == RECORD_FEATHER_WINDOW) return vec4(sample0(u_feather, uv).r);
+	if (type >= RECORD_FEATHER) return vec4(abs(r1.x * (1.0 / 16.0) - sample0(u_feather, uv).r));
 	vec2 stdx = vec2(dot(r0.xy, dpdx), dot(r0.zw, dpdx)), stdy = vec2(dot(r0.xy, dpdy), dot(r0.zw, dpdy));
 	vec4 color = paintSample(uv, stdx * r2.xy, stdy * r2.xy);
 	if (u_flags.x == 2.0) color.rgb *= color.a;
@@ -1013,7 +1013,12 @@ vec4 paint (float record, vec2 p, vec2 dpdx, vec2 dpdy, inout bool gradient) {
 		r0 = fetch(record);
 		r1 = fetch(record + 1.0);
 	}
-	return color * sampled(record, r0, r1, p, dpdx, dpdy);
+	color *= sampled(record, r0, r1, p, dpdx, dpdy);
+	if (r1.y == RECORD_TEXTURE && r1.x >= 16.0) {
+		record += floor(r1.x * (1.0 / 16.0));
+		color *= sampled(record, fetch(record), fetch(record + 1.0), p, dpdx, dpdy);
+	}
+	return color;
 }
 
 float dither (vec2 p) {

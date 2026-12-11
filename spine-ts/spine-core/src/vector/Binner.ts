@@ -78,6 +78,7 @@ export class Binner extends Sink {
 	viewWidth = 0;
 	viewHeight = 0;
 	padScale = 1; // See Space.padScale.
+	dropScale = 1; // Bin pixels per screen pixel.
 	maxDataFloats = 1024 * RenderCommands.DATA_WIDTH * 4;
 	maxBatchSlabs = Binner.MAX_SLABS;
 	rotated = false; // Rotated: (x,y) -> (y,-x), a plain swap would reverse winding.
@@ -182,6 +183,7 @@ export class Binner extends Sink {
 	private cminY = 0;
 	private cmaxY = 0;
 	private dropLocal = 0;
+	private mergeLocal = 0;
 	private sminX = 0;
 	private smaxX = 0;
 	private sminY = 0;
@@ -384,7 +386,9 @@ export class Binner extends Sink {
 		this.featherRecord = featherRecord;
 		this.recordEnd = this.dataSize;
 		this.limitExceeded = this.drop = this.pageFull = false;
-		this.dropLocal = RenderSettings.VECTOR_CONTOUR_DROP * bone.pixelSize;
+		const drop = RenderSettings.VECTOR_CONTOUR_DROP * bone.pixelSize;
+		this.dropLocal = drop * this.dropScale;
+		this.mergeLocal = Math.min(drop * 0.5, this.dropLocal); // Merge never spans a kept contour.
 		this.segmentsSize = 0;
 		this.x = this.y = this.startX = this.startY = 0;
 		this.cstart = 0;
@@ -675,7 +679,7 @@ export class Binner extends Sink {
 		let kept = 0;
 		let items = this.data;
 		if (items.length < this.dataSize + count * 8) this.data = items = Utils.grow(items, this.dataSize, count * 8);
-		const mergeLocal = inner ? 0 : this.dropLocal * 0.5;
+		const mergeLocal = inner ? 0 : this.mergeLocal;
 		this.msegments = 0;
 		for (let i = 0, n = count * 6; i < n; i += 6) {
 			const x0 = s[i], y0 = s[i + 1], x1 = s[i + 2], y1 = s[i + 3], x2 = s[i + 4], y2 = s[i + 5];
@@ -1484,140 +1488,6 @@ export class Binner extends Sink {
 		this.end();
 	}
 
-	fillInverse (points: NumberArrayLike, contours: ArrayLike<number>, contourCount: number, list: ArrayLike<number> | null,
-		controlLength: number, pad: number) {
-		const rotated = this.rotated;
-		const dropLocal = this.dropLocal;
-		let area = 0; // Sign only: the rect must wind with the contours.
-		for (let ci = 0, cn = list == null ? contourCount : list.length; ci < cn; ci++) {
-			const c = list == null ? ci : list[ci];
-			const entry = contours[c], p = entry >> 1;
-			const n = ((c + 1 < contourCount ? contours[c + 1] >> 1 : controlLength) - p - 2) >> 2;
-			if (n === 0) continue;
-			let items = this.segments;
-			if (items.length < this.segmentsSize + n * 6 + 6) {
-				const grown = this.growSegments(n * 6 + 6);
-				if (grown == null) break;
-				items = grown;
-			}
-			const start = this.segmentsSize;
-			let i = start;
-			const sx = points[p], sy = points[p + 1];
-			const pe = p + n * 4;
-			const ex = points[pe], ey = points[pe + 1];
-			let carea = 0;
-			let minX: number, maxX: number, minY: number, maxY: number;
-			if (rotated) {
-				minX = maxX = ey;
-				minY = maxY = -ex;
-			} else {
-				minX = maxX = ex;
-				minY = maxY = ey;
-			}
-			for (let q = pe - 4; q >= p; q -= 4, i += 6) {
-				const x0 = points[q], y0 = points[q + 1], cx = points[q + 2], cy = points[q + 3];
-				const x1 = points[q + 4], y1 = points[q + 5];
-				carea += 2 * (x0 * cy - y0 * cx + cx * y1 - cy * x1) + x0 * y1 - y0 * x1;
-				let bcx: number, bcy: number, bx: number, by: number;
-				if (rotated) {
-					items[i] = y1;
-					items[i + 1] = -x1;
-					bcx = cy;
-					bcy = -cx;
-					bx = y0;
-					by = -x0;
-				} else {
-					items[i] = x1;
-					items[i + 1] = y1;
-					bcx = cx;
-					bcy = cy;
-					bx = x0;
-					by = y0;
-				}
-				items[i + 2] = bcx;
-				items[i + 3] = bcy;
-				items[i + 4] = bx;
-				items[i + 5] = by;
-				if (bcx < minX) minX = bcx;
-				if (bx < minX) minX = bx;
-				if (bcx > maxX) maxX = bcx;
-				if (bx > maxX) maxX = bx;
-				if (bcy < minY) minY = bcy;
-				if (by < minY) minY = by;
-				if (bcy > maxY) maxY = bcy;
-				if (by > maxY) maxY = by;
-			}
-			if (ex !== sx || ey !== sy) {
-				carea += 3 * (ex * sy - ey * sx);
-				const mx = (ex + sx) * 0.5, my = (ey + sy) * 0.5;
-				let bcx: number, bcy: number, bx: number, by: number;
-				if (rotated) {
-					items[i] = sy;
-					items[i + 1] = -sx;
-					bcx = my;
-					bcy = -mx;
-					bx = ey;
-					by = -ex;
-				} else {
-					items[i] = sx;
-					items[i + 1] = sy;
-					bcx = mx;
-					bcy = my;
-					bx = ex;
-					by = ey;
-				}
-				items[i + 2] = bcx;
-				items[i + 3] = bcy;
-				items[i + 4] = bx;
-				items[i + 5] = by;
-				i += 6;
-				if (bcx < minX) minX = bcx;
-				if (bx < minX) minX = bx;
-				if (bcx > maxX) maxX = bcx;
-				if (bx > maxX) maxX = bx;
-				if (bcy < minY) minY = bcy;
-				if (by < minY) minY = by;
-				if (bcy > maxY) maxY = bcy;
-				if (by > maxY) maxY = by;
-			}
-			this.segmentsSize = i;
-			// dropContour, inlined.
-			const width = maxX - minX, height = maxY - minY;
-			if ((width > height ? width : height) < dropLocal)
-				this.segmentsSize = start;
-			else {
-				area += carea;
-				if (minX < this.sminX) this.sminX = minX;
-				if (maxX > this.smaxX) this.smaxX = maxX;
-				if (minY < this.sminY) this.sminY = minY;
-				if (maxY > this.smaxY) this.smaxY = maxY;
-			}
-		}
-		if (this.sminX !== FLOAT_MAX && (this.segments.length >= this.segmentsSize + 24 || this.growSegments(24) != null)) {
-			const x0 = this.sminX - pad, y0 = this.sminY - pad, x1 = this.smaxX + pad, y1 = this.smaxY + pad;
-			const items = this.segments;
-			let i = this.segmentsSize;
-			if (area >= 0) {
-				i = Binner.rectEdge(items, i, x0, y0, x1, y0);
-				i = Binner.rectEdge(items, i, x1, y0, x1, y1);
-				i = Binner.rectEdge(items, i, x1, y1, x0, y1);
-				i = Binner.rectEdge(items, i, x0, y1, x0, y0);
-			} else {
-				i = Binner.rectEdge(items, i, x0, y0, x0, y1);
-				i = Binner.rectEdge(items, i, x0, y1, x1, y1);
-				i = Binner.rectEdge(items, i, x1, y1, x1, y0);
-				i = Binner.rectEdge(items, i, x1, y0, x0, y0);
-			}
-			this.segmentsSize = i;
-			this.sminX = x0;
-			this.sminY = y0;
-			this.smaxX = x1;
-			this.smaxY = y1;
-		}
-		this.cstart = this.segmentsSize;
-		this.end();
-	}
-
 	private quad (y0: number, y1: number, minBottom: number, maxBottom: number, minTop: number, maxTop: number, record: number,
 		count: number) {
 		if (this.capture != null) this.captureQuad(y0, y1, minBottom, maxBottom, minTop, maxTop, record, count);
@@ -1722,16 +1592,6 @@ export class Binner extends Sink {
 		const w = Math.min(maxX, this.viewX + this.viewWidth) - Math.max(minX, this.viewX);
 		const h = Math.min(maxY, this.viewY + this.viewHeight) - Math.max(minY, this.viewY);
 		return w > 0 && h > 0 ? w * h / ((maxX - minX) * (maxY - minY)) : 0;
-	}
-
-	private static rectEdge (items: Float32Array, i: number, x0: number, y0: number, x1: number, y1: number): number {
-		items[i] = x0;
-		items[i + 1] = y0;
-		items[i + 2] = (x0 + x1) * 0.5;
-		items[i + 3] = (y0 + y1) * 0.5;
-		items[i + 4] = x1;
-		items[i + 5] = y1;
-		return i + 6;
 	}
 
 	private static sort (keys: Float32Array, values: Int32Array, lo: number, hi: number) {

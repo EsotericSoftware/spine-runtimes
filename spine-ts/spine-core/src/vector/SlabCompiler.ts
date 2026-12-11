@@ -37,24 +37,26 @@ import { RenderCommands } from "../render/RenderCommands.js";
 import { RenderSettings } from "../render/RenderSettings.js";
 import { RenderSnapshot } from "../render/RenderSnapshot.js";
 import type { SkeletonClipper } from "../SkeletonClipper.js";
-import type { Texture } from "../Texture.js";
+import type { Texture, TextureRegion } from "../Texture.js";
 import { MathUtils, type NumberArrayLike, Utils } from "../Utils.js";
 import type { BinCacheEntry } from "./BinCacheEntry.js";
 import { Binner } from "./Binner.js";
 import type { Feather } from "./Feather.js";
-import type { Painter } from "./Painter.js";
+import type { Paint } from "./Paint.js";
+import { Painter } from "./Painter.js";
 import type { ShapeAttachment } from "./ShapeAttachment.js";
 import { type ShapeCaches, ShapeCompiler } from "./ShapeCompiler.js";
 import { SlabPainter } from "./SlabPainter.js";
 import { SlabProduct } from "./SlabProduct.js";
 import { Space } from "./Space.js";
+import type { Stroke } from "./Stroke.js";
 import type { Style } from "./Style.js";
 
 const FEATHER_PROJECTIVE = 3;
 const POLYGON_PAGES = (Binner.RUN_POLYGON_PAGE >>> Binner.RUN_POLYGON_SHIFT) + 1;
 const QUAD_FLOATS = RenderCommands.MESH_VERTEX_SIZE * 4;
 const INT_MAX = 2147483647, FLOAT_MAX = MathUtils.floatMax;
-const { CACHE_HIT, CACHE_CAPTURE, CACHE_DROP } = ShapeCompiler;
+const { CACHE_HIT, CACHE_CAPTURE, CACHE_BIN, CACHE_DROP } = ShapeCompiler;
 const {
 	BATCH_MESH_PAGE, BATCH_SLAB, BATCH_SLABS, BATCH_DATA_PAGE, BATCH_BLEND_RUN, BATCH_BLEND_RUNS, BATCH_PAINT_TEXTURE,
 	BATCH_FEATHER_PAGE, BATCH_POLYGON_PAGE, BATCH_POLYGON_JOB, BATCH_POLYGON_X, BATCH_POLYGON_Y, BATCH_GROUP_CLIP,
@@ -132,11 +134,11 @@ export class SlabCompiler extends ShapeCompiler {
 	private spanRecord = -1;
 	private readonly spanMark = new Mark();
 
-	private feathering = false; // Binning a buffered feather's content.
 	private featherPending = false;
 	private featherOpen = false;
 	private featherPage = -1;
 	private readonly featherMark = new Mark();
+	private paintAnchors: Float32Array = Utils.emptyf;
 
 	constructor (product: SlabProduct, binner: Binner, painter: Painter, metrics: Metrics, bufferedFeathers: boolean,
 		maxTextureSize: number, r8Target: boolean) {
@@ -270,22 +272,34 @@ export class SlabCompiler extends ShapeCompiler {
 	}
 
 	override bufferFeather (shape: ShapeAttachment, style: Style, styleIndex: number, points: NumberArrayLike,
-		block: NumberArrayLike, shapeCaches: ShapeCaches | null, space: Space, bone: Space, world: boolean, stroke: boolean,
-		feather: Feather, featherStrength: number, r: number, g: number, b: number, a: number): boolean {
+		block: NumberArrayLike, shapeCaches: ShapeCaches | null, space: Space, bone: Space, world: boolean, stroke: Stroke | null,
+		pad: number, feather: Feather, featherStrength: number, r: number, g: number, b: number, a: number): boolean {
 		const pixelSize = bone.pixelSize;
 		const buffer = RenderSettings.VECTOR_FEATHER_BUFFER;
-		if (this.feathering || !this.bufferedFeathers || !(buffer > 0) || !(pixelSize > 0) || this.steepFeather(featherStrength))
+		if (this.featherJob || !this.bufferedFeathers || !(buffer > 0) || !(pixelSize > 0) || this.steepFeather(featherStrength))
 			return false;
 		const radius = featherStrength / pixelSize;
 		if (!(radius > buffer)) return false;
-		const scale = buffer / (radius * 2);
-		if (!feather.inner)
-			this.featherBuffered(shape, style, styleIndex, points, block, shapeCaches, space, r, g, b, a, scale);
-		else if (!stroke) { // Stroke outlines only exist post stroker.
-			this.featherBufferedInner(shape, style, styleIndex, points, feather, featherStrength, block, shapeCaches, bone, world, r,
-				g, b, a, scale);
-		} else
-			return false;
+		const inner = feather.inner;
+		if (inner && stroke != null) return false; // Stroke outlines only exist after the stroker.
+		const scale = RenderSettings.VECTOR_FEATHER_RESOLUTION / (radius * 2);
+		const binner = this.binner;
+		if (!inner && ShapeCompiler.gradient(style) == null && style.texture == null) {
+			binner.compositeColor(r, g, b, a);
+			const job = this.bufferJob(shape, style, styleIndex, points, block, shapeCaches, space, scale, true);
+			if (job !== -1) {
+				this.ensureSpan();
+				this.compositeQuad(job);
+			}
+			return true;
+		}
+		if (inner && !this.visible(world, bone, 0, null, 0)) return true;
+		const dropped = binner.droppedContent;
+		const job = this.bufferJob(shape, style, styleIndex, points, block, shapeCaches, space, scale, false);
+		if (binner.droppedContent !== dropped || (job === -1 && !inner)) return true; // Dropped is also a page retry.
+		if (world) this.updateStrokeSpace(space);
+		this.consume(job, shape, style, styleIndex, points, block, shapeCaches, bone, world, pad, feather, featherStrength, scale, r,
+			g, b, a);
 		return true;
 	}
 
@@ -777,30 +791,137 @@ export class SlabCompiler extends ShapeCompiler {
 		return bounds[2] > bounds[0] && bounds[3] > bounds[1];
 	}
 
-	private featherBuffered (shape: ShapeAttachment, style: Style, styleIndex: number, points: NumberArrayLike,
-		block: NumberArrayLike, shapeCaches: ShapeCaches | null, space: Space, r: number, g: number, b: number, a: number,
-		scale: number) {
+	/** Returns the job offset, or -1 when culled, offscreen or dropped. */
+	private bufferJob (shape: ShapeAttachment, style: Style, styleIndex: number, points: NumberArrayLike, block: NumberArrayLike,
+		shapeCaches: ShapeCaches | null, space: Space, scale: number, includeBounds: boolean): number {
 		const binner = this.binner;
-		binner.compositeColor(r, g, b, a);
 		const blendMode = this.coverageBegin();
 		const ppu = binner.pixelsPerUnit;
 		binner.pixelsPerUnit = ppu * scale;
+		binner.dropScale = scale;
 		const reduced = this.featherSpace.set(space.a, space.b, space.c, space.d, space.worldX, space.worldY, binner.pixelsPerUnit,
 			binner.padScale);
-		this.feathering = true;
+		this.featherJob = true;
 		this.featherPending = true;
 		super.compileStyle(shape, style, styleIndex, points, block, shapeCaches, reduced, 1, 1, 1, 1);
-		this.feathering = false;
+		this.featherJob = false;
 		this.featherPending = false; // compileStyle can return before opening.
+		binner.pixelsPerUnit = ppu;
+		binner.dropScale = 1;
 		this.coverageEnd(blendMode);
-		if (this.featherOpen) {
-			const job = this.closeFeather(scale, true);
-			if (job !== -1) {
-				this.ensureSpan();
-				this.compositeQuad(job);
+		return this.featherOpen ? this.closeFeather(scale, includeBounds) : -1;
+	}
+
+	/** Draws the style with paints over a buffered feather's job: an inner feather's fill or an outer feather's rectangle over its
+	 * reach. Inner feather without a job (-1) draws the plain fill. */
+	private consume (job: number, shape: ShapeAttachment, style: Style, styleIndex: number, points: NumberArrayLike,
+		block: NumberArrayLike, shapeCaches: ShapeCaches | null, bone: Space, world: boolean, pad: number, feather: Feather,
+		featherStrength: number, scale: number, r: number, g: number, b: number, a: number) {
+		const binner = this.binner;
+		const outer = !feather.inner;
+		if (outer && !this.visible(world, bone, pad, feather, featherStrength)) return;
+		const gradient = ShapeCompiler.gradient(style), texture = style.texture;
+		let region: TextureRegion | null = null;
+		if (texture != null) {
+			region = ShapeCompiler.region(style, texture, block);
+			this.paintTexture(region.texture);
+		}
+		let jobPage = -1;
+		if (job !== -1) {
+			jobPage = this.product.featherJobs[job + FEATHER_JOB_PAGE];
+			if (this.featherPage !== -1 && this.featherPage !== jobPage) this.closeBatch();
+		}
+		let cache: BinCacheEntry | null = null;
+		let cached: number;
+		if (outer) // Uncached, uncounted: a rectangle.
+			cached = this.reserve() ? CACHE_BIN : CACHE_DROP;
+		else {
+			if (shapeCaches != null) {
+				const key = this.styleKey(shape, style, null, block, null, 0, 0, 0);
+				const extras = world ? this.worldExtras() : this.rigid ? this.rigidExtras() : 0;
+				cache = this.select(shapeCaches.style(styleIndex), this.sharedCaptures(shapeCaches, false, styleIndex), key, bone, extras,
+					-1);
+			}
+			const recordFloats = SlabPainter.recordFloats(gradient) + SlabPainter.recordFloats(texture) + (job === -1 ? 0 : 12);
+			cached = this.prepareCache(shapeCaches != null, cache, recordFloats, true, r, g, b, a);
+		}
+		if (cached === CACHE_DROP) {
+			binner.droppedContent++;
+			return;
+		}
+		this.beginStyle(texture != null, gradient != null, false);
+		const anchors = this.anchors;
+		this.anchors = this.shiftPaints(gradient, texture, anchors, feather.anchor);
+		let paintRecord = this.paints(style, gradient, texture, region, world, block);
+		this.anchors = anchors;
+		let pageRecord = -1;
+		if (job !== -1) {
+			this.featherPage = jobPage;
+			pageRecord = (this.painter as SlabPainter).featherPage(paintRecord, feather.inner);
+			if (paintRecord === -1) paintRecord = pageRecord;
+		}
+		if (cached === CACHE_HIT)
+			// biome-ignore lint/style/noNonNullAssertion: a hit has an entry.
+			binner.emitCached(cache!, bone, r, g, b, a, paintRecord, -1, 0, 0);
+		else {
+			// biome-ignore lint/style/noNonNullAssertion: a capture has an entry.
+			if (cached === CACHE_CAPTURE) binner.beginCapture(cache!, this.cacheTolerance, this.cacheToleranceCount, -1);
+			binner.begin(bone, r, g, b, a, paintRecord, -1);
+			if (outer) { // The reach, grown by the bilinear spread.
+				const bounds = this.visibleBounds;
+				const margin = SlabCompiler.featherMargin(scale) / Binner.AA_PAD, mx = bone.aaPadX * margin, my = bone.aaPadY * margin;
+				const x0 = bounds[0] - mx, y0 = bounds[1] - my, x1 = bounds[2] + mx, y1 = bounds[3] + my;
+				binner.moveTo(x0, y0);
+				binner.lineTo(x1, y0);
+				binner.lineTo(x1, y1);
+				binner.lineTo(x0, y1);
+				binner.close();
+				binner.end();
+			} else {
+				const contours = style.getContours();
+				if (this.rigidPending) this.fillRigid(shape, contours, points);
+				this.fill(shape, contours, points);
 			}
 		}
-		binner.pixelsPerUnit = ppu;
+		// Not culled or dropped, which reclaims the records.
+		if (pageRecord !== -1 && binner.dataSize > pageRecord * 4) this.featherPatch(pageRecord, job, bone);
+	}
+
+	/** Returns the anchors with the paints' moved by the feather's offset, or the anchors when it has none. */
+	private shiftPaints (gradient: Paint | null, texture: Paint | null, anchors: NumberArrayLike, feather: number): NumberArrayLike {
+		const x = anchors[feather + 2] - anchors[feather], y = anchors[feather + 3] - anchors[feather + 1];
+		if ((x === 0 && y === 0) || (gradient == null && texture == null)) return anchors;
+		const shifted = this.paintAnchors = Utils.size(this.paintAnchors, anchors.length);
+		for (let i = 0; i < 2; i++) {
+			const paint = i === 0 ? gradient : texture;
+			if (paint == null) continue;
+			for (let p = paint.anchor, end = p + Painter.anchorLength(paint.type); p < end; p += 2) {
+				shifted[p] = anchors[p] + x;
+				shifted[p + 1] = anchors[p + 1] + y;
+			}
+		}
+		return shifted;
+	}
+
+	private featherPatch (texel: number, job: number, space: Space) {
+		const product = this.product;
+		const p = product.featherPatchesSize;
+		const patches = product.featherPatches = Utils.grow(product.featherPatches, p, FEATHER_PATCH_SIZE);
+		patches[p] = texel;
+		patches[p + 1] = job;
+		patches[p + 2] = space.a;
+		patches[p + 3] = space.b;
+		patches[p + 4] = space.c;
+		patches[p + 5] = space.d;
+		patches[p + 6] = space.worldX;
+		patches[p + 7] = space.worldY;
+		patches[p + 8] = this.binner.rotated ? 1 : 0;
+		patches[p + 9] = this.viewportX;
+		patches[p + 10] = this.viewportY;
+		patches[p + 11] = this.viewportWidth;
+		patches[p + 12] = this.viewportHeight;
+		patches[p + 13] = this.product.dataPage;
+		product.featherPatchesSize = p + FEATHER_PATCH_SIZE;
 	}
 
 	private compositeQuad (job: number) {
@@ -918,7 +1039,7 @@ export class SlabCompiler extends ShapeCompiler {
 			binner.featherSlabs = (product.featherVerticesSize / QUAD_FLOATS) | 0;
 		}
 		binner.truncateRuns(mark.runs, mark.runKey);
-		if (includeBounds && job !== -1)
+		if (includeBounds && job !== -1) // For a composite over the job's window.
 			mark.unionBounds(binner);
 		else
 			mark.restoreBounds(binner);
@@ -1002,118 +1123,13 @@ export class SlabCompiler extends ShapeCompiler {
 		this.binner.restoreDark(this.coverageDark);
 	}
 
-	private featherBufferedInner (shape: ShapeAttachment, style: Style, styleIndex: number, points: NumberArrayLike,
-		feather: Feather, featherStrength: number, block: NumberArrayLike, shapeCaches: ShapeCaches | null, space: Space,
-		world: boolean, r: number, g: number, b: number, a: number, scale: number) {
-		const binner = this.binner;
-		const ppu = binner.pixelsPerUnit;
-		binner.pixelsPerUnit = ppu * scale;
-		const reduced = this.featherSpace.set(space.a, space.b, space.c, space.d, space.worldX, space.worldY, binner.pixelsPerUnit,
-			binner.padScale);
-		const contours = style.getContours();
-
-		let job = -1;
-		let extras = 0;
-		if (this.visible(world, reduced, 0, feather, featherStrength)) {
-			const blendMode = this.coverageBegin();
-			const key = this.styleKey(shape, style, null, block, feather, featherStrength, 0, 0);
-			let f = feather.anchor;
-			let anchors: NumberArrayLike = this.anchors;
-			if (world) {
-				anchors = this.mapAnchors(anchors, f, 4);
-				f = 0;
-			}
-			const offX = anchors[f + 2] - anchors[f], offY = anchors[f + 3] - anchors[f + 1];
-			const reach = featherStrength + Math.sqrt(offX * offX + offY * offY);
-			if (shapeCaches != null) extras = world ? this.worldExtras() : this.rigid ? this.rigidExtras() : 0;
-			const cache = shapeCaches == null ? null
-				: this.select(shapeCaches.feather(styleIndex), this.sharedCaptures(shapeCaches, true, styleIndex), key, reduced, extras,
-					reach);
-			const cached = this.prepareCache(shapeCaches != null, cache, 4, false, 1, 1, 1, 1);
-			if (cached === CACHE_DROP)
-				binner.droppedContent++;
-			else {
-				this.openFeather();
-				const featherRecord = this.painter.featherAnchored(anchors, f, featherStrength, false);
-				if (cached === CACHE_HIT)
-					// biome-ignore lint/style/noNonNullAssertion: a hit has an entry.
-					binner.emitCached(cache!, reduced, 1, 1, 1, 1, -1, featherRecord, 0, 0);
-				else {
-					let pad = reach;
-					if (cached === CACHE_CAPTURE) {
-						// biome-ignore lint/style/noNonNullAssertion: a capture has an entry.
-						pad = this.captureCapacity(cache!, reach);
-						// biome-ignore lint/style/noNonNullAssertion: a capture has an entry.
-						binner.beginCapture(cache!, this.cacheTolerance, this.cacheToleranceCount, pad);
-					}
-					if (this.rigidPending) this.fillRigid(shape, contours, points);
-					binner.begin(reduced, 1, 1, 1, 1, -1, featherRecord);
-					this.fill(shape, contours, points, pad + 4 * reduced.pixelSize);
-				}
-				job = this.closeFeather(scale, false);
-			}
-			this.coverageEnd(blendMode);
-		}
-
-		binner.pixelsPerUnit = ppu;
-
-		if (job !== -1) {
-			const jobPage = this.product.featherJobs[job + FEATHER_JOB_PAGE];
-			if (this.featherPage !== -1 && this.featherPage !== jobPage) this.closeBatch();
-			const key = this.styleKey(shape, style, null, block, null, 0, 0, 0);
-			if (shapeCaches != null) extras = world ? this.worldExtras() : this.rigid ? this.rigidExtras() : 0;
-			const cache = shapeCaches == null ? null
-				: this.select(shapeCaches.style(styleIndex), this.sharedCaptures(shapeCaches, false, styleIndex), key, space, extras, -1);
-			const cached = this.prepareCache(shapeCaches != null, cache, SlabPainter.TEXTURE_FLOATS, true, r, g, b, a);
-			if (cached === CACHE_DROP)
-				binner.droppedContent++;
-			else {
-				this.ensureSpan();
-				this.featherPage = jobPage;
-				const paintRecord = binner.record();
-				binner.data = Utils.grow(binner.data, binner.dataSize, SlabPainter.TEXTURE_FLOATS);
-				binner.dataSize += SlabPainter.TEXTURE_FLOATS;
-				if (cached === CACHE_HIT)
-					// biome-ignore lint/style/noNonNullAssertion: a hit has an entry.
-					binner.emitCached(cache!, space, r, g, b, a, paintRecord, -1, 0, 0);
-				else {
-					// biome-ignore lint/style/noNonNullAssertion: a capture has an entry.
-					if (cached === CACHE_CAPTURE) binner.beginCapture(cache!, this.cacheTolerance, this.cacheToleranceCount, -1);
-					if (this.rigidPending) this.fillRigid(shape, contours, points);
-					binner.begin(space, r, g, b, a, paintRecord, -1);
-					this.fill(shape, contours, points, -1);
-				}
-				if (binner.dataSize > paintRecord * 4) { // Committed (not culled/dropped, which reclaims the record).
-					const product = this.product;
-					const p = product.featherPatchesSize;
-					const patches = product.featherPatches = Utils.grow(product.featherPatches, p, FEATHER_PATCH_SIZE);
-					patches[p] = paintRecord;
-					patches[p + 1] = job;
-					patches[p + 2] = space.a;
-					patches[p + 3] = space.b;
-					patches[p + 4] = space.c;
-					patches[p + 5] = space.d;
-					patches[p + 6] = space.worldX;
-					patches[p + 7] = space.worldY;
-					patches[p + 8] = binner.rotated ? 1 : 0;
-					patches[p + 9] = this.viewportX;
-					patches[p + 10] = this.viewportY;
-					patches[p + 11] = this.viewportWidth;
-					patches[p + 12] = this.viewportHeight;
-					patches[p + 13] = product.dataPage;
-					product.featherPatchesSize = p + FEATHER_PATCH_SIZE;
-				}
-			}
-		}
-	}
-
 	/** Writes record and uniform polygon page mappings once {@link Atlas.textureSizes} match the produced textures. Must precede
 	 * upload, may be called again. */
 	resolvePages () {
 		const product = this.product;
 		const p = product.featherPatches;
 		for (let i = 0, n = product.featherPatchesSize; i < n; i += FEATHER_PATCH_SIZE) {
-			this.featherPaint(p[i], p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5], p[i + 6], p[i + 7], p[i + 8] !== 0, p[i + 9],
+			this.featherMapping(p[i], p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5], p[i + 6], p[i + 7], p[i + 8] !== 0, p[i + 9],
 				p[i + 10], p[i + 11], p[i + 12], p[i + 13]);
 		}
 		const featherSizes = product.featherAtlas.textureSizes.items;
@@ -1155,7 +1171,7 @@ export class SlabCompiler extends ShapeCompiler {
 		}
 	}
 
-	private featherPaint (texel: number, job: number, a: number, b: number, c: number, d: number, worldX: number, worldY: number,
+	private featherMapping (texel: number, job: number, a: number, b: number, c: number, d: number, worldX: number, worldY: number,
 		rotated: boolean, viewportX: number, viewportY: number, viewportWidth: number, viewportHeight: number, dataPage: number) {
 		const product = this.product;
 		const m = this.combined.values, jobs = product.featherJobs;
@@ -1208,8 +1224,7 @@ export class SlabCompiler extends ShapeCompiler {
 		data[i + 1] = uB;
 		data[i + 2] = vA;
 		data[i + 3] = vB;
-		data[i + 4] = 0;
-		data[i + 5] = type;
+		data[i + 5] = type; // x is inner, written with the record.
 		data[i + 6] = ox / textureWidth;
 		data[i + 7] = oy / textureHeight;
 		data[i + 8] = sw / textureWidth;

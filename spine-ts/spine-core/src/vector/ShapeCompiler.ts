@@ -124,6 +124,7 @@ export abstract class ShapeCompiler {
 	coverageColor = false;
 	omitFeathers = false;
 	omitted = false;
+	featherJob = false;
 	/** The styles {@link compile} compiles, from start to before end. */
 	styleStart = 0;
 	styleEnd = INT_MAX;
@@ -143,6 +144,7 @@ export abstract class ShapeCompiler {
 	abortedTo = 0;
 	cacheToleranceCount = 0;
 	readonly cacheTolerance: Float32Array = new Float32Array(9);
+	readonly visibleBounds: Float32Array = new Float32Array(4);
 	private readonly key = new Hash64();
 	private readonly temp: Float32Array = new Float32Array(6);
 	private readonly hullBounds: Float32Array = new Float32Array(4);
@@ -184,11 +186,11 @@ export abstract class ShapeCompiler {
 		this.dasher.binner = binner;
 	}
 
-	/** Tries to bin a feathered style without paint at reduced resolution.
+	/** Tries to bin a feathered style's blur at reduced resolution and draw with it.
 	 * @returns False when it didn't, so the style bins at full resolution. */
 	bufferFeather (shape: ShapeAttachment, style: Style, styleIndex: number, points: NumberArrayLike, block: NumberArrayLike,
-		shapeCaches: ShapeCaches | null, space: Space, bone: Space, world: boolean, stroke: boolean, feather: Feather,
-		featherStrength: number, r: number, g: number, b: number, a: number): boolean {
+		shapeCaches: ShapeCaches | null, space: Space, bone: Space, world: boolean, stroke: Stroke | null, pad: number,
+		feather: Feather, featherStrength: number, r: number, g: number, b: number, a: number): boolean {
 		return false;
 	}
 
@@ -517,9 +519,11 @@ export abstract class ShapeCompiler {
 		const stroke = style instanceof Stroke ? style : null;
 		let feather = style.feather;
 		let featherStrength = feather == null ? 0 : block[style.blockFeather];
-		let gradient = style.gradient;
-		const texture = style.texture;
-		if (gradient != null && gradient.stops.length === 0) gradient = null;
+		let gradient: Paint | null = null, texture: Paint | null = null;
+		if (!this.featherJob) {
+			gradient = ShapeCompiler.gradient(style);
+			texture = style.texture;
+		}
 		let region: TextureRegion | null = null;
 
 		let bone = space;
@@ -586,17 +590,19 @@ export abstract class ShapeCompiler {
 		}
 		this.styleHull = this.rigid ? this.rigidHull : list == null ? this.shapeHull : this.listBounds(shape, style, list, this.staticShape);
 
-		if (feather != null && gradient == null && texture == null && this.bufferFeather(shape, style, styleIndex, points, block,
-			shapeCaches, space, bone, world, stroke != null, feather, featherStrength, r, g, b, a)) return;
-
 		const pad = stroke == null ? 0 : Stroke.reach(width, stroke.join, miterLimit);
-		if (!this.visible(world, bone, pad, feather, featherStrength)) return;
+		let inner = false;
+		if (feather != null) {
+			if (this.bufferFeather(shape, style, styleIndex, points, block, shapeCaches, space, bone, world, stroke, pad, feather,
+				featherStrength, r, g, b, a)) {
+				return;
+			}
+			inner = feather.inner && !this.featherJob;
+		}
+		if (!this.visible(world, bone, pad, inner ? null : feather, featherStrength)) return;
 
 		if (texture != null) {
-			// biome-ignore lint/style/noNonNullAssertion: a texture paint has a sequence.
-			const regions = texture.sequence!.regions;
-			const index = Math.min(Math.max(block[style.blockTexture + Style.TEXTURE_SEQUENCE] | 0, 0), regions.length - 1);
-			region = regions[index];
+			region = ShapeCompiler.region(style, texture, block);
 			// biome-ignore lint/style/noNonNullAssertion: the loader fills every region.
 			this.paintTexture(region!.texture);
 		}
@@ -628,10 +634,10 @@ export abstract class ShapeCompiler {
 					binOffX = ox;
 					binOffY = oy;
 				}
-				if (feather.inner && !this.paths) reach = featherStrength + Math.sqrt(ox * ox + oy * oy);
+				if (inner && !this.paths) reach = featherStrength + Math.sqrt(ox * ox + oy * oy);
 			}
-			cache = this.select(shapeCaches.style(styleIndex), this.sharedCaptures(shapeCaches, false, styleIndex), key, bone, extras,
-				reach);
+			cache = this.select(this.featherJob ? shapeCaches.feather(styleIndex) : shapeCaches.style(styleIndex),
+				this.sharedCaptures(shapeCaches, this.featherJob, styleIndex), key, bone, extras, reach);
 		}
 		const recordFloats = SlabPainter.recordFloats(gradient) + SlabPainter.recordFloats(texture) + (feather == null ? 0 : 4);
 		const cached = this.prepareCache(shapeCaches != null, cache, recordFloats, true, r, g, b, a);
@@ -639,12 +645,12 @@ export abstract class ShapeCompiler {
 			binner.droppedContent++;
 			return;
 		}
-		this.beginStyle(texture != null, gradient != null, feather?.inner === true);
+		this.beginStyle(texture != null, gradient != null, inner);
 
 		let featherRecord = -1, paintRecord = -1;
 		let slideX = 0, slideY = 0;
 		if (feather != null) {
-			if (cached === ShapeCompiler.CACHE_HIT && !feather.inner && !this.paths) {
+			if (cached === ShapeCompiler.CACHE_HIT && !inner && !this.paths) {
 				// biome-ignore lint/style/noNonNullAssertion: a hit has an entry.
 				const capture = cache!.capture;
 				slideX = binOffX - capture.featherX;
@@ -652,9 +658,9 @@ export abstract class ShapeCompiler {
 				featherRecord = painter.feather(featherStrength, capture.featherX, capture.featherY);
 			} else {
 				if (featherPoints != null)
-					featherRecord = painter.featherAnchored(featherPoints, 0, featherStrength, feather.inner);
+					featherRecord = painter.featherAnchored(featherPoints, 0, featherStrength, inner);
 				else
-					featherRecord = painter.featherAnchored(anchors, feather.anchor, featherStrength, feather.inner);
+					featherRecord = painter.featherAnchored(anchors, feather.anchor, featherStrength, inner);
 				if (cached === ShapeCompiler.CACHE_CAPTURE) {
 					// biome-ignore lint/style/noNonNullAssertion: a capture has an entry.
 					const capture = cache!.capture;
@@ -663,11 +669,7 @@ export abstract class ShapeCompiler {
 				}
 			}
 		}
-		if (gradient != null) paintRecord = this.paint(gradient, null, world, block, style.blockGradient);
-		if (texture != null) {
-			const textureRecord = this.paint(texture, region, world, block, style.blockTexture);
-			paintRecord = paintRecord === -1 ? textureRecord : painter.chain(paintRecord, textureRecord);
-		}
+		paintRecord = this.paints(style, gradient, texture, region, world, block);
 
 		if (cached === ShapeCompiler.CACHE_HIT) {
 			// biome-ignore lint/style/noNonNullAssertion: a hit has an entry.
@@ -683,7 +685,7 @@ export abstract class ShapeCompiler {
 
 		binner.begin(bone, r, g, b, a, paintRecord, featherRecord);
 		if (stroke == null) {
-			this.fill(shape, list, points, -1);
+			this.fill(shape, list, points);
 			return;
 		}
 		const stroker = this.stroker;
@@ -721,7 +723,7 @@ export abstract class ShapeCompiler {
 	}
 
 	/** @param inversePad Not negative to bin the inverse, padded by this. */
-	fill (shape: ShapeAttachment, list: number[] | null, points: NumberArrayLike, inversePad: number) {
+	fill (shape: ShapeAttachment, list: number[] | null, points: NumberArrayLike) {
 		let contours = this.entryContours;
 		let count = contours.length, length = this.entryControlLength;
 		if (this.fillCut || this.fillWorld) {
@@ -749,10 +751,7 @@ export abstract class ShapeCompiler {
 			length = buffer.size;
 			list = null;
 		}
-		if (inversePad < 0)
-			this.binner.fill(points, contours, count, list, length);
-		else
-			this.binner.fillInverse(points, contours, count, list, length, inversePad);
+		this.binner.fill(points, contours, count, list, length);
 	}
 
 	private points (snapshot: RenderSnapshot, entry: number, shape: ShapeAttachment): NumberArrayLike {
@@ -828,6 +827,17 @@ export abstract class ShapeCompiler {
 		const block = this.entryBlock = Utils.size(this.entryBlock, count);
 		block.set(snapshot.geometry.subarray(offset, offset + count));
 		return block;
+	}
+
+	paints (style: Style, gradient: Paint | null, texture: Paint | null, region: TextureRegion | null, world: boolean,
+		block: NumberArrayLike): number {
+		let paintRecord = -1;
+		if (gradient != null) paintRecord = this.paint(gradient, null, world, block, style.blockGradient);
+		if (texture != null) {
+			const textureRecord = this.paint(texture, region, world, block, style.blockTexture);
+			paintRecord = paintRecord === -1 ? textureRecord : this.painter.chain(paintRecord, textureRecord);
+		}
+		return paintRecord;
 	}
 
 	private paint (paint: Paint, region: TextureRegion | null, world: boolean, block: NumberArrayLike, blockPaint: number): number {
@@ -1052,7 +1062,7 @@ export abstract class ShapeCompiler {
 		return this.styleBounds;
 	}
 
-	visible (world: boolean, bone: Space, pad: number, feather: Feather | null, featherStrength: number): boolean {
+	visible (world: boolean, bone: Space, pad: number, outer: Feather | null, featherStrength: number): boolean {
 		// biome-ignore lint/style/noNonNullAssertion: compileStyle sets the hull first.
 		const hull = this.styleHull!;
 		let minX = hull[0], minY = hull[1], maxX = hull[2], maxY = hull[3];
@@ -1066,8 +1076,8 @@ export abstract class ShapeCompiler {
 			minY = Math.min(cx, dx) + Math.min(cy, dy) + t.ty;
 			maxY = Math.max(cx, dx) + Math.max(cy, dy) + t.ty;
 		}
-		if (feather != null && !feather.inner) {
-			const p = feather.anchor;
+		if (outer != null) {
+			const p = outer.anchor;
 			const anchors = this.anchors;
 			let offX = anchors[p + 2] - anchors[p], offY = anchors[p + 3] - anchors[p + 1];
 			if (world) {
@@ -1080,12 +1090,17 @@ export abstract class ShapeCompiler {
 			minY += offY - featherStrength;
 			maxY += offY + featherStrength;
 		}
-		const padX = pad + bone.aaPadX, padY = pad + bone.aaPadY;
+		const reach = this.visibleBounds;
+		reach[0] = minX -= pad;
+		reach[1] = minY -= pad;
+		reach[2] = maxX += pad;
+		reach[3] = maxY += pad;
+		const padX = bone.aaPadX, padY = bone.aaPadY;
 		return !this.binner.culled(bone.a, bone.b, bone.c, bone.d, bone.worldX, bone.worldY, minX - padX, minY - padY, maxX + padX,
 			maxY + padY);
 	}
 
-	private updateStrokeSpace (bone: Space) {
+	updateStrokeSpace (bone: Space) {
 		const det = bone.a * bone.d - bone.b * bone.c;
 		this.axes(bone.a, bone.b, bone.c, bone.d, det < 0 ? -1 : 1);
 		const ux = this.frameUX, uy = this.frameUY, vx = this.frameVX, vy = this.frameVY;
@@ -1137,7 +1152,7 @@ export abstract class ShapeCompiler {
 			key.hashInt(trim.sequential ? 1 : 0);
 		}
 		if (feather != null) {
-			if (feather.inner)
+			if (feather.inner && !this.featherJob)
 				key.hashInt(1);
 			else if (!this.paths) // Path captures don't depend on outer feathers.
 				key.hash(featherStrength);
@@ -1320,7 +1335,20 @@ export abstract class ShapeCompiler {
 		cacheTolerance[extras + 1] = bone.aaPadY;
 		cacheTolerance[extras + 2] = bone.pixelSize;
 		cacheTolerance[extras + 3] = bone.padScale; // The pads include it, binning reads them unscaled too.
-		return extras + 4;
+		cacheTolerance[extras + 4] = RenderSettings.VECTOR_CONTOUR_DROP * bone.pixelSize * this.binner.dropScale;
+		return extras + 5;
+	}
+
+	static gradient (style: Style): Paint | null {
+		const gradient = style.gradient;
+		return gradient != null && gradient.stops.length === 0 ? null : gradient;
+	}
+
+	static region (style: Style, texture: Paint, block: NumberArrayLike): TextureRegion {
+		// biome-ignore lint/style/noNonNullAssertion: a texture paint has a sequence.
+		const regions = texture.sequence!.regions;
+		// biome-ignore lint/style/noNonNullAssertion: the loader fills every region.
+		return regions[Math.min(Math.max(block[style.blockTexture + Style.TEXTURE_SEQUENCE] | 0, 0), regions.length - 1)]!;
 	}
 
 	shapeCaches (shape: ShapeAttachment): ShapeCaches {

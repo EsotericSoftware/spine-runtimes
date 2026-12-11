@@ -112,8 +112,8 @@ export class BinCapture {
 
 	/** True when this capture serves requests for the other's identity and inner feather reach. */
 	matchesCapture (other: BinCapture): boolean {
-		// The last 4 tolerances are the pads, pixel size, and pad scale.
-		if (!this.matches(other.key, other.rotated, other.tolerance, other.toleranceCount, other.toleranceCount - 4)) return false;
+		// The last 5 tolerances are the pads, pixel size, pad scale, and contour drop size.
+		if (!this.matches(other.key, other.rotated, other.tolerance, other.toleranceCount, other.toleranceCount - 5)) return false;
 		return other.capacity < 0 || !this.valid || !other.valid
 			|| this.covers(other.capacity / BinCacheEntry.FEATHER_HEADROOM);
 	}

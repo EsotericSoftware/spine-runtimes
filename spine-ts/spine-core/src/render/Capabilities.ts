@@ -61,7 +61,7 @@ export class Capabilities {
 	readonly maxClipPageSize: number;
 	readonly vector: boolean;
 
-	/** Solid feathers wider than {@link RenderSettings.VECTOR_FEATHER_BUFFER} render at reduced resolution into a feather
+	/** Feathers with a radius over {@link RenderSettings.VECTOR_FEATHER_BUFFER} blur at reduced resolution into a feather
 	 * atlas. */
 	readonly bufferedFeathers: boolean;
 

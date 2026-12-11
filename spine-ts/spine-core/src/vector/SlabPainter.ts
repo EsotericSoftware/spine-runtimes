@@ -40,8 +40,8 @@ import { Style } from "./Style.js";
 /** Writes paint and feather records into the data page, in bin space, for the vector shader.
  * @internal */
 export class SlabPainter extends Painter {
-	/** Mirrored in vector.frag. A gradient record's second texel w is the texel offset of a texture record multiplying it, 0 for
-	 * none. */
+	/** A record's second texel links the record multiplying it, by texel offset: a gradient's w, a texture's x / 16, above the
+	 * tiles. A feather page record's x is 16 when inverted (inner). */
 	static readonly RECORD_LINEAR = 0;
 	static readonly RECORD_RADIAL = 1;
 	static readonly RECORD_FOCAL = 2;
@@ -211,6 +211,29 @@ export class SlabPainter extends Painter {
 			b = b1;
 			a = a1;
 		}
+	}
+
+	/** Writes a feather page record, mapped by {@link SlabCompiler.resolvePages}, ending the paint record's chain.
+	 * @param paintRecord -1 for none. */
+	featherPage (paintRecord: number, inner: boolean): number {
+		const binner = this.binner;
+		const texel = binner.record();
+		binner.addData(0, 0, 0, 0);
+		binner.addData2(inner ? 16 : 0, 0, 0, 0, 0, 0, 0, 0);
+		if (paintRecord !== -1) {
+			const data = binner.data;
+			let record = paintRecord;
+			if (data[((record + 1) << 2) + 1] < SlabPainter.RECORD_TEXTURE) { // A gradient.
+				const link = ((record + 1) << 2) + 3;
+				if (data[link] === 0) {
+					data[link] = texel - record;
+					return texel;
+				}
+				record += data[link] | 0;
+			}
+			data[(record + 1) << 2] += (texel - record) * 16;
+		}
+		return texel;
 	}
 
 	feather (strength: number, binX: number, binY: number): number {
