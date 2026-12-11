@@ -612,8 +612,8 @@ abstract class ShapeCompiler {
 			stroke(shape, stroke, list, points, block, bone, world, width, miterLimit);
 	}
 
-	void stroke (ShapeAttachment shape, Stroke stroke, @Null int[] list, float[] points, float[] block, Space bone,
-		boolean world, float width, float miterLimit) {
+	void stroke (ShapeAttachment shape, Stroke stroke, @Null int[] list, float[] points, float[] block, Space bone, boolean world,
+		float width, float miterLimit) {
 		Trim trim = stroke.trim;
 		float trimStart = 0, trimEnd = 1, trimOffset = 0;
 		if (trim != null) {

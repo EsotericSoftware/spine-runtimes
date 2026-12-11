@@ -61,9 +61,9 @@ import com.esotericsoftware.spine.render.RenderResources;
  * the command stream for comparison with spine-ts (RenderBench.ts, tests/src/compare-render.ts). No graphics API is used: the
  * compiler is portable and textures are mocks.
  * <p>
- * Usage: {@code RenderBench bench <spine root> [frames]} or {@code RenderBench dump <spine root> <scene> [frames]}. A dump records
- * the scene's skeletons after stepping {@code frames} frames (default 0) and prints every section's records with the arrays they
- * reference. */
+ * Usage: {@code RenderBench bench <spine root> [frames]} or {@code RenderBench dump <spine root> <scene> [frames]}. A dump
+ * records the scene's skeletons after stepping {@code frames} frames (default 0) and prints every section's records with the
+ * arrays they reference. */
 public class RenderBench extends ApplicationAdapter {
 	static final int WIDTH = 1280, HEIGHT = 720;
 
@@ -72,8 +72,8 @@ public class RenderBench extends ApplicationAdapter {
 		new Scene("fullscreen", "tests/fixtures/export-copy/shapes.json", null, "anim", 0.5f, 1, true, false),
 		new Scene("crowd", "tests/fixtures/export-copy/shapes.json", null, "anim", 0, 20, false, true),
 		new Scene("blend", "tests/fixtures/blend/blend-modes.json", null, null, 0, 20, false, false),
-		new Scene("clips", "tests/fixtures/render/group-clips.json", null, null, 0, 20, false, false),
-		new Scene("spineboy", "spine-ts/assets/spineboy-pro.json", "spine-ts/assets/spineboy-pma.atlas", "walk", 0, 20, false, true)};
+		new Scene("clips", "tests/fixtures/render/group-clips.json", null, null, 0, 20, false, false), new Scene("spineboy",
+			"spine-ts/assets/spineboy-pro.json", "spine-ts/assets/spineboy-pma.atlas", "walk", 0, 20, false, true)};
 
 	final String mode, root, sceneName;
 	final int frames;
@@ -172,8 +172,8 @@ public class RenderBench extends ApplicationAdapter {
 		compiler.reset();
 	}
 
-	/** Prints one line per record: its fields, then the floats and indices it references. Object references print as kinds, so
-	 * the dump doesn't depend on the order of the objects table. */
+	/** Prints one line per record: its fields, then the floats and indices it references. Object references print as kinds, so the
+	 * dump doesn't depend on the order of the objects table. */
 	static void dump (PrintStream out, RenderCommands commands, RenderResources resources) {
 		int[] c = commands.commands;
 		IntArray sections = commands.sections;
@@ -237,9 +237,8 @@ public class RenderBench extends ApplicationAdapter {
 		if (op == UPLOAD) return field == UPLOAD_OBJECT || field == UPLOAD_INDEX_OBJECT;
 		if (op == DRAW) {
 			if (field == DRAW_TEXTURE) return true;
-			if (geometry == GEOMETRY_RASTER)
-				return field == RASTER_POSITIONS || field == RASTER_UVS || field == RASTER_INDICES || field == RASTER_POSITION_OFFSET
-					|| field == RASTER_UV_OFFSET || field == RASTER_INDEX_OFFSET;
+			if (geometry == GEOMETRY_RASTER) return field == RASTER_POSITIONS || field == RASTER_UVS || field == RASTER_INDICES
+				|| field == RASTER_POSITION_OFFSET || field == RASTER_UV_OFFSET || field == RASTER_INDEX_OFFSET;
 			if (geometry == GEOMETRY_QUAD) return field == QUAD_VALUES || field == QUAD_COLOR;
 		}
 		if (op == GROUP_BEGIN) return field == GROUP_BOUNDS || field == GROUP_COLOR;
@@ -291,7 +290,8 @@ public class RenderBench extends ApplicationAdapter {
 			this.scene = scene;
 			AttachmentLoaderAtlas loader;
 			if (scene.atlas != null)
-				loader = new AttachmentLoaderAtlas(new HeadlessTest.HeadlessTextureAtlas(Gdx.files.absolute(root + "/" + scene.atlas)));
+				loader = new AttachmentLoaderAtlas(
+					new HeadlessTest.HeadlessTextureAtlas(Gdx.files.absolute(root + "/" + scene.atlas)));
 			else {
 				// Fixtures have no atlas: every region resolves to the same region of an example atlas, as in bench.js.
 				TextureAtlas atlas = new HeadlessTest.HeadlessTextureAtlas(

@@ -44,10 +44,9 @@ package com.esotericsoftware.spine;
  * Hidden doesn't draw a slot's attachment or, combined or not, the attachments in a group ({@link Slot#isHidden()}). They can
  * still be a group's clip source, and attachments that aren't drawn, such as clipping and scissor, still apply. */
 public enum BlendMode {
-	normal, additive, multiply, multiply2, screen, darken, lighten, subtract, exclusion, linearBurn, //
-	darkerColor, colorBurn, lighterColor, colorDodge, overlay, softLight, hardLight, vividLight, linearLight, pinLight, hardMix,
-	difference, divide, hue, saturation, color, luminosity, //
-	hidden;
+	normal, additive, multiply, multiply2, screen, darken, lighten, subtract, exclusion, linearBurn, darkerColor, colorBurn, //
+	lighterColor, colorDodge, overlay, softLight, hardLight, vividLight, linearLight, pinLight, hardMix, difference, divide, hue, //
+	saturation, color, luminosity, hidden;
 
 	static public final BlendMode[] values = values();
 	static public final int BLEND_NORMAL = normal.ordinal();

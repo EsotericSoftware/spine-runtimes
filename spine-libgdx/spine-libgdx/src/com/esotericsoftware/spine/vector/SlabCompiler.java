@@ -578,8 +578,7 @@ class SlabCompiler extends ShapeCompiler {
 	/** A job's scale for the blur's narrowest screen extent in the near part of its reach.
 	 * @param scale The center's, the least returned.
 	 * @return 0 to draw exact: the reach meets the camera plane or is culled. */
-	private float projectiveScale (boolean world, Space bone, float pad, @Null Feather outer, float featherStrength,
-		float scale) {
+	private float projectiveScale (boolean world, Space bone, float pad, @Null Feather outer, float featherStrength, float scale) {
 		float wmin = shapeWmin - featherStrength * (Math.abs(shapeGx) + Math.abs(shapeGy));
 		if (wmin <= 0) return 0;
 		if (!visible(world, bone, pad, outer, featherStrength)) return 0;

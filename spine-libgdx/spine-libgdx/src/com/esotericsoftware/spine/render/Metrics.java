@@ -45,8 +45,8 @@ public class Metrics {
 	/** Groups and their content omitted during recording because a clip was unavailable. */
 	public int unsupportedGroups;
 
-	/** Combined group and special blend mode buffers dropped by render target limits, budgets, or unavailable clipping, and special
-	 * blend modes drawn with their fallback because their backdrop copy was over budget. */
+	/** Combined group and special blend mode buffers dropped by render target limits, budgets, or unavailable clipping, and
+	 * special blend modes drawn with their fallback because their backdrop copy was over budget. */
 	public int droppedGroupBuffers;
 
 	/** Group clips dropped by size or atlas limits, or because a parent clip was dropped. */
