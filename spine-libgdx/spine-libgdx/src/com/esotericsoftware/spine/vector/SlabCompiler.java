@@ -59,7 +59,7 @@ import com.esotericsoftware.spine.vector.SlabProduct.MeshPage;
 class SlabCompiler extends ShapeCompiler {
 	static final int GUTTER = 2;
 	static final int SLAB_BYTES = MESH_VERTEX_SIZE * 4 * 4 * 2 + 12;
-	static private final float FEATHER_PROJECTIVE = 3;
+	static private final float FEATHER_STEEP_SCALE = 0.5f, FEATHER_STEEP_REACH = 0.66f;
 	static private final int POLYGON_PAGES = (RUN_POLYGON_PAGE >>> RUN_POLYGON_SHIFT) + 1;
 
 	final SlabProduct product;
@@ -230,13 +230,15 @@ class SlabCompiler extends ShapeCompiler {
 		@Null ShapeCaches shapeCaches, Space space, Space bone, boolean world, @Null Stroke stroke, float pad, Feather feather,
 		float featherStrength, float r, float g, float b, float a) {
 		float pixelSize = bone.pixelSize;
-		if (featherJob || !bufferedFeathers || !(VECTOR_FEATHER_BUFFER > 0) || !(pixelSize > 0) || steepFeather(featherStrength))
-			return false;
+		if (featherJob || !bufferedFeathers || !(VECTOR_FEATHER_BUFFER > 0) || !(pixelSize > 0)) return false;
 		float radius = featherStrength / pixelSize;
 		if (!(radius > VECTOR_FEATHER_BUFFER)) return false;
 		boolean inner = feather.inner;
-		if (inner && stroke != null) return false; // Stroke outlines only exist after the stroker.
 		float scale = VECTOR_FEATHER_RESOLUTION / (radius * 2);
+		if (projective) {
+			scale = projectiveScale(world, bone, pad, inner ? null : feather, featherStrength, scale);
+			if (scale == 0) return false;
+		}
 		if (!inner && gradient(style) == null && style.texture == null) {
 			binner.compositeColor(r, g, b, a);
 			int job = featherJob(shape, style, styleIndex, points, block, shapeCaches, space, scale, true);
@@ -246,7 +248,7 @@ class SlabCompiler extends ShapeCompiler {
 			}
 			return true;
 		}
-		if (inner && !visible(world, bone, 0, null, 0)) return true;
+		if (inner && !visible(world, bone, pad, null, 0)) return true;
 		int dropped = binner.droppedContent;
 		int job = featherJob(shape, style, styleIndex, points, block, shapeCaches, space, scale, false);
 		if (binner.droppedContent != dropped || (job == -1 && !inner)) return true; // Dropped is also a page retry.
@@ -573,11 +575,43 @@ class SlabCompiler extends ShapeCompiler {
 		groupClipTargetY = ty;
 	}
 
-	private boolean steepFeather (float pad) {
-		if (!projective) return false;
-		float reach = pad * (Math.abs(shapeGx) + Math.abs(shapeGy));
-		float wmin = shapeWmin - reach;
-		return wmin <= 0 || shapeWmax + reach > wmin * FEATHER_PROJECTIVE;
+	/** A job's scale for the blur's narrowest screen extent in the near part of its reach.
+	 * @param scale The center's, the least returned.
+	 * @return 0 to draw exact: the reach meets the camera plane or is culled. */
+	private float projectiveScale (boolean world, Space bone, float pad, @Null Feather outer, float featherStrength,
+		float scale) {
+		float wmin = shapeWmin - featherStrength * (Math.abs(shapeGx) + Math.abs(shapeGy));
+		if (wmin <= 0) return 0;
+		if (!visible(world, bone, pad, outer, featherStrength)) return 0;
+		float[] m = combined.val, bounds = visibleBounds;
+		float m30 = m[Matrix4.M30], m31 = m[Matrix4.M31], m33 = m[Matrix4.M33];
+		float m00 = m[Matrix4.M00], m01 = m[Matrix4.M01], m03 = m[Matrix4.M03];
+		float m10 = m[Matrix4.M10], m11 = m[Matrix4.M11], m13 = m[Matrix4.M13];
+		float a = bone.a, b = bone.b, c = bone.c, d = bone.d, sx = viewportWidth * 0.5f, sy = viewportHeight * 0.5f;
+		// Corners past the resolved W slide onto it, toward the nearest corner.
+		float gx = m30 * a + m31 * c, gy = m30 * b + m31 * d, w0 = m30 * bone.worldX + m31 * bone.worldY + m33;
+		float nearX = gx >= 0 ? bounds[0] : bounds[2], nearY = gy >= 0 ? bounds[1] : bounds[3];
+		float near = gx * nearX + gy * nearY + w0;
+		float far = gx * (gx >= 0 ? bounds[2] : bounds[0]) + gy * (gy >= 0 ? bounds[3] : bounds[1]) + w0;
+		float front = Math.max(near, wmin), wf = front + (far - front) * FEATHER_STEEP_REACH;
+		float min = Float.MAX_VALUE;
+		for (int i = 0; i < 4; i++) {
+			float x = bounds[(i & 1) << 1], y = bounds[(i & 2) + 1];
+			float w = gx * x + gy * y + w0;
+			if (w > wf) {
+				float t = (wf - near) / (w - near);
+				x = nearX + (x - nearX) * t;
+				y = nearY + (y - nearY) * t;
+			}
+			float wx = a * x + b * y + bone.worldX, wy = c * x + d * y + bone.worldY;
+			w = m30 * wx + m31 * wy + m33;
+			if (!(w > 0)) continue; // Ports: NaN test, needs a bit test with fast math.
+			float px = m00 * wx + m01 * wy + m03, py = m10 * wx + m11 * wy + m13, iw2 = 1 / (w * w);
+			float ja = sx * (m00 * w - px * m30) * iw2, jb = sx * (m01 * w - px * m31) * iw2;
+			float jc = sy * (m10 * w - py * m30) * iw2, jd = sy * (m11 * w - py * m31) * iw2;
+			min = Math.min(min, Space.minScale(ja * a + jb * c, ja * b + jb * d, jc * a + jd * c, jc * b + jd * d));
+		}
+		return Math.max(scale, Math.min(FEATHER_STEEP_SCALE, VECTOR_FEATHER_RESOLUTION / (featherStrength * 2 * min)));
 	}
 
 	boolean reserveHit (BinCacheEntry cache, int recordFloats, boolean span, float r, float g, float b, float a) {
@@ -763,14 +797,21 @@ class SlabCompiler extends ShapeCompiler {
 		return featherOpen ? closeFeather(scale, includeBounds) : -1;
 	}
 
-	/** Draws the style with paints over a buffered feather's job: an inner feather's fill or an outer feather's rectangle over its
-	 * reach. Inner feather without a job (-1) draws the plain fill. */
+	/** Draws the style with paints over a buffered feather's job: an inner feather's fill or stroke, or an outer feather's
+	 * rectangle over its reach. Inner feather without a job (-1) draws the plain fill or stroke. */
 	private void consume (int job, ShapeAttachment shape, Style style, int styleIndex, float[] points, float[] block,
 		@Null ShapeCaches shapeCaches, Space bone, boolean world, float pad, Feather feather, float featherStrength, float scale,
 		float r, float g, float b, float a) {
 		Binner binner = this.binner;
 		boolean outer = !feather.inner;
 		if (outer && !visible(world, bone, pad, feather, featherStrength)) return;
+		Stroke stroke = style instanceof Stroke s ? s : null;
+		float width = 0, miterLimit = 0;
+		if (stroke != null) {
+			width = block[stroke.blockIndex + Stroke.WIDTH];
+			miterLimit = block[stroke.blockIndex + Stroke.MITER_LIMIT];
+			if (miterLimit < 1) miterLimit = 1;
+		}
 		Paint gradient = gradient(style), texture = style.texture;
 		TextureRegion region = null;
 		if (texture != null) {
@@ -788,7 +829,7 @@ class SlabCompiler extends ShapeCompiler {
 			cached = reserve() ? CACHE_BIN : CACHE_DROP;
 		else {
 			if (shapeCaches != null) {
-				long key = styleKey(shape, style, null, block, null, 0, 0, 0);
+				long key = styleKey(shape, style, stroke, block, null, 0, width, miterLimit);
 				int extras = world ? worldExtras() : rigid ? rigidExtras() : 0;
 				cache = select(shapeCaches.style(styleIndex), sharedCaptures(shapeCaches, false, styleIndex), key, bone, extras, -1);
 			}
@@ -827,7 +868,10 @@ class SlabCompiler extends ShapeCompiler {
 				binner.end();
 			} else {
 				if (rigidPending) fillRigid(shape, style.contours, points);
-				fill(shape, style.contours, points);
+				if (stroke == null)
+					fill(shape, style.contours, points);
+				else
+					stroke(shape, stroke, style.contours, points, block, bone, world, width, miterLimit);
 			}
 		}
 		// Not culled or dropped, which reclaims the records.

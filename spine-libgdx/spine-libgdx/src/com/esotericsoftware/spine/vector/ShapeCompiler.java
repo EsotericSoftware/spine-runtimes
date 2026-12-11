@@ -466,7 +466,7 @@ abstract class ShapeCompiler {
 		TextureRegion region = null;
 
 		Space bone = space;
-		float width = 0, miterLimit = 4, left = 0, right = 0;
+		float width = 0, miterLimit = 4;
 		float trimStart = 0, trimEnd = 1, trimOffset = 0;
 		boolean hasTrim = false;
 		Trim trim = style.trim;
@@ -488,14 +488,7 @@ abstract class ShapeCompiler {
 			if (width <= 0) return;
 			miterLimit = block[style.blockIndex + Stroke.MITER_LIMIT];
 			if (miterLimit < 1) miterLimit = 1;
-			Align align = stroke.align;
-			float overlap = align != Align.center && !hasTrim && stroke.dash == null && shape.closed(list) //
-				? Math.min(width, ALIGN_OVERLAP * bone.pixelSize)
-				: 0;
-			left = align == Align.outside ? overlap : align == Align.inside ? width : width / 2;
-			right = align == Align.outside ? width : align == Align.inside ? overlap : width - left;
-			float zeroWidth = E4 * bone.pixelSize;
-			if (left < zeroWidth && right < zeroWidth) return;
+			if ((stroke.align == Align.center ? width / 2 : width) < E4 * bone.pixelSize) return;
 		} else {
 			fillBuffered = false;
 			fillWorld = world;
@@ -613,10 +606,28 @@ abstract class ShapeCompiler {
 		if (cached == CACHE_CAPTURE) binner.beginCapture(cache, cacheTolerance, cacheToleranceCount, captureCapacity(cache, reach));
 
 		binner.begin(bone, r, g, b, a, paintRecord, featherRecord);
-		if (stroke == null) {
+		if (stroke == null)
 			fill(shape, list, points);
-			return;
+		else
+			stroke(shape, stroke, list, points, block, bone, world, width, miterLimit);
+	}
+
+	void stroke (ShapeAttachment shape, Stroke stroke, @Null int[] list, float[] points, float[] block, Space bone,
+		boolean world, float width, float miterLimit) {
+		Trim trim = stroke.trim;
+		float trimStart = 0, trimEnd = 1, trimOffset = 0;
+		if (trim != null) {
+			trimStart = block[stroke.blockTrim + Style.TRIM_START];
+			trimEnd = block[stroke.blockTrim + Style.TRIM_END];
+			trimOffset = block[stroke.blockTrim + Style.TRIM_OFFSET];
 		}
+		boolean hasTrim = Math.min(trimEnd, 1) - Math.max(trimStart, 0) < 1;
+		Align align = stroke.align;
+		float overlap = align != Align.center && !hasTrim && stroke.dash == null && shape.closed(list) //
+			? Math.min(width, ALIGN_OVERLAP * bone.pixelSize * binner.dropScale) // A job's blur tucks at screen pixels.
+			: 0;
+		float left = align == Align.outside ? overlap : align == Align.inside ? width : width / 2;
+		float right = align == Align.outside ? width : align == Align.inside ? overlap : width - left;
 		stroker.begin(left, right, stroke.join, stroke.cap, miterLimit, bone.pixelSize);
 		Taper taper = stroke.taper;
 		boolean tapered = false;
