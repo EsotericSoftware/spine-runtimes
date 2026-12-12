@@ -55,8 +55,8 @@ import com.esotericsoftware.spine.attachments.ScissorAttachment;
  * blend, scissor, texture, and geometry of a DRAW.
  * <p>
  * Colors are one light and dark pair per raster draw, quad, {@link #FILL_PATH}, and {@link #GROUP_BEGIN}, not per vertex:
- * {@code 0xRRGGBBAA} for raster draws and paths, else floats ({@link #COLOR_PAIR_SIZE}). Premultiplied when {@link #pmaColors}.
- * Dark alpha is 0, or with {@link RenderConfig#linearColorSpace} how additive the draw is. Over a premultiplied source c (texture
+ * 0xRRGGBBAA for raster draws and paths, else floats ({@link #COLOR_PAIR_SIZE}). Premultiplied when {@link #pmaColors}. Dark
+ * alpha is 0, or with {@link RenderConfig#linearColorSpace} how additive the draw is. Over a premultiplied source c (texture
  * sample, paint, or group) with premultiplied colors: {@code rgb = c.rgb * light.rgb + (c.a - c.rgb) * dark.rgb}, over a straight
  * source with straight colors: {@code rgb = c.rgb * light.rgb + (1 - c.rgb) * dark.rgb}, {@code a = c.a * light.a}. */
 public class RenderCommands {
@@ -101,8 +101,8 @@ public class RenderCommands {
 	static public final int MESH_RESOURCE = 4, MESH_FIRST = 5, MESH_COUNT = 6;
 
 	/** State fields. Viewport and scissor are x,y,w,h. Uniforms is the {@link #values} offset of a {@link #UNIFORMS_SIZE} block.
-	 * Bindings are {@link #NONE}, a resource id, or an object as {@code ~index}, sampled as {@code u_data}, {@code u_paint},
-	 * {@code u_clip}, and {@code u_feather} (the DRAW texture as {@code u_texture}). */
+	 * Bindings are {@link #NONE}, a resource id, or an object as ~index, sampled as u_data, u_paint, u_clip, and u_feather (the
+	 * DRAW texture as u_texture). */
 	static public final int STATE_PROGRAM = 0, STATE_VARIANT = 1, STATE_BLEND = 2, STATE_FLAGS = 3, STATE_VIEWPORT = 4,
 		STATE_SCISSOR = 8, STATE_UNIFORMS = 12, STATE_DATA = 13, STATE_PAINT = 14, STATE_CLIP = 15, STATE_FEATHER = 16,
 		STATE_SIZE = 17;
@@ -115,22 +115,21 @@ public class RenderCommands {
 	static public final int SCISSOR_HOST = 0, SCISSOR_OFF = 1, SCISSOR_RECT = 2, SCISSOR_HOST_RECT = 3, SCISSOR_MASK = 3,
 		VIEWPORT_HOST = 4, CULL_OFF = 8, STENCIL_OFF = 16;
 
-	/** Programs, built from the shader files beside this class. Defining {@code UBO} declares the uniforms as the std140 block
-	 * {@code Uniforms}, else they are loose {@code u_*} uniforms. With {@link RenderConfig#linearColorSpace} define
-	 * {@code LINEAR_COLOR} for every program but POLYGON.
+	/** Programs, built from the shader files beside this class. Defining UBO declares the uniforms as the std140 block Uniforms,
+	 * else they are loose u_* uniforms. With {@link RenderConfig#linearColorSpace} define LINEAR_COLOR for every program but
+	 * POLYGON.
 	 * <ul>
-	 * <li>RASTER: raster.vert + raster.frag, which includes raster.inc. Vertices are {@code a_position} (vec2), {@code a_light}
-	 * and {@code a_dark} (rgba8, normalized), and {@code a_textureCoords} (vec2) for every raster.vert program. Its
-	 * {@code ALPHA_254} is only for libGDX's packed colors.
-	 * <li>VECTOR: vector.vert + vector.frag. Define {@code BITOPS} for GLSL 1.30+ or ES 3.00, {@code SHADE} to call a
-	 * {@code shade} the host appends. Vertices: {@link #MESH_VERTEX_SIZE}.
-	 * <li>POLYGON: polygon.vert + polygon.frag. Vertices are {@code a_position} (vec2).
+	 * <li>RASTER: raster.vert + raster.frag, which includes raster.inc. Vertices are a_position (vec2), a_light and a_dark (rgba8,
+	 * normalized), and a_textureCoords (vec2) for every raster.vert program. Its ALPHA_254 is only for libGDX's packed colors.
+	 * <li>VECTOR: vector.vert + vector.frag. Define BITOPS for GLSL 1.30+ or ES 3.00, SHADE to call a shade function the host
+	 * appends. Vertices: {@link #MESH_VERTEX_SIZE}.
+	 * <li>POLYGON: polygon.vert + polygon.frag. Vertices are a_position (vec2).
 	 * <li>COVERAGE: raster.vert + coverage.frag.
-	 * <li>COMPOSITE: raster.vert + composite.frag, which includes raster.inc, and blend.inc with {@code BACKDROP}. {@code SHADE}
-	 * (raster.vert with {@code WINDOW} and {@code SHADE}) calls a host {@code shade}, as for VECTOR.
-	 * <li>COMPOSITE_SCREEN: raster.vert with {@code WINDOW} + composite.frag with {@code SCREEN}. {@code SHADE} as for COMPOSITE.
+	 * <li>COMPOSITE: raster.vert + composite.frag, which includes raster.inc, and blend.inc with BACKDROP. SHADE (raster.vert with
+	 * WINDOW and SHADE) calls a host shade function, as for VECTOR.
+	 * <li>COMPOSITE_SCREEN: raster.vert with WINDOW + composite.frag with SCREEN. SHADE as for COMPOSITE.
 	 * </ul>
-	 * Shading: with {@code SHADE}, VECTOR, COMPOSITE, and COMPOSITE_SCREEN call a host {@code shade}. Shade one of:
+	 * Shading: with SHADE, VECTOR, COMPOSITE, and COMPOSITE_SCREEN call a host shade function. Shade one of:
 	 * <ul>
 	 * <li>Lit members: every color pass, composites unshaded. For lighting that differs per draw (normal maps).
 	 * <li>Lit composites: main pass only, composites included. Exact for lighting linear in color (light textures), except
@@ -142,10 +141,10 @@ public class RenderCommands {
 		PROGRAM_COMPOSITE = 4, PROGRAM_COMPOSITE_SCREEN = 5;
 
 	/** Variant bits, a superset of the features a draw uses. Raster, composite, and polygon bits are the shader define after the
-	 * prefix. Raster {@code GROUP_CLIP} also needs {@code WINDOW} in raster.vert. vector.frag branches at runtime: its bits allow
-	 * specialized programs. Composite bits apply to COMPOSITE and COMPOSITE_SCREEN, at most one per draw: {@code PREBLEND} for a
-	 * combined group drawn with darken, lighten, linear burn, or multiply2, {@code BACKDROP} for a layer with a special blend
-	 * mode, see {@link #BLEND_BACKDROP}. */
+	 * prefix. Raster GROUP_CLIP also needs WINDOW in raster.vert. vector.frag branches at runtime: its bits allow specialized
+	 * programs. Composite bits apply to COMPOSITE and COMPOSITE_SCREEN, at most one per draw: PREBLEND for a combined group drawn
+	 * with darken, lighten, linear burn, or multiply2, BACKDROP for a layer with a special blend mode, see
+	 * {@link #BLEND_BACKDROP}. */
 	static public final int RASTER_GROUP_CLIP = 1, RASTER_PREBLEND = 2;
 	static public final int COMPOSITE_PREBLEND = 1, COMPOSITE_BACKDROP = 2;
 	static public final int VECTOR_FEATHER = 1, VECTOR_INNER_FEATHER = 2, VECTOR_GRADIENT = 4, VECTOR_TEXTURE_PAINT = 8,
@@ -182,23 +181,23 @@ public class RenderCommands {
 	 * </ul>
 	 * Modes outside {@link RenderConfig#blendModes} arrive as normal or their fallback. Hidden never arrives. The special blend
 	 * modes (darkerColor to luminosity) have no fixed blend and arrive only as a {@link #GROUP_BEGIN}'s blend, or as the preblend
-	 * of a {@code BACKDROP} composite: a layer's buffer blended with the backdrop, the content its pass's target held under the
-	 * layer, bound as {@code u_paint} at the buffer's texture coordinates. Its blend is BACKDROP, which keeps the target's alpha,
-	 * or COMPOSITE for a layer that also draws where the backdrop is transparent. */
+	 * of a BACKDROP composite: a layer's buffer blended with the backdrop, the content its pass's target held under the layer,
+	 * bound as u_paint at the buffer's texture coordinates. Its blend is BACKDROP, which keeps the target's alpha, or COMPOSITE
+	 * for a layer that also draws where the backdrop is transparent. */
 	static public final int BLEND_COVERAGE = 27, BLEND_COVERAGE_INVERSE = 28, BLEND_MULTIPLY_DST = 29, BLEND_COMPOSITE = 30,
 		BLEND_REPLACE = 31, BLEND_BACKDROP = 32;
 
-	/** Uniform block float offsets, the std140 layout of the programs' {@code Uniforms} block ({@code u_projection}, ...).
-	 * Projection maps positions to clip space. Viewport is center x, y, half width, height: {@code window = ndc * zw + xy}. Clip
-	 * map is {@code clip uv = window * xy + zw}, for COMPOSITE {@code texture uv * xy + zw}. For COVERAGE, and coverage only
-	 * VECTOR draws when remapped (else zeros), it is the {@link #GROUP_CLIP} remap's edge center, softness (0 for none), and
-	 * background (the region's cleared value), then the mode (1 when inverse, plus 2 for luminance). Texture map is
-	 * COMPOSITE_SCREEN's {@code texture uv = window * xy + zw}, VECTOR's x the data inverse height without {@code BITOPS}. Flags:
-	 * x the texture representation (0 straight textures and output, 1 premultiplied, 2 straight premultiplied after sampling), y
-	 * preblend (1 lighten, 2 darken, 3 linear burn, 4 multiply2, for a {@code BACKDROP} composite the special
+	/** Uniform block float offsets, the std140 layout of the programs' Uniforms block (u_projection, ...). Projection maps
+	 * positions to clip space. Viewport is center x, y, half width, height: {@code window = ndc * zw + xy}. Clip map is
+	 * {@code clip uv = window * xy + zw}, for COMPOSITE {@code texture uv * xy + zw}. For COVERAGE, and coverage only VECTOR draws
+	 * when remapped (else zeros), it is the {@link #GROUP_CLIP} remap's edge center, softness (0 for none), and background (the
+	 * region's cleared value), then the mode (1 when inverse, plus 2 for luminance). Texture map is COMPOSITE_SCREEN's
+	 * {@code texture uv = window * xy + zw}, VECTOR's x the data inverse height without BITOPS. Flags: x the texture
+	 * representation (0 straight textures and output, 1 premultiplied, 2 straight premultiplied after sampling), y preblend (1
+	 * lighten, 2 darken, 3 linear burn, 4 multiply2, for a BACKDROP composite the special
 	 * {@link com.esotericsoftware.spine.BlendMode} ordinal, negative when the layer also draws where the backdrop is transparent),
-	 * z vector coverage only (1 alpha, 2 luminance, 3 alpha minus luminance) or a {@code BACKDROP} composite's blend amount (0-1),
-	 * w vector clip enabled. */
+	 * z vector coverage only (1 alpha, 2 luminance, 3 alpha minus luminance) or a BACKDROP composite's blend amount (0-1), w
+	 * vector clip enabled. */
 	static public final int UNIFORM_PROJECTION = 0, UNIFORM_VIEWPORT = 16, UNIFORM_CLIP_MAP = 20, UNIFORM_TEXTURE_MAP = 24,
 		UNIFORM_FLAGS = 28, UNIFORMS_SIZE = 32;
 
@@ -210,8 +209,8 @@ public class RenderCommands {
 	/** {@link RenderConfig.Groups#NESTED}: begins drawing the group into a transparent offscreen, composited at its GROUP_END
 	 * tinted by the color pair (a {@link #values} offset) with a {@link com.esotericsoftware.spine.BlendMode} ordinal. A special
 	 * blend mode blends with the enclosing group's offscreen, never the host target. Amount is its blend amount (0-255, 255 for
-	 * modes without one), applied as {@code spineBlendColor} in blend.inc does. Bounds is the {@link #values} offset of the world
-	 * minX, minY, maxX, maxY nothing in the group draws outside. */
+	 * modes without one), applied as spineBlendColor in blend.inc does. Bounds is the {@link #values} offset of the world minX,
+	 * minY, maxX, maxY nothing in the group draws outside. */
 	static public final int GROUP_BOUNDS = 1, GROUP_COLOR = 2, GROUP_BLEND = 3, GROUP_AMOUNT = 4, GROUP_BEGIN_SIZE = 5;
 	/** Multiplies the open group by clip sources' coverage: the next count commands ({@link #DRAW}s with {@link #GEOMETRY_RASTER}
 	 * in the source color with normal blending, or {@link #FILL_PATH}s) drawn into a transparent mask offscreen. Coverage is the
@@ -227,11 +226,11 @@ public class RenderCommands {
 	/** {@link RenderConfig.Shapes#PATHS}: fills a world space path ({@link #values} offset, see {@link #PATH_QUADRATICS}) nonzero
 	 * with a paint ({@link #values} offset, see {@link #PAINT_SOLID}, -1 is solid white) tinted by the light and dark colors,
 	 * blended by a {@link com.esotericsoftware.spine.BlendMode} ordinal. Image is a {@link #PAINT_IMAGE} paint multiplying the
-	 * gradient paint, or -1. Texture is the {@link #PAINT_IMAGE} paint's object as {@code ~index}, else {@link #NONE}. Feather is
-	 * a {@link #values} offset of strength, offset x, y (world), and inner (0 or 1), or -1. With {@code blur(p)} the path's
-	 * coverage blurred by a sigma of {@link #FEATHER_SIGMA} times the strength, and {@code p + offset} the path moved by the
-	 * offset, an outer feather's coverage is {@code blur(p + offset)}, an inner feather's is {@code p * (1 - blur(p + offset))},
-	 * the shape in place. The paint moves by the offset in both. */
+	 * gradient paint, or -1. Texture is the {@link #PAINT_IMAGE} paint's object as ~index, else {@link #NONE}. Feather is a
+	 * {@link #values} offset of strength, offset x, y (world), and inner (0 or 1), or -1. With {@code blur(p)} the path's coverage
+	 * blurred by a sigma of {@link #FEATHER_SIGMA} times the strength, and {@code p + offset} the path moved by the offset, an
+	 * outer feather's coverage is {@code blur(p + offset)}, an inner feather's is {@code p * (1 - blur(p + offset))}, the shape in
+	 * place. The paint moves by the offset in both. */
 	static public final int FILL_PATH_PATH = 1, FILL_PATH_PAINT = 2, FILL_PATH_TEXTURE = 3, FILL_PATH_BLEND = 4,
 		FILL_PATH_LIGHT = 5, FILL_PATH_DARK = 6, FILL_PATH_FEATHER = 7, FILL_PATH_IMAGE = 8, FILL_PATH_SIZE = 9;
 	/** Path layout: contour count, then per contour its kind, point count n, and n x,y pairs. Quadratic contours have a start
@@ -274,8 +273,8 @@ public class RenderCommands {
 
 	/** {@link RenderResources#DATA} texels per row, as vector.frag addresses them. */
 	static public final int DATA_WIDTH = 256;
-	/** Floats per {@link RenderResources#MESH} vertex: {@code a_position} (vec2), {@code a_local} (vec2), {@code a_slab} (float),
-	 * 4 per slab with the static indices 0,1,2,2,3,0 offset by 4 per slab. */
+	/** Floats per {@link RenderResources#MESH} vertex: a_position (vec2), a_local (vec2), a_slab (float), 4 per slab with the
+	 * static indices 0,1,2,2,3,0 offset by 4 per slab. */
 	static public final int MESH_VERTEX_SIZE = 5;
 
 	public int[] commands = emptyi;

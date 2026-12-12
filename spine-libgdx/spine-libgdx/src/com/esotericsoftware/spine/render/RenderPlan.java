@@ -85,7 +85,7 @@ class RenderPlan {
 	long maxTargetBytes = Long.MAX_VALUE;
 
 	RenderSnapshot snapshot;
-	/** The recorded units this plan renders. A budget may end the plan before the compile's {@code to}. */
+	/** The recorded units this plan renders. A budget may end the plan before the compile's range does. */
 	int unitStart, unitEnd;
 	/** The snapshot record ranges of {@link #unitStart} to {@link #unitEnd}: entry, {@link RenderSnapshot#scopes} and
 	 * {@link RenderSnapshot#clips} offsets. Tables indexed by scope or job hold this plan's values only in its ranges. Clip
@@ -107,9 +107,9 @@ class RenderPlan {
 	/** True if the plan dropped content over resource limits. Kept without {@link RenderSettings#RENDER_METRICS}. */
 	boolean omitted;
 
-	/** Main stream, then scope streams. Values are snapshot entry offsets, or {@code ~boundary} for a vector boundary executing
-	 * the vector content compiled since the previous boundary, which shares a scissor. Streams start unclipped. Executors end a
-	 * polygon clip a stream leaves active. A POLYGON_CLIP_END may have no start in its stream. */
+	/** Main stream, then scope streams. Values are snapshot entry offsets, or ~boundary for a vector boundary executing the vector
+	 * content compiled since the previous boundary, which shares a scissor. Streams start unclipped. Executors end a polygon clip
+	 * a stream leaves active. A POLYGON_CLIP_END may have no start in its stream. */
 	int[] draws = emptyi;
 	/** The end of the main stream. */
 	int mainCount;
@@ -124,7 +124,7 @@ class RenderPlan {
 
 	/** Draw index start,end per scope, at {@code scope / SCOPE_SIZE * 2}. Empty when culled. */
 	int[] scopeRanges = emptyi;
-	/** Window x,y,w,h at {@code scope}, width 0 when culled. */
+	/** Window x,y,w,h per scope, at its offset, width 0 when culled. */
 	int[] scopeBounds = emptyi;
 	/** Scope offsets in close and production order. */
 	final IntArray scopeOrder = new IntArray(0);
@@ -140,7 +140,7 @@ class RenderPlan {
 	/** Pages with live scopes in production order: by level, special modes last. */
 	final IntArray pageOrder = new IntArray();
 
-	/** Window x,y,w,h at {@code job}, 4 of CLIP_SIZE. */
+	/** Window x,y,w,h per job, at its offset, 4 of CLIP_SIZE. */
 	int[] clipBounds = emptyi;
 	private int[] clipAlias = emptyi;
 	boolean[] clipLive = emptyb;
@@ -171,8 +171,8 @@ class RenderPlan {
 	private final float[] corners = new float[8], polygon = new float[10];
 	private final int[] scissorRect = new int[4];
 
-	/** Compiles the recorded units from {@code from} to {@code to} while their content fits the budgets, else ends the plan at
-	 * {@link #unitEnd}: render it, then compile the next from there. Content a lone unit can't fit is dropped.
+	/** Compiles the recorded units [from, to) while their content fits the budgets, else ends the plan at {@link #unitEnd}: render
+	 * it, then compile the next from there. Content a lone unit can't fit is dropped.
 	 * @param vector Null without GPU shapes, whose snapshots record none. Used by one thread at a time. Its pages persist across
 	 *           compiles until {@link SlabEmitter#reset}. */
 	void compile (RenderSnapshot snapshot, int from, int to, Matrix4 projection, int viewportX, int viewportY, int viewportWidth,
@@ -291,7 +291,7 @@ class RenderPlan {
 
 	/** Compiles the vector content of the unit just partitioned, sharing the target budget: a leading main boundary (ending the
 	 * earlier units' main vector run), the coverage of its produced shape clip jobs, its scope streams, then the rest of its main
-	 * draws. Sets draws to {@code ~boundary}, the jobs' coverage boundaries, and their partial flags.
+	 * draws. Sets draws to ~boundary, the jobs' coverage boundaries, and their partial flags.
 	 * @param orderFrom The unit's first {@link #scopeOrder} index.
 	 * @return False when a budget ends the plan before the unit. */
 	private boolean compileVector (SlabEmitter vector, int unit, int clipFrom, int orderFrom) {

@@ -103,7 +103,7 @@ public class PathEmitter extends ShapeCompiler {
 		return fills - start;
 	}
 
-	/** {@link #shape(RenderSnapshot, int, int)} for the styles from {@code styleStart} to before {@code styleEnd}. */
+	/** {@link #shape(RenderSnapshot, int, int)} for the styles from styleStart to before styleEnd. */
 	public int shape (RenderSnapshot snapshot, int entry, int blend, int styleStart, int styleEnd) {
 		this.styleStart = styleStart;
 		this.styleEnd = styleEnd;

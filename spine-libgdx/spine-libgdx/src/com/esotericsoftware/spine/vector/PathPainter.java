@@ -49,7 +49,7 @@ class PathPainter extends Painter {
 	static final float MAX_TRANSLATION = 65536;
 
 	CommandWriter out;
-	/** The last IMAGE paint's texture as {@code ~object}. */
+	/** The last IMAGE paint's texture as ~object. */
 	int texture = RenderCommands.NONE;
 	/** The IMAGE paint chained to the last gradient. */
 	int image = -1;

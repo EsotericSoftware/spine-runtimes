@@ -44,9 +44,9 @@ import com.badlogic.gdx.utils.LongArray;
  * between products, eg after a context loss, but not within one: a later section may sample what an earlier one uploaded or
  * produced. */
 public class RenderResources {
-	/** Kinds: RGBA32F data pages ({@code DATA_WIDTH} x the table's rows: size storage from the table, an upload may write fewer
-	 * floats), vector meshes (width = slab capacity), polygon clip meshes (width x height = vec2 vertex x uint16 index capacity),
-	 * coverage targets (R8 when {@link Capabilities#r8Target}, else RGBA8), and color targets. */
+	/** Kinds: RGBA32F data pages (DATA_WIDTH x the table's rows: size storage from the table, an upload may write fewer floats),
+	 * vector meshes (width = slab capacity), polygon clip meshes (width x height = vec2 vertex x uint16 index capacity), coverage
+	 * targets (R8 when {@link Capabilities#r8Target}, else RGBA8), and color targets. */
 	static public final int DATA = 0, MESH = 1, POLYGON_MESH = 2, COVERAGE = 3, COLOR = 4;
 	static final int RESOURCE_KIND = 0, RESOURCE_WIDTH = 1, RESOURCE_HEIGHT = 2, RESOURCE_GENERATION = 3, RESOURCE_FLAGS = 4,
 		RESOURCE_SIZE = 5;

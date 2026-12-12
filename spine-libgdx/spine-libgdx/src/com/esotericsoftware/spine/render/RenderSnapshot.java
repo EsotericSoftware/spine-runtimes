@@ -150,7 +150,7 @@ public class RenderSnapshot {
 	int additive;
 	/** The blend amount of the layer being recorded (0-255), for {@link #beginLayer}. */
 	private int fill;
-	/** True if the recording omitted content the device doesn't support. Kept without {@code RENDER_METRICS}. */
+	/** True if the recording omitted content the device doesn't support. Kept without RENDER_METRICS. */
 	boolean omitted;
 	/** Omission diagnostics. */
 	final Metrics metrics = new Metrics();
@@ -1062,7 +1062,7 @@ public class RenderSnapshot {
 	}
 
 	/** Records a slot's region, mesh, or shape as a CLIP_SOURCE entry, excluding the skeleton color.
-	 * @param groups Folds the tint of these groups from {@code fold} on, or null.
+	 * @param groups Folds the tint of these groups from index fold on, or null.
 	 * @param groupAlpha Their {@link #foldAlpha(Array, int)}, 1 for null. */
 	private void sourceEntry (Slot slot, SlotPose pose, boolean luminance, @Null Array<GroupData> groups, int fold,
 		float groupAlpha) {
@@ -1140,7 +1140,7 @@ public class RenderSnapshot {
 		addObjects(attachment, texture);
 	}
 
-	/** The alpha product of the groups from {@code fold} on. */
+	/** The alpha product of the groups from index fold on. */
 	private float foldAlpha (Array<GroupData> groups, int fold) {
 		Group[] skeletonGroups = skeleton.getGroups().items;
 		GroupData[] items = groups.items;
@@ -1150,7 +1150,7 @@ public class RenderSnapshot {
 		return alpha;
 	}
 
-	/** Appends the uncombined tint state of the groups from {@code fold} on.
+	/** Appends the uncombined tint state of the groups from index fold on.
 	 * @return The offset, or -1 for identity. */
 	private int foldTint (Array<GroupData> groups, int fold) {
 		Group[] skeletonGroups = skeleton.getGroups().items;
@@ -1721,7 +1721,7 @@ public class RenderSnapshot {
 		return tintState();
 	}
 
-	/** Adjusts flags once per recorded shape, whose {@link #geometry} state is at {@code state}.
+	/** Adjusts flags once per recorded shape, whose {@link #geometry} state is at offset state.
 	 * @param type {@link #VECTOR} or {@link #CLIP_SOURCE}. */
 	int vectorFlags (Slot slot, ShapeAttachment shape, int type, int flags, int state) {
 		return flags;

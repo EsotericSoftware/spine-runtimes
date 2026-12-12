@@ -58,7 +58,7 @@ abstract class Painter {
 	/** Returns the feather record of a cache hit, whose offset is the capture's, already in bin space. */
 	abstract int feather (float strength, float binX, float binY);
 
-	/** Returns the feather record with the offset of the anchors at {@code anchor}. */
+	/** Returns the feather record with the offset of the anchors at index anchor. */
 	abstract int featherAnchored (float[] points, int anchor, float strength, boolean inner);
 
 	static int anchorLength (Paint.PaintType type) {

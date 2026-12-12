@@ -59,9 +59,9 @@ public class RenderConfig {
 	public boolean pmaColors = true;
 	/** False ignores slot and group dark colors, for one color backends. Default is true. */
 	public boolean tintBlack = true;
-	/** True if the backend blends in linear space with the {@code LINEAR_COLOR} variants of the runtime's programs, which convert
-	 * colors from sRGB. How additive a raster draw is then arrives in its dark alpha. Textures must be straight and sampled with
-	 * sRGB decoding. Requires {@link #shaders}, not {@link #pmaTextures} or {@link Shapes#PATHS}. Default is false. */
+	/** True if the backend blends in linear space with the LINEAR_COLOR variants of the runtime's programs, which convert colors
+	 * from sRGB. How additive a raster draw is then arrives in its dark alpha. Textures must be straight and sampled with sRGB
+	 * decoding. Requires {@link #shaders}, not {@link #pmaTextures} or {@link Shapes#PATHS}. Default is false. */
 	public boolean linearColorSpace;
 	/** Bits {@code 1 << BlendMode.ordinal()} of the blend modes the backend supports. Others draw as normal, or for a
 	 * {@link BlendMode#isSpecial() special} mode with the slot's or group's fallback, counted by {@link Metrics#unsupportedBlends}

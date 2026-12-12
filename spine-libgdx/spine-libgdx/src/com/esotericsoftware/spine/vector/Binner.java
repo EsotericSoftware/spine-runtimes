@@ -286,7 +286,7 @@ class Binner extends Sink {
 		}
 	}
 
-	/** Begins a shape. {@code bone} must be derived for the current pixel scale. */
+	/** Begins a shape. The bone space must be derived for the current pixel scale. */
 	void begin (Space bone, float r, float g, float b, float a, int paintRecord, int featherRecord) {
 		this.bone = bone;
 		shapeR = r;

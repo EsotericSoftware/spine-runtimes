@@ -50,7 +50,7 @@ class Vertices {
 	short[] indices;
 	int positionOffset, uvOffset, indexOffset;
 	int vertexCount, indexCount;
-	/** The light and dark color of every vertex, {@code 0xRRGGBBAA}. The dark alpha is how additive the draw is. */
+	/** The light and dark color of every vertex, 0xRRGGBBAA. The dark alpha is how additive the draw is. */
 	int color, darkColor;
 	/** True if light and dark RGB were multiplied by source alpha. */
 	boolean pmaColors;

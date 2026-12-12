@@ -268,10 +268,10 @@ public class RenderCompiler {
 		snapshot.endRun();
 	}
 
-	/** Plans the recorded units from {@code from} to {@code to} while their content fits the product's remaining budgets.
+	/** Plans the recorded units [from, to) while their content fits the product's remaining budgets.
 	 * @param projection World to clip space.
 	 * @param viewportX The viewport in window pixels, which may be 0s when {@link #needsViewport()} is false.
-	 * @return The unit the plan ends before: after emitting, plan from there until {@code to}.
+	 * @return The unit the plan ends before: after emitting, plan again from there.
 	 * @throws IllegalStateException When the last plan wasn't emitted. */
 	public int plan (int from, int to, Matrix4 projection, int viewportX, int viewportY, int viewportWidth, int viewportHeight) {
 		if (compiled) throw new IllegalStateException("Emit the plan before the next plan.");
@@ -1216,8 +1216,8 @@ public class RenderCompiler {
 		if (run != -1) unclippedRun(state, entries, e, run, indexCount, runV, runT, chunk, sourceRun, wide, light, dark);
 	}
 
-	/** Draws the source index range from {@code from} to {@code to} the clip left whole. Unless wide or drawn from the source, the
-	 * arenas have its de-indexed copy at {@code v} and {@code t}, chunk by chunk. */
+	/** Draws the source index range [from, to) the clip left whole. Unless wide or drawn from the source, the arenas have its
+	 * de-indexed copy at v and t, chunk by chunk. */
 	private void unclippedRun (int state, int[] entries, int e, int from, int to, int v, int t, int chunk, int sourceRun,
 		boolean wide, int light, int dark) {
 		int count = to - from;
@@ -1444,9 +1444,9 @@ public class RenderCompiler {
 		if (--pageLeft[page] == 0) resources.freeBuffer(buffer, millis, targetScope == -1); // Main passes sample until reset.
 	}
 
-	/** Draws the window rect from a texture whose origin is at window {@code textureX,textureY}, in a pass whose target origin is
-	 * at window {@code targetX,targetY}: projective views draw COMPOSITE_SCREEN horizon clipped quads mapping window coordinates,
-	 * others a COMPOSITE quad with UVs.
+	/** Draws the window rect from a texture whose origin is at window textureX,textureY, in a pass whose target origin is at
+	 * window targetX,targetY: projective views draw COMPOSITE_SCREEN horizon clipped quads mapping window coordinates, others a
+	 * COMPOSITE quad with UVs.
 	 * @return The draw, or -1 when the horizon culls the rect. */
 	private int compositeDraw (int state, int u, int variant, int blend, int flags, int bx, int by, int bw, int bh, int textureX,
 		int textureY, int textureWidth, int textureHeight, int targetX, int targetY) {
