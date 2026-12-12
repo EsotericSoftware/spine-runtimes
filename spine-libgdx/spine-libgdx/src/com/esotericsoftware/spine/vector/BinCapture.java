@@ -46,7 +46,7 @@ class BinCapture {
 	float[] block = emptyf; // Path mode: the bin space segments.
 	int blockSize;
 	float[] quads = emptyf;
-	int quadsSize;
+	int quadsSize, gaps;
 	float aaScale;
 	float featherX, featherY;
 	float capacity = -1; // Inner feather reach capacity, else -1.
@@ -73,6 +73,7 @@ class BinCapture {
 		valid = false;
 		blockSize = 0;
 		quadsSize = 0;
+		gaps = 0;
 		capacity = -1;
 		published = false;
 		failedFloats = 0;

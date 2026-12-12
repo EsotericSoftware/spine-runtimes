@@ -51,8 +51,11 @@ class Binner extends Sink {
 	/** Blend runs: first slab, key, and the draw order of the entry starting the run. */
 	static final int RUN_SIZE = 3;
 
-	/** Slab record: list texel, segment count (negative for a feather composite), color record, appearance. List entries are their
-	 * segment's texel back from the list, so a shape's segments and lists move as a block. */
+	/** Slab record: list texel, segment count (negative for a feather composite), color record, appearance. List entries are
+	 * segment offsets back from the list. Segments are 2 texels: y0, y2, xLo, xHi, then x0, x1, x2, y1.
+	 * <p>
+	 * A slab with an interior gap is {@code [list][header: LIST, COUNT, 0, 0][record: A, B, COLOR, APPEARANCE]}, its vertices
+	 * carry -record. A is the left segments' max xHi, B the right's min xLo, swapped when the gap's winding is zero. */
 	static final int SLAB_LIST = 0, SLAB_COUNT = 1, SLAB_COLOR = 2, SLAB_APPEARANCE = 3;
 	static final int MAX_SLAB_SEGMENTS = 256; // Shader loop bound.
 	static final int MAX_SLABS = 16384; // Short indices.
@@ -65,6 +68,7 @@ class Binner extends Sink {
 	float padScale = 1; // See Space#padScale.
 	float dropScale = 1; // Bin pixels per screen pixel.
 	int maxDataFloats = 1024 * DATA_WIDTH * 4, maxBatchSlabs = MAX_SLABS;
+	float interiorSkip = VECTOR_INTERIOR_SKIP;
 	boolean rotated, drop; // Rotated: (x,y) -> (y,-x), a plain swap would reverse winding.
 	/** A shape dropped for the rest of a data or mesh page holding other content: the next page may fit it. */
 	boolean pageFull, meshFull;
@@ -105,7 +109,7 @@ class Binner extends Sink {
 	boolean hasDark;
 	int paintRecord, featherRecord;
 	private int colorRecord, recordMark = -1, markVertices, markSlabs;
-	private float appearance, aaScale, clampMinX, clampMaxX;
+	private float appearance, aaScale, clampMinX, clampMaxX, shapeSkip;
 	private boolean innerFill;
 
 	float[] segments = emptyf;
@@ -443,7 +447,7 @@ class Binner extends Sink {
 			bc = bone.c;
 			bd = bone.d;
 		}
-		if (RENDER_METRICS) pixelAreaScale = pixelsPerUnit * pixelsPerUnit * 0.5f * bone.det;
+		if (RENDER_METRICS) pixelAreaScale = pixelsPerUnit * pixelsPerUnit * bone.det * 0.5f;
 	}
 
 	private void viewRange (float worldX, float worldY) {
@@ -541,6 +545,12 @@ class Binner extends Sink {
 		float padMinX = fMinX - aaScale * aaPadX, padMaxX = fMaxX + aaScale * aaPadX;
 		float padMinY = fMinY - aaScale * aaPadY, padMaxY = fMaxY + aaScale * aaPadY;
 		if (padMinY != padMinY || padMaxY != padMaxY) return;
+		// No gaps when the pad rounds away (under 2 ulps at the farthest |y|) or a feather's blur passes it.
+		float farY = Math.max(Math.abs(sminY), Math.abs(smaxY)) + Math.max(Math.abs(padMinY), Math.abs(padMaxY));
+		shapeSkip = Float.POSITIVE_INFINITY;
+		if (!innerFill && farY + (padMaxY - padMinY) * 0.25f > farY
+			&& (featherRecord < 0 || data[featherRecord << 2] >= aaScale * Math.max(aaPadX, aaPadY) / (2 * AA_PAD)))
+			shapeSkip = interiorSkip / (pixelsPerUnit * pixelsPerUnit * bone.det);
 
 		if (dataSize + count * 8 > maxDataFloats) {
 			droppedContent++;
@@ -637,13 +647,13 @@ class Binner extends Sink {
 			// keep(), inlined.
 			int e = segmentsBase4 + kept * 8;
 			items[e] = y0;
-			items[e + 1] = y1;
-			items[e + 2] = y2;
-			items[e + 3] = xLo;
+			items[e + 1] = y2;
+			items[e + 2] = xLo;
+			items[e + 3] = xHi;
 			items[e + 4] = x0;
 			items[e + 5] = x1;
 			items[e + 6] = x2;
-			items[e + 7] = xHi;
+			items[e + 7] = y1;
 			int b = kept << 1;
 			bounds[b] = xLo + padMinX;
 			bounds[b + 1] = xHi + padMaxX;
@@ -708,13 +718,13 @@ class Binner extends Sink {
 		float xHi, float yLo, float yHi, float padMinX, float padMaxX, float padMinY, float padMaxY) {
 		int i = segmentsBase * 4 + kept * 8;
 		items[i] = y0;
-		items[i + 1] = y1;
-		items[i + 2] = y2;
-		items[i + 3] = xLo;
+		items[i + 1] = y2;
+		items[i + 2] = xLo;
+		items[i + 3] = xHi;
 		items[i + 4] = x0;
 		items[i + 5] = x1;
 		items[i + 6] = x2;
-		items[i + 7] = xHi;
+		items[i + 7] = y1;
 		i = kept << 1;
 		bounds[i] = xLo + padMinX;
 		bounds[i + 1] = xHi + padMaxX;
@@ -855,19 +865,12 @@ class Binner extends Sink {
 
 	private boolean slab (float y0, float y1, int[] list, int n) {
 		int listFloats = (n + 3) & ~3;
-		if (n > MAX_SLAB_SEGMENTS || dataSize + listFloats + 4 > maxDataFloats || featherSlabs + slabs + 2 > maxBatchSlabs) {
-			droppedContent++;
-			limitExceeded = true;
-			limitFloats = n > MAX_SLAB_SEGMENTS ? Integer.MAX_VALUE : maxDataFloats;
-			if (featherSlabs + slabs + 2 > maxBatchSlabs) meshFull = true;
-			if (n <= MAX_SLAB_SEGMENTS && dataSize + listFloats + 4 > maxDataFloats) pageFull = recordMark > 0;
-			dropShape();
-			return true;
-		}
+		if (n > MAX_SLAB_SEGMENTS || dataSize + listFloats + 4 > maxDataFloats || featherSlabs + slabs + 2 > maxBatchSlabs)
+			return slabFull(n, listFloats + 4);
 		float minX = Float.MAX_VALUE, maxX = -Float.MAX_VALUE;
 		int d = dataSize, listTexel = d >> 2, origin = listTexel - segmentsBase;
 		float[] items = data, bounds = this.bounds;
-		if (items.length < d + listFloats + 4) data = items = grow(items, d, listFloats + 4);
+		if (items.length < d + listFloats + 8) data = items = grow(items, d, listFloats + 8);
 		for (int i = 0; i < n; i++) {
 			int s = list[i], b = s << 1;
 			items[d + i] = origin - b;
@@ -880,12 +883,25 @@ class Binner extends Sink {
 			if (maxX > clampMaxX) maxX = clampMaxX;
 		}
 		d += listFloats;
-		int slabRecord = d >> 2;
+		boolean gapped = n > 1 && (y1 - y0) * (maxX - minX) * n >= shapeSkip && gap(list, n, y0, y1, minX, maxX, d);
+		if (gapped && d + 8 > maxDataFloats) {
+			if (capture != null && recordMark > 0) return slabFull(n, listFloats + 8);
+			gapped = false;
+		}
+		if (gapped) {
+			items[d + 4] = items[d];
+			items[d + 5] = items[d + 1];
+			items[d + 2] = 0;
+			items[d + 3] = 0;
+		}
 		items[d + SLAB_LIST] = listTexel;
 		items[d + SLAB_COUNT] = n;
+		if (gapped) d += 4;
+		int slabRecord = d >> 2;
 		items[d + SLAB_COLOR] = colorRecord;
 		items[d + SLAB_APPEARANCE] = appearance;
 		dataSize = d + 4;
+		if (gapped) slabRecord = -slabRecord;
 		if (RENDER_METRICS) {
 			shapeSlabSegments += n;
 			if (n > shapeMaxSegmentsPerPixel) shapeMaxSegmentsPerPixel = n;
@@ -908,6 +924,84 @@ class Binner extends Sink {
 		precord = slabRecord;
 		pcount = n;
 		return false;
+	}
+
+	private boolean slabFull (int n, int floats) {
+		droppedContent++;
+		limitExceeded = true;
+		limitFloats = n > MAX_SLAB_SEGMENTS ? Integer.MAX_VALUE : maxDataFloats;
+		if (featherSlabs + slabs + 2 > maxBatchSlabs) meshFull = true;
+		if (n <= MAX_SLAB_SEGMENTS && dataSize + floats > maxDataFloats) pageFull = recordMark > 0;
+		dropShape();
+		return true;
+	}
+
+	/** Writes A and B at record for an x interval no padded range meets, if it pays for the header fetch. */
+	private boolean gap (int[] list, int n, float y0, float y1, float minX, float maxX, int record) {
+		float lo = y0, hi = y1;
+		if (capture == null) { // NaN view bounds: not culled.
+			if (viewLoY > lo) lo = viewLoY;
+			if (viewHiY < hi) hi = viewHiY;
+		}
+		float y = (lo + hi) * 0.5f;
+		if (!(y > lo && y < hi)) return false; // Ports: NaN test, needs a bit test with fast math.
+		// Closed contours: one sample height gives the winding.
+		if (featherRecord >= 0) y -= data[(featherRecord << 2) + 2];
+		float width = maxX - minX, x = (minX + maxX) * 0.5f;
+		int cost = n + ((n + 3) >> 2); // Fetches saved per gap fragment.
+		for (int probe = 0;; probe++) {
+			boolean open = probe(list, n, x, y, record);
+			float[] items = data;
+			float gapLo = items[record + 2], gapHi = items[record + 3], gap = gapHi - gapLo;
+			if (open && gap * cost > width - gap) return true;
+			if (probe == 1) return false;
+			float left = gapLo - minX, right = maxX - gapHi, side = left > right ? left : right;
+			if (side * cost <= width - side) return false;
+			x = left > right ? (minX + gapLo) * 0.5f : (gapHi + maxX) * 0.5f;
+		}
+	}
+
+	/** Writes A, B and the open interval around x at record, else returns false with a range covering x there. */
+	private boolean probe (int[] list, int n, float x, float y, int record) {
+		float padLeft = -Float.MAX_VALUE, padRight = Float.MAX_VALUE, left = -Float.MAX_VALUE, right = Float.MAX_VALUE;
+		int winding = 0;
+		float[] bounds = this.bounds, items = data;
+		int base = segmentsBase << 2;
+		for (int i = 0; i < n; i++) {
+			int s = list[i], b = s << 1, o = base + (s << 3);
+			float padHi = bounds[b + 1];
+			if (padHi < x) {
+				if (padHi > padLeft) padLeft = padHi;
+				if (items[o + 3] > left) left = items[o + 3];
+				continue;
+			}
+			float padLo = bounds[b];
+			if (!(padLo > x)) {
+				items[record + 2] = padLo;
+				items[record + 3] = padHi;
+				return false;
+			}
+			if (padLo < padRight) padRight = padLo;
+			if (items[o + 2] < right) right = items[o + 2];
+			if (items[o + 1] < y) winding++;
+			if (items[o] < y) winding--;
+		}
+		if (winding != 0) {
+			items[record] = left;
+			items[record + 1] = right;
+		} else {
+			items[record] = right;
+			items[record + 1] = left;
+		}
+		items[record + 2] = padLeft;
+		items[record + 3] = padRight;
+		return true;
+	}
+
+	private float gapPad () {
+		float pad = aaScale * (rotated ? bone.aaPadY : bone.aaPadX);
+		if (featherRecord >= 0) pad += data[featherRecord << 2];
+		return pad;
 	}
 
 	/** Writes the color record and sets the slab appearance: the AA scale when 0 to 1, paint record + 2 when above 1, -(feather
@@ -1003,15 +1097,22 @@ class Binner extends Sink {
 		entry.failed = false;
 		pasted(entry, captureBlockStart >> 2, paintRecord < 0 && featherRecord < 0 && !hasDark && polygonRecord < 0);
 		float[] quads = c.quads, blockData = c.block;
+		int gaps = 0;
 		for (int i = 0, qn = c.quadsSize; i < qn; i += 8) {
-			int o = (int)quads[i + 6] << 2;
-			blockData[o + SLAB_LIST] = 0;
+			int record = (int)quads[i + 6], o = record << 2, head = o;
+			if (record < 0) {
+				o = -o;
+				head = o - 4;
+				gaps++;
+			}
+			blockData[head + SLAB_LIST] = 0;
 			blockData[o + SLAB_COLOR] = 0;
 			blockData[o + SLAB_APPEARANCE] = 0;
 			// The list's padding, unwritten: a capture mustn't depend on what a reused arena held.
-			for (int p = o - (-(int)quads[i + 7] & 3); p < o; p++)
+			for (int p = head - (-(int)quads[i + 7] & 3); p < head; p++)
 				blockData[p] = 0;
 		}
+		c.gaps = gaps;
 	}
 
 	private void pasted (BinCacheEntry c, int baseOffset, boolean plain) {
@@ -1030,7 +1131,7 @@ class Binner extends Sink {
 	int pasteFloats (BinCacheEntry c, boolean records, float r, float g, float b, float a) {
 		if (c.pastePageId != dataPageId) return c.capture.blockSize + COLOR_FLOATS;
 		if (!records && !hasDark && c.pastePlain && pasteMatches(c, r, g, b, a)) return 0;
-		return COLOR_FLOATS + (c.capture.quadsSize >> 1);
+		return COLOR_FLOATS + (c.capture.quadsSize >> 1) + (c.capture.gaps << 2);
 	}
 
 	private boolean pasteMatches (BinCacheEntry c, float r, float g, float b, float a) {
@@ -1072,15 +1173,19 @@ class Binner extends Sink {
 				shapeSlabSegments = shapeMaxSegmentsPerPixel = shapeBinnedSegments = 0;
 				shapePixels = shapeSegmentChecks = 0;
 			}
+			float pad = 0;
+			if (RENDER_METRICS) pad = gapPad();
 			boolean plain = paintRecord < 0 && featherRecord < 0 && !hasDark && polygonRecord < 0, records = false;
 			int baseOffset, qn = cached.quadsSize;
+			boolean gapped = cached.gaps > 0;
 			if (c.pastePageId == dataPageId) {
 				baseOffset = c.pasteBase;
 				if (plain && c.pastePlain && pasteMatches(c, r, g, b, a))
 					splitRun();
 				else {
 					writeColorRecord();
-					if (data.length < dataSize + (qn >> 1)) data = grow(data, dataSize, qn >> 1);
+					int floats = (qn >> 1) + (cached.gaps << 2);
+					if (data.length < dataSize + floats) data = grow(data, dataSize, floats);
 					records = true;
 				}
 			} else {
@@ -1091,8 +1196,14 @@ class Binner extends Sink {
 				System.arraycopy(cached.block, 0, items, dataSize, cached.blockSize);
 				dataSize += cached.blockSize;
 				for (int i = 0; i < qn; i += 8) {
-					int record = baseOffset + (int)q[i + 6], o = record << 2;
-					items[o + SLAB_LIST] = record - (((int)q[i + 7] + 3) >> 2);
+					int record = baseOffset + (int)q[i + 6], head = record;
+					if (gapped) {
+						int relative = (int)q[i + 6], sign = relative >> 31;
+						record = baseOffset + ((relative ^ sign) - sign);
+						head = record + sign;
+					}
+					int o = record << 2;
+					items[(head << 2) + SLAB_LIST] = head - (((int)q[i + 7] + 3) >> 2);
 					items[o + SLAB_COLOR] = colorRecord;
 					items[o + SLAB_APPEARANCE] = appearance;
 				}
@@ -1109,18 +1220,29 @@ class Binner extends Sink {
 				float y0 = q[i], y1 = q[i + 1];
 				if (y1 < viewLoY || y0 > viewHiY) continue;
 				float minBottom = q[i + 2], maxBottom = q[i + 3], minTop = q[i + 4], maxTop = q[i + 5];
-				int count = (int)q[i + 7], record = baseOffset + (int)q[i + 6];
+				int count = (int)q[i + 7], record = baseOffset + (int)q[i + 6], sign = 0;
+				if (gapped) {
+					int relative = (int)q[i + 6];
+					sign = relative >> 31;
+					record = baseOffset + ((relative ^ sign) - sign);
+				}
 				if (records) {
-					int d = dataSize;
+					int d = dataSize, o = record << 2;
 					float[] items = data;
-					items[d + SLAB_LIST] = record - ((count + 3) >> 2);
+					// Branchless: a gapless record overwrites the header. First two floats: pasted A, B, else list and count.
+					items[d + SLAB_LIST] = items[((record + sign) << 2) + SLAB_LIST];
 					items[d + SLAB_COUNT] = count;
+					items[d + 2] = 0;
+					items[d + 3] = 0;
+					d += sign & 4;
+					items[d] = items[o];
+					items[d + 1] = items[o + 1];
 					items[d + SLAB_COLOR] = colorRecord;
 					items[d + SLAB_APPEARANCE] = appearance;
 					record = d >> 2;
 					dataSize = d + 4;
 				}
-				float rec = record;
+				float rec = (record ^ sign) - sign;
 				float x0 = pb * y0 + worldX, y0w = pd * y0 + worldY;
 				float x1 = pb * y1 + worldX, y1w = pd * y1 + worldY;
 				float ax = pa * minBottom + x0, ay = pc * minBottom + y0w;
@@ -1128,7 +1250,9 @@ class Binner extends Sink {
 				float cx = pa * maxTop + x1, cy = pc * maxTop + y1w;
 				float dx = pa * minTop + x1, dy = pc * minTop + y1w;
 				if (RENDER_METRICS) {
-					quadMetrics(y0, y1, minBottom, maxBottom, minTop, maxTop, count, ax, ay, bx, by, cx, cy, dx, dy);
+					float gapWidth = 0;
+					if (sign < 0) gapWidth = Math.abs(data[(record << 2) + 1] - data[record << 2]) - 2 * pad;
+					quadMetrics(y0, y1, minBottom, maxBottom, minTop, maxTop, count, gapWidth, ax, ay, bx, by, cx, cy, dx, dy);
 					shapeSlabSegments += count;
 					if (count > shapeMaxSegmentsPerPixel) shapeMaxSegmentsPerPixel = count;
 				}
@@ -1367,6 +1491,7 @@ class Binner extends Sink {
 		end();
 	}
 
+	/** @param record Negated when gapped. */
 	private void quad (float y0, float y1, float minBottom, float maxBottom, float minTop, float maxTop, int record, int count) {
 		if (capture != null) captureQuad(y0, y1, minBottom, maxBottom, minTop, maxTop, record, count);
 		int i = verticesSize;
@@ -1379,7 +1504,11 @@ class Binner extends Sink {
 		float bx = pa * maxBottom + x0, by = pc * maxBottom + y0w;
 		float cx = pa * maxTop + x1, cy = pc * maxTop + y1w;
 		float dx = pa * minTop + x1, dy = pc * minTop + y1w;
-		if (RENDER_METRICS) quadMetrics(y0, y1, minBottom, maxBottom, minTop, maxTop, count, ax, ay, bx, by, cx, cy, dx, dy);
+		if (RENDER_METRICS) {
+			float gapWidth = 0;
+			if (record < 0) gapWidth = Math.abs(data[(-record << 2) + 1] - data[-record << 2]) - 2 * gapPad();
+			quadMetrics(y0, y1, minBottom, maxBottom, minTop, maxTop, count, gapWidth, ax, ay, bx, by, cx, cy, dx, dy);
+		}
 		if (bounded) bound(ax, ay, bx, by, cx, cy, dx, dy);
 		v[i] = ax;
 		v[i + 1] = ay;
@@ -1415,17 +1544,23 @@ class Binner extends Sink {
 		cq[ci + 3] = maxBottom;
 		cq[ci + 4] = minTop;
 		cq[ci + 5] = maxTop;
-		cq[ci + 6] = record - (captureBlockStart >> 2);
+		int base = captureBlockStart >> 2;
+		cq[ci + 6] = record < 0 ? record + base : record - base;
 		cq[ci + 7] = count;
 		captureQuadsSize = ci + 8;
 	}
 
 	private void quadMetrics (float y0, float y1, float minBottom, float maxBottom, float minTop, float maxTop, int count,
-		float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy) {
+		float gapWidth, float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy) {
 		float area = (y1 - y0) * ((maxBottom - minBottom) + (maxTop - minTop)) * pixelAreaScale;
-		if (!insideView) area *= viewFraction(ax, ay, bx, by, cx, cy, dx, dy);
+		float gap = gapWidth > 0 ? (y1 - y0) * gapWidth * 2 * pixelAreaScale : 0;
+		if (!insideView) {
+			float fraction = viewFraction(ax, ay, bx, by, cx, cy, dx, dy);
+			area *= fraction;
+			gap *= fraction;
+		}
 		shapePixels += area;
-		shapeSegmentChecks += area * count;
+		shapeSegmentChecks += (area - gap) * count;
 	}
 
 	private void bound (float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy) {

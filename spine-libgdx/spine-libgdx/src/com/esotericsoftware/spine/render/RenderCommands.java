@@ -273,8 +273,8 @@ public class RenderCommands {
 
 	/** {@link RenderResources#DATA} texels per row, as vector.frag addresses them. */
 	static public final int DATA_WIDTH = 256;
-	/** Floats per {@link RenderResources#MESH} vertex: a_position (vec2), a_local (vec2), a_slab (float), 4 per slab with the
-	 * static indices 0,1,2,2,3,0 offset by 4 per slab. */
+	/** Floats per {@link RenderResources#MESH} vertex: a_position (vec2), a_local (vec2), a_slab (float, the slab record, negated
+	 * with an interior gap), 4 per slab with the static indices 0,1,2,2,3,0 offset by 4 per slab. */
 	static public final int MESH_VERTEX_SIZE = 5;
 
 	public int[] commands = emptyi;

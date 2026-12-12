@@ -10,7 +10,7 @@ Reference code:
 - `spine-android/spine-android/src/main/java/com/esotericsoftware/spine/android/SkeletonRenderer.java`: a complete canvas backend.
 - Shaders: `spine-libgdx/spine-libgdx/assets/com/esotericsoftware/spine/render/`, with translations in `spine-runtimes/shaders/`.
 
-The javadocs are the schema: `RenderCommands` (records, programs, blends, uniforms), `RenderResources`, `RenderCompiler` (lifecycle), `RenderConfig`, `Capabilities`, and `Marker`. This guide explains how to use them and points to them rather than repeating them.
+The javadocs are the schema: `RenderCommands` (records, programs, blends, uniforms), `RenderResources`, `RenderCompiler` (lifecycle), `RenderConfig`, `Capabilities`, and `Marker`.
 
 ## 1. What you integrate
 
@@ -67,15 +67,13 @@ Notes:
 
 `Capabilities` is plain data: device facts you supply, from which it derives features. Probing the device is backend code. `GdxCapabilities.get()` is an example, it verifies render target formats by building a framebuffer. Pass `maxFragmentSamplers` as the device's texture units minus those you reserve for your own shaders. You may report lower limits than the device has, for example to avoid a driver bug.
 
-Unsupported content and content over budget are omitted whole. `getOmitted()` is a sticky flag that reports either case, even without metrics. Surface it to your users so silently missing content is not an integration complaint.
+Unsupported content and content over budget are omitted whole. `getOmitted()` is a sticky flag that reports either case, even without metrics. Surface it to your users.
 
 ## 2. Recording, planning and views
 
 Recording freezes poses into a snapshot. It is independent of the camera and makes no graphics calls. Planning compiles a range of recorded units for one view: a world-to-clip projection and a viewport in window pixels.
 
-Plans depend on the view because antialiasing, offscreen buffer sizes, culling, and scissor rects are measured in pixels. **Record once, then plan and emit once per view**: each camera, each split-screen viewport, XR eye, etc.
-
-Static and rigidly moving shapes reuse cached work, as do further views at a similar scale.
+Plans depend on the view. **Record once, then plan and emit once per view**: each camera, each split-screen viewport, XR eye, etc.
 
 When `needsViewport()` is false, you may pass zeros for the viewport, and the section's only view-dependent data is the projection (`u_projection`) and `Marker.transform`. A backend that takes the main-pass projection from its own camera can then reuse the section for all views. Configs whose output never depends on the view can use `plan(from, to)`, see `RenderConfig.viewDependent()`.
 
@@ -87,7 +85,7 @@ Budgets apply per product, meaning the sections between resets, and per compiler
 
 `plan` stops before the first unit that doesn't fit in the remaining budget, and returns that unit's index. Loop as shown in section 1. A unit too large on its own has its excess content dropped, and `getOmitted()` reports it. If you emit every section before executing any, for example to run all producers first, the budget covers them all together.
 
-Record skeletons that draw together into one recording and plan them together. One plan shares uploads and pages and merges vector draws across skeletons, while separate plans per skeleton cost more. Use `record`'s `transform` for per-skeleton parent transforms, and `endRun` (section 3) where host content goes between skeletons or shapes.
+Record skeletons that draw together into one recording and plan them together. One plan shares uploads and pages and merges vector draws across skeletons. Use `record`'s `transform` for per-skeleton parent transforms, and `endRun` (section 3) where host content goes between skeletons or shapes.
 
 ### Shapes without skeletons
 
@@ -186,7 +184,7 @@ Keep one backend object per resource id:
 - Size `DATA` storage from the table's rows, not from an upload's count. If your storage has more rows than the table, the vector program's `u_textureMap.x` must address your rows.
 - Within a product, later uploads are supersets of earlier ones. A backend that runs all uploads first can keep only the last upload per resource (`GdxExecutor.prepare`).
 
-**Frames in flight.** Never sub-update storage the GPU may still read: respecify, orphan, or use a ring slot per frame in flight. Tile-based GPUs copy-on-write buffers updated in place. A ring per frame suffices only with one product per frame. Resetting after each plan writes a resource several times per frame, which needs storage per upload.
+**Frames in flight.** Never sub-update storage the GPU may still read: respecify, orphan, or use a ring slot per frame in flight. A ring per frame suffices only with one product per frame. Resetting after each plan writes a resource several times per frame, which needs storage per upload.
 
 **Targets.** Targets clamp to edge. `COLOR` targets hold premultiplied color, `COVERAGE` targets hold coverage in red. `LINEAR` targets need linear filtering, whatever their kind. Others are sampled 1:1, so any filter works. Flags are fixed for a generation. A product samples only targets it produced, in the sampling section or an earlier one, so objects may be created lazily in producer passes.
 
@@ -194,7 +192,7 @@ On GL a target attached for drawing must not be bound to a unit any sampler of t
 
 **Context loss.** Each product regenerates all GPU content it samples. Recreate objects between products (after context loss, or after `releaseResources()`), never within a product.
 
-**Sizing and retention are the compiler's job.** It decides sizes, growth, pooling, and eviction. Mirror the table, and don't free objects the table still lists.
+**Sizing and retention are the compiler's job.** Mirror the table, and don't free objects it still lists.
 
 ## 5. Programs and shaders
 
@@ -219,7 +217,7 @@ The texture representation (`u_flags.x`) is per state, not per config or materia
 
 Set `u_clipMap` (`UNIFORM_CLIP_MAP` javadoc) for every `COVERAGE` draw and every coverage only vector draw (`u_flags.z` nonzero), not only for clipped draws.
 
-Bind a valid dummy for every sampler a program declares. Vulkan and WebGPU require valid descriptors, and the programs sample dummies instead of branching.
+Bind a valid dummy for every sampler a program declares: the programs sample dummies instead of branching.
 
 ### Blends
 
@@ -300,7 +298,6 @@ The runtime's programs are unlit. Lighting is yours, added through hooks.
 - **Feathers.** A feather is a Gaussian blur with sigma `FEATHER_SIGMA` × strength × view scale. Canvas output is close to GPU output, not identical. See the `FILL_PATH` javadoc and spine-android's `feather`.
 - **Blends.** Map to the canvas's modes, and composite group layers with `GROUP_BLEND`. Multiply, screen, and exclusion match over an opaque backdrop. Subtract, linear burn, and multiply2 have no canvas equivalent, so mask them out of `blendModes` (spine-android masks more on old API levels). Canvas blends write alpha, which differs only on transparent targets.
 - **Special blend modes.** They arrive only as a `GROUP_BLEND`. Composite the layer with the canvas's mode. Canvas modes have no blend amount: apply `GROUP_AMOUNT` to the layer's color as `blend.inc`'s `spineBlendColor` does, or draw the full mode. Canvases with W3C modes mask the others out of `blendModes` (darker color, lighter color, vivid light, linear light, pin light, hard mix, divide).
-- **Clip edges.** Canvas clip paths antialias, while Spine's polygon clips are hard edged.
 
 ## 9. Retained engines
 
@@ -309,7 +306,7 @@ Engines that draw later from meshes and materials can consume the stream as data
 - **Producers.** Every section's producer passes, in emission order, go into a per-camera command buffer that runs before the camera's main pass. Keep producers there, they carry their own cull and stencil flags. A target may have several passes, with other targets' passes between them: keep their order, and load rather than clear when a pass begins with `LOAD`.
 - **Runs.** Each run of the main pass becomes an ordered part, such as a renderer or a mesh with submeshes. Separators then become sort points between slots.
 - **Submeshes.** Merge adjacent draws with the same state offset and texture binding. Preserve repeated order such as `A, B, A`, don't collect draws by material. Where engine batching could fold non-adjacent repeats, give each submesh a distinct dummy property.
-- **Geometry.** Copy raster arrays with the color pair per vertex, and quads with their draw's color pair per vertex. Draw `SLABS` from the `MESH` resource, or copy them out of its upload. The vector vertex (`MESH_VERTEX_SIZE`) needs full float32 channels: `a_slab` must be exact up to `DATA_WIDTH` × `maxDataPageRows()`, so no half or normalized formats.
+- **Geometry.** Copy raster arrays with the color pair per vertex, and quads with their draw's color pair per vertex. Draw `SLABS` from the `MESH` resource, or copy them out of its upload. The vector vertex (`MESH_VERTEX_SIZE`) needs full float32 channels: `a_slab` is signed and must be exact up to ±`DATA_WIDTH` × `maxDataPageRows()`, so no half, normalized, or unsigned formats.
 - **Index limits.** Split before uint16 or an engine mesh limit into the next ordered part.
 - **Materials.** Use one material per (program, variant bits, blend). Values shared by every renderer under a camera, such as `u_viewport` and shared pages, can be per-camera globals.
 - **Per-camera lifetimes.** If several cameras' products can be in flight together, back each resource id with one object per camera, and per frame in flight for CPU-written kinds. Assign each camera's meshes, materials, textures, bounds, and producer buffer in one step, and keep them alive until that camera's draws finish.

@@ -76,6 +76,11 @@ public class RenderSettings {
 	 * {@link #VECTOR_FEATHER_BUFFER}. Raise for accuracy, lower for less fill and smaller atlas pages. */
 	static public final float VECTOR_FEATHER_RESOLUTION = 16;
 
+	/** Screen pixels times segments that a slab must cover for the CPU to look for an interior gap, where pixels skip the slab's
+	 * segments. Lower (1000-4000) when fill bound, raise for less CPU when many shapes change every frame. Doesn't change
+	 * output. */
+	static public final float VECTOR_INTERIOR_SKIP = 10000;
+
 	/** Dithers alpha to hide RGBA8 banding in broad feathers, adding noise to all partial alpha, including AA edges. */
 	static public final boolean VECTOR_ALPHA_DITHER = false;
 

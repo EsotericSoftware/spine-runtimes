@@ -201,9 +201,8 @@ void nearest (vec2 b0, vec2 b1, vec2 b2, inout float dist2, inout vec2 near) {
 	}
 #endif
 
-float wholeCrossings (float y1, float y2, float y3) {
-	vec2 code = rootCode(y1, y2, y3);
-	return code.x - code.y;
+float endCrossings (float y1, float y3) {
+	return (y3 < 0.0 ? 1.0 : 0.0) - (y1 < 0.0 ? 1.0 : 0.0);
 }
 
 // Slug's SolveHorizPoly.
@@ -281,7 +280,7 @@ void blurSegment (vec2 a, vec2 b, vec2 c, float xSpan, float radius, float invRa
 	}
 }
 
-float coverage (vec4 slab, vec2 p, vec2 shapeShift, vec2 dpdx, vec2 dpdy, float aaScale, vec4 feather) {
+float coverage (vec4 slab, float slabTexel, bool gap, vec2 p, vec2 shapeShift, vec2 dpdx, vec2 dpdy, float aaScale, vec4 feather) {
 	vec2 footprint = abs(dpdx) + abs(dpdy);
 	float footprintMax = max(footprint.x, footprint.y);
 	float aa = max(footprintMax * aaScale, 1e-20), invAaX = 1.0 / max(footprint.x * aaScale, 1e-20);
@@ -302,6 +301,11 @@ float coverage (vec4 slab, vec2 p, vec2 shapeShift, vec2 dpdx, vec2 dpdy, float 
 	}
 	bool crisp = !blur || innerBlend;
 	float window = aa + radius + (inner ? abs(shapeShift.x) : 0.0);
+	if (gap) {
+		float lo = min(slab.x, slab.y) - p.x, hi = max(slab.x, slab.y) - p.x;
+		if (lo < -window && hi > window && (!blur || radius == feather.x)) return slab.x < slab.y ? 1.0 : 0.0;
+		slab.xy = fetch(slabTexel - 1.0).xy;
+	}
 
 	float dist2 = FAR, winding = 0.0, crossWeight = 0.0, blurWinding = 0.0;
 	float shapeDist2 = FAR, shapeWinding = 0.0, shapeCrossWeight = 0.0;
@@ -316,18 +320,18 @@ float coverage (vec4 slab, vec2 p, vec2 shapeShift, vec2 dpdx, vec2 dpdy, float 
 			if (i + lane >= count) break;
 			float segment = slab.x - indices.x;
 			indices = indices.yzwx;
-			vec4 ys = fetch(segment);
-			float ay = ys.x - p.y, by = ys.y - p.y, cy = ys.z - p.y, xLo = ys.w - p.x;
+			vec4 ends = fetch(segment); // y0, y2, xLo, xHi.
+			float ay = ends.x - p.y, cy = ends.y - p.y, xLo = ends.z - p.x;
 			if (xLo > window) {
 				if (blur) blurWinding += smoothstep(-1.0, 1.0, ay * invRadius) - smoothstep(-1.0, 1.0, cy * invRadius);
-				if (crisp) winding += wholeCrossings(ay, by, cy);
-				if (inner) shapeWinding += wholeCrossings(ay + shapeShift.y, by + shapeShift.y, cy + shapeShift.y);
+				if (crisp) winding += endCrossings(ay, cy);
+				if (inner) shapeWinding += endCrossings(ay + shapeShift.y, cy + shapeShift.y);
 				continue;
 			}
-			vec4 xs = fetch(segment + 1.0);
-			float xHi = xs.w - p.x;
+			float xHi = ends.w - p.x;
 			if (xHi < -window) continue;
-			vec2 a = vec2(xs.x - p.x, ay), b = vec2(xs.y - p.x, by), c = vec2(xs.z - p.x, cy);
+			vec4 xs = fetch(segment + 1.0); // x0, x1, x2, y1.
+			vec2 a = vec2(xs.x - p.x, ay), b = vec2(xs.y - p.x, xs.w - p.y), c = vec2(xs.z - p.x, cy);
 			if (blur) blurSegment(a, b, c, xHi - xLo, radius, invRadius, blurWinding);
 			if (crisp && xHi >= -aa) {
 				if (AA) {
@@ -340,7 +344,7 @@ float coverage (vec4 slab, vec2 p, vec2 shapeShift, vec2 dpdx, vec2 dpdy, float 
 				vec2 sa = a + shapeShift, sb = b + shapeShift, sc = c + shapeShift;
 				float shapeLo = xLo + shapeShift.x, shapeHi = xHi + shapeShift.x;
 				if (shapeLo > aa)
-					shapeWinding += wholeCrossings(sa.y, sb.y, sc.y);
+					shapeWinding += endCrossings(sa.y, sc.y);
 				else if (shapeHi >= -aa) {
 					if (AA) {
 						float shapeDx = max(max(shapeLo, -shapeHi), 0.0);
@@ -544,7 +548,7 @@ vec4 featherColor (vec4 slab) {
 	return color * (sample0(u_feather, window() * mapping.xy + mapping.zw).r * clipSample(slab.z));
 }
 
-vec4 shapeColor (vec4 slab, vec2 dpdx, vec2 dpdy, out bool covered, out bool gradient, out float polygonRecord) {
+vec4 shapeColor (vec4 slab, float slabTexel, bool gap, vec2 dpdx, vec2 dpdy, out bool covered, out bool gradient, out float polygonRecord) {
 	float paintRecord = -1.0, featherRecord = -1.0, aaScale = 1.0;
 	bool dark = false;
 	gradient = false;
@@ -567,7 +571,7 @@ vec4 shapeColor (vec4 slab, vec2 dpdx, vec2 dpdy, out bool covered, out bool gra
 	}
 	vec4 feather = featherRecord >= 0.0 ? fetch(featherRecord) : vec4(-1.0, 0.0, 0.0, 0.0);
 	vec2 p = v_local - feather.yz;
-	float alpha = coverage(slab, p, p - v_local, dpdx, dpdy, aaScale, feather);
+	float alpha = coverage(slab, slabTexel, gap, p, p - v_local, dpdx, dpdy, aaScale, feather);
 	covered = alpha > 0.0;
 	if (!covered) return vec4(0.0);
 
@@ -597,24 +601,25 @@ vec4 shapeColor (vec4 slab, vec2 dpdx, vec2 dpdy, out bool covered, out bool gra
 
 void main () {
 	vec2 dpdx = dFdx(v_local), dpdy = dFdy(v_local);
+	bool gap = v_slab < 0.0;
 	#ifdef BITOPS
-		float slabTexel = v_slab;
+		float slabTexel = abs(v_slab);
 	#else
-		float slabTexel = floor(v_slab + 0.5);
+		float slabTexel = floor(abs(v_slab) + 0.5);
 	#endif
 	vec4 slab = fetch(slabTexel);
 	bool covered, gradient;
 	float polygonRecord;
 	if (u_flags.z != 0.0) {
 		vec4 color;
-		if (slab.y < 0.0)
+		if (!gap && slab.y < 0.0)
 			color = featherColor(slab);
 		else
-			color = shapeColor(slab, dpdx, dpdy, covered, gradient, polygonRecord);
+			color = shapeColor(slab, slabTexel, gap, dpdx, dpdy, covered, gradient, polygonRecord);
 		fragColor = coverageOutput(color);
 		return;
 	}
-	if (slab.y < 0.0) {
+	if (!gap && slab.y < 0.0) {
 		fragColor = featherColor(slab);
 		#ifdef SHADE
 			fragColor = shade(fragColor, v_world, window());
@@ -622,7 +627,7 @@ void main () {
 		fragColor = preblendOutput(fragColor);
 		return;
 	}
-	vec4 color = shapeColor(slab, dpdx, dpdy, covered, gradient, polygonRecord);
+	vec4 color = shapeColor(slab, slabTexel, gap, dpdx, dpdy, covered, gradient, polygonRecord);
 	if (!covered) {
 		fragColor = spinePreblend(vec4(0.0), u_flags.y);
 		return;

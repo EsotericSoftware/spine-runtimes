@@ -73,16 +73,16 @@ float3 spineLinear(thread const float3& c) {
 
 static inline __attribute__((always_inline))
 float3 spineLinearPma(thread const float3& rgb, thread const float& alpha) {
-    float3 _317;
+    float3 _320;
     if (alpha > 0.0) {
         float3 param = fast::min(rgb / float3(alpha), float3(1.0));
-        _317 = spineLinear(param) * alpha;
+        _320 = spineLinear(param) * alpha;
     }
     else {
         float3 param_1 = rgb;
-        _317 = spineLinear(param_1);
+        _320 = spineLinear(param_1);
     }
-    return _317;
+    return _320;
 }
 
 static inline __attribute__((always_inline))
@@ -91,16 +91,16 @@ float lightRecord(thread float4& color) {
     color.w -= (additive * 2.0);
     float3 param = color.xyz;
     float param_1 = color.w;
-    float3 _391 = spineLinearPma(param, param_1);
-    color.x = _391.x;
-    color.y = _391.y;
-    color.z = _391.z;
+    float3 _394 = spineLinearPma(param, param_1);
+    color.x = _394.x;
+    color.y = _394.y;
+    color.z = _394.z;
     return 1.0 - (additive * 0.0039215688593685626983642578125);
 }
 
 static inline __attribute__((always_inline))
-float2 window(thread float3& v_position, constant Uniforms& _1984) {
-    return ((v_position.xy / float2(v_position.z)) * _1984.u_viewport.zw) + _1984.u_viewport.xy;
+float2 window(thread float3& v_position, constant Uniforms& _2029) {
+    return ((v_position.xy / float2(v_position.z)) * _2029.u_viewport.zw) + _2029.u_viewport.xy;
 }
 
 static inline __attribute__((always_inline))
@@ -109,49 +109,45 @@ float4 sample0(texture2d<float> s, sampler sSmplr, thread const float2& uv) {
 }
 
 static inline __attribute__((always_inline))
-float clipSample(thread const float& record, texture2d<float> u_data, sampler u_dataSmplr, thread float3& v_position, constant Uniforms& _1984, texture2d<float> u_clip, sampler u_clipSmplr) {
+float clipSample(thread const float& record, texture2d<float> u_data, sampler u_dataSmplr, thread float3& v_position, constant Uniforms& _2029, texture2d<float> u_clip, sampler u_clipSmplr) {
     if (record >= 0.0) {
         float param = record;
         float4 mapping = fetch(param, u_data, u_dataSmplr);
-        float2 param_1 = (window(v_position, _1984) * mapping.xy) + mapping.zw;
+        float2 param_1 = (window(v_position, _2029) * mapping.xy) + mapping.zw;
         return sample0(u_clip, u_clipSmplr, param_1).x;
     }
-    if (_1984.u_flags.w != 0.0) {
-        float2 param_2 = (window(v_position, _1984) * _1984.u_clipMap.xy) + _1984.u_clipMap.zw;
+    if (_2029.u_flags.w != 0.0) {
+        float2 param_2 = (window(v_position, _2029) * _2029.u_clipMap.xy) + _2029.u_clipMap.zw;
         return sample0(u_clip, u_clipSmplr, param_2).x;
     }
     return 1.0;
 }
 
 static inline __attribute__((always_inline))
-float4 featherColor(thread const float4& slab, texture2d<float> u_data, sampler u_dataSmplr, thread float3& v_position, constant Uniforms& _1984, texture2d<float> u_feather, sampler u_featherSmplr, texture2d<float> u_clip, sampler u_clipSmplr) {
+float4 featherColor(thread const float4& slab, texture2d<float> u_data, sampler u_dataSmplr, thread float3& v_position, constant Uniforms& _2029, texture2d<float> u_feather, sampler u_featherSmplr, texture2d<float> u_clip, sampler u_clipSmplr) {
     float param = slab.x;
     float4 mapping = fetch(param, u_data, u_dataSmplr);
     float param_1 = slab.x + 2.0;
     float4 color = fetch(param_1, u_data, u_dataSmplr);
     float4 param_2 = color;
-    float _2820 = lightRecord(param_2);
+    float _2865 = lightRecord(param_2);
     color = param_2;
-    float keep = _2820;
+    float keep = _2865;
     color.w *= keep;
-    float2 param_3 = (window(v_position, _1984) * mapping.xy) + mapping.zw;
+    float2 param_3 = (window(v_position, _2029) * mapping.xy) + mapping.zw;
     float param_4 = slab.z;
-    return color * (sample0(u_feather, u_featherSmplr, param_3).x * clipSample(param_4, u_data, u_dataSmplr, v_position, _1984, u_clip, u_clipSmplr));
+    return color * (sample0(u_feather, u_featherSmplr, param_3).x * clipSample(param_4, u_data, u_dataSmplr, v_position, _2029, u_clip, u_clipSmplr));
+}
+
+static inline __attribute__((always_inline))
+float endCrossings(thread const float& y1, thread const float& y3) {
+    return float(y3 < 0.0) - float(y1 < 0.0);
 }
 
 static inline __attribute__((always_inline))
 float2 rootCode(thread const float& y1, thread const float& y2, thread const float& y3) {
     int code = 11892 >> ((int(y1 < 0.0) | ((y2 < 0.0) ? 2 : 0)) | ((y3 < 0.0) ? 4 : 0));
     return float2(float((code & 1) != 0), float((code & 256) != 0));
-}
-
-static inline __attribute__((always_inline))
-float wholeCrossings(thread const float& y1, thread const float& y2, thread const float& y3) {
-    float param = y1;
-    float param_1 = y2;
-    float param_2 = y3;
-    float2 code = rootCode(param, param_1, param_2);
-    return code.x - code.y;
 }
 
 static inline __attribute__((always_inline))
@@ -172,22 +168,22 @@ float2 rootsX(thread const float2& p1, thread const float2& p2, thread const flo
         }
         else {
             float root = sqrt(discriminant);
-            float _772;
+            float _769;
             if (b.y < 0.0) {
-                _772 = -root;
+                _769 = -root;
             }
             else {
-                _772 = root;
+                _769 = root;
             }
-            float q = b.y + _772;
-            float2 _784;
+            float q = b.y + _769;
+            float2 _781;
             if (b.y < 0.0) {
-                _784 = float2(q / a.y, p1.y / q);
+                _781 = float2(q / a.y, p1.y / q);
             }
             else {
-                _784 = float2(p1.y / q, q / a.y);
+                _781 = float2(p1.y / q, q / a.y);
             }
-            t = _784;
+            t = _781;
         }
     }
     return (((t * a.x) - float2(b.x * 2.0)) * t) + float2(p1.x);
@@ -221,22 +217,22 @@ void blurSegment(thread const float2& a, thread const float2& b, thread const fl
     float yMin = fast::min(a.y, c.y);
     float yMax = fast::max(a.y, c.y);
     float curve = (a.y - (2.0 * b.y)) + c.y;
-    float _1072;
+    float _1069;
     if (curve != 0.0) {
-        _1072 = (a.y - b.y) / curve;
+        _1069 = (a.y - b.y) / curve;
     }
     else {
-        _1072 = 0.0;
+        _1069 = 0.0;
     }
-    float tExtremum = _1072;
-    float _1090;
+    float tExtremum = _1069;
+    float _1087;
     if ((tExtremum > 0.0) && (tExtremum < 1.0)) {
-        _1090 = (((curve * tExtremum) + (2.0 * (b.y - a.y))) * tExtremum) + a.y;
+        _1087 = (((curve * tExtremum) + (2.0 * (b.y - a.y))) * tExtremum) + a.y;
     }
     else {
-        _1090 = yMax;
+        _1087 = yMax;
     }
-    float yExtremum = _1090;
+    float yExtremum = _1087;
     float ySpan = yMax - yMin;
     float spans = 2.0;
     if (true) {
@@ -246,14 +242,14 @@ void blurSegment(thread const float2& a, thread const float2& b, thread const fl
     float interval = (fast::min(yMax, radius) - spanLo) / spans;
     if (interval > 0.0) {
         for (int i = 0; i < 3; i++) {
-            bool _1164;
+            bool _1161;
             if (true) {
-                _1164 = float(i) >= spans;
+                _1161 = float(i) >= spans;
             }
             else {
-                _1164 = true;
+                _1161 = true;
             }
-            if (_1164) {
+            if (_1161) {
                 break;
             }
             float y = spanLo + (interval * float(i));
@@ -323,14 +319,14 @@ void nearest(thread const float2& b0, thread const float2& b1, thread const floa
     float s = ((2.0 * a) + b) + d;
     float t;
     if ((s * s) <= ((0.039999999105930328369140625 * chord2) * chord2)) {
-        float _503;
+        float _506;
         if (chord2 > 0.0) {
-            _503 = 1.0 / chord2;
+            _506 = 1.0 / chord2;
         }
         else {
-            _503 = 0.0;
+            _506 = 0.0;
         }
-        float invChord2 = _503;
+        float invChord2 = _506;
         float u = fast::clamp((-dot(b0, chord)) * invChord2, 0.0, 1.0);
         float lambda = dot(leg, chord) * invChord2;
         t = fast::clamp(u / fast::max(lambda + sqrt(fast::max((lambda * lambda) + ((1.0 - (2.0 * lambda)) * u), 0.0)), 9.9999996826552253889678874634872e-21), 0.0, 1.0);
@@ -398,18 +394,18 @@ float crispAlpha(thread const float& winding, thread const float& crossWeight, t
     float invDist = rsqrt(fast::max(dist2, 1.0000000031710768509710513471353e-30));
     float dist = dist2 * invDist;
     float aa = fast::max(((abs(dot(near, dpdx)) + abs(dot(near, dpdy))) * invDist) * aaScale, 9.9999996826552253889678874634872e-21);
-    float _936;
+    float _933;
     if (cover > 0.5) {
-        _936 = -dist;
+        _933 = -dist;
     }
     else {
-        _936 = dist;
+        _933 = dist;
     }
-    return mix(fast::clamp(0.5 - (_936 / aa), 0.0, 1.0), cover, crossWeight);
+    return mix(fast::clamp(0.5 - (_933 / aa), 0.0, 1.0), cover, crossWeight);
 }
 
 static inline __attribute__((always_inline))
-float coverage(thread const float4& slab, thread const float2& p, thread const float2& shapeShift, thread const float2& dpdx, thread const float2& dpdy, thread const float& aaScale, thread const float4& feather, texture2d<float> u_data, sampler u_dataSmplr) {
+float coverage(thread float4& slab, thread const float& slabTexel, thread const bool& gap, thread const float2& p, thread const float2& shapeShift, thread const float2& dpdx, thread const float2& dpdy, thread const float& aaScale, thread const float4& feather, texture2d<float> u_data, sampler u_dataSmplr) {
     float2 footprint = abs(dpdx) + abs(dpdy);
     float footprintMax = fast::max(footprint.x, footprint.y);
     float aa = fast::max(footprintMax * aaScale, 9.9999996826552253889678874634872e-21);
@@ -428,23 +424,23 @@ float coverage(thread const float4& slab, thread const float2& p, thread const f
             blur = feather.x > 0.0;
             if (blur) {
                 innerFade = fast::min(feather.x / fast::max(footprintMax, 9.9999996826552253889678874634872e-21), 1.0);
-                bool _1335 = innerFade < 1.0;
-                bool _1348;
-                if (_1335) {
-                    bool _1340 = feather.y != 0.0;
-                    bool _1347;
-                    if (!_1340) {
-                        _1347 = feather.z != 0.0;
+                bool _1332 = innerFade < 1.0;
+                bool _1345;
+                if (_1332) {
+                    bool _1337 = feather.y != 0.0;
+                    bool _1344;
+                    if (!_1337) {
+                        _1344 = feather.z != 0.0;
                     }
                     else {
-                        _1347 = _1340;
+                        _1344 = _1337;
                     }
-                    _1348 = _1347;
+                    _1345 = _1344;
                 }
                 else {
-                    _1348 = _1335;
+                    _1345 = _1332;
                 }
-                innerBlend = _1348;
+                innerBlend = _1345;
             }
         }
         else {
@@ -452,14 +448,41 @@ float coverage(thread const float4& slab, thread const float2& p, thread const f
         }
     }
     bool crisp = (!blur) || innerBlend;
-    float _1369;
+    float _1366;
     if (inner) {
-        _1369 = abs(shapeShift.x);
+        _1366 = abs(shapeShift.x);
     }
     else {
-        _1369 = 0.0;
+        _1366 = 0.0;
     }
-    float window_1 = (aa + radius) + _1369;
+    float window_1 = (aa + radius) + _1366;
+    if (gap) {
+        float lo = fast::min(slab.x, slab.y) - p.x;
+        float hi = fast::max(slab.x, slab.y) - p.x;
+        bool _1403 = (lo < (-window_1)) && (hi > window_1);
+        bool _1416;
+        if (_1403) {
+            bool _1407 = !blur;
+            bool _1415;
+            if (!_1407) {
+                _1415 = radius == feather.x;
+            }
+            else {
+                _1415 = _1407;
+            }
+            _1416 = _1415;
+        }
+        else {
+            _1416 = _1403;
+        }
+        if (_1416) {
+            return float(slab.x < slab.y);
+        }
+        float param = slabTexel - 1.0;
+        float2 _1430 = fetch(param, u_data, u_dataSmplr).xy;
+        slab.x = _1430.x;
+        slab.y = _1430.y;
+    }
     float dist2 = 100000002004087734272.0;
     float winding = 0.0;
     float crossWeight = 0.0;
@@ -475,8 +498,8 @@ float coverage(thread const float4& slab, thread const float2& p, thread const f
         if (i >= count) {
             break;
         }
-        float param = indexTexel;
-        float4 indices = fetch(param, u_data, u_dataSmplr);
+        float param_1 = indexTexel;
+        float4 indices = fetch(param_1, u_data, u_dataSmplr);
         indexTexel += 1.0;
         for (int lane = 0; lane < 4; lane++) {
             if ((i + lane) >= count) {
@@ -484,80 +507,77 @@ float coverage(thread const float4& slab, thread const float2& p, thread const f
             }
             float segment = slab.x - indices.x;
             indices = indices.yzwx;
-            float param_1 = segment;
-            float4 ys = fetch(param_1, u_data, u_dataSmplr);
-            float ay = ys.x - p.y;
-            float by = ys.y - p.y;
-            float cy = ys.z - p.y;
-            float xLo = ys.w - p.x;
+            float param_2 = segment;
+            float4 ends = fetch(param_2, u_data, u_dataSmplr);
+            float ay = ends.x - p.y;
+            float cy = ends.y - p.y;
+            float xLo = ends.z - p.x;
             if (xLo > window_1) {
                 if (blur) {
                     blurWinding += (smoothstep(-1.0, 1.0, ay * invRadius) - smoothstep(-1.0, 1.0, cy * invRadius));
                 }
                 if (crisp) {
-                    float param_2 = ay;
-                    float param_3 = by;
+                    float param_3 = ay;
                     float param_4 = cy;
-                    winding += wholeCrossings(param_2, param_3, param_4);
+                    winding += endCrossings(param_3, param_4);
                 }
                 if (inner) {
                     float param_5 = ay + shapeShift.y;
-                    float param_6 = by + shapeShift.y;
-                    float param_7 = cy + shapeShift.y;
-                    shapeWinding += wholeCrossings(param_5, param_6, param_7);
+                    float param_6 = cy + shapeShift.y;
+                    shapeWinding += endCrossings(param_5, param_6);
                 }
                 continue;
             }
-            float param_8 = segment + 1.0;
-            float4 xs = fetch(param_8, u_data, u_dataSmplr);
-            float xHi = xs.w - p.x;
+            float xHi = ends.w - p.x;
             if (xHi < (-window_1)) {
                 continue;
             }
+            float param_7 = segment + 1.0;
+            float4 xs = fetch(param_7, u_data, u_dataSmplr);
             float2 a = float2(xs.x - p.x, ay);
-            float2 b = float2(xs.y - p.x, by);
+            float2 b = float2(xs.y - p.x, xs.w - p.y);
             float2 c = float2(xs.z - p.x, cy);
             if (blur) {
-                float2 param_9 = a;
-                float2 param_10 = b;
-                float2 param_11 = c;
-                float param_12 = xHi - xLo;
-                float param_13 = radius;
-                float param_14 = invRadius;
-                float param_15 = blurWinding;
-                blurSegment(param_9, param_10, param_11, param_12, param_13, param_14, param_15);
-                blurWinding = param_15;
+                float2 param_8 = a;
+                float2 param_9 = b;
+                float2 param_10 = c;
+                float param_11 = xHi - xLo;
+                float param_12 = radius;
+                float param_13 = invRadius;
+                float param_14 = blurWinding;
+                blurSegment(param_8, param_9, param_10, param_11, param_12, param_13, param_14);
+                blurWinding = param_14;
             }
-            bool _1591;
+            bool _1639;
             if (crisp) {
-                _1591 = xHi >= (-aa);
+                _1639 = xHi >= (-aa);
             }
             else {
-                _1591 = crisp;
+                _1639 = crisp;
             }
-            if (_1591) {
+            if (_1639) {
                 if (true) {
                     float dx = fast::max(fast::max(xLo, -xHi), 0.0);
                     if ((dx * dx) < dist2) {
-                        float2 param_16 = a;
-                        float2 param_17 = b;
-                        float2 param_18 = c;
-                        float param_19 = dist2;
-                        float2 param_20 = near;
-                        nearest(param_16, param_17, param_18, param_19, param_20);
-                        dist2 = param_19;
-                        near = param_20;
+                        float2 param_15 = a;
+                        float2 param_16 = b;
+                        float2 param_17 = c;
+                        float param_18 = dist2;
+                        float2 param_19 = near;
+                        nearest(param_15, param_16, param_17, param_18, param_19);
+                        dist2 = param_18;
+                        near = param_19;
                     }
                 }
-                float2 param_21 = a;
-                float2 param_22 = b;
-                float2 param_23 = c;
-                float param_24 = invAaX;
-                float param_25 = winding;
-                float param_26 = crossWeight;
-                crossings(param_21, param_22, param_23, param_24, param_25, param_26);
-                winding = param_25;
-                crossWeight = param_26;
+                float2 param_20 = a;
+                float2 param_21 = b;
+                float2 param_22 = c;
+                float param_23 = invAaX;
+                float param_24 = winding;
+                float param_25 = crossWeight;
+                crossings(param_20, param_21, param_22, param_23, param_24, param_25);
+                winding = param_24;
+                crossWeight = param_25;
             }
             if (inner) {
                 float2 sa = a + shapeShift;
@@ -566,87 +586,86 @@ float coverage(thread const float4& slab, thread const float2& p, thread const f
                 float shapeLo = xLo + shapeShift.x;
                 float shapeHi = xHi + shapeShift.x;
                 if (shapeLo > aa) {
-                    float param_27 = sa.y;
-                    float param_28 = sb.y;
-                    float param_29 = sc.y;
-                    shapeWinding += wholeCrossings(param_27, param_28, param_29);
+                    float param_26 = sa.y;
+                    float param_27 = sc.y;
+                    shapeWinding += endCrossings(param_26, param_27);
                 }
                 else {
                     if (shapeHi >= (-aa)) {
                         if (true) {
                             float shapeDx = fast::max(fast::max(shapeLo, -shapeHi), 0.0);
                             if ((shapeDx * shapeDx) < shapeDist2) {
-                                float2 param_30 = sa;
-                                float2 param_31 = sb;
-                                float2 param_32 = sc;
-                                float param_33 = shapeDist2;
-                                float2 param_34 = shapeNear;
-                                nearest(param_30, param_31, param_32, param_33, param_34);
-                                shapeDist2 = param_33;
-                                shapeNear = param_34;
+                                float2 param_28 = sa;
+                                float2 param_29 = sb;
+                                float2 param_30 = sc;
+                                float param_31 = shapeDist2;
+                                float2 param_32 = shapeNear;
+                                nearest(param_28, param_29, param_30, param_31, param_32);
+                                shapeDist2 = param_31;
+                                shapeNear = param_32;
                             }
                         }
-                        float2 param_35 = sa;
-                        float2 param_36 = sb;
-                        float2 param_37 = sc;
-                        float param_38 = invAaX;
-                        float param_39 = shapeWinding;
-                        float param_40 = shapeCrossWeight;
-                        crossings(param_35, param_36, param_37, param_38, param_39, param_40);
-                        shapeWinding = param_39;
-                        shapeCrossWeight = param_40;
+                        float2 param_33 = sa;
+                        float2 param_34 = sb;
+                        float2 param_35 = sc;
+                        float param_36 = invAaX;
+                        float param_37 = shapeWinding;
+                        float param_38 = shapeCrossWeight;
+                        crossings(param_33, param_34, param_35, param_36, param_37, param_38);
+                        shapeWinding = param_37;
+                        shapeCrossWeight = param_38;
                     }
                 }
             }
         }
     }
-    float _1735;
+    float _1780;
     if (crisp) {
-        float param_41 = winding;
-        float param_42 = crossWeight;
-        float param_43 = dist2;
-        float2 param_44 = near;
-        float2 param_45 = dpdx;
-        float2 param_46 = dpdy;
-        float param_47 = aaScale;
-        _1735 = crispAlpha(param_41, param_42, param_43, param_44, param_45, param_46, param_47);
+        float param_39 = winding;
+        float param_40 = crossWeight;
+        float param_41 = dist2;
+        float2 param_42 = near;
+        float2 param_43 = dpdx;
+        float2 param_44 = dpdy;
+        float param_45 = aaScale;
+        _1780 = crispAlpha(param_39, param_40, param_41, param_42, param_43, param_44, param_45);
     }
     else {
-        _1735 = 0.0;
+        _1780 = 0.0;
     }
-    float fillAlpha = _1735;
-    float _1757;
+    float fillAlpha = _1780;
+    float _1802;
     if (blur) {
-        _1757 = fast::min(abs(blurWinding), 1.0);
+        _1802 = fast::min(abs(blurWinding), 1.0);
     }
     else {
-        _1757 = fillAlpha;
+        _1802 = fillAlpha;
     }
-    float alpha = _1757;
+    float alpha = _1802;
     if (!inner) {
         return alpha;
     }
-    float param_48 = shapeWinding;
-    float param_49 = shapeCrossWeight;
-    float param_50 = shapeDist2;
-    float2 param_51 = shapeNear;
-    float2 param_52 = dpdx;
-    float2 param_53 = dpdy;
-    float param_54 = aaScale;
-    float shapeAlpha = crispAlpha(param_48, param_49, param_50, param_51, param_52, param_53, param_54);
+    float param_46 = shapeWinding;
+    float param_47 = shapeCrossWeight;
+    float param_48 = shapeDist2;
+    float2 param_49 = shapeNear;
+    float2 param_50 = dpdx;
+    float2 param_51 = dpdy;
+    float param_52 = aaScale;
+    float shapeAlpha = crispAlpha(param_46, param_47, param_48, param_49, param_50, param_51, param_52);
     float crispInner = fast::max(shapeAlpha - fillAlpha, 0.0);
     if (!blur) {
         return crispInner;
     }
     float shadow = (1.0 - alpha) * shapeAlpha;
-    float _1805;
+    float _1850;
     if (innerBlend) {
-        _1805 = mix(crispInner, shadow, innerFade);
+        _1850 = mix(crispInner, shadow, innerFade);
     }
     else {
-        _1805 = shadow * innerFade;
+        _1850 = shadow * innerFade;
     }
-    return _1805;
+    return _1850;
 }
 
 static inline __attribute__((always_inline))
@@ -656,14 +675,14 @@ float tileNone(thread const float& t, thread const float& fw) {
     }
     float h = fw * 0.5;
     float cover = fast::clamp((fast::min(t + h, 1.0) - fast::max(t - h, 0.0)) / fw, 0.0, 1.0);
-    float _1864;
+    float _1909;
     if (true) {
-        _1864 = cover;
+        _1909 = cover;
     }
     else {
-        _1864 = step(0.5, cover);
+        _1909 = step(0.5, cover);
     }
-    return _1864;
+    return _1909;
 }
 
 static inline __attribute__((always_inline))
@@ -675,14 +694,14 @@ float tileNoneRadial(thread const float& t, thread const float& fw, thread const
     float hi = t + (fw * 0.5);
     float hole = (-2.0) * offset;
     float cover = fast::clamp((fast::max(fast::min(hi, 1.0) - fast::max(lo, hole - 1.0), 0.0) - fast::max(fast::min(hi, 0.0) - fast::max(lo, hole), 0.0)) / fw, 0.0, 1.0);
-    float _1913;
+    float _1958;
     if (true) {
-        _1913 = cover;
+        _1958 = cover;
     }
     else {
-        _1913 = step(0.5, cover);
+        _1958 = step(0.5, cover);
     }
-    return _1913;
+    return _1958;
 }
 
 static inline __attribute__((always_inline))
@@ -697,14 +716,14 @@ float atan2Turns(thread const float& y, thread const float& x) {
     if (x < 0.0) {
         a = 0.5 - a;
     }
-    float _1962;
+    float _2007;
     if (y < 0.0) {
-        _1962 = -a;
+        _2007 = -a;
     }
     else {
-        _1962 = a;
+        _2007 = a;
     }
-    return _1962;
+    return _2007;
 }
 
 static inline __attribute__((always_inline))
@@ -739,10 +758,10 @@ float4 ramp(thread const float& t, thread const float& colors, thread const floa
     }
     float3 param_3 = color.xyz;
     float param_4 = color.w;
-    float3 _2057 = spineLinearPma(param_3, param_4);
-    color.x = _2057.x;
-    color.y = _2057.y;
-    color.z = _2057.z;
+    float3 _2102 = spineLinearPma(param_3, param_4);
+    color.x = _2102.x;
+    color.y = _2102.y;
+    color.z = _2102.z;
     return color;
 }
 
@@ -752,18 +771,18 @@ float4 paintSample(thread const float2& uv, thread const float2& uvdx, thread co
 }
 
 static inline __attribute__((always_inline))
-float4 sampled(thread const float& record, thread const float4& r0, thread const float4& r1, thread const float2& p, thread const float2& dpdx, thread const float2& dpdy, texture2d<float> u_data, sampler u_dataSmplr, texture2d<float> u_paint, sampler u_paintSmplr, thread float3& v_position, constant Uniforms& _1984, texture2d<float> u_feather, sampler u_featherSmplr) {
+float4 sampled(thread const float& record, thread const float4& r0, thread const float4& r1, thread const float2& p, thread const float2& dpdx, thread const float2& dpdy, texture2d<float> u_data, sampler u_dataSmplr, texture2d<float> u_paint, sampler u_paintSmplr, thread float3& v_position, constant Uniforms& _2029, texture2d<float> u_feather, sampler u_featherSmplr) {
     float param = record + 2.0;
     float4 r2 = fetch(param, u_data, u_dataSmplr);
     float type = r1.y;
-    float2 _2079;
+    float2 _2124;
     if (type == 6.0) {
-        _2079 = window(v_position, _1984);
+        _2124 = window(v_position, _2029);
     }
     else {
-        _2079 = p;
+        _2124 = p;
     }
-    float2 at = _2079;
+    float2 at = _2124;
     float tiles = mod(r1.x, 16.0);
     float tileY = floor(tiles * 0.25);
     float tileX = tiles - (tileY * 4.0);
@@ -783,13 +802,13 @@ float4 sampled(thread const float& record, thread const float4& r0, thread const
     float2 param_7 = stdx * r2.xy;
     float2 param_8 = stdy * r2.xy;
     float4 color = paintSample(param_6, param_7, param_8, u_paint, u_paintSmplr);
-    if (_1984.u_flags.x == 2.0) {
-        float _2195 = color.w;
-        float4 _2196 = color;
-        float3 _2198 = _2196.xyz * _2195;
-        color.x = _2198.x;
-        color.y = _2198.y;
-        color.z = _2198.z;
+    if (_2029.u_flags.x == 2.0) {
+        float _2240 = color.w;
+        float4 _2241 = color;
+        float3 _2243 = _2241.xyz * _2240;
+        color.x = _2243.x;
+        color.y = _2243.y;
+        color.z = _2243.z;
     }
     if (tileX == 3.0) {
         float param_9 = st.x;
@@ -805,7 +824,7 @@ float4 sampled(thread const float& record, thread const float4& r0, thread const
 }
 
 static inline __attribute__((always_inline))
-float4 paint(thread float& record, thread const float2& p, thread const float2& dpdx, thread const float2& dpdy, thread bool& gradient, texture2d<float> u_data, sampler u_dataSmplr, texture2d<float> u_paint, sampler u_paintSmplr, thread float3& v_position, constant Uniforms& _1984, texture2d<float> u_feather, sampler u_featherSmplr) {
+float4 paint(thread float& record, thread const float2& p, thread const float2& dpdx, thread const float2& dpdy, thread bool& gradient, texture2d<float> u_data, sampler u_dataSmplr, texture2d<float> u_paint, sampler u_paintSmplr, thread float3& v_position, constant Uniforms& _2029, texture2d<float> u_feather, sampler u_featherSmplr) {
     float param = record;
     float4 r0 = fetch(param, u_data, u_dataSmplr);
     float param_1 = record + 1.0;
@@ -832,14 +851,14 @@ float4 paint(thread float& record, thread const float2& p, thread const float2& 
                 t = (length(d) * r0.z) - r0.w;
                 if (none) {
                     float d2 = dot(d, d);
-                    float2 _2328;
+                    float2 _2373;
                     if (d2 > 0.0) {
-                        _2328 = d * (r0.z * rsqrt(d2));
+                        _2373 = d * (r0.z * rsqrt(d2));
                     }
                     else {
-                        _2328 = float2(r0.z, 0.0);
+                        _2373 = float2(r0.z, 0.0);
                     }
-                    float2 dt = _2328;
+                    float2 dt = _2373;
                     float param_4 = t;
                     float param_5 = abs(dot(dt, dpdx)) + abs(dot(dt, dpdy));
                     float param_6 = r0.w;
@@ -894,16 +913,16 @@ float4 paint(thread float& record, thread const float2& p, thread const float2& 
     float2 param_25 = p;
     float2 param_26 = dpdx;
     float2 param_27 = dpdy;
-    color *= sampled(param_22, param_23, param_24, param_25, param_26, param_27, u_data, u_dataSmplr, u_paint, u_paintSmplr, v_position, _1984, u_feather, u_featherSmplr);
-    bool _2516 = r1.y == 4.0;
-    bool _2522;
-    if (_2516) {
-        _2522 = r1.x >= 16.0;
+    color *= sampled(param_22, param_23, param_24, param_25, param_26, param_27, u_data, u_dataSmplr, u_paint, u_paintSmplr, v_position, _2029, u_feather, u_featherSmplr);
+    bool _2561 = r1.y == 4.0;
+    bool _2567;
+    if (_2561) {
+        _2567 = r1.x >= 16.0;
     }
     else {
-        _2522 = _2516;
+        _2567 = _2561;
     }
-    if (_2522) {
+    if (_2567) {
         record += floor(r1.x * 0.0625);
         float param_28 = record;
         float param_29 = record + 1.0;
@@ -913,7 +932,7 @@ float4 paint(thread float& record, thread const float2& p, thread const float2& 
         float2 param_33 = p;
         float2 param_34 = dpdx;
         float2 param_35 = dpdy;
-        color *= sampled(param_30, param_31, param_32, param_33, param_34, param_35, u_data, u_dataSmplr, u_paint, u_paintSmplr, v_position, _1984, u_feather, u_featherSmplr);
+        color *= sampled(param_30, param_31, param_32, param_33, param_34, param_35, u_data, u_dataSmplr, u_paint, u_paintSmplr, v_position, _2029, u_feather, u_featherSmplr);
     }
     return color;
 }
@@ -924,7 +943,7 @@ float dither(thread const float2& p) {
 }
 
 static inline __attribute__((always_inline))
-float4 shapeColor(thread const float4& slab, thread const float2& dpdx, thread const float2& dpdy, thread bool& covered, thread bool& gradient, thread float& polygonRecord, texture2d<float> u_data, sampler u_dataSmplr, texture2d<float> u_paint, sampler u_paintSmplr, thread float3& v_position, constant Uniforms& _1984, texture2d<float> u_feather, sampler u_featherSmplr, thread float2& v_local, thread float4& gl_FragCoord) {
+float4 shapeColor(thread const float4& slab, thread const float& slabTexel, thread const bool& gap, thread const float2& dpdx, thread const float2& dpdy, thread bool& covered, thread bool& gradient, thread float& polygonRecord, texture2d<float> u_data, sampler u_dataSmplr, texture2d<float> u_paint, sampler u_paintSmplr, thread float3& v_position, constant Uniforms& _2029, texture2d<float> u_feather, sampler u_featherSmplr, thread float2& v_local, thread float4& gl_FragCoord) {
     float paintRecord = -1.0;
     float featherRecord = -1.0;
     float aaScale = 1.0;
@@ -954,66 +973,69 @@ float4 shapeColor(thread const float4& slab, thread const float2& dpdx, thread c
             polygonRecord = polygonBits - 1.0;
         }
     }
-    float4 _2905;
+    float4 _2950;
     if (featherRecord >= 0.0) {
         float param_1 = featherRecord;
-        _2905 = fetch(param_1, u_data, u_dataSmplr);
+        _2950 = fetch(param_1, u_data, u_dataSmplr);
     }
     else {
-        _2905 = float4(-1.0, 0.0, 0.0, 0.0);
+        _2950 = float4(-1.0, 0.0, 0.0, 0.0);
     }
-    float4 feather = _2905;
+    float4 feather = _2950;
     float2 p = v_local - feather.yz;
     float4 param_2 = slab;
-    float2 param_3 = p;
-    float2 param_4 = p - v_local;
-    float2 param_5 = dpdx;
-    float2 param_6 = dpdy;
-    float param_7 = aaScale;
-    float4 param_8 = feather;
-    float alpha = coverage(param_2, param_3, param_4, param_5, param_6, param_7, param_8, u_data, u_dataSmplr);
+    float param_3 = slabTexel;
+    bool param_4 = gap;
+    float2 param_5 = p;
+    float2 param_6 = p - v_local;
+    float2 param_7 = dpdx;
+    float2 param_8 = dpdy;
+    float param_9 = aaScale;
+    float4 param_10 = feather;
+    float _2987 = coverage(param_2, param_3, param_4, param_5, param_6, param_7, param_8, param_9, param_10, u_data, u_dataSmplr);
+    float alpha = _2987;
     covered = alpha > 0.0;
     if (!covered) {
         return float4(0.0);
     }
-    float param_9 = slab.z;
-    float4 color = fetch(param_9, u_data, u_dataSmplr);
-    float4 param_10 = color;
-    float _2955 = lightRecord(param_10);
-    color = param_10;
-    float keep = _2955;
-    float4 _2960;
+    float param_11 = slab.z;
+    float4 color = fetch(param_11, u_data, u_dataSmplr);
+    float4 param_12 = color;
+    float _3004 = lightRecord(param_12);
+    color = param_12;
+    float keep = _3004;
+    float4 _3009;
     if (paintRecord >= 0.0) {
-        float param_11 = paintRecord;
-        float2 param_12 = p;
-        float2 param_13 = dpdx;
-        float2 param_14 = dpdy;
-        bool param_15 = gradient;
-        float4 _2973 = paint(param_11, param_12, param_13, param_14, param_15, u_data, u_dataSmplr, u_paint, u_paintSmplr, v_position, _1984, u_feather, u_featherSmplr);
-        gradient = param_15;
-        _2960 = _2973;
+        float param_13 = paintRecord;
+        float2 param_14 = p;
+        float2 param_15 = dpdx;
+        float2 param_16 = dpdy;
+        bool param_17 = gradient;
+        float4 _3022 = paint(param_13, param_14, param_15, param_16, param_17, u_data, u_dataSmplr, u_paint, u_paintSmplr, v_position, _2029, u_feather, u_featherSmplr);
+        gradient = param_17;
+        _3009 = _3022;
     }
     else {
-        _2960 = float4(1.0);
+        _3009 = float4(1.0);
     }
-    float4 paintColor = _2960;
+    float4 paintColor = _3009;
     if (dark) {
-        float param_16 = slab.z + 2.0;
-        float4 darkColor = fetch(param_16, u_data, u_dataSmplr);
-        float param_17 = slab.z + 3.0;
-        float4 style = fetch(param_17, u_data, u_dataSmplr);
-        float3 param_18 = darkColor.xyz;
-        float param_19 = color.w;
-        float3 _2998 = spineLinearPma(param_18, param_19);
-        darkColor.x = _2998.x;
-        darkColor.y = _2998.y;
-        darkColor.z = _2998.z;
-        float3 param_20 = style.xyz;
-        float param_21 = style.w;
-        float3 _3011 = spineLinearPma(param_20, param_21);
-        style.x = _3011.x;
-        style.y = _3011.y;
-        style.z = _3011.z;
+        float param_18 = slab.z + 2.0;
+        float4 darkColor = fetch(param_18, u_data, u_dataSmplr);
+        float param_19 = slab.z + 3.0;
+        float4 style = fetch(param_19, u_data, u_dataSmplr);
+        float3 param_20 = darkColor.xyz;
+        float param_21 = color.w;
+        float3 _3047 = spineLinearPma(param_20, param_21);
+        darkColor.x = _3047.x;
+        darkColor.y = _3047.y;
+        darkColor.z = _3047.z;
+        float3 param_22 = style.xyz;
+        float param_23 = style.w;
+        float3 _3060 = spineLinearPma(param_22, param_23);
+        style.x = _3060.x;
+        style.y = _3060.y;
+        style.z = _3060.z;
         paintColor *= style;
         color = float4((darkColor.xyz * (float3(paintColor.w) - paintColor.xyz)) + (color.xyz * paintColor.xyz), paintColor.w * color.w);
     }
@@ -1022,8 +1044,8 @@ float4 shapeColor(thread const float4& slab, thread const float2& dpdx, thread c
     }
     color.w *= keep;
     if (false && (alpha < 1.0)) {
-        float2 param_22 = gl_FragCoord.xy;
-        alpha = fast::clamp(alpha + (dither(param_22) * 0.0039215688593685626983642578125), 0.0, 1.0);
+        float2 param_24 = gl_FragCoord.xy;
+        alpha = fast::clamp(alpha + (dither(param_24) * 0.0039215688593685626983642578125), 0.0, 1.0);
     }
     return color * alpha;
 }
@@ -1035,16 +1057,16 @@ float3 spineSrgb(thread const float3& c) {
 
 static inline __attribute__((always_inline))
 float4 spineSrgbPma(thread const float4& color) {
-    float4 _340;
+    float4 _343;
     if (color.w > 0.0) {
         float3 param = fast::min(color.xyz / float3(color.w), float3(1.0));
-        _340 = float4(spineSrgb(param) * color.w, color.w);
+        _343 = float4(spineSrgb(param) * color.w, color.w);
     }
     else {
         float3 param_1 = color.xyz;
-        _340 = float4(spineSrgb(param_1), 0.0);
+        _343 = float4(spineSrgb(param_1), 0.0);
     }
-    return _340;
+    return _343;
 }
 
 static inline __attribute__((always_inline))
@@ -1053,100 +1075,100 @@ float clipLuminance(thread const float4& color) {
 }
 
 static inline __attribute__((always_inline))
-float clipRemap(thread const float& c, thread const float& perPixel, constant Uniforms& _1984) {
-    return fast::clamp(((c - _1984.u_clipMap.x) / fast::max(_1984.u_clipMap.y, fast::min(perPixel, 2.0 * fast::min(c, 1.0 - c)))) + 0.5, 0.0, 1.0);
+float clipRemap(thread const float& c, thread const float& perPixel, constant Uniforms& _2029) {
+    return fast::clamp(((c - _2029.u_clipMap.x) / fast::max(_2029.u_clipMap.y, fast::min(perPixel, 2.0 * fast::min(c, 1.0 - c)))) + 0.5, 0.0, 1.0);
 }
 
 static inline __attribute__((always_inline))
-float4 remapSource(thread const float& value, thread const float& alpha, constant Uniforms& _1984) {
-    bool _inverse = mod(_1984.u_clipMap.w, 2.0) == 1.0;
+float4 remapSource(thread const float& value, thread const float& alpha, constant Uniforms& _2029) {
+    bool _inverse = mod(_2029.u_clipMap.w, 2.0) == 1.0;
     float none = float(_inverse);
-    float _2644;
+    float _2689;
     if (_inverse) {
-        _2644 = alpha - value;
+        _2689 = alpha - value;
     }
     else {
-        _2644 = value;
+        _2689 = value;
     }
-    float2 c = float2(_2644) + (float2(none, 1.0 - none) * (1.0 - alpha));
+    float2 c = float2(_2689) + (float2(none, 1.0 - none) * (1.0 - alpha));
     float2 dx = dfdx(c);
     float2 dy = dfdy(c);
     float2 perPixel = sqrt((dx * dx) + (dy * dy));
     float param = c.x;
     float param_1 = perPixel.x;
-    float over = clipRemap(param, param_1, _1984);
+    float over = clipRemap(param, param_1, _2029);
     float param_2 = c.y;
     float param_3 = perPixel.y;
-    float full = clipRemap(param_2, param_3, _1984);
-    float background = _1984.u_clipMap.z;
+    float full = clipRemap(param_2, param_3, _2029);
+    float background = _2029.u_clipMap.z;
     float param_4 = 1.0 - none;
     float param_5 = 0.0;
-    float range = clipRemap(param_4, param_5, _1984) - background;
-    float _2707;
+    float range = clipRemap(param_4, param_5, _2029) - background;
+    float _2752;
     if (range != 0.0) {
-        _2707 = fast::min(1.0 - ((full - over) / range), 1.0);
+        _2752 = fast::min(1.0 - ((full - over) / range), 1.0);
     }
     else {
-        _2707 = 0.0;
+        _2752 = 0.0;
     }
-    float a = _2707;
+    float a = _2752;
     return float4(float3(over - ((1.0 - a) * background)), a);
 }
 
 static inline __attribute__((always_inline))
-float4 coverageOutput(thread float4& color, constant Uniforms& _1984) {
+float4 coverageOutput(thread float4& color, constant Uniforms& _2029) {
     float value = color.w;
-    if (_1984.u_flags.z >= 2.0) {
+    if (_2029.u_flags.z >= 2.0) {
         float4 param = color;
         color = spineSrgbPma(param);
         float4 param_1 = color;
         value = clipLuminance(param_1);
     }
-    if (_1984.u_clipMap.y > 0.0) {
+    if (_2029.u_clipMap.y > 0.0) {
         float param_2 = value;
         float param_3 = color.w;
-        return remapSource(param_2, param_3, _1984);
+        return remapSource(param_2, param_3, _2029);
     }
-    if (_1984.u_flags.z == 1.0) {
+    if (_2029.u_flags.z == 1.0) {
         return float4(color.w);
     }
-    float _2771;
-    if (_1984.u_flags.z == 3.0) {
-        _2771 = color.w - value;
+    float _2816;
+    if (_2029.u_flags.z == 3.0) {
+        _2816 = color.w - value;
     }
     else {
-        _2771 = value;
+        _2816 = value;
     }
-    return float4(float3(_2771), color.w);
+    return float4(float3(_2816), color.w);
 }
 
 static inline __attribute__((always_inline))
 float4 spinePreblend(thread float4& color, thread const float& preblend) {
     if (preblend == 4.0) {
-        float _229 = color.w;
-        float4 _233 = color;
-        float3 _236 = _233.xyz + float3((1.0 - _229) * 0.5);
-        color.x = _236.x;
-        color.y = _236.y;
-        color.z = _236.z;
+        float _232 = color.w;
+        float4 _236 = color;
+        float3 _239 = _236.xyz + float3((1.0 - _232) * 0.5);
+        color.x = _239.x;
+        color.y = _239.y;
+        color.z = _239.z;
     }
     else {
         if (preblend == 3.0) {
-            float _253 = color.w;
-            float4 _254 = color;
-            float3 _257 = float3(_253) - _254.xyz;
-            color.x = _257.x;
-            color.y = _257.y;
-            color.z = _257.z;
+            float _256 = color.w;
+            float4 _257 = color;
+            float3 _260 = float3(_256) - _257.xyz;
+            color.x = _260.x;
+            color.y = _260.y;
+            color.z = _260.z;
         }
         else {
             if (preblend == 2.0) {
-                float _271 = color.w;
-                float4 _273 = color;
-                float3 _276 = _273.xyz + float3(1.0 - _271);
-                color.x = _276.x;
-                color.y = _276.y;
-                color.z = _276.z;
+                float _274 = color.w;
+                float4 _276 = color;
+                float3 _279 = _276.xyz + float3(1.0 - _274);
+                color.x = _279.x;
+                color.y = _279.y;
+                color.z = _279.z;
             }
         }
     }
@@ -1154,98 +1176,119 @@ float4 spinePreblend(thread float4& color, thread const float& preblend) {
 }
 
 static inline __attribute__((always_inline))
-float4 preblendOutput(thread float4& color, constant Uniforms& _1984) {
-    if (_1984.u_flags.y == 4.0) {
+float4 preblendOutput(thread float4& color, constant Uniforms& _2029) {
+    if (_2029.u_flags.y == 4.0) {
         float4 param = color;
         color = spineSrgbPma(param);
     }
     float4 param_1 = color;
-    float param_2 = _1984.u_flags.y;
-    float4 _2803 = spinePreblend(param_1, param_2);
-    return _2803;
+    float param_2 = _2029.u_flags.y;
+    float4 _2848 = spinePreblend(param_1, param_2);
+    return _2848;
 }
 
-fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _1984 [[buffer(0)]], texture2d<float> u_data [[texture(0)]], texture2d<float> u_paint [[texture(1)]], texture2d<float> u_feather [[texture(2)]], texture2d<float> u_clip [[texture(3)]], sampler u_dataSmplr [[sampler(0)]], sampler u_paintSmplr [[sampler(1)]], sampler u_featherSmplr [[sampler(2)]], sampler u_clipSmplr [[sampler(3)]], float4 gl_FragCoord [[position]]) {
+fragment main0_out main0(main0_in in [[stage_in]], constant Uniforms& _2029 [[buffer(0)]], texture2d<float> u_data [[texture(0)]], texture2d<float> u_paint [[texture(1)]], texture2d<float> u_feather [[texture(2)]], texture2d<float> u_clip [[texture(3)]], sampler u_dataSmplr [[sampler(0)]], sampler u_paintSmplr [[sampler(1)]], sampler u_featherSmplr [[sampler(2)]], sampler u_clipSmplr [[sampler(3)]], float4 gl_FragCoord [[position]]) {
     main0_out out = {};
     float2 dpdx = dfdx(in.v_local);
     float2 dpdy = dfdy(in.v_local);
-    float slabTexel = in.v_slab;
+    bool gap = in.v_slab < 0.0;
+    float slabTexel = abs(in.v_slab);
     float param = slabTexel;
     float4 slab = fetch(param, u_data, u_dataSmplr);
     bool covered;
     bool gradient;
     float polygonRecord;
-    if (_1984.u_flags.z != 0.0) {
+    if (_2029.u_flags.z != 0.0) {
+        bool _3146 = !gap;
+        bool _3152;
+        if (_3146) {
+            _3152 = slab.y < 0.0;
+        }
+        else {
+            _3152 = _3146;
+        }
         float4 color;
-        if (slab.y < 0.0) {
+        if (_3152) {
             float4 param_1 = slab;
-            color = featherColor(param_1, u_data, u_dataSmplr, in.v_position, _1984, u_feather, u_featherSmplr, u_clip, u_clipSmplr);
+            color = featherColor(param_1, u_data, u_dataSmplr, in.v_position, _2029, u_feather, u_featherSmplr, u_clip, u_clipSmplr);
         }
         else {
             float4 param_2 = slab;
-            float2 param_3 = dpdx;
-            float2 param_4 = dpdy;
-            bool param_5;
-            bool param_6;
-            float param_7;
-            float4 _3114 = shapeColor(param_2, param_3, param_4, param_5, param_6, param_7, u_data, u_dataSmplr, u_paint, u_paintSmplr, in.v_position, _1984, u_feather, u_featherSmplr, in.v_local, gl_FragCoord);
-            covered = param_5;
-            gradient = param_6;
-            polygonRecord = param_7;
-            color = _3114;
+            float param_3 = slabTexel;
+            bool param_4 = gap;
+            float2 param_5 = dpdx;
+            float2 param_6 = dpdy;
+            bool param_7;
+            bool param_8;
+            float param_9;
+            float4 _3176 = shapeColor(param_2, param_3, param_4, param_5, param_6, param_7, param_8, param_9, u_data, u_dataSmplr, u_paint, u_paintSmplr, in.v_position, _2029, u_feather, u_featherSmplr, in.v_local, gl_FragCoord);
+            covered = param_7;
+            gradient = param_8;
+            polygonRecord = param_9;
+            color = _3176;
         }
-        float4 param_8 = color;
-        float4 _3122 = coverageOutput(param_8, _1984);
-        out.fragColor = _3122;
+        float4 param_10 = color;
+        float4 _3184 = coverageOutput(param_10, _2029);
+        out.fragColor = _3184;
         return out;
     }
-    if (slab.y < 0.0) {
-        float4 param_9 = slab;
-        out.fragColor = featherColor(param_9, u_data, u_dataSmplr, in.v_position, _1984, u_feather, u_featherSmplr, u_clip, u_clipSmplr);
-        float4 param_10 = out.fragColor;
-        float4 _3134 = preblendOutput(param_10, _1984);
-        out.fragColor = _3134;
-        return out;
-    }
-    float4 param_11 = slab;
-    float2 param_12 = dpdx;
-    float2 param_13 = dpdy;
-    bool param_14;
-    bool param_15;
-    float param_16;
-    float4 _3146 = shapeColor(param_11, param_12, param_13, param_14, param_15, param_16, u_data, u_dataSmplr, u_paint, u_paintSmplr, in.v_position, _1984, u_feather, u_featherSmplr, in.v_local, gl_FragCoord);
-    covered = param_14;
-    gradient = param_15;
-    polygonRecord = param_16;
-    float4 color_1 = _3146;
-    if (!covered) {
-        float4 param_17 = float4(0.0);
-        float param_18 = _1984.u_flags.y;
-        float4 _3158 = spinePreblend(param_17, param_18);
-        out.fragColor = _3158;
-        return out;
-    }
-    bool _3161 = true && gradient;
-    bool _3168;
-    if (_3161) {
-        _3168 = color_1.w > 0.996078431606292724609375;
+    bool _3187 = !gap;
+    bool _3193;
+    if (_3187) {
+        _3193 = slab.y < 0.0;
     }
     else {
-        _3168 = _3161;
+        _3193 = _3187;
     }
-    if (_3168) {
-        float4 _3171 = color_1;
-        float2 param_19 = gl_FragCoord.xy + float2(0.0);
-        float3 _3183 = fast::clamp(_3171.xyz + float3(dither(param_19) * 0.0039215688593685626983642578125), float3(0.0), float3(1.0));
-        color_1.x = _3183.x;
-        color_1.y = _3183.y;
-        color_1.z = _3183.z;
+    if (_3193) {
+        float4 param_11 = slab;
+        out.fragColor = featherColor(param_11, u_data, u_dataSmplr, in.v_position, _2029, u_feather, u_featherSmplr, u_clip, u_clipSmplr);
+        float4 param_12 = out.fragColor;
+        float4 _3201 = preblendOutput(param_12, _2029);
+        out.fragColor = _3201;
+        return out;
     }
-    float param_20 = polygonRecord;
-    out.fragColor = color_1 * clipSample(param_20, u_data, u_dataSmplr, in.v_position, _1984, u_clip, u_clipSmplr);
-    float4 param_21 = out.fragColor;
-    float4 _3197 = preblendOutput(param_21, _1984);
-    out.fragColor = _3197;
+    float4 param_13 = slab;
+    float param_14 = slabTexel;
+    bool param_15 = gap;
+    float2 param_16 = dpdx;
+    float2 param_17 = dpdy;
+    bool param_18;
+    bool param_19;
+    float param_20;
+    float4 _3217 = shapeColor(param_13, param_14, param_15, param_16, param_17, param_18, param_19, param_20, u_data, u_dataSmplr, u_paint, u_paintSmplr, in.v_position, _2029, u_feather, u_featherSmplr, in.v_local, gl_FragCoord);
+    covered = param_18;
+    gradient = param_19;
+    polygonRecord = param_20;
+    float4 color_1 = _3217;
+    if (!covered) {
+        float4 param_21 = float4(0.0);
+        float param_22 = _2029.u_flags.y;
+        float4 _3229 = spinePreblend(param_21, param_22);
+        out.fragColor = _3229;
+        return out;
+    }
+    bool _3232 = true && gradient;
+    bool _3239;
+    if (_3232) {
+        _3239 = color_1.w > 0.996078431606292724609375;
+    }
+    else {
+        _3239 = _3232;
+    }
+    if (_3239) {
+        float4 _3242 = color_1;
+        float2 param_23 = gl_FragCoord.xy + float2(0.0);
+        float3 _3254 = fast::clamp(_3242.xyz + float3(dither(param_23) * 0.0039215688593685626983642578125), float3(0.0), float3(1.0));
+        color_1.x = _3254.x;
+        color_1.y = _3254.y;
+        color_1.z = _3254.z;
+    }
+    float param_24 = polygonRecord;
+    out.fragColor = color_1 * clipSample(param_24, u_data, u_dataSmplr, in.v_position, _2029, u_clip, u_clipSmplr);
+    float4 param_25 = out.fragColor;
+    float4 _3268 = preblendOutput(param_25, _2029);
+    out.fragColor = _3268;
     return out;
 }
 

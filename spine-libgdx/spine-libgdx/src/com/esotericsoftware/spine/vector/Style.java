@@ -37,7 +37,6 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.utils.Null;
 
 import com.esotericsoftware.spine.BlendMode;
-import com.esotericsoftware.spine.SlotData;
 import com.esotericsoftware.spine.SlotPose;
 import com.esotericsoftware.spine.vector.Paint.PaintType;
 
