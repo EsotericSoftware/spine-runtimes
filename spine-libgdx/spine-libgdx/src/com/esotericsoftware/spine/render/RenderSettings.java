@@ -114,11 +114,10 @@ public class RenderSettings {
 	/** Preferred group and polygon clip page dimension. Pages stretch within device limits, clips beyond that drop whole. */
 	static public final int BUDGET_CLIP_PAGE_SIZE = 4096;
 
-	/** Preferred width of the pages combined groups' buffers share, including a slot's special blend mode buffer, capped by the
-	 * device texture limit. Wider buffers start a row of their own. */
+	/** Preferred dimension of combined group buffer pages, capped by the device texture limit. Larger buffers still fit. */
 	static public final int BUDGET_GROUP_PAGE_SIZE = 4096;
 
-	/** Times the vector CPU stages per shape into the {@link Metrics} stage times. Requires {@link #RENDER_METRICS}. */
+	/** Measures vector CPU stage times per shape into {@link Metrics}. Requires {@link #RENDER_METRICS}. */
 	static public final boolean DEBUG_PROFILE = false;
 
 	private RenderSettings () {

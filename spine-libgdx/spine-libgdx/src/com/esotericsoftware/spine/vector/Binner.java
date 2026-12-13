@@ -55,7 +55,8 @@ class Binner extends Sink {
 	 * segment offsets back from the list. Segments are 2 texels: y0, y2, xLo, xHi, then x0, x1, x2, y1.
 	 * <p>
 	 * A slab with an interior gap is {@code [list][header: LIST, COUNT, 0, 0][record: A, B, COLOR, APPEARANCE]}, its vertices
-	 * carry -record. A is the left segments' max xHi, B the right's min xLo, swapped when the gap's winding is zero. */
+	 * carry -record. A is the left segments' max xHi, B the right's min xLo, swapped when the gap draws nothing: its winding is
+	 * zero, or the fill is inner. */
 	static final int SLAB_LIST = 0, SLAB_COUNT = 1, SLAB_COLOR = 2, SLAB_APPEARANCE = 3;
 	static final int MAX_SLAB_SEGMENTS = 256; // Shader loop bound.
 	static final int MAX_SLABS = 16384; // Short indices.
@@ -548,7 +549,7 @@ class Binner extends Sink {
 		// No gaps when the pad rounds away (under 2 ulps at the farthest |y|) or a feather's blur passes it.
 		float farY = Math.max(Math.abs(sminY), Math.abs(smaxY)) + Math.max(Math.abs(padMinY), Math.abs(padMaxY));
 		shapeSkip = Float.POSITIVE_INFINITY;
-		if (!innerFill && farY + (padMaxY - padMinY) * 0.25f > farY
+		if (farY + (padMaxY - padMinY) * 0.25f > farY
 			&& (featherRecord < 0 || data[featherRecord << 2] >= aaScale * Math.max(aaPadX, aaPadY) / (2 * AA_PAD)))
 			shapeSkip = interiorSkip / (pixelsPerUnit * pixelsPerUnit * bone.det);
 
@@ -939,7 +940,7 @@ class Binner extends Sink {
 	/** Writes A and B at record for an x interval no padded range meets, if it pays for the header fetch. */
 	private boolean gap (int[] list, int n, float y0, float y1, float minX, float maxX, int record) {
 		float lo = y0, hi = y1;
-		if (capture == null) { // NaN view bounds: not culled.
+		if (capture == null && !innerFill) { // NaN view bounds: not culled.
 			if (viewLoY > lo) lo = viewLoY;
 			if (viewHiY < hi) hi = viewHiY;
 		}
@@ -986,7 +987,7 @@ class Binner extends Sink {
 			if (items[o + 1] < y) winding++;
 			if (items[o] < y) winding--;
 		}
-		if (winding != 0) {
+		if (winding != 0 && !innerFill) { // An inner fill draws nothing in a gap: its two coverages are equal there.
 			items[record] = left;
 			items[record + 1] = right;
 		} else {
@@ -1000,7 +1001,11 @@ class Binner extends Sink {
 
 	private float gapPad () {
 		float pad = aaScale * (rotated ? bone.aaPadY : bone.aaPadX);
-		if (featherRecord >= 0) pad += data[featherRecord << 2];
+		if (featherRecord >= 0) {
+			int f = featherRecord << 2;
+			pad += data[f];
+			if (data[f + 3] > 0) pad += Math.abs(data[f + 1]);
+		}
 		return pad;
 	}
 
@@ -1177,7 +1182,7 @@ class Binner extends Sink {
 			if (RENDER_METRICS) pad = gapPad();
 			boolean plain = paintRecord < 0 && featherRecord < 0 && !hasDark && polygonRecord < 0, records = false;
 			int baseOffset, qn = cached.quadsSize;
-			boolean gapped = cached.gaps > 0;
+			boolean gapped = cached.gaps > 0, fresh = false;
 			if (c.pastePageId == dataPageId) {
 				baseOffset = c.pasteBase;
 				if (plain && c.pastePlain && pasteMatches(c, r, g, b, a))
@@ -1195,18 +1200,7 @@ class Binner extends Sink {
 				if (items.length < dataSize + cached.blockSize) data = items = grow(items, dataSize, cached.blockSize);
 				System.arraycopy(cached.block, 0, items, dataSize, cached.blockSize);
 				dataSize += cached.blockSize;
-				for (int i = 0; i < qn; i += 8) {
-					int record = baseOffset + (int)q[i + 6], head = record;
-					if (gapped) {
-						int relative = (int)q[i + 6], sign = relative >> 31;
-						record = baseOffset + ((relative ^ sign) - sign);
-						head = record + sign;
-					}
-					int o = record << 2;
-					items[(head << 2) + SLAB_LIST] = head - (((int)q[i + 7] + 3) >> 2);
-					items[o + SLAB_COLOR] = colorRecord;
-					items[o + SLAB_APPEARANCE] = appearance;
-				}
+				fresh = true;
 				pasted(c, baseOffset, plain);
 			}
 			// quad(), inlined.
@@ -1216,9 +1210,20 @@ class Binner extends Sink {
 			float pa = ba, pb = bb, pc = bc, pd = bd;
 			boolean bounded = this.bounded;
 			int start = vi;
+			float[] items = data;
+			float color = colorRecord, appearance = this.appearance;
 			for (int i = 0; i < qn; i += 8) {
 				float y0 = q[i], y1 = q[i + 1];
-				if (y1 < viewLoY || y0 > viewHiY) continue;
+				if (y1 < viewLoY || y0 > viewHiY) {
+					if (fresh) { // A later reuse may draw the quad.
+						int relative = (int)q[i + 6], sign = relative >> 31;
+						int head = baseOffset + (relative ^ sign), o = head - sign << 2;
+						items[(head << 2) + SLAB_LIST] = head - (((int)q[i + 7] + 3) >> 2);
+						items[o + SLAB_COLOR] = color;
+						items[o + SLAB_APPEARANCE] = appearance;
+					}
+					continue;
+				}
 				float minBottom = q[i + 2], maxBottom = q[i + 3], minTop = q[i + 4], maxTop = q[i + 5];
 				int count = (int)q[i + 7], record = baseOffset + (int)q[i + 6], sign = 0;
 				if (gapped) {
@@ -1226,9 +1231,14 @@ class Binner extends Sink {
 					sign = relative >> 31;
 					record = baseOffset + ((relative ^ sign) - sign);
 				}
+				if (fresh) {
+					int head = record + sign, o = record << 2;
+					items[(head << 2) + SLAB_LIST] = head - ((count + 3) >> 2);
+					items[o + SLAB_COLOR] = color;
+					items[o + SLAB_APPEARANCE] = appearance;
+				}
 				if (records) {
 					int d = dataSize, o = record << 2;
-					float[] items = data;
 					// Branchless: a gapless record overwrites the header. First two floats: pasted A, B, else list and count.
 					items[d + SLAB_LIST] = items[((record + sign) << 2) + SLAB_LIST];
 					items[d + SLAB_COUNT] = count;
@@ -1237,7 +1247,7 @@ class Binner extends Sink {
 					d += sign & 4;
 					items[d] = items[o];
 					items[d + 1] = items[o + 1];
-					items[d + SLAB_COLOR] = colorRecord;
+					items[d + SLAB_COLOR] = color;
 					items[d + SLAB_APPEARANCE] = appearance;
 					record = d >> 2;
 					dataSize = d + 4;

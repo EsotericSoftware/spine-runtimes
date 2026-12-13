@@ -64,7 +64,9 @@ class RenderPlan {
 	static private final int CLIP_PAGE_SHELF_X = 2, CLIP_PAGE_SHELF_Y = 3, CLIP_PAGE_SHELF_HEIGHT = 4;
 	static final int SCOPE_PAGE_WIDTH = 0, SCOPE_PAGE_HEIGHT = 1, SCOPE_PAGE_LEVEL = 2, SCOPE_PAGE_SPECIAL = 3,
 		SCOPE_PAGE_SIZE = 4;
-	static private final int SHELF_PAGE = 0, SHELF_X = 1, SHELF_Y = 2, SHELF_HEIGHT = 3, SHELF_SIZE = 4;
+	static private final int OPEN_PAGE = 0, OPEN_NODE = 1, OPEN_LAST = 2, OPEN_FLOOR = 3, OPEN_LEFT = 4, OPEN_STOP = 5,
+		OPEN_HEIGHT = 6, OPEN_SIZE = 7;
+	static private final int NODE_X = 0, NODE_Y = 1, NODE_NEXT = 2, NODE_SIZE = 3;
 	static private final int UNAVAILABLE = -2;
 
 	/** A vector boundary draw while partitioning. */
@@ -160,8 +162,12 @@ class RenderPlan {
 	private int droppedGroupBuffers, droppedGroupClips;
 	private boolean degenerate;
 	private int[] counts = emptyi, streamPolygon = emptyi, streamScissor = emptyi, keyJobs = emptyi, previousJobs = emptyi;
-	private int[] levels = emptyi, shelves = emptyi, savedShelves = emptyi;
-	private int scopeLevels, savedLevels;
+	private int[] levels = emptyi;
+	/** Per (level, special) slot. FLOOR, LEFT: lower bounds of y before STOP (where the last walk ended) and LAST's next. */
+	private int[] open = emptyi;
+	/** Skyline nodes, NODE_*: y is the top from x to the next node. A page's last node starts its unused width. */
+	private int[] nodes = emptyi;
+	private int scopeLevels, nodeCount;
 	private boolean[] streamVector = emptyb;
 	private int mainSize, scopeSize, runStart, mainPolygon, mainScissor, polygonEntry, polygonEndEntry, compiledMain;
 	private boolean mainVector, scopeVector;
@@ -225,8 +231,10 @@ class RenderPlan {
 		scopeBlends = size(scopeBlends, snapshot.scopes.size / SCOPE_SIZE);
 		scopeRegions = size(scopeRegions, snapshot.scopes.size / SCOPE_SIZE * 3);
 		levels = size(levels, snapshot.scopes.size / SCOPE_SIZE);
+		nodes = size(nodes, snapshot.scopes.size / SCOPE_SIZE * 2 * NODE_SIZE);
 		scopePages.clear();
 		scopeLevels = 0;
+		nodeCount = 0;
 		mainSize = 0;
 		scopeSize = 0;
 		runStart = 0;
@@ -455,9 +463,6 @@ class RenderPlan {
 			if (scopes) {
 				savedScopePages.clear();
 				savedScopePages.addAll(scopePages);
-				savedShelves = size(savedShelves, shelves.length);
-				System.arraycopy(shelves, 0, savedShelves, 0, shelves.length);
-				savedLevels = scopeLevels;
 			}
 		}
 		bounds(scopeFrom, clipFrom);
@@ -472,8 +477,6 @@ class RenderPlan {
 		if (scopes) {
 			scopePages.clear();
 			scopePages.addAll(savedScopePages);
-			System.arraycopy(savedShelves, 0, shelves, 0, savedLevels * 2 * SHELF_SIZE);
-			scopeLevels = savedLevels;
 		}
 		targetBudget = budget;
 		this.omitted = omitted;
@@ -724,49 +727,133 @@ class RenderPlan {
 		int[] bounds = scopeBounds;
 		if (level >= scopeLevels) {
 			int slots = level + 1 << 1;
-			if (shelves.length < slots * SHELF_SIZE) shelves = Arrays.copyOf(shelves, slots * SHELF_SIZE);
+			if (open.length < slots * OPEN_SIZE) open = Arrays.copyOf(open, slots * OPEN_SIZE);
 			for (int i = scopeLevels << 1; i < slots; i++)
-				shelves[i * SHELF_SIZE + SHELF_PAGE] = -1;
+				open[i * OPEN_SIZE + OPEN_PAGE] = -1;
 			scopeLevels = level + 1;
 		}
 		int bw = bounds[scope + 2], bh = bounds[scope + 3], w = bw + BORDER * 2, h = bh + BORDER * 2;
 		// A texel of padding keeps the window's pixel parity, so derivatives' 2x2 quads match.
 		int px = BORDER - bounds[scope] & 1, py = BORDER - bounds[scope + 1] & 1;
 		int limit = Math.min(maxScopeSize, Math.max(BUDGET_GROUP_PAGE_SIZE, Math.max(w + px, h + py)));
-		int[] shelves = this.shelves;
-		int s = (level << 1 | special) * SHELF_SIZE, page = shelves[s + SHELF_PAGE];
-		if (page != -1) {
-			int x = shelves[s + SHELF_X], y = shelves[s + SHELF_Y], row = shelves[s + SHELF_HEIGHT], ax = x + px & 1;
-			if (x > 0 && x + ax + w > limit) {
-				x = 0;
-				y += row;
-				row = 0;
-				ax = px;
-			}
-			int ay = y + py & 1, p = page * SCOPE_PAGE_SIZE;
-			int[] pages = scopePages.items;
-			int width = pages[p + SCOPE_PAGE_WIDTH], height = pages[p + SCOPE_PAGE_HEIGHT];
-			int grownWidth = Math.max(width, x + ax + w), grownHeight = Math.max(height, y + ay + h);
-			if (grownWidth <= limit && grownHeight <= limit
-				&& charge(texels(grownWidth, grownHeight) - texels(width, height), special)) {
-				pages[p + SCOPE_PAGE_WIDTH] = grownWidth;
-				pages[p + SCOPE_PAGE_HEIGHT] = grownHeight;
-				region(scope, page, x + ax + BORDER, y + ay + BORDER);
-				shelves[s + SHELF_X] = x + ax + w;
-				shelves[s + SHELF_Y] = y;
-				shelves[s + SHELF_HEIGHT] = Math.max(row, ay + h);
-				return true;
-			}
-		}
+		int[] open = this.open, nodes = this.nodes, pages = scopePages.items;
+		int o = (level << 1 | special) * OPEN_SIZE, page = open[o + OPEN_PAGE], p = page * SCOPE_PAGE_SIZE, width, height;
 		if (w <= maxScopeSize && h <= maxScopeSize) {
+			if (page != -1 && (width = pages[p + SCOPE_PAGE_WIDTH]) <= limit && (height = pages[p + SCOPE_PAGE_HEIGHT]) <= limit) {
+				int freeWidth = Math.min(limit, RenderResources.bufferSize(width));
+				int freeHeight = Math.min(limit, RenderResources.bufferSize(height));
+				int tolerance = Math.min(h, open[o + OPEN_HEIGHT]) >> 1;
+				int floor = open[o + OPEN_FLOOR], left = open[o + OPEN_LEFT], stop = open[o + OPEN_STOP];
+				int best = nodes[open[o + OPEN_LAST] + NODE_NEXT], bestY = nodes[best + NODE_Y];
+				int x = nodes[best + NODE_X], right = x + (x + px & 1) + w;
+				long bestGrowth = 0;
+				// Reuse the next node when the last walk's bounds prove a walk picks it.
+				boolean walk;
+				if (nodes[best + NODE_NEXT] == -1) { // The tail, at y 0: left bounds every other position.
+					int top = py + h;
+					walk = left <= tolerance || right > limit || top > limit;
+					if (!walk && (right > freeWidth || top > freeHeight)) { // It grows: no other may be free, the budget pays.
+						if (left + h <= freeHeight)
+							walk = true;
+						else {
+							bestGrowth = texels(Math.max(width, right), Math.max(height, top)) - texels(width, height);
+							walk = bestGrowth > targetBudget >> 2 + special;
+						}
+					}
+				} else if (!(walk = right > freeWidth || stop + w <= freeWidth)) {
+					for (int m = nodes[best + NODE_NEXT]; m != -1 && nodes[m + NODE_X] < right; m = nodes[m + NODE_NEXT])
+						if (nodes[m + NODE_Y] > bestY) bestY = nodes[m + NODE_Y];
+					walk = bestY + (bestY + py & 1) + h > freeHeight || bestY - tolerance > floor || bestY + tolerance >= left;
+				}
+				if (walk) {
+					long budget = targetBudget >> 2 + special, current = texels(width, height);
+					boolean poor = texels(limit, limit) - current > budget;
+					boolean bestGrows = true;
+					best = -1;
+					bestY = Integer.MAX_VALUE;
+					floor = Integer.MAX_VALUE;
+					for (int n = open[o + OPEN_NODE], before = floor; n != -1; before = floor, n = nodes[n + NODE_NEXT]) {
+						stop = x = nodes[n + NODE_X];
+						right = x + (x + px & 1) + w;
+						if (right > limit) break;
+						int y = nodes[n + NODE_Y], m = nodes[n + NODE_NEXT];
+						if (y < floor && m != -1) floor = y;
+						// Lower bound: the span only raises y.
+						int low = y + (y + py & 1) + h;
+						boolean must = right > freeWidth || low > freeHeight;
+						if (low > limit || (must == bestGrows ? y + tolerance >= bestY : must)) continue;
+						if (must && poor && texels(Math.max(width, right), Math.max(height, low)) - current > budget) continue;
+						for (; m != -1 && nodes[m + NODE_X] < right; m = nodes[m + NODE_NEXT])
+							if (nodes[m + NODE_Y] > y) y = nodes[m + NODE_Y];
+						int top = y + (y + py & 1) + h;
+						if (top > limit) continue;
+						boolean grows = right > freeWidth || top > freeHeight;
+						if (grows == bestGrows ? y + tolerance >= bestY : grows) continue;
+						long growth = 0;
+						if (grows) {
+							growth = texels(Math.max(width, right), Math.max(height, top)) - current;
+							if (growth > budget) continue;
+						}
+						best = n;
+						bestY = y;
+						bestGrows = grows;
+						bestGrowth = growth;
+						left = before;
+					}
+				}
+				if (best != -1) {
+					x = nodes[best + NODE_X];
+					x += x + px & 1;
+					right = x + w;
+					int y = bestY + (bestY + py & 1), top = y + h;
+					targetBudget -= bestGrowth * (4 << special);
+					pages[p + SCOPE_PAGE_WIDTH] = Math.max(width, right);
+					pages[p + SCOPE_PAGE_HEIGHT] = Math.max(height, top);
+					region(scope, page, x + BORDER, y + BORDER);
+					int next = nodes[best + NODE_NEXT], end = -1, endY = nodes[best + NODE_Y];
+					nodes[best + NODE_Y] = top;
+					for (; next != -1 && nodes[next + NODE_X] < right; next = nodes[next + NODE_NEXT]) {
+						end = next;
+						endY = nodes[next + NODE_Y];
+					}
+					if (next == -1 || nodes[next + NODE_X] > right) {
+						if (end == -1) {
+							end = nodeCount;
+							nodeCount += NODE_SIZE;
+						}
+						nodes[end + NODE_X] = right;
+						nodes[end + NODE_Y] = endY;
+						nodes[end + NODE_NEXT] = next;
+						next = end;
+					}
+					nodes[best + NODE_NEXT] = next;
+					open[o + OPEN_LAST] = best;
+					open[o + OPEN_FLOOR] = floor;
+					open[o + OPEN_LEFT] = Math.min(left, top);
+					open[o + OPEN_STOP] = stop;
+					open[o + OPEN_HEIGHT] = h;
+					return true;
+				}
+			}
 			int ax = w + px <= maxScopeSize ? px : 0, ay = h + py <= maxScopeSize ? py : 0;
 			if (charge(texels(w + ax, h + ay), special)) {
 				page = page(w + ax, h + ay, level, special);
 				region(scope, page, ax + BORDER, ay + BORDER);
-				shelves[s + SHELF_PAGE] = page;
-				shelves[s + SHELF_X] = w + ax;
-				shelves[s + SHELF_Y] = 0;
-				shelves[s + SHELF_HEIGHT] = h + ay;
+				int n = nodeCount;
+				nodeCount += NODE_SIZE << 1;
+				nodes[n + NODE_X] = 0;
+				nodes[n + NODE_Y] = h + ay;
+				nodes[n + NODE_NEXT] = n + NODE_SIZE;
+				nodes[n + NODE_SIZE + NODE_X] = w + ax;
+				nodes[n + NODE_SIZE + NODE_Y] = 0;
+				nodes[n + NODE_SIZE + NODE_NEXT] = -1;
+				open[o + OPEN_PAGE] = page;
+				open[o + OPEN_NODE] = n;
+				open[o + OPEN_LAST] = n;
+				open[o + OPEN_FLOOR] = h + ay;
+				open[o + OPEN_LEFT] = h + ay;
+				open[o + OPEN_STOP] = w + ax;
+				open[o + OPEN_HEIGHT] = h;
 				return true;
 			}
 		}
