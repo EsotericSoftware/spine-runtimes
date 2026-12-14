@@ -182,7 +182,7 @@ namespace Spine.Unity {
 			}
 		}
 
-		void UpdateToMeshScaleAndOffset (MeshGeneratorBuffers ignoredParameter) {
+		void UpdateToMeshScaleAndOffset (ISkeletonRenderer ignoredParameter) {
 			if (skeletonGraphic == null) return;
 
 			positionScale = skeletonGraphic.MeshScale;
@@ -269,8 +269,8 @@ namespace Spine.Unity {
 				skeletonComponent.OnRebuild += HandleRendererReset;
 			}
 			if (skeletonGraphic != null) {
-				skeletonGraphic.OnPostProcessVertices -= UpdateToMeshScaleAndOffset;
-				skeletonGraphic.OnPostProcessVertices += UpdateToMeshScaleAndOffset;
+				skeletonGraphic.OnMeshAndMaterialsUpdated -= UpdateToMeshScaleAndOffset;
+				skeletonGraphic.OnMeshAndMaterialsUpdated += UpdateToMeshScaleAndOffset;
 			}
 		}
 
@@ -324,7 +324,7 @@ namespace Spine.Unity {
 				skeletonComponent.UpdateComplete -= UpdateComplete;
 			}
 			if (skeletonGraphic) {
-				skeletonGraphic.OnPostProcessVertices -= UpdateToMeshScaleAndOffset;
+				skeletonGraphic.OnMeshAndMaterialsUpdated -= UpdateToMeshScaleAndOffset;
 			}
 		}
 
