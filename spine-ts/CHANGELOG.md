@@ -19,6 +19,7 @@
 
 - Avoid batching unresolved sequence textures. See #3162.
 - Fixed accumulating null entries in `gpuSpineData`.
+- `SpinePipe.updateRenderable` now requests a rebuild when the batch is stale instead of writing into outdated attribute buffer ranges. See #3188.
 
 ### spine-construct3
 
