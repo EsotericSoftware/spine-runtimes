@@ -351,6 +351,7 @@ namespace Spine.Unity {
 				return;
 			}
 
+			currentInstructions.Clear();
 			this.skeleton = new Skeleton(skeletonData) {
 				ScaleX = 1,
 				ScaleY = -1
@@ -376,16 +377,15 @@ namespace Spine.Unity {
 				}
 			}
 			if (referenceMeshBounds.size.x == 0 || referenceMeshBounds.size.y == 0) {
-				AdjustReferenceMeshBounds();
+				AdjustReferenceMeshBounds(); // calls Update()
 				for (int i = 0; i < usedRenderersCount; ++i)
 					AdjustOffsetScaleToMeshBounds(rendererElements.Items[i]);
+			} else if (!Application.isPlaying || updateMode == UpdateMode.FullUpdate) {
+				Update(0.0f);
 			}
 
 			if (scheduledItem == null)
 				scheduledItem = schedule.Execute(Update).Every(1);
-
-			if (!Application.isPlaying)
-				Update(0.0f);
 
 			MarkAllDirtyAndRepaint();
 		}
@@ -409,11 +409,12 @@ namespace Spine.Unity {
 				}
 			}
 			if (referenceMeshBounds.size.x == 0 || referenceMeshBounds.size.y == 0) {
-				AdjustReferenceMeshBounds();
+				AdjustReferenceMeshBounds(); // calls Update()
 				for (int i = 0; i < usedRenderersCount; ++i)
 					AdjustOffsetScaleToMeshBounds(rendererElements.Items[i]);
+			} else {
+				Update(0.0f);
 			}
-			Update(0.0f);
 			MarkAllDirtyAndRepaint();
 		}
 
@@ -452,11 +453,12 @@ namespace Spine.Unity {
 			if (!this.IsValid) return;
 			if (!context.visualElement.enabledInHierarchy) return;
 
-			int submeshesPerRenderer = supportMultipleMaterials ? 1 : currentInstructions.submeshInstructions.Count;
-			int submeshOffset = rendererElementIndex;
+			int submeshCount = currentInstructions.submeshInstructions.Count;
+			if (rendererElementIndex >= submeshCount || submeshCount > uiSubmeshes.Count) return;
 
+			int endSubmesh = supportMultipleMaterials ? rendererElementIndex + 1 : submeshCount;
 			meshGenerator.settings.pmaVertexColors = false;
-			for (int i = submeshOffset; i < submeshOffset + submeshesPerRenderer; i++) {
+			for (int i = rendererElementIndex; i < endSubmesh; i++) {
 				var submeshInstructionItem = currentInstructions.submeshInstructions.Items[i];
 				UISubmesh uiSubmesh = uiSubmeshes.Items[i];
 
