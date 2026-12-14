@@ -29,6 +29,7 @@
 
 //#define CHANGE_BOUNDS_ON_ANIMATION_CHANGE
 
+using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.UIElements;
@@ -132,7 +133,28 @@ namespace Spine.Unity.Editor {
 		}
 
 		public static Material MaterialWithName (string name) {
-			return SkeletonGraphicUtility.MaterialWithName(name);
+			const string MaterialsFolderGuid = "10a53051ebab05b49aefe40657f93ea6";
+			string folder = AssetDatabase.GUIDToAssetPath(MaterialsFolderGuid);
+			string fileName = name + ".mat";
+			Material material = string.IsNullOrEmpty(folder) ? null : AssetDatabase.LoadAssetAtPath<Material>(folder + "/" + fileName);
+			if (material != null)
+				return material;
+
+			// If the folder GUID was not preserved, locate Materials next to Runtime/SpineVisualElement.cs.
+			foreach (string guid in AssetDatabase.FindAssets("SpineVisualElement t:MonoScript")) {
+				string scriptPath = AssetDatabase.GUIDToAssetPath(guid);
+				MonoScript script = AssetDatabase.LoadAssetAtPath<MonoScript>(scriptPath);
+				if (script == null || script.GetClass() != typeof(SpineVisualElement))
+					continue;
+
+				string packagePath = Path.GetDirectoryName(Path.GetDirectoryName(scriptPath));
+				if (!string.IsNullOrEmpty(packagePath))
+					material = AssetDatabase.LoadAssetAtPath<Material>(packagePath.Replace('\\', '/') + "/Materials/" + fileName);
+				break;
+			}
+			if (material == null)
+				Debug.LogWarning(string.Format("Could not find built-in SpineVisualElement material 'Materials/{0}'.", fileName));
+			return material;
 		}
 
 		public static bool IsSkeletonTexturePMA (Texture texture, string skeletonName, out bool detectionSucceeded) {

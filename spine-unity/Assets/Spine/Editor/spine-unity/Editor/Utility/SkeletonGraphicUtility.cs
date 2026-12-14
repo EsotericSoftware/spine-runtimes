@@ -43,6 +43,7 @@
 #define USES_ENTITY_ID
 #endif
 
+using System.IO;
 using UnityEditor;
 using UnityEngine;
 
@@ -242,27 +243,48 @@ namespace Spine.Unity.Editor {
 			}
 		}
 
+		const string MaterialsFolderGuid = "43897010c7e77c54897cb98c1ddf84f1";
+
+		/// <summary>Load a built-in SkeletonGraphic material by its path relative to the package's Materials folder.
+		/// If the Materials folder GUID was not preserved, it is searched relative to the SkeletonGraphic script directory.
+		/// </summary>
 		public static Material MaterialWithName (string name) {
-			string[] guids = AssetDatabase.FindAssets(name + " t:material");
-			if (guids.Length <= 0) return null;
+			string subfolder = name.EndsWith("Straight", System.StringComparison.Ordinal) ? "UI-StraightAlphaTex" : "UI-PMATexture";
+			if (name.Contains("-CanvasGroup"))
+				subfolder += "/CanvasGroup";
+			string relativePath = subfolder + "/" + name + ".mat";
 
-			int closestNameDistance = int.MaxValue;
-			int closestNameIndex = 0;
-			for (int i = 0; i < guids.Length; ++i) {
-				string assetPath = AssetDatabase.GUIDToAssetPath(guids[i]);
-				string assetName = System.IO.Path.GetFileNameWithoutExtension(assetPath);
-				int distance = string.CompareOrdinal(assetName, name);
-				if (distance < closestNameDistance) {
-					closestNameDistance = distance;
-					closestNameIndex = i;
-				}
+			string folder = AssetDatabase.GUIDToAssetPath(MaterialsFolderGuid);
+			Material material = LoadMaterialInFolder(folder, relativePath);
+			if (material != null)
+				return material;
+
+			string fallbackFolder = FindMaterialsFolder();
+			if (fallbackFolder != folder)
+				material = LoadMaterialInFolder(fallbackFolder, relativePath);
+			if (material == null)
+				Debug.LogWarning(string.Format("Could not find built-in SkeletonGraphic material 'Materials/{0}'.", relativePath));
+			return material;
+		}
+
+		static Material LoadMaterialInFolder (string folder, string relativePath) {
+			if (string.IsNullOrEmpty(folder)) return null;
+			return AssetDatabase.LoadAssetAtPath<Material>(folder + "/" + relativePath);
+		}
+
+		static string FindMaterialsFolder () {
+			string[] guids = AssetDatabase.FindAssets("SkeletonGraphic t:MonoScript");
+			foreach (string guid in guids) {
+				string scriptPath = AssetDatabase.GUIDToAssetPath(guid);
+				MonoScript script = AssetDatabase.LoadAssetAtPath<MonoScript>(scriptPath);
+				if (script == null || script.GetClass() != typeof(SkeletonGraphic))
+					continue;
+
+				string parent = Path.GetDirectoryName(Path.GetDirectoryName(scriptPath));
+				if (!string.IsNullOrEmpty(parent))
+					return parent.Replace('\\', '/') + "/Materials";
 			}
-
-			string foundAssetPath = AssetDatabase.GUIDToAssetPath(guids[closestNameIndex]);
-			if (string.IsNullOrEmpty(foundAssetPath)) return null;
-
-			Material firstMaterial = AssetDatabase.LoadAssetAtPath<Material>(foundAssetPath);
-			return firstMaterial;
+			return null;
 		}
 		#endregion Material Defaults
 	}
