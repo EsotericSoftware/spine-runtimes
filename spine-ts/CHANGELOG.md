@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 4.3.14 - 2026-12-14
+
 ### spine-core
 
 - Port of f83b75ea: Fixed linked meshes in multiple slots used with a slider.
