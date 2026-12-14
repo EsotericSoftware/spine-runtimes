@@ -175,7 +175,7 @@ namespace Spine.Unity {
 				referenceMeshBounds = value;
 				if (!this.IsValid) return;
 
-				for (int i = 0, count = rendererElements.Count; i < count; ++i)
+				for (int i = 0; i < usedRenderersCount; ++i)
 					AdjustOffsetScaleToMeshBounds(rendererElements.Items[i]);
 			}
 		}
@@ -205,6 +205,7 @@ namespace Spine.Unity {
 		protected Spine.Unity.MeshGeneratorUIElements meshGenerator = new MeshGeneratorUIElements();
 
 		protected ExposedList<VisualElement> rendererElements = new ExposedList<VisualElement>(1);
+		protected int usedRenderersCount = 0;
 		IVisualElementScheduledItem scheduledItem;
 		protected float scale = 100;
 		protected float offsetX, offsetY;
@@ -215,27 +216,26 @@ namespace Spine.Unity {
 			RegisterCallback<AttachToPanelEvent>(OnAttachedCallback);
 			RegisterCallback<DetachFromPanelEvent>(OnDetatchedCallback);
 
-			AddRendererElement();
+			SetActiveRendererCount(1);
 		}
 
 		protected void SetActiveRendererCount (int count) {
-			if (count == rendererElements.Count)
+			if (count == usedRenderersCount)
 				return;
-			else if (count > rendererElements.Count) {
-				int oldCount = rendererElements.Count;
-				int reactivateCount = Math.Min(count, rendererElements.Capacity);
-				for (int i = oldCount; i < reactivateCount; ++i) {
+			else if (count > usedRenderersCount) {
+				int reuseCount = Math.Min(count, rendererElements.Count);
+				for (int i = usedRenderersCount; i < reuseCount; ++i) {
 					EnableRenderElement(rendererElements.Items[i]);
 				}
 				rendererElements.EnsureCapacity(count);
-				for (int i = reactivateCount; i < count; ++i) {
+				for (int i = reuseCount; i < count; ++i) {
 					AddRendererElement();
 				}
 			} else { // new count < old count
-				for (int i = count, oldCount = rendererElements.Count; i < oldCount; ++i)
+				for (int i = count; i < usedRenderersCount; ++i)
 					DisableRenderElement(rendererElements.Items[i]);
 			}
-			rendererElements.Count = count;
+			usedRenderersCount = count;
 		}
 
 		protected VisualElement AddRendererElement () {
@@ -266,7 +266,8 @@ namespace Spine.Unity {
 		}
 
 		protected void RemoveMultiMaterialRendererElements () {
-			for (int i = rendererElements.Capacity - 1; i > 0; --i) {
+			SetActiveRendererCount(1);
+			for (int i = rendererElements.Count - 1; i > 0; --i) {
 				rendererElements.Items[i].RemoveFromHierarchy();
 			}
 			rendererElements.Count = 1;
@@ -278,7 +279,7 @@ namespace Spine.Unity {
 			if (referenceMeshBounds.size.x == 0 || referenceMeshBounds.size.y == 0) {
 				AdjustReferenceMeshBounds();
 			}
-			for (int i = 0, count = rendererElements.Count; i < count; ++i)
+			for (int i = 0; i < usedRenderersCount; ++i)
 				AdjustOffsetScaleToMeshBounds(rendererElements.Items[i]);
 		}
 
@@ -376,7 +377,7 @@ namespace Spine.Unity {
 			}
 			if (referenceMeshBounds.size.x == 0 || referenceMeshBounds.size.y == 0) {
 				AdjustReferenceMeshBounds();
-				for (int i = 0, count = rendererElements.Count; i < count; ++i)
+				for (int i = 0; i < usedRenderersCount; ++i)
 					AdjustOffsetScaleToMeshBounds(rendererElements.Items[i]);
 			}
 
@@ -390,7 +391,7 @@ namespace Spine.Unity {
 		}
 
 		protected void MarkAllDirtyAndRepaint () {
-			for (int i = 0, count = rendererElements.Count; i < count; ++i) {
+			for (int i = 0; i < usedRenderersCount; ++i) {
 				var rendererElement = rendererElements.Items[i];
 				if (rendererElement != null) rendererElement.MarkDirtyRepaint();
 			}
@@ -409,7 +410,7 @@ namespace Spine.Unity {
 			}
 			if (referenceMeshBounds.size.x == 0 || referenceMeshBounds.size.y == 0) {
 				AdjustReferenceMeshBounds();
-				for (int i = 0, count = rendererElements.Count; i < count; ++i)
+				for (int i = 0; i < usedRenderersCount; ++i)
 					AdjustOffsetScaleToMeshBounds(rendererElements.Items[i]);
 			}
 			Update(0.0f);
@@ -426,11 +427,11 @@ namespace Spine.Unity {
 			if (supportMultipleMaterials) {
 				SetActiveRendererCount(submeshCount);
 				if (supportMultipleMaterials) {
-					for (int i = 0, count = rendererElements.Count; i < count; ++i) {
+					for (int i = 0; i < usedRenderersCount; ++i) {
 						AssignBlendModeMaterial(i, currentInstructions.submeshInstructions.Items[i].material);
 					}
 				}
-			} else if (rendererElements.Count > 0) {
+			} else if (usedRenderersCount > 0) {
 				if (blendModeMaterials != null && blendModeMaterials.normalMaterial)
 					rendererElements.Items[0].style.unityMaterial = blendModeMaterials.normalMaterial;
 				else
