@@ -94,6 +94,8 @@ export class SpinePipe implements RenderPipe<Spine> {
 
 			for (let i = 0, n = drawOrder.length; i < n; i++) {
 				const slot = drawOrder[i];
+				if (!slot.bone.active) continue;
+
 				const attachment = slot.getAttachment();
 
 				if (attachment instanceof RegionAttachment || attachment instanceof MeshAttachment) {
@@ -161,6 +163,8 @@ export class SpinePipe implements RenderPipe<Spine> {
 
 		for (let i = 0, n = drawOrder.length; i < n; i++) {
 			const slot = drawOrder[i];
+			if (!slot.bone.active) continue;
+
 			const attachment = slot.getAttachment();
 			const blendMode = spineBlendModeMap[slot.data.blendMode];
 			let skipRender = false;
@@ -210,6 +214,8 @@ export class SpinePipe implements RenderPipe<Spine> {
 
 		for (let i = 0, n = drawOrder.length; i < n; i++) {
 			const slot = drawOrder[i];
+			if (!slot.bone.active) continue;
+
 			const attachment = slot.getAttachment();
 
 			if (attachment instanceof RegionAttachment || attachment instanceof MeshAttachment) {

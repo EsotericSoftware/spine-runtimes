@@ -564,6 +564,8 @@ export class Spine extends ViewContainer {
 
 		for (let i = 0; i < currentDrawOrder.length; i++) {
 			const slot = currentDrawOrder[i];
+			if (!slot.bone.active) continue;
+
 			const attachment = slot.getAttachment();
 
 			if (attachment) {
@@ -651,6 +653,12 @@ export class Spine extends ViewContainer {
 			this.updateAndSetPixiMask(slot, i === currentDrawOrder.length - 1);
 
 			const attachment = slot.getAttachment();
+
+			if (!slot.bone.active) {
+				this.markSlotAttachmentSkipped(slot, attachment);
+				clipper.clipEndWithSlot(slot);
+				continue;
+			}
 
 			if (attachment) {
 				if (attachment instanceof MeshAttachment || attachment instanceof RegionAttachment) {
@@ -838,6 +846,17 @@ export class Spine extends ViewContainer {
 					(255 * this.skeleton.color.b * slot.color.b);
 			}
 		}
+	}
+
+	private markSlotAttachmentSkipped (slot: Slot, attachment: Attachment | null) {
+		if (!(attachment instanceof RegionAttachment || attachment instanceof MeshAttachment)) return;
+
+		const cacheData = this.attachmentCacheData[slot.data.index][attachment.name];
+		if (!cacheData) return;
+
+		if (!cacheData.skipRender) this.spineAttachmentsDirty = true;
+		cacheData.skipRender = true;
+		cacheData.clipped = false;
 	}
 
 	/** @internal */
@@ -1030,6 +1049,7 @@ export class Spine extends ViewContainer {
 
 			for (let i = 0; i < drawOrder.length; i++) {
 				const slot = drawOrder[i];
+				if (!slot.bone.active) continue;
 
 				const attachment = slot.getAttachment();
 
