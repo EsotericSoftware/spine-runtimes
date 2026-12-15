@@ -135,6 +135,17 @@ namespace Spine.Unity {
 		}
 
 		private void OnDestroy () {
+			// Release ownership so that components update themselves again and can register at a new instance.
+			foreach (ISkeletonRenderer renderer in skeletonRenderers)
+				renderer.IsUpdatedExternally = false;
+#if USE_THREADED_ANIMATION_UPDATE
+			foreach (SkeletonAnimationBase skeletonAnimation in skeletonAnimationsUpdate)
+				skeletonAnimation.IsUpdatedExternally = false;
+			foreach (SkeletonAnimationBase skeletonAnimation in skeletonAnimationsFixedUpdate)
+				skeletonAnimation.IsUpdatedExternally = false;
+			foreach (SkeletonAnimationBase skeletonAnimation in skeletonAnimationsLateUpdate)
+				skeletonAnimation.IsUpdatedExternally = false;
+#endif
 			if (singletonInstance == this)
 				singletonInstance = null;
 		}
@@ -279,8 +290,9 @@ namespace Spine.Unity {
 		}
 
 #if USE_THREADED_ANIMATION_UPDATE
+		/// <summary>Registers an unowned animation component for threaded updates at the given timing. Same
+		/// ownership rules as <see cref="RegisterForUpdate(ISkeletonRenderer)"/>.</summary>
 		public void RegisterForUpdate (UpdateTiming updateTiming, SkeletonAnimationBase skeletonAnimation) {
-			skeletonAnimation.IsUpdatedExternally = true;
 			if (isProcessingAnimations) {
 				skeletonAnimationModifications.Add(new SkeletonAnimationListModification {
 					isAdd = true,
@@ -292,12 +304,15 @@ namespace Spine.Unity {
 				if (updateTiming == UpdateTiming.InFixedUpdate) skeletonAnimations = skeletonAnimationsFixedUpdate;
 				else if (updateTiming == UpdateTiming.InLateUpdate) skeletonAnimations = skeletonAnimationsLateUpdate;
 
-				if (skeletonAnimations.Contains(skeletonAnimation))
+				if (skeletonAnimation.IsUpdatedExternally)
 					return;
 				skeletonAnimations.Add(skeletonAnimation);
+				skeletonAnimation.IsUpdatedExternally = true;
 			}
 		}
 
+		/// <summary>Unregisters an animation component registered here at the given timing and clears its flag.
+		/// Same rules as <see cref="UnregisterFromUpdate(ISkeletonRenderer)"/>.</summary>
 		public void UnregisterFromUpdate (UpdateTiming updateTiming, SkeletonAnimationBase skeletonAnimation) {
 			if (isProcessingAnimations) {
 				skeletonAnimationModifications.Add(new SkeletonAnimationListModification {
@@ -309,36 +324,41 @@ namespace Spine.Unity {
 				var skeletonAnimations = skeletonAnimationsUpdate;
 				if (updateTiming == UpdateTiming.InFixedUpdate) skeletonAnimations = skeletonAnimationsFixedUpdate;
 				else if (updateTiming == UpdateTiming.InLateUpdate) skeletonAnimations = skeletonAnimationsLateUpdate;
-				skeletonAnimations.Remove(skeletonAnimation);
+				if (skeletonAnimations.Remove(skeletonAnimation))
+					skeletonAnimation.IsUpdatedExternally = false;
 			}
-			skeletonAnimation.IsUpdatedExternally = false;
 		}
 #endif
 
+		/// <summary>Registers an unowned renderer for threaded mesh updates. Does nothing if
+		/// <see cref="IThreadedRenderer.IsUpdatedExternally"/> is already true, clear the flag first to hand a
+		/// renderer back.</summary>
 		public void RegisterForUpdate (ISkeletonRenderer renderer) {
-			renderer.IsUpdatedExternally = true;
 			if (isProcessingRenderers) {
 				skeletonRendererModifications.Add(new SkeletonRendererListModification {
 					isAdd = true,
 					renderer = renderer
 				});
 			} else {
-				if (skeletonRenderers.Contains(renderer))
+				if (renderer.IsUpdatedExternally)
 					return;
 				skeletonRenderers.Add(renderer);
+				renderer.IsUpdatedExternally = true;
 			}
 		}
 
+		/// <summary>Unregisters a renderer registered here and clears its flag, renderers owned by other code are
+		/// left untouched. Applied after processing when called from a callback during <see cref="LateUpdate"/>,
+		/// so set the flag for third-party updates only afterwards.</summary>
 		public void UnregisterFromUpdate (ISkeletonRenderer renderer) {
 			if (isProcessingRenderers) {
 				skeletonRendererModifications.Add(new SkeletonRendererListModification {
 					isAdd = false,
 					renderer = renderer
 				});
-			} else {
-				skeletonRenderers.Remove(renderer);
+			} else if (skeletonRenderers.Remove(renderer)) {
+				renderer.IsUpdatedExternally = false;
 			}
-			renderer.IsUpdatedExternally = false;
 		}
 
 #if USE_THREADED_ANIMATION_UPDATE
@@ -874,10 +894,11 @@ namespace Spine.Unity {
 		private void FlushSkeletonRendererListModifications () {
 			foreach (SkeletonRendererListModification entry in skeletonRendererModifications) {
 				if (entry.isAdd) {
-					if (skeletonRenderers.Contains(entry.renderer)) continue;
+					if (entry.renderer.IsUpdatedExternally) continue;
 					skeletonRenderers.Add(entry.renderer);
-				} else {
-					skeletonRenderers.Remove(entry.renderer);
+					entry.renderer.IsUpdatedExternally = true;
+				} else if (skeletonRenderers.Remove(entry.renderer)) {
+					entry.renderer.IsUpdatedExternally = false;
 				}
 			}
 			skeletonRendererModifications.Clear();
@@ -889,10 +910,11 @@ namespace Spine.Unity {
 				if (entry.timing == UpdateTiming.InFixedUpdate) skeletonAnimations = skeletonAnimationsFixedUpdate;
 				else if (entry.timing == UpdateTiming.InLateUpdate) skeletonAnimations = skeletonAnimationsLateUpdate;
 				if (entry.isAdd) {
-					if (skeletonAnimations.Contains(entry.animation)) continue;
+					if (entry.animation.IsUpdatedExternally) continue;
 					skeletonAnimations.Add(entry.animation);
-				} else {
-					skeletonAnimations.Remove(entry.animation);
+					entry.animation.IsUpdatedExternally = true;
+				} else if (skeletonAnimations.Remove(entry.animation)) {
+					entry.animation.IsUpdatedExternally = false;
 				}
 			}
 			skeletonAnimationModifications.Clear();

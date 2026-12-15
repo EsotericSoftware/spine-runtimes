@@ -84,7 +84,7 @@ namespace Spine.Unity {
 			set {
 				if (updateTiming == value) return;
 #if USE_THREADED_ANIMATION_UPDATE
-				if (Application.isPlaying && UsesThreadedAnimation && isUpdatedExternally) {
+				if (Application.isPlaying && UsesThreadedAnimation && isActiveAndEnabled) {
 					SkeletonUpdateSystem system = SkeletonUpdateSystem.Instance;
 					if (system) {
 						// unregister from old update timing mode, register for new one.
@@ -120,6 +120,7 @@ namespace Spine.Unity {
 		}
 		public virtual float UsedExternalDeltaTime { get { return ExternalDeltaTime; } }
 
+		/// <summary>Ownership flag, see <see cref="IThreadedRenderer.IsUpdatedExternally"/>.</summary>
 		public bool IsUpdatedExternally {
 			get { return isUpdatedExternally; }
 			set { isUpdatedExternally = value; }
@@ -140,7 +141,7 @@ namespace Spine.Unity {
 
 				SkeletonUpdateSystem system = SkeletonUpdateSystem.Instance;
 				if (system) {
-					if (UsesThreadedAnimation)
+					if (UsesThreadedAnimation && isActiveAndEnabled)
 						system.RegisterForUpdate(updateTiming, this);
 					else
 						system.UnregisterFromUpdate(updateTiming, this);
@@ -339,7 +340,7 @@ namespace Spine.Unity {
 				skeletonRenderer = this.GetComponent<SkeletonRenderer>();
 
 #if USE_THREADED_ANIMATION_UPDATE
-			if (Application.isPlaying && UsesThreadedAnimation && !isUpdatedExternally) {
+			if (Application.isPlaying && UsesThreadedAnimation) {
 				SkeletonUpdateSystem system = SkeletonUpdateSystem.Instance;
 				if (system)
 					system.RegisterForUpdate(updateTiming, this);

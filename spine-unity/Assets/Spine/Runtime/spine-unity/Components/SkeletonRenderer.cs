@@ -306,7 +306,7 @@ namespace Spine.Unity {
 			}
 #endif
 #if USE_THREADED_SKELETON_UPDATE
-			if (Application.isPlaying && UsesThreadedMeshGeneration && !isUpdatedExternally) {
+			if (Application.isPlaying && UsesThreadedMeshGeneration) {
 				SkeletonUpdateSystem system = SkeletonUpdateSystem.Instance;
 				if (system)
 					system.RegisterForUpdate(this);

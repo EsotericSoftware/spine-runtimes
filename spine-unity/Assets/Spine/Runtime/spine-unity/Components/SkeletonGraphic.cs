@@ -266,10 +266,8 @@ namespace Spine.Unity {
 #if USE_THREADED_SKELETON_UPDATE
 		public float CanvasReferencePixelsPerUnit {
 			get {
-#if UNITY_EDITOR
 				if (!this.isUpdatedExternally)
 					return (canvas == null) ? 100 : canvas.referencePixelsPerUnit;
-#endif
 				return canvasReferencePixelsPerUnit;
 			}
 		}
@@ -402,7 +400,7 @@ namespace Spine.Unity {
 			base.OnEnable();
 
 #if USE_THREADED_SKELETON_UPDATE
-			if (Application.isPlaying && UsesThreadedMeshGeneration && !isUpdatedExternally) {
+			if (Application.isPlaying && UsesThreadedMeshGeneration) {
 				SkeletonUpdateSystem system = SkeletonUpdateSystem.Instance;
 				if (system)
 					system.RegisterForUpdate(this);
@@ -473,11 +471,15 @@ namespace Spine.Unity {
 			if (!valid) return;
 			if (canvasRenderer.cull) return;
 			if (update == CanvasUpdate.PreRender) {
+#if USE_THREADED_SKELETON_UPDATE
+				// Refresh cached canvas values, the update system may not have prepared this graphic yet.
+				SetCurrentRectSize();
+				canvasReferencePixelsPerUnit = (canvas == null) ? 100 : canvas.referencePixelsPerUnit;
+#endif
 				PrepareInstructionsAndRenderers(isInRebuild: true);
 				updateTriangles = UpdateBuffersToInstructions(true);
 #if USE_THREADED_SKELETON_UPDATE
 				requiresMeshBufferAssignmentMainThread = false;
-				SetCurrentRectSize();
 #endif
 				UpdateMeshAndMaterialsToBuffers();
 			}
