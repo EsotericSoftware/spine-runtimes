@@ -9,6 +9,7 @@
 - Fixed `Triangulator` accepting ears containing concave vertices. See #3206.
 - Fixed slider crash with 1 frame animation.
 - Updated release automation to publish from `spine-haxe-x.y.z` tags via GitHub Actions.
+- Fixed `AnimationState` mix duration, delay, track end, and rotation edge cases. See #3184.
 
 ## 4.3.1 - 2026-06-04
 

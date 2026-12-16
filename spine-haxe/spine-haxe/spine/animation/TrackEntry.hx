@@ -80,8 +80,6 @@ class TrackEntry implements Poolable {
 	 * rather than replacing them. */
 	public var additive:Bool = false;
 
-	public var keepHold:Bool = false;
-
 	/** When the interpolated mix percentage is less than the eventThreshold, event timelines are applied while this animation
 	 * is being mixed out. Defaults to 0, so event timelines are not applied while this animation is being mixed out. */
 	public var eventThreshold:Float = 0;
@@ -196,6 +194,8 @@ class TrackEntry implements Poolable {
 	public var mixDuration:Float = 0;
 
 	public var totalAlpha:Float = 0;
+
+	public var mixedOut:Bool = false;
 
 	/** The interpolation to apply to the mix percentage (mixTime / mixDuration) when mixing from the previous animation to this
 	 * animation. Defaults to linear. */
