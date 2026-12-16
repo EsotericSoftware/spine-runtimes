@@ -16,6 +16,8 @@
 	let assetManager;
 	let skeleton, animationState, bounds;
 	let skeletonRenderer;
+	let fitScale = 1;
+	const fitPadding = 0.25;
 
 	async function load() {
 		canvas = document.getElementById("canvas");
@@ -30,22 +32,24 @@
 		await assetManager.loadAll();
 
 		// Create the texture atlas and skeleton data.
-		let atlas = assetManager.require("spineboy.atlas");
-		let atlasLoader = new spine.AtlasAttachmentLoader(atlas);
-		let skeletonJson = new spine.SkeletonJson(atlasLoader);
-		let skeletonData = skeletonJson.readSkeletonData(assetManager.require("spineboy-ess.json"));
+		const atlas = assetManager.require("spineboy.atlas");
+		const atlasLoader = new spine.AtlasAttachmentLoader(atlas);
+		const skeletonJson = new spine.SkeletonJson(atlasLoader);
+		const skeletonData = skeletonJson.readSkeletonData(assetManager.require("spineboy-ess.json"));
 
 		// Instantiate a new skeleton based on the atlas and skeleton data.
 		skeleton = new spine.Skeleton(skeletonData);
 		skeleton.setupPose();
 		skeleton.updateWorldTransform(spine.Physics.update);
 		bounds = skeleton.getBoundsRect();
+		resizeCanvas();
+		fitScale = Math.min(canvas.width / bounds.width, canvas.height / bounds.height) * fitPadding;
 
 		// Spineboy's head bounding box attachment is not attached by default. Attach it.
 		skeleton.setAttachment("head-bb", "head");
 
 		// Setup an animation state with a default mix of 0.2 seconds.
-		let animationStateData = new spine.AnimationStateData(skeleton.data);
+		const animationStateData = new spine.AnimationStateData(skeleton.data);
 		animationStateData.defaultMix = 0.2;
 		animationState = new spine.AnimationState(animationStateData);
 
@@ -53,46 +57,54 @@
 		// was clicked.
 		canvas.addEventListener('click', event => {
 			// Make the mouse click coordinates relative to the canvas.
-			let canvasRect = canvas.getBoundingClientRect();
-			let mouseX = event.x - canvasRect.x;
-			let mouseY = event.y - canvasRect.y;
+			const canvasRect = canvas.getBoundingClientRect();
+			const mouseX = event.x - canvasRect.x;
+			const mouseY = event.y - canvasRect.y;
 
 			// Create and update a SkeletonBounds instance for later hit testing.
-			let skelBounds = new spine.SkeletonBounds();
+			const skelBounds = new spine.SkeletonBounds();
 			skelBounds.update(skeleton);
 
 			// Check if the mouse coordinates are inside any of the bounding box
 			// attachments of the skeleton. If so, play the jump animation, followed
 			// by a looping run animation.
 			if (skelBounds.containsPoint(mouseX, mouseY)) {
-				let jumpEntry = animationState.setAnimation(0, "jump", false);
-				let walkEntry = animationState.addAnimation(0, "run", true);
+				const jumpEntry = animationState.setAnimation(0, "jump", false);
+				const walkEntry = animationState.addAnimation(0, "run", true);
 			}
 		});
 
 		requestAnimationFrame(render);
 	}
 
-	function render() {
-		// Calculate the delta time between this and the last frame in seconds.
-		let now = Date.now() / 1000;
-		let delta = now - lastFrameTime;
-		lastFrameTime = now;
-
-		// Resize the canvas drawing buffer if the canvas CSS width and height changed
-		// and clear the canvas.
+	function resizeCanvas() {
 		if (canvas.width != canvas.clientWidth || canvas.height != canvas.clientHeight) {
 			canvas.width = canvas.clientWidth;
 			canvas.height = canvas.clientHeight;
 		}
+	}
+
+	function fitSkeleton() {
+		const scale = Math.min(fitScale, Math.min(canvas.width / bounds.width, canvas.height / bounds.height) * fitPadding);
+		skeleton.scaleX = scale;
+		skeleton.scaleY = -scale;
+		skeleton.x = canvas.width / 2 - (bounds.x + bounds.width / 2) * scale;
+		skeleton.y = canvas.height / 2 + (bounds.y + bounds.height / 2) * scale;
+	}
+
+	function render() {
+		// Calculate the delta time between this and the last frame in seconds.
+		const now = Date.now() / 1000;
+		const delta = now - lastFrameTime;
+		lastFrameTime = now;
+
+		// Resize the canvas drawing buffer if the canvas CSS width and height changed
+		// and clear the canvas.
+		resizeCanvas();
 		context.clearRect(0, 0, canvas.width, canvas.height);
 
 		// Center the skeleton and resize it so it fits inside the canvas.
-		skeleton.x = canvas.width / 2;
-		skeleton.y = canvas.height - canvas.height * 0.1;
-		let scale = canvas.height / bounds.height * 0.8;
-		skeleton.scaleX = scale;
-		skeleton.scaleY = -scale;
+		fitSkeleton();
 
 		// Update and apply the animation state, update the skeleton's
 		// world transforms and render the skeleton.
@@ -106,8 +118,8 @@
 
 	// Checks if the point given by x/y are within the circle.
 	function pointInCircle(x, y, circleX, circleY, circleRadius) {
-		let distX = x - circleX;
-		let distY = y - circleY;
+		const distX = x - circleX;
+		const distY = y - circleY;
 		return distX * distX + distY * distY <= circleRadius * circleRadius;
 	}
 

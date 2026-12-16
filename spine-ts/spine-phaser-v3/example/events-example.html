@@ -19,7 +19,7 @@
   </body>
   <script>
     function log(message) {
-      let log = document.querySelector("#log");
+      const log = document.querySelector("#log");
       log.textContent += message + "\n";
       log.scrollTop = log.scrollHeight;
       console.log(message);
@@ -27,7 +27,7 @@
 
     class EventsExample extends Phaser.Scene {
       preload() {
-        this.load.spineBinary("spineboy-data", "/assets/spineboy-pro.skel");
+        this.load.spineSkeleton("spineboy-data", "/assets/spineboy-pro.skel");
         this.load.spineAtlas("spineboy-atlas", "/assets/spineboy-pma.atlas");
       }
 

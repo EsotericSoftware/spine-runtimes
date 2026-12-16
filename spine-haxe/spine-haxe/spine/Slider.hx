@@ -30,10 +30,12 @@
 package spine;
 
 import spine.animation.ConstraintTimeline;
+import spine.animation.DeformTimeline;
 import spine.animation.DrawOrderFolderTimeline;
 import spine.animation.DrawOrderTimeline;
 import spine.animation.MixFrom;
 import spine.animation.PhysicsConstraintTimeline;
+import spine.animation.SequenceTimeline;
 import spine.animation.SlotTimeline;
 
 /** Stores the setup pose for a {@link PhysicsConstraint}.
@@ -71,7 +73,7 @@ class Slider extends Constraint<Slider, SliderData, SliderPose> {
 			if (data.local)
 				bone.appliedPose.validateLocalTransform(skeleton);
 			p.time = data.offset + (data.property.value(skeleton, bone.appliedPose, data.local, offsets) - data.property.offset) * data.scale;
-			if (data.loop)
+			if (data.loop && animation.duration != 0)
 				p.time = animation.duration + (p.time % animation.duration);
 			else
 				p.time = Math.max(0, p.time);
@@ -109,9 +111,18 @@ class Slider extends Constraint<Slider, SliderData, SliderPose> {
 		var i = 0, n = data.animation.timelines.length;
 		while (i < n) {
 			var t = timelines[i++];
-			if (Std.isOfType(t, SlotTimeline))
+			if (Std.isOfType(t, SlotTimeline)) {
 				skeleton.constrained(slots[cast(t, SlotTimeline).getSlotIndex()]);
-			else if (Std.isOfType(t, DrawOrderTimeline) || Std.isOfType(t, DrawOrderFolderTimeline))
+				var timelineSlots:Array<Int>;
+				if (Std.isOfType(t, DeformTimeline))
+					timelineSlots = cast(t, DeformTimeline).attachment.timelineSlots;
+				else if (Std.isOfType(t, SequenceTimeline))
+					timelineSlots = cast(t, SequenceTimeline).getAttachment().timelineSlots;
+				else
+					continue;
+				for (slotIndex in timelineSlots)
+					skeleton.constrained(slots[slotIndex]);
+			} else if (Std.isOfType(t, DrawOrderTimeline) || Std.isOfType(t, DrawOrderFolderTimeline))
 				skeleton.drawOrder.constrained();
 			else if (Std.isOfType(t, PhysicsConstraintTimeline)) {
 				var timeline = cast(t, PhysicsConstraintTimeline);

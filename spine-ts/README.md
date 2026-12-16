@@ -14,6 +14,7 @@ up into multiple modules:
 1. `spine-phaser-v4/`, a [Phaser v4](https://phaser.io/) backend, built on the core classes.
 1. `spine-pixi-v7/`, a [PixiJS v7](https://pixijs.com/) backend, built on the core classes.
 1. `spine-pixi-v8/`, a [PixiJS v8](https://pixijs.com/) backend, built on the core classes.
+1. `spine-construct3/`, the official [Construct 3](https://www.construct.net/) plugin, built on the core classes.
 
 In most cases, the `spine-player` module is best suited for your needs. Please refer to the [Spine Web Player documentation](https://esotericsoftware.com/spine-player) for more information.
 
@@ -51,7 +52,7 @@ spine-ts THREE.JS does not support two color tinting. The THREE.JS backend provi
 
 ## Usage
 
-All spine-ts modules are published to [npm](http://npmjs.com) for consumption via vanilla JavaScript as well as
+All spine-ts modules except the Construct 3 plugin are published to [npm](http://npmjs.com) for consumption via vanilla JavaScript as well as via NPM or Yarn. The Construct 3 plugin is packaged as a `.c3addon` and distributed separately from the Esoteric Software servers.
 
 ## Usage in vanilla JavaScript
 
@@ -154,7 +155,24 @@ To build the artifacts as they are published to NPM, run `npm run build`.
 
 ## Releasing
 
-`spine-ts` is released to [npm](https://www.npmjs.com/search?q=%40esotericsoftware) and as a web artifacts zip using GitHub Actions. The release workflow is triggered by tags from `EsotericSoftware/spine-runtimes` matching `spine-ts-x.y.z`, for example `spine-ts-4.3.8`.
+`spine-ts` is released using GitHub Actions. Public JavaScript runtimes are published to [npm](https://www.npmjs.com/search?q=%40esotericsoftware) and uploaded as a web artifacts zip. The Construct 3 plugin is a private workspace: it is not published to npm, and is instead packaged as `EsotericSoftware_SpineConstruct3.c3addon` and uploaded to the Esoteric Software servers as `spine-construct3.zip` and, for release builds, `spine-construct3-x.y.z.zip`.
+
+The release workflow is triggered by tags from `EsotericSoftware/spine-runtimes` matching `spine-ts-x.y.z`, for example `spine-ts-4.3.8`. The same tag releases both the npm packages and the Construct 3 plugin.
+
+The workflow runs the release helper scripts in this order:
+
+1. `./scripts/build.sh` validates `TS_RELEASE_VERSION`, validates package/addon versions, installs dependencies with `npm ci`, and runs `npm run build`. This build includes `spine-construct3`.
+2. `./scripts/deploy.sh` packages and uploads `spine-ts.zip` to the Esoteric Software server. It requires `TS_RELEASE_VERSION` and `TS_UPDATE_URL`; `TS_UPDATE_PATH` is optional and defaults to the major/minor release line, for example `4.3`.
+3. `./scripts/deploy-construct3.sh` packages and uploads the Construct 3 artifacts. It requires `TS_RELEASE_VERSION` or `C3_RELEASE_VERSION`, and `C3_UPDATE_URL`; `C3_UPDATE_PATH` is optional and defaults to the same major/minor release line. This script expects `./scripts/build.sh` to have run first and intentionally does not rebuild before npm publishing.
+4. The workflow publishes only the explicit public npm workspaces.
+
+For a manual deploy, run the same scripts from the `spine-ts/` folder, for example:
+
+```bash
+TS_RELEASE_VERSION=4.3.8 ./scripts/build.sh
+TS_RELEASE_VERSION=4.3.8 TS_UPDATE_URL=... ./scripts/deploy.sh
+TS_RELEASE_VERSION=4.3.8 C3_UPDATE_URL=... ./scripts/deploy-construct3.sh
+```
 
 ### One-time npm trusted publishing setup
 
@@ -183,11 +201,44 @@ Configure this for:
 
 Trusted publishing lets the workflow publish using GitHub OIDC instead of a long-lived npm token. npm also automatically publishes provenance for public packages released this way, which should show the npm provenance/verified badge.
 
+### Publishing npm packages manually
+
+Use the workflow's manual dispatch to publish either one npm workspace or all release artifacts. Select the package and the branch containing the package contents to publish. The optional version input defaults to the version in `spine-ts/package.json` on that branch. Selecting one package skips the web and Construct 3 deployments; selecting `all` performs the complete release workflow, including those deployments.
+
+For example, to publish `@esotericsoftware/spine-phaser-v4` version `4.3.11` from the `4.3` branch:
+
+```bash
+gh workflow run spine-ts.yml --ref 4.3 -f package=phaser-v4 -f version=4.3.11
+```
+
+Omit `version` to use the current package version:
+
+```bash
+gh workflow run spine-ts.yml --ref 4.3 -f package=phaser-v4
+```
+
+Valid package inputs are `core`, `canvas`, `canvaskit`, `webgl`, `player`, `webcomponents`, `threejs`, `phaser-v3`, `phaser-v4`, `pixi-v7`, `pixi-v8`, and `all`. The workflow always validates and builds all spine-ts packages. It then publishes only the selected npm workspace, or the complete workspace list when `all` is selected. Since npm package versions are immutable, select an individual package for recovery only when that package version has not already been published.
+
+To manually run the complete release workflow:
+
+```bash
+gh workflow run spine-ts.yml --ref 4.3 -f package=all -f version=4.3.11
+```
+
 ### Release process
 
-The manual process is shown below for reference, but it is normally performed automatically by running `./publish.sh` from the `spine-ts/` folder on a release branch such as `4.3`. The script increments the patch version, optionally updates `CHANGELOG.md`, updates all workspace package versions and internal dependencies, refreshes `package-lock.json`, commits the changes, creates the matching `spine-ts-x.y.z` tag, and pushes the branch and tag.
+The normal release process is performed by running `./scripts/publish.sh` from the `spine-ts/` folder on a release branch such as `4.3`:
 
-1. Set the release version in the root `spine-ts/package.json` and every workspace `package.json`. Internal `@esotericsoftware/spine-*` dependencies must use the same version:
+```bash
+cd spine-ts
+./scripts/publish.sh
+```
+
+The script increments the patch version, optionally updates `CHANGELOG.md`, updates public workspace package versions, updates the private Construct 3 package/addon versions, refreshes `package-lock.json` in place with `npm install --workspaces`, commits the changes, creates the matching `spine-ts-x.y.z` tag, and pushes the branch and tag.
+
+If doing the same steps manually, from the repository root:
+
+1. Set the release version in the root `spine-ts/package.json`, public workspace `package.json` files, private Construct 3 workspace `package.json` files, and `spine-construct3/src/addon.json`. Public internal `@esotericsoftware/spine-*` dependencies must use the same version:
 
 ```json
 "version": "4.3.8"
@@ -198,6 +249,7 @@ The manual process is shown below for reference, but it is normally performed au
 ```bash
 cd spine-ts
 npm install --workspaces
+cd ..
 ```
 
 3. Add a matching entry to `spine-ts/CHANGELOG.md`. If previous commits already documented the changes under `## Unreleased`, usually all you need to do is add the release heading below `## Unreleased` and move those entries under it:
@@ -215,7 +267,7 @@ npm install --workspaces
 4. Commit and push the release version:
 
 ```bash
-git add spine-ts/package.json spine-ts/package-lock.json spine-ts/spine-*/package.json spine-ts/CHANGELOG.md
+git add spine-ts/package.json spine-ts/package-lock.json spine-ts/spine-*/package.json spine-ts/spine-construct3/spine-construct3-lib/package.json spine-ts/spine-construct3/src/addon.json spine-ts/CHANGELOG.md
 git commit -m "[ts] Release 4.3.8"
 git push origin 4.3
 ```
@@ -227,6 +279,6 @@ git tag spine-ts-4.3.8
 git push origin spine-ts-4.3.8
 ```
 
-The tag triggers the GitHub Actions release workflow. It verifies the tag version matches every package, builds all packages, uploads `spine-ts.zip` to the Esoteric Software server for the matching release line, for example `4.3`, and publishes all npm workspaces using trusted publishing.
+The tag triggers the GitHub Actions release workflow. It verifies the tag version matches the public packages and the Construct 3 package/addon versions, builds all packages, uploads `spine-ts.zip` to the Esoteric Software server for the matching release line, for example `4.3`, deploys the Construct 3 plugin zip artifacts to the Construct 3 update server for the same release line, and publishes the public npm workspaces using trusted publishing.
 
-6. Check the workflow result, the uploaded zip archive, and the npm package pages.
+6. Check the workflow result, the uploaded `spine-ts.zip`, the uploaded Construct 3 zip artifacts, and the npm package pages.

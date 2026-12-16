@@ -103,6 +103,7 @@ public class AnimationState {
 				if (current.delay > 0) continue;
 				currentDelta = -current.delay;
 				current.delay = 0;
+				animationsChanged = true;
 			}
 
 			TrackEntry next = current.next;
@@ -120,8 +121,8 @@ public class AnimationState {
 					}
 					continue;
 				}
-			} else if (current.trackLast >= current.trackEnd && current.mixingFrom == null) {
-				// Clear the track when there is no next entry, the track end time is reached, and there is no mixingFrom.
+			} else if (current.trackLast >= current.trackEnd && current.mixedOut) {
+				// Clear the track when there is no next entry and the entry was applied mixed out after the track end time.
 				tracks[i] = null;
 				queue.end(current);
 				clearNext(current);
@@ -154,16 +155,12 @@ public class AnimationState {
 		from.animationLast = from.nextAnimationLast;
 		from.trackLast = from.nextTrackLast;
 
-		// The from entry was applied at least once and the mix is complete.
-		if (to.nextTrackLast != -1 && to.mixTime >= to.mixDuration) {
+		// The mix is complete and the from entry was applied with it complete, so it is mixed out.
+		if (from.mixedOut && to.mixTime >= to.mixDuration) {
 			// Mixing is complete for all entries before the from entry or the mix is instantaneous.
 			if (from.totalAlpha == 0 || to.mixDuration == 0) {
 				to.mixingFrom = from.mixingFrom;
 				if (from.mixingFrom != null) from.mixingFrom.mixingTo = to;
-				if (from.totalAlpha == 0) {
-					for (TrackEntry next = to; next.mixingTo != null; next = next.mixingTo)
-						next.keepHold = true;
-				}
 				queue.end(from);
 			}
 			return finished;
@@ -191,10 +188,14 @@ public class AnimationState {
 
 			// Apply mixing from entries first.
 			float alpha = current.alpha;
+			boolean out = false;
 			if (current.mixingFrom != null)
 				alpha *= applyMixingFrom(current, skeleton);
-			else if (current.trackTime >= current.trackEnd && current.next == null) //
+			else if (current.trackTime >= current.trackEnd && current.next == null) {
 				alpha = 0; // Set to setup pose the last time the entry will be applied.
+				out = true;
+			}
+			current.mixedOut = out;
 
 			// Apply current entry.
 			float animationLast = current.animationLast, animationTime = current.getAnimationTime(), applyTime = animationTime;
@@ -215,7 +216,7 @@ public class AnimationState {
 				}
 			} else {
 				int[] timelineMode = current.timelineMode.items;
-				boolean retainAttachments = alpha >= current.alphaAttachmentThreshold;
+				boolean retainAttachments = !out && alpha >= current.alphaAttachmentThreshold;
 				boolean add = current.additive, shortestRotation = add || current.shortestRotation;
 				boolean firstFrame = !shortestRotation && current.timelinesRotation.size != timelineCount << 1;
 				float[] timelinesRotation = firstFrame ? current.timelinesRotation.setSize(timelineCount << 1)
@@ -228,7 +229,7 @@ public class AnimationState {
 					else if (timeline instanceof AttachmentTimeline attachmentTimeline)
 						applyAttachmentTimeline(attachmentTimeline, skeleton, applyTime, from, retainAttachments);
 					else
-						timeline.apply(skeleton, animationLast, applyTime, applyEvents, alpha, from, add, false, false);
+						timeline.apply(skeleton, animationLast, applyTime, applyEvents, alpha, from, add, out, false);
 				}
 			}
 			if (current.reverse) eventsReverse(current, animationLast, animationTime);
@@ -310,6 +311,7 @@ public class AnimationState {
 
 		from.nextAnimationLast = animationTime;
 		from.nextTrackLast = from.trackTime;
+		from.mixedOut = mix == 1;
 		return mix;
 	}
 
@@ -376,9 +378,10 @@ public class AnimationState {
 		// Mix between rotations using the direction of the shortest route on the first frame.
 		float total, diff = r2 - r1;
 		diff -= (float)Math.ceil(diff / 360 - 0.5f) * 360;
-		if (diff == 0)
+		if (diff == 0) {
 			total = timelinesRotation[i];
-		else {
+			total = timelinesRotation[i] = Math.signum(total) * (float)Math.ceil(Math.abs(total) / 360 - 0.5f) * 360;
+		} else {
 			float lastTotal, lastDiff;
 			if (firstFrame) {
 				lastTotal = 0;
@@ -524,6 +527,7 @@ public class AnimationState {
 			from.mixingTo = current;
 			current.mixTime = 0;
 			from.timelinesRotation.clear(); // Reset rotation for mixing out, in case entry was mixed in.
+			from.mixedOut = false; // Reset in case it was applied past its track end.
 		}
 
 		queue.start(current);
@@ -712,7 +716,7 @@ public class AnimationState {
 		entry.mixDuration = last == null ? 0 : data.getMix(last.animation, animation);
 		entry.mixInterpolation = Interpolation.linear;
 		entry.totalAlpha = 0;
-		entry.keepHold = false;
+		entry.mixedOut = false;
 		return entry;
 	}
 
@@ -734,7 +738,7 @@ public class AnimationState {
 		TrackEntry[] tracks = this.tracks.items;
 		for (int i = 0; i < n; i++) {
 			TrackEntry track = tracks[i];
-			if (track == null) continue;
+			if (track == null || track.delay > 0) continue;
 			TrackEntry entry = track;
 			while (entry.mixingFrom != null) // Move to last entry, then iterate in reverse.
 				entry = entry.mixingFrom;
@@ -752,7 +756,7 @@ public class AnimationState {
 		int[] timelineMode = entry.timelineMode.setSize(timelinesCount);
 		entry.timelineHoldMix.clear();
 		TrackEntry[] timelineHoldMix = entry.timelineHoldMix.setSize(timelinesCount);
-		boolean add = entry.additive, keepHold = entry.keepHold;
+		boolean add = entry.additive;
 		TrackEntry to = entry.mixingTo;
 
 		for (int i = 0; i < timelinesCount; i++) {
@@ -766,21 +770,18 @@ public class AnimationState {
 			}
 
 			// Hold if the next entry will overwrite this property.
-			int mode;
 			if (to == null || timeline.instant || (to.additive && timeline.additive) || !to.animation.hasTimeline(ids))
-				mode = from;
+				timelineMode[i] = from;
 			else {
-				mode = from | HOLD;
+				timelineMode[i] = from | HOLD;
 				// Find next entry that doesn't overwrite this property. Its mix fades out the hold, instead of it ending abruptly.
 				for (TrackEntry next = to.mixingTo; next != null; next = next.mixingTo) {
 					if ((next.additive && timeline.additive) || !next.animation.hasTimeline(ids)) {
-						if (next.mixDuration > 0) timelineHoldMix[i] = next;
+						timelineHoldMix[i] = next;
 						break;
 					}
 				}
 			}
-			if (keepHold) mode = (mode & ~HOLD) | (timelineMode[i] & HOLD);
-			timelineMode[i] = mode;
 		}
 	}
 
@@ -883,7 +884,7 @@ public class AnimationState {
 		@Null TrackEntry previous, next, mixingFrom, mixingTo;
 		@Null AnimationStateListener listener;
 		int trackIndex;
-		boolean loop, additive, reverse, shortestRotation, keepHold;
+		boolean loop, additive, reverse, shortestRotation, mixedOut;
 		float eventThreshold, mixAttachmentThreshold, alphaAttachmentThreshold, mixDrawOrderThreshold;
 		float animationStart, animationEnd, animationLast, nextAnimationLast;
 		float delay, trackTime, trackLast, nextTrackLast, trackEnd, timeScale;
@@ -892,9 +893,9 @@ public class AnimationState {
 
 		/** For each timeline:
 		 * <li>Bits 0-1: MixFrom.
-		 * <li>Bit 2, HOLD: 0 = mix out using alphaMix, 1 = apply full alpha to prevent dipping. Timeline is first on its track to
-		 * set the property and the next entry (mixingTo) also sets it. When held, timelineHoldMix's mix controls how the hold fades
-		 * out (for 3+ entry chains where the chain eventually stops setting the property). */
+		 * <li>Bit 2, HOLD: 0 = mix out using alphaMix, 1 = mix out using alphaHold. Set when the next entry (mixingTo) also sets
+		 * the property, so it mixes from the held value instead of the value dipping. The hold is faded out by the mix of
+		 * timelineHoldMix: the first later entry that doesn't set the property, or null if all later entries do. */
 		final IntArray timelineMode = new IntArray();
 		final Array<TrackEntry> timelineHoldMix = new Array(true, 8, TrackEntry[]::new);
 		final FloatArray timelinesRotation = new FloatArray();

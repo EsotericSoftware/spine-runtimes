@@ -110,6 +110,7 @@ class AnimationState {
 					continue;
 				currentDelta = -current.delay;
 				current.delay = 0;
+				animationsChanged = true;
 			}
 
 			var next:TrackEntry = current.next;
@@ -127,8 +128,8 @@ class AnimationState {
 					}
 					continue;
 				}
-			} else if (current.trackLast >= current.trackEnd && current.mixingFrom == null) {
-				// Clear the track when there is no next entry, the track end time is reached, and there is no mixingFrom.
+			} else if (current.trackLast >= current.trackEnd && current.mixedOut) {
+				// Clear the track when there is no next entry and the entry was applied mixed out after the track end time.
 				tracks[i] = null;
 				queue.end(current);
 				clearNext(current);
@@ -166,20 +167,13 @@ class AnimationState {
 		from.animationLast = from.nextAnimationLast;
 		from.trackLast = from.nextTrackLast;
 
-		// The from entry was applied at least once and the mix is complete.
-		if (to.nextTrackLast != -1 && to.mixTime >= to.mixDuration) {
+		// The mix is complete and the from entry was applied with it complete, so it is mixed out.
+		if (from.mixedOut && to.mixTime >= to.mixDuration) {
 			// Mixing is complete for all entries before the from entry or the mix is instantaneous.
 			if (from.totalAlpha == 0 || to.mixDuration == 0) {
 				to.mixingFrom = from.mixingFrom;
 				if (from.mixingFrom != null)
 					from.mixingFrom.mixingTo = to;
-				if (from.totalAlpha == 0) {
-					var next = to;
-					while (next.mixingTo != null) {
-						next.keepHold = true;
-						next = next.mixingTo;
-					}
-				}
 				queue.end(from);
 			}
 			return finished;
@@ -210,11 +204,14 @@ class AnimationState {
 
 			// Apply mixing from entries first.
 			var alpha:Float = current.alpha;
+			var out:Bool = false;
 			if (current.mixingFrom != null) {
 				alpha *= applyMixingFrom(current, skeleton);
 			} else if (current.trackTime >= current.trackEnd && current.next == null) {
 				alpha = 0;
+				out = true;
 			}
+			current.mixedOut = out;
 
 			// Apply current entry.
 			var animationLast:Float = current.animationLast,
@@ -236,7 +233,7 @@ class AnimationState {
 				}
 			} else {
 				var timelineMode:Array<Int> = current.timelineMode;
-				var retainAttachments:Bool = alpha >= current.alphaAttachmentThreshold;
+				var retainAttachments:Bool = !out && alpha >= current.alphaAttachmentThreshold;
 				var add = current.additive,
 					shortestRotation = add || current.shortestRotation;
 				var firstFrame:Bool = !shortestRotation && current.timelinesRotation.length != timelineCount << 1;
@@ -251,7 +248,7 @@ class AnimationState {
 					} else if (Std.isOfType(timeline, AttachmentTimeline)) {
 						applyAttachmentTimeline(cast(timeline, AttachmentTimeline), skeleton, applyTime, from, retainAttachments);
 					} else {
-						timeline.apply(skeleton, animationLast, applyTime, applyEvents, alpha, from, add, false, false);
+						timeline.apply(skeleton, animationLast, applyTime, applyEvents, alpha, from, add, out, false);
 					}
 				}
 			}
@@ -343,6 +340,7 @@ class AnimationState {
 		events.resize(0);
 		from.nextAnimationLast = animationTime;
 		from.nextTrackLast = from.trackTime;
+		from.mixedOut = mix == 1;
 
 		return mix;
 	}
@@ -415,6 +413,7 @@ class AnimationState {
 		diff -= Math.ceil(diff / 360 - 0.5) * 360;
 		if (diff == 0) {
 			total = timelinesRotation[i];
+			total = timelinesRotation[i] = MathUtils.signum(total) * Math.ceil(Math.abs(total) / 360 - 0.5) * 360;
 		} else {
 			var lastTotal:Float = 0, lastDiff:Float = 0;
 			if (firstFrame) {
@@ -602,6 +601,7 @@ class AnimationState {
 			current.mixTime = 0;
 
 			from.timelinesRotation.resize(0); // Reset rotation for mixing out, in case entry was mixed in.
+			from.mixedOut = false; // Reset in case it was applied past its track end.
 		}
 
 		queue.start(current);
@@ -810,7 +810,7 @@ class AnimationState {
 		entry.mixDuration = last == null ? 0 : data.getMix(last.animation, animation);
 		entry.mixInterpolation = Interpolation.linear;
 		entry.totalAlpha = 0;
-		entry.keepHold = false;
+		entry.mixedOut = false;
 		return entry;
 	}
 
@@ -832,7 +832,7 @@ class AnimationState {
 		var entry:TrackEntry = null;
 		for (i in 0...tracks.length) {
 			var track = tracks[i];
-			if (track == null)
+			if (track == null || track.delay > 0)
 				continue;
 			entry = track;
 			while (entry.mixingFrom != null)
@@ -854,7 +854,7 @@ class AnimationState {
 		entry.timelineHoldMix.resize(0);
 		var timelineHoldMix:Array<TrackEntry> = entry.timelineHoldMix;
 		timelineHoldMix.resize(timelinesCount);
-		var add = entry.additive, keepHold = entry.keepHold;
+		var add = entry.additive;
 
 		for (i in 0...timelinesCount) {
 			var timeline:Timeline = timelines[i];
@@ -866,24 +866,19 @@ class AnimationState {
 				continue;
 			}
 
-			var mode:Int;
 			if (to == null || timeline.instant || (to.additive && timeline.additive) || !to.animation.hasTimeline(ids))
-				mode = from;
+				timelineMode[i] = from;
 			else {
-				mode = from | HOLD;
+				timelineMode[i] = from | HOLD;
 				var next:TrackEntry = to.mixingTo;
 				while (next != null) {
 					if ((next.additive && timeline.additive) || !next.animation.hasTimeline(ids)) {
-						if (next.mixDuration > 0)
-							timelineHoldMix[i] = next;
+						timelineHoldMix[i] = next;
 						break;
 					}
 					next = next.mixingTo;
 				}
 			}
-			if (keepHold)
-				mode = (mode & ~HOLD) | (timelineMode[i] & HOLD);
-			timelineMode[i] = mode;
 		}
 	}
 

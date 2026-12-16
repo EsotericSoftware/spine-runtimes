@@ -37,6 +37,11 @@
 #include "SpineSkeletonFileResource.h"
 #include "SpineSkeletonDataResource.h"
 #include "SpineSprite.h"
+#if VERSION_MAJOR > 3
+#include "SpineSprite3D.h"
+#include "SpineSlotNode3D.h"
+#endif
+#include "SpineController.h"
 #include "SpineSkeleton.h"
 #include "SpineAnimationState.h"
 #include "SpineAnimationTrack.h"
@@ -99,6 +104,7 @@ void initialize_spine_godot_module(ModuleInitializationLevel level) {
 		GDREGISTER_CLASS(SpineBinaryResourceImportPlugin);
 		GDREGISTER_CLASS(SpineSkeletonDataResourceInspectorPlugin);
 		GDREGISTER_CLASS(SpineEditorPropertyAnimationMixes);
+		GDREGISTER_INTERNAL_CLASS(SpineSprite3DGizmoPlugin);
 		GDREGISTER_CLASS(SpineEditorPlugin);
 		EditorPlugins::add_plugin_class(StringName("SpineEditorPlugin"));
 #endif
@@ -118,6 +124,7 @@ void initialize_spine_godot_module(ModuleInitializationLevel level) {
 	if (level == MODULE_INITIALIZATION_LEVEL_EDITOR) {
 #ifdef TOOLS_ENABLED
 		EditorNode::add_init_callback(editor_init_callback);
+		GDREGISTER_INTERNAL_CLASS(SpineSprite3DGizmoPlugin);
 		GDREGISTER_CLASS(SpineEditorPropertyAnimationMixes);
 		return;
 #endif
@@ -145,8 +152,13 @@ void register_spine_godot_types() {
 	GDREGISTER_CLASS(SpineSkeletonFileResource);
 	GDREGISTER_CLASS(SpineSkeletonDataResource);
 	GDREGISTER_CLASS(SpineAnimationMix);
+	GDREGISTER_INTERNAL_CLASS(SpineController);
 	GDREGISTER_CLASS(SpineSprite);
 	GDREGISTER_CLASS(SpineMesh2D);
+#if VERSION_MAJOR > 3
+	GDREGISTER_CLASS(SpineSprite3D);
+	GDREGISTER_CLASS(SpineSlotNode3D);
+#endif
 	GDREGISTER_CLASS(SpineSkeleton);
 	GDREGISTER_CLASS(SpineAnimationState);
 	GDREGISTER_CLASS(SpineAnimation);
@@ -184,11 +196,26 @@ void register_spine_godot_types() {
 
 	GDREGISTER_CLASS(SpineSlotNode);
 	GDREGISTER_CLASS(SpineBoneNode);
-#ifndef SPINE_GODOT_EXTENSION
 	GDREGISTER_CLASS(SpineAnimationTrack);
-#endif
 
 #ifdef SPINE_GODOT_EXTENSION
+#if VERSION_MAJOR > 4 || (VERSION_MAJOR == 4 && VERSION_MINOR >= 7)
+	Ref<SpineAtlasResourceFormatLoader> atlas_loader_ref = memnew(SpineAtlasResourceFormatLoader);
+	atlas_loader = atlas_loader_ref.ptr();
+	ResourceLoader::get_singleton()->add_resource_format_loader(atlas_loader_ref);
+
+	Ref<SpineAtlasResourceFormatSaver> atlas_saver_ref = memnew(SpineAtlasResourceFormatSaver);
+	atlas_saver = atlas_saver_ref.ptr();
+	ResourceSaver::get_singleton()->add_resource_format_saver(atlas_saver_ref);
+
+	Ref<SpineSkeletonFileResourceFormatLoader> skeleton_file_loader_ref = memnew(SpineSkeletonFileResourceFormatLoader);
+	skeleton_file_loader = skeleton_file_loader_ref.ptr();
+	ResourceLoader::get_singleton()->add_resource_format_loader(skeleton_file_loader_ref);
+
+	Ref<SpineSkeletonFileResourceFormatSaver> skeleton_file_saver_ref = memnew(SpineSkeletonFileResourceFormatSaver);
+	skeleton_file_saver = skeleton_file_saver_ref.ptr();
+	ResourceSaver::get_singleton()->add_resource_format_saver(skeleton_file_saver_ref);
+#else
 	atlas_loader = memnew(SpineAtlasResourceFormatLoader);
 	ResourceLoader::get_singleton()->add_resource_format_loader(atlas_loader);
 
@@ -200,8 +227,26 @@ void register_spine_godot_types() {
 
 	skeleton_file_saver = memnew(SpineSkeletonFileResourceFormatSaver);
 	ResourceSaver::get_singleton()->add_resource_format_saver(skeleton_file_saver);
+#endif
 #else
 #if VERSION_MAJOR > 3
+#if VERSION_MAJOR > 4 || (VERSION_MAJOR == 4 && VERSION_MINOR >= 7)
+	Ref<SpineAtlasResourceFormatLoader> atlas_loader_ref = memnew(SpineAtlasResourceFormatLoader);
+	atlas_loader = atlas_loader_ref.ptr();
+	ResourceLoader::add_resource_format_loader(atlas_loader_ref);
+
+	Ref<SpineAtlasResourceFormatSaver> atlas_saver_ref = memnew(SpineAtlasResourceFormatSaver);
+	atlas_saver = atlas_saver_ref.ptr();
+	ResourceSaver::add_resource_format_saver(atlas_saver_ref);
+
+	Ref<SpineSkeletonFileResourceFormatLoader> skeleton_file_loader_ref = memnew(SpineSkeletonFileResourceFormatLoader);
+	skeleton_file_loader = skeleton_file_loader_ref.ptr();
+	ResourceLoader::add_resource_format_loader(skeleton_file_loader_ref);
+
+	Ref<SpineSkeletonFileResourceFormatSaver> skeleton_file_saver_ref = memnew(SpineSkeletonFileResourceFormatSaver);
+	skeleton_file_saver = skeleton_file_saver_ref.ptr();
+	ResourceSaver::add_resource_format_saver(skeleton_file_saver_ref);
+#else
 	atlas_loader = memnew(SpineAtlasResourceFormatLoader);
 	ResourceLoader::add_resource_format_loader(atlas_loader);
 
@@ -213,6 +258,7 @@ void register_spine_godot_types() {
 
 	skeleton_file_saver = memnew(SpineSkeletonFileResourceFormatSaver);
 	ResourceSaver::add_resource_format_saver(skeleton_file_saver);
+#endif
 #else
 	atlas_loader = memnew(SpineAtlasResourceFormatLoader);
 	ResourceLoader::add_resource_format_loader(atlas_loader);
@@ -232,6 +278,7 @@ void register_spine_godot_types() {
 #ifdef SPINE_GODOT_EXTENSION
 void uninitialize_spine_godot_module(ModuleInitializationLevel level) {
 	if (level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+		SpineSprite3D::clear_statics();
 		SpineSprite::clear_statics();
 		return;
 	}
@@ -241,10 +288,15 @@ void uninitialize_spine_godot_module(ModuleInitializationLevel level) {
 	ResourceSaver::get_singleton()->remove_resource_format_saver(atlas_saver);
 	ResourceLoader::get_singleton()->remove_resource_format_loader(skeleton_file_loader);
 	ResourceSaver::get_singleton()->remove_resource_format_saver(skeleton_file_saver);
+	atlas_loader = nullptr;
+	atlas_saver = nullptr;
+	skeleton_file_loader = nullptr;
+	skeleton_file_saver = nullptr;
 }
 #elif VERSION_MAJOR > 3
 void uninitialize_spine_godot_module(ModuleInitializationLevel level) {
 	if (level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+		SpineSprite3D::clear_statics();
 		SpineSprite::clear_statics();
 		return;
 	}
@@ -253,6 +305,10 @@ void uninitialize_spine_godot_module(ModuleInitializationLevel level) {
 	ResourceSaver::remove_resource_format_saver(atlas_saver);
 	ResourceLoader::remove_resource_format_loader(skeleton_file_loader);
 	ResourceSaver::remove_resource_format_saver(skeleton_file_saver);
+	atlas_loader = nullptr;
+	atlas_saver = nullptr;
+	skeleton_file_loader = nullptr;
+	skeleton_file_saver = nullptr;
 }
 #else
 void unregister_spine_godot_types() {
@@ -260,6 +316,10 @@ void unregister_spine_godot_types() {
 	ResourceSaver::remove_resource_format_saver(atlas_saver);
 	ResourceLoader::remove_resource_format_loader(skeleton_file_loader);
 	ResourceSaver::remove_resource_format_saver(skeleton_file_saver);
+	atlas_loader = nullptr;
+	atlas_saver = nullptr;
+	skeleton_file_loader = nullptr;
+	skeleton_file_saver = nullptr;
 }
 #endif
 

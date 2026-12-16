@@ -37,7 +37,7 @@
     const game = new Phaser.Game(config);
 
     function preload() {
-      this.load.spineBinary("spineboy-data", "/assets/spineboy-pro.skel");
+      this.load.spineSkeleton("spineboy-data", "/assets/spineboy-pro.skel");
       this.load.spineAtlas("spineboy-atlas", "/assets/spineboy-pma.atlas");
     }
 
@@ -56,7 +56,7 @@
 
       this.input.on(
         "pointermove",
-        function (pointer) {
+        (pointer) => {
           spineboy.setPosition(pointer.x, pointer.y);
         },
         this
@@ -64,7 +64,7 @@
 
       this.input.on(
         "pointerdown",
-        function (pointer) {
+        (pointer) => {
           renderTexture.draw(spineboy);
           spineboy.angle += 10;
         },

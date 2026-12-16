@@ -14,6 +14,7 @@
 		By default, a Spine sprite is updated during the standard [code]process[/code] update. It can be set to update during the physics update via the [code]process_mode[/code] property. It can also be set to be updated manually, in which case [code]update_skeleton[/code] must be called so the internal animation state is updated and applied to the skeleon.
 		The Spine sprite provides the method to query ([code]get_global_bone_transform()[/code]) and set ([code]set_global_bone_transform[/code]) a bone's global transform. This can be used to have another node follow a bone, or have a bone follow e.g. the mouse or another node. Alternatively, a [code]SpineBoneNode[/code] can be used to achieve the same, without having to manually update and synchronize transforms.
 		The Spine sprite provides signals to listen for animation state events, such as an animation having completed or when a user defined event occurred. It also provides signals before the animations state is updated and applied, and before and after the world transforms of bones have been computed, allowing to modify the underlying skeleton before these actions happen.
+		Skeleton, animation state, track entry, bone, slot, and constraint objects obtained from a Spine sprite are instance objects. Clear retained references and reacquire them after changing [member skeleton_data_res]. Retained references are made inert when the resource is reloaded or the sprite is freed.
 		In editor mode, the Spine sprite provides properties to show debugging information, such as bone and slot names on hover, regions and meshes, and so forth. This can be used to inspect a skeleton and its hierarchy in the editor viewport.
 		To animate a Spine sprite via the Godot animation player, [code]SpineAnimationTrack[/code] instances can be used. See the Spine Godot Runtimes documentation and the [code]examples/08-animation-player[/code] examople for more information.
 	</description>
@@ -39,6 +40,12 @@
 				Returns the skeleton.
 			</description>
 		</method>
+		<method name="get_time_scale">
+			<return type="float" />
+			<description>
+				Returns the time scale applied to animation state and skeleton updates.
+			</description>
+		</method>
 		<method name="new_skin">
 			<return type="SpineSkin" />
 			<argument index="0" name="name" type="String" />
@@ -57,6 +64,13 @@
 			<argument index="1" name="global_transform" type="Transform2D" />
 			<description>
 				Sets a bone's global transform. This must be done before the skeleton world transforms are computed.
+			</description>
+		</method>
+		<method name="set_time_scale">
+			<return type="void" />
+			<argument index="0" name="v" type="float" />
+			<description>
+				Sets the time scale applied to animation state and skeleton updates.
 			</description>
 		</method>
 		<method name="update_skeleton">
@@ -100,9 +114,15 @@
 		</member>
 		<member name="regions_color" type="Color" setter="set_debug_regions_color" getter="get_debug_regions_color" default="Color( 0, 0, 1, 0.5 )">
 		</member>
+		<member name="root" type="bool" setter="set_debug_root" getter="get_debug_root" default="false">
+		</member>
+		<member name="root_color" type="Color" setter="set_debug_root_color" getter="get_debug_root_color" default="Color( 1, 1, 1, 0.5 )">
+		</member>
 		<member name="screen_material" type="Material" setter="set_screen_material" getter="get_screen_material">
 		</member>
 		<member name="skeleton_data_res" type="SpineSkeletonDataResource" setter="set_skeleton_data_res" getter="get_skeleton_data_res">
+		</member>
+		<member name="time_scale" type="float" setter="set_time_scale" getter="get_time_scale" default="1.0">
 		</member>
 		<member name="update_mode" type="int" setter="set_update_mode" getter="get_update_mode" enum="SpineConstant.UpdateMode" default="0">
 		</member>

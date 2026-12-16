@@ -206,7 +206,14 @@ export class SpinePipe implements RenderPipe<Spine> {
 
 		if (!gpuSpine) return;
 
-		spine._validateAndTransformAttachments();
+		// Pixi can call updateRenderable without a preceding validateRenderable in the same frame (for example,
+		// when a parent's transform or alpha changes). If the batch must be rebuilt, request the rebuild instead of
+		// writing into attribute buffer ranges that may now belong to other elements.
+		if (this.validateRenderable(spine)) {
+			const renderGroup = spine.renderGroup || spine.parentRenderGroup;
+			if (renderGroup) renderGroup.structureDidChange = true;
+			return;
+		}
 
 		spine.spineAttachmentsDirty = false;
 		spine.spineTexturesDirty = false;
@@ -235,7 +242,7 @@ export class SpinePipe implements RenderPipe<Spine> {
 	}
 
 	destroyRenderable (spine: Spine) {
-		(this.gpuSpineData[spine.uid] as unknown) = null;
+		delete this.gpuSpineData[spine.uid];
 		spine.off('destroyed', this._destroyRenderableBound);
 	}
 

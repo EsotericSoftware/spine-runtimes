@@ -147,6 +147,8 @@ namespace Spine.Unity {
 	}
 
 	public interface IThreadedRenderer {
+		/// <summary>Ownership flag: true while <c>SkeletonUpdateSystem</c> or third-party code updates the mesh
+		/// instead of the component's own <c>LateUpdate</c>. Only clear a flag you have set yourself.</summary>
 		bool IsUpdatedExternally { get; set; }
 		bool RequiresMeshBufferAssignmentMainThread { get; }
 		void UpdateMeshAndMaterialsToBuffers ();

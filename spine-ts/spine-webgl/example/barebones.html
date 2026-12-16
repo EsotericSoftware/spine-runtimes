@@ -29,7 +29,7 @@
 			}
 
 			initialize(canvas) {
-				let assetManager = canvas.assetManager;
+				const assetManager = canvas.assetManager;
 
 				// Create the texture atlas.
 				var atlas = assetManager.require("/assets/spineboy-pma.atlas");
@@ -48,7 +48,7 @@
 				// Create an AnimationState, and set the "run" animation in looping mode.
 				var animationStateData = new spine.AnimationStateData(skeletonData);
 				this.animationState = new spine.AnimationState(animationStateData);
-				this.animationState.setAnimation(0, "run", true);
+				this.animationState.setAnimation(0, "portal", true);
 			}
 
 			update(canvas, delta) {
@@ -61,7 +61,7 @@
 			}
 
 			render(canvas) {
-				let renderer = canvas.renderer;
+				const renderer = canvas.renderer;
 				// Resize the viewport to the full canvas.
 				renderer.resize(spine.ResizeMode.Expand);
 
