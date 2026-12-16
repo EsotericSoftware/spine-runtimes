@@ -239,7 +239,7 @@ namespace Spine.Unity {
 				Slot slot = drawOrderItems[i];
 				if (!slot.Bone.Active
 #if SLOT_ALPHA_DISABLES_ATTACHMENT
-					|| slot.AppliedPose.GetColor().a == 0f
+					|| (slot.AppliedPose.GetColor().a == 0f && !(slot.AppliedPose.Attachment is ClippingAttachment))
 #endif
 					) {
 					workingAttachmentsItems[i] = null;
@@ -373,7 +373,8 @@ namespace Spine.Unity {
 				Slot slot = drawOrderItems[i];
 				if (!slot.Bone.Active
 #if SLOT_ALPHA_DISABLES_ATTACHMENT
-					|| (slot.AppliedPose.GetColor().a == 0f && slot.Data != clippingEndSlot)
+					|| (slot.AppliedPose.GetColor().a == 0f && slot.Data != clippingEndSlot
+						&& !(slot.AppliedPose.Attachment is ClippingAttachment))
 #endif
 					) {
 #if SPINE_TRIANGLECHECK
@@ -591,7 +592,7 @@ namespace Spine.Unity {
 				Color slotC = slotPose.GetColor();
 				if (!slot.Bone.Active
 #if SLOT_ALPHA_DISABLES_ATTACHMENT
-					|| slotC.a == 0f
+					|| (slotC.a == 0f && !(slotPose.Attachment is ClippingAttachment))
 #endif
 				) {
 					clipper.ClipEnd(slot);

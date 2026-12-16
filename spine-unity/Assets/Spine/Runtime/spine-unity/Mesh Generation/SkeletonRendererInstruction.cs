@@ -109,7 +109,7 @@ namespace Spine.Unity {
 				Slot slot = drawOrderItems[startSlot + i];
 				if (!slot.Bone.Active
 #if SLOT_ALPHA_DISABLES_ATTACHMENT
-					|| slot.AppliedPose.GetColor().a == 0f
+					|| (slot.AppliedPose.GetColor().a == 0f && !(slot.AppliedPose.Attachment is ClippingAttachment))
 #endif
 					) {
 					attachmentsItems[i] = null;
