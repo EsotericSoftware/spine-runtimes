@@ -39,10 +39,12 @@ import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.Pool;
 
+import com.esotericsoftware.spine.Animation.BoneTimeline;
 import com.esotericsoftware.spine.Animation.EventTimeline;
 import com.esotericsoftware.spine.Animation.PhysicsConstraintResetTimeline;
 import com.esotericsoftware.spine.Animation.RotateTimeline;
 import com.esotericsoftware.spine.Animation.Timeline;
+import com.esotericsoftware.spine.Animation.TranslateXTimeline;
 import com.esotericsoftware.spine.AnimationState.AnimationStateListener;
 import com.esotericsoftware.spine.AnimationState.TrackEntry;
 import com.esotericsoftware.spine.attachments.AttachmentLoader;
@@ -860,6 +862,13 @@ public class AnimationStateTests {
 		resetTimeline.setFrame(0, 0);
 		testUnkeyedRotation(resetTimeline);
 
+		testHoldSameFrame();
+		testHoldQueued();
+		testHoldMixingToChanged();
+		testHoldNeverApplied();
+		testMixDurationReduced(0);
+		testMixDurationReduced(0.1f);
+
 		System.out.println("AnimationState tests passed.");
 	}
 
@@ -903,6 +912,65 @@ public class AnimationStateTests {
 			}
 		}
 		if (state.getTrack(0).mixingFrom != null) throw new AssertionError("Mixing did not finish.");
+	}
+
+	/** A timeline is held when the next entry keys the same property. Setting another animation in the same frame mixes out that
+	 * entry too, which must not leave the held value. */
+	private void testHoldSameFrame () {
+		var test = new PoseTest();
+		test.state.setAnimation(0, animation("start", x(1, 100), rotate(1, 90)), false);
+		test.frames(70);
+		test.state.setAnimation(0, animation("next", x(1, 55), rotate(1, 45)), false);
+		test.state.setAnimation(0, animation("other", x(2, 7)), false);
+		test.expect("Hold, same frame", 3, 0, 0);
+	}
+
+	/** As above, with the next entry applied once before it is replaced. */
+	private void testHoldQueued () {
+		var test = new PoseTest();
+		test.state.setAnimation(0, animation("start", x(1, 100), rotate(1, 90)), false);
+		test.frames(70);
+		test.state.addAnimation(0, animation("next", x(1, 55), rotate(1, 45)), false, 0);
+		test.state.addAnimation(0, animation("other", x(2, 7)), false, 0.0001f);
+		test.expect("Hold, queued", 1, 55, 45);
+		test.expect("Hold, queued", 3, 0, 0);
+	}
+
+	/** When the next entry of a held timeline is removed, the hold must mix out using the entry that replaced it. */
+	private void testHoldMixingToChanged () {
+		var test = new PoseTest();
+		test.state.setEmptyAnimation(0, 0);
+		test.frames(1);
+		test.state.setAnimation(0, animation("first", x(1, 55)), false).setMixDuration(0.1f);
+		test.frames(1);
+		test.state.setAnimation(0, animation("second", x(1, 66)), false).setMixDuration(0.25f);
+		test.frames(7); // The empty animation is removed while second is mixing in.
+		test.state.setAnimation(0, animation("other", x(2, 7)), false);
+		test.expect("Hold, mixingTo changed", 4, 0, 0);
+	}
+
+	/** An entry that was never applied must hold when the next entry keys the same property, else the mix dips. */
+	private void testHoldNeverApplied () {
+		var test = new PoseTest();
+		test.state.setEmptyAnimation(0, 0);
+		test.frames(1);
+		test.state.setAnimation(0, animation("other", x(2, 7)), false);
+		test.frames(1);
+		test.state.setAnimation(0, animation("first", x(1, 66)), false);
+		test.state.setAnimation(0, animation("second", x(1, 66)), false).setMixDuration(0.25f);
+		test.expect("Hold, never applied", 16, 66, 0);
+	}
+
+	/** Reducing the mix duration below the mix time during a mix ends the mix, which must still mix out the from entry. */
+	private void testMixDurationReduced (float mixDuration) {
+		var test = new PoseTest();
+		test.state.setAnimation(0, animation("from", x(1, 100), rotate(1, 90)), false);
+		test.frames(1);
+		TrackEntry entry = test.state.setAnimation(0, animation("to", x(2, 7)), false);
+		entry.setMixDuration(0.5f);
+		test.frames(12);
+		entry.setMixDuration(mixDuration);
+		test.expect("Mix duration reduced to " + mixDuration, 3, 0, 0);
 	}
 
 	void setup (String description, Result... expectedArray) {
@@ -1053,6 +1121,41 @@ public class AnimationStateTests {
 		}
 	}
 
+	/** A skeleton with bone1 and bone2 under the root, for testing poses. */
+	static class PoseTest {
+		final SkeletonData data = new SkeletonData();
+		final Skeleton skeleton;
+		final AnimationState state;
+
+		PoseTest () {
+			var root = new BoneData(0, "root", null);
+			data.bones.add(root);
+			data.bones.add(new BoneData(1, "bone1", root));
+			data.bones.add(new BoneData(2, "bone2", root));
+			skeleton = new Skeleton(data);
+			state = new AnimationState(new AnimationStateData(data));
+		}
+
+		void frames (int count) {
+			for (int i = 0; i < count; i++) {
+				state.update(1 / 60f);
+				state.apply(skeleton);
+			}
+		}
+
+		/** Applies frames, checking bone1 after each. */
+		void expect (String test, int count, float x, float rotation) {
+			BonePose pose = skeleton.bones.items[1].pose;
+			for (int i = 1; i <= count; i++) {
+				frames(1);
+				if (!MathUtils.isEqual(pose.x, x) || !MathUtils.isEqual(pose.rotation, rotation)) {
+					throw new AssertionError(
+						test + ", frame " + i + ": x " + pose.x + " != " + x + " or rotation " + pose.rotation + " != " + rotation);
+				}
+			}
+		}
+	}
+
 	static float round (float value, int decimals) {
 		float shift = (float)Math.pow(10, decimals);
 		return Math.round(value * shift) / shift;
@@ -1061,6 +1164,33 @@ public class AnimationStateTests {
 	static String roundTime (float value) {
 		String text = Float.toString(round(value, 3));
 		return text.endsWith(".0") ? text.substring(0, text.length() - 2) : text;
+	}
+
+	/** Returns an animation with a duration of 1 for the bone timelines. */
+	static Animation animation (String name, Timeline... timelines) {
+		var bones = new IntArray();
+		for (Timeline timeline : timelines) {
+			int bone = ((BoneTimeline)timeline).getBoneIndex();
+			if (!bones.contains(bone)) bones.add(bone);
+		}
+		var animation = new Animation(name);
+		animation.setTimelines(new Array(timelines), bones);
+		animation.setDuration(1);
+		return animation;
+	}
+
+	/** Returns a timeline that keys a constant x. */
+	static Timeline x (int bone, float value) {
+		var timeline = new TranslateXTimeline(1, 0, bone);
+		timeline.setFrame(0, 0, value);
+		return timeline;
+	}
+
+	/** Returns a timeline that keys a constant rotation. */
+	static Timeline rotate (int bone, float value) {
+		var timeline = new RotateTimeline(1, 0, bone);
+		timeline.setFrame(0, 0, value);
+		return timeline;
 	}
 
 	static interface TestListener {
