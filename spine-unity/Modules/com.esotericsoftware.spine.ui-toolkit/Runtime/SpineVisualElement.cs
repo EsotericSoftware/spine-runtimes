@@ -258,6 +258,9 @@ namespace Spine.Unity {
 		protected void EnableRenderElement (VisualElement rendererElement) {
 			rendererElement.enabledSelf = true;
 			rendererElement.RegisterCallback<GeometryChangedEvent>(OnGeometryChanged);
+			// Layout or ReferenceBounds may have changed while disabled, without receiving a GeometryChangedEvent.
+			if (this.IsValid && referenceMeshBounds.size.x != 0 && referenceMeshBounds.size.y != 0)
+				AdjustOffsetScaleToMeshBounds(rendererElement);
 		}
 
 		protected void DisableRenderElement (VisualElement rendererElement) {
