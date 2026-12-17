@@ -263,6 +263,7 @@ namespace Spine.Unity {
 		protected void DisableRenderElement (VisualElement rendererElement) {
 			rendererElement.enabledSelf = false;
 			rendererElement.UnregisterCallback<GeometryChangedEvent>(OnGeometryChanged);
+			rendererElement.MarkDirtyRepaint(); // Clear previous geometry, GenerateVisualContents skips disabled elements.
 		}
 
 		protected void RemoveMultiMaterialRendererElements () {
