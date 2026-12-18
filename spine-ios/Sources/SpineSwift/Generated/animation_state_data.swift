@@ -40,20 +40,22 @@ import SpineC
 @objcMembers
 public class AnimationStateData: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _animationStateDataPtr: spine_animation_state_data
 
     public init(fromPointer ptr: spine_animation_state_data) {
+        self._animationStateDataPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
 
     public convenience init(_ skeletonData: SkeletonData) {
-        let ptr = spine_animation_state_data_create(skeletonData._ptr.assumingMemoryBound(to: spine_skeleton_data_wrapper.self))
+        let ptr = spine_animation_state_data_create(skeletonData._skeletonDataPtr)
         self.init(fromPointer: ptr!)
     }
 
     /// The SkeletonData to look up animations when they are specified by name.
     public var skeletonData: SkeletonData {
-        let result = spine_animation_state_data_get_skeleton_data(_ptr.assumingMemoryBound(to: spine_animation_state_data_wrapper.self))
+        let result = spine_animation_state_data_get_skeleton_data(_animationStateDataPtr)
         return SkeletonData(fromPointer: result!)
     }
 
@@ -61,38 +63,38 @@ public class AnimationStateData: NSObject {
     /// animations.
     public var defaultMix: Float {
         get {
-            let result = spine_animation_state_data_get_default_mix(_ptr.assumingMemoryBound(to: spine_animation_state_data_wrapper.self))
+            let result = spine_animation_state_data_get_default_mix(_animationStateDataPtr)
         return result
         }
         set {
-            spine_animation_state_data_set_default_mix(_ptr.assumingMemoryBound(to: spine_animation_state_data_wrapper.self), newValue)
+            spine_animation_state_data_set_default_mix(_animationStateDataPtr, newValue)
         }
     }
 
     /// Returns the mix duration to use when changing from the specified animation to the other on
     /// the same track, or the default mix if no mix duration has been set.
     public func getMix(_ from: Animation, _ to: Animation) -> Float {
-        let result = spine_animation_state_data_get_mix(_ptr.assumingMemoryBound(to: spine_animation_state_data_wrapper.self), from._ptr.assumingMemoryBound(to: spine_animation_wrapper.self), to._ptr.assumingMemoryBound(to: spine_animation_wrapper.self))
+        let result = spine_animation_state_data_get_mix(_animationStateDataPtr, from._animationPtr, to._animationPtr)
         return result
     }
 
     /// Removes all mixes and sets the default mix to 0.
     public func clear() {
-        spine_animation_state_data_clear(_ptr.assumingMemoryBound(to: spine_animation_state_data_wrapper.self))
+        spine_animation_state_data_clear(_animationStateDataPtr)
     }
 
     /// Sets a mix duration by animation names.
     public func setMix(_ fromName: String, _ toName: String, _ duration: Float) {
-        spine_animation_state_data_set_mix_1(_ptr.assumingMemoryBound(to: spine_animation_state_data_wrapper.self), fromName, toName, duration)
+        spine_animation_state_data_set_mix_1(_animationStateDataPtr, fromName, toName, duration)
     }
 
     /// Sets a mix duration when changing from the specified animation to the other. See
     /// TrackEntry.MixDuration.
     public func setMix2(_ from: Animation, _ to: Animation, _ duration: Float) {
-        spine_animation_state_data_set_mix_2(_ptr.assumingMemoryBound(to: spine_animation_state_data_wrapper.self), from._ptr.assumingMemoryBound(to: spine_animation_wrapper.self), to._ptr.assumingMemoryBound(to: spine_animation_wrapper.self), duration)
+        spine_animation_state_data_set_mix_2(_animationStateDataPtr, from._animationPtr, to._animationPtr, duration)
     }
 
     public func dispose() {
-        spine_animation_state_data_dispose(_ptr.assumingMemoryBound(to: spine_animation_state_data_wrapper.self))
+        spine_animation_state_data_dispose(_animationStateDataPtr)
     }
 }

@@ -41,39 +41,78 @@ import SpineC
 @objc(SpineTransformConstraint)
 @objcMembers
 public class TransformConstraint: TransformConstraintBase {
+    public let _transformConstraintPtr: spine_transform_constraint
+
     @nonobjc
     public init(fromPointer ptr: spine_transform_constraint) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_transform_constraint_base_wrapper.self))
+        self._transformConstraintPtr = ptr
+        super.init(fromPointer: spine_transform_constraint_cast_to_transform_constraint_base(ptr)!)
     }
 
     public convenience init(_ data: TransformConstraintData, _ skeleton: Skeleton) {
-        let ptr = spine_transform_constraint_create(data._ptr.assumingMemoryBound(to: spine_transform_constraint_data_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self))
+        let ptr = spine_transform_constraint_create(data._transformConstraintDataPtr, skeleton._skeletonPtr)
         self.init(fromPointer: ptr!)
     }
 
     /// The bones that will be modified by this transform constraint.
-    public var bones: ArrayBonePose {
-        let result = spine_transform_constraint_get_bones(_ptr.assumingMemoryBound(to: spine_transform_constraint_wrapper.self))
-        return ArrayBonePose(fromPointer: result!)
+    public var bones: ArrayBone {
+        let result = spine_transform_constraint_get_bones(_transformConstraintPtr)
+        return ArrayBone(fromPointer: result!)
     }
 
-    /// The bone whose world transform will be matched by the constrained bones.
-    public var source: Bone {
+    /// The bone whose world transform will be copied to the constrained bones, or NULL when the
+    /// TransformConstraintData::getVertexSource() is used.
+    public var source: Bone? {
         get {
-            let result = spine_transform_constraint_get_source(_ptr.assumingMemoryBound(to: spine_transform_constraint_wrapper.self))
-        return Bone(fromPointer: result!)
+            let result = spine_transform_constraint_get_source(_transformConstraintPtr)
+        return result.map { Bone(fromPointer: $0) }
         }
         set {
-            spine_transform_constraint_set_source(_ptr.assumingMemoryBound(to: spine_transform_constraint_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_bone_wrapper.self))
+            spine_transform_constraint_set_source(_transformConstraintPtr, newValue?._bonePtr)
         }
     }
 
-    public func copyAttachment(_ skeleton: Skeleton) -> TransformConstraint {
-        let result = spine_transform_constraint_copy(_ptr.assumingMemoryBound(to: spine_transform_constraint_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self))
-        return TransformConstraint(fromPointer: result!)
+    /// The slot of the TransformConstraintData::getVertexSource() vertex source, else NULL. Ignored
+    /// when the data has no vertex source; with neither a source bone nor a vertex source slot the
+    /// constraint does nothing (the reference runtime throws).
+    public var sourceSlot: Slot? {
+        get {
+            let result = spine_transform_constraint_get_source_slot(_transformConstraintPtr)
+        return result.map { Slot(fromPointer: $0) }
+        }
+        set {
+            spine_transform_constraint_set_source_slot(_transformConstraintPtr, newValue?._slotPtr)
+        }
+    }
+
+    /// When set, the source bone is read relative to this bone.
+    public var relativeSource: Bone? {
+        get {
+            let result = spine_transform_constraint_get_relative_source(_transformConstraintPtr)
+        return result.map { Bone(fromPointer: $0) }
+        }
+        set {
+            spine_transform_constraint_set_relative_source(_transformConstraintPtr, newValue?._bonePtr)
+        }
+    }
+
+    /// When set, the constrained bones are set relative to this bone.
+    public var relativeTarget: Bone? {
+        get {
+            let result = spine_transform_constraint_get_relative_target(_transformConstraintPtr)
+        return result.map { Bone(fromPointer: $0) }
+        }
+        set {
+            spine_transform_constraint_set_relative_target(_transformConstraintPtr, newValue?._bonePtr)
+        }
+    }
+
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_transform_constraint_rtti()
+        return Rtti(fromPointer: result!)
     }
 
     public override func dispose() {
-        spine_transform_constraint_dispose(_ptr.assumingMemoryBound(to: spine_transform_constraint_wrapper.self))
+        spine_transform_constraint_dispose(_transformConstraintPtr)
     }
 }

@@ -34,14 +34,15 @@
 import Foundation
 import SpineC
 
-/// Holds texture regions, UVs, and vertex offsets for rendering a region or mesh attachment.
-/// Regions must be populated and update() called before use.
+/// Sequence wrapper
 @objc(SpineSequence)
 @objcMembers
 public class Sequence: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _sequencePtr: spine_sequence
 
     public init(fromPointer ptr: spine_sequence) {
+        self._sequencePtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
@@ -54,25 +55,25 @@ public class Sequence: NSObject {
     }
 
     /// Copy constructor.
-    public static func from(_ other: Sequence) -> Sequence {
-        let ptr = spine_sequence_create2(other._ptr.assumingMemoryBound(to: spine_sequence_wrapper.self))
+    public class func from(_ other: Sequence) -> Sequence {
+        let ptr = spine_sequence_create2(other._sequencePtr)
         return Sequence(fromPointer: ptr!)
     }
 
     /// The list of texture regions this sequence will display.
     public var regions: ArrayTextureRegion {
-        let result = spine_sequence_get_regions(_ptr.assumingMemoryBound(to: spine_sequence_wrapper.self))
+        let result = spine_sequence_get_regions(_sequencePtr)
         return ArrayTextureRegion(fromPointer: result!)
     }
 
     /// The starting number for the numeric getPath(String, int) suffix.
     public var start: Int32 {
         get {
-            let result = spine_sequence_get_start(_ptr.assumingMemoryBound(to: spine_sequence_wrapper.self))
+            let result = spine_sequence_get_start(_sequencePtr)
         return result
         }
         set {
-            spine_sequence_set_start(_ptr.assumingMemoryBound(to: spine_sequence_wrapper.self), newValue)
+            spine_sequence_set_start(_sequencePtr, newValue)
         }
     }
 
@@ -80,80 +81,90 @@ public class Sequence: NSObject {
     /// for no zero padding.
     public var digits: Int32 {
         get {
-            let result = spine_sequence_get_digits(_ptr.assumingMemoryBound(to: spine_sequence_wrapper.self))
+            let result = spine_sequence_get_digits(_sequencePtr)
         return result
         }
         set {
-            spine_sequence_set_digits(_ptr.assumingMemoryBound(to: spine_sequence_wrapper.self), newValue)
+            spine_sequence_set_digits(_sequencePtr, newValue)
         }
     }
 
     /// The index of the region to show for the setup pose.
     public var setupIndex: Int32 {
         get {
-            let result = spine_sequence_get_setup_index(_ptr.assumingMemoryBound(to: spine_sequence_wrapper.self))
+            let result = spine_sequence_get_setup_index(_sequencePtr)
         return result
         }
         set {
-            spine_sequence_set_setup_index(_ptr.assumingMemoryBound(to: spine_sequence_wrapper.self), newValue)
+            spine_sequence_set_setup_index(_sequencePtr, newValue)
         }
     }
 
     /// Returns true if getPath(String, int) has a numeric suffix.
     public var hasPathSuffix: Bool {
-        let result = spine_sequence_has_path_suffix(_ptr.assumingMemoryBound(to: spine_sequence_wrapper.self))
+        let result = spine_sequence_has_path_suffix(_sequencePtr)
         return result
     }
 
     /// Returns a unique ID for this sequence.
     public var id: Int32 {
-        let result = spine_sequence_get_id(_ptr.assumingMemoryBound(to: spine_sequence_wrapper.self))
+        let result = spine_sequence_get_id(_sequencePtr)
         return result
     }
 
     /// Returns the getRegions() index for SlotPose::getSequenceIndex().
     public func resolveIndex(_ pose: SlotPose) -> Int32 {
-        let result = spine_sequence_resolve_index(_ptr.assumingMemoryBound(to: spine_sequence_wrapper.self), pose._ptr.assumingMemoryBound(to: spine_slot_pose_wrapper.self))
+        let result = spine_sequence_resolve_index(_sequencePtr, pose._slotPosePtr)
+        return result
+    }
+
+    /// Returns the regions index to display for the specified time and mode.
+    ///
+    /// - Parameter index: The index at beforeTime.
+    /// - Parameter beforeTime: The time of the frame that set the index.
+    /// - Parameter delay: The time between regions.
+    public func indexAt(_ time: Float, _ mode: SequenceMode, _ index: Int32, _ beforeTime: Float, _ delay: Float) -> Int32 {
+        let result = spine_sequence_index_at(_sequencePtr, time, spine_sequence_mode(rawValue: UInt32(mode.rawValue)), index, beforeTime, delay)
         return result
     }
 
     /// Returns the texture region from getRegions() for the specified index.
     public func getRegion(_ index: Int32) -> TextureRegion? {
-        let result = spine_sequence_get_region(_ptr.assumingMemoryBound(to: spine_sequence_wrapper.self), index)
+        let result = spine_sequence_get_region(_sequencePtr, index)
         return result.map { TextureRegion(fromPointer: $0) }
     }
 
     /// Returns the UVs for the specified index. getRegions() must be populated and update() called
     /// before calling this method.
     public func getUVs(_ index: Int32) -> ArrayFloat {
-        let result = spine_sequence_get_u_vs(_ptr.assumingMemoryBound(to: spine_sequence_wrapper.self), index)
+        let result = spine_sequence_get_u_vs(_sequencePtr, index)
         return ArrayFloat(fromPointer: result!)
     }
 
     /// Returns vertex offsets from the center of a RegionAttachment. Invalid to call for a
     /// MeshAttachment.
     public func getOffsets(_ index: Int32) -> ArrayFloat {
-        let result = spine_sequence_get_offsets(_ptr.assumingMemoryBound(to: spine_sequence_wrapper.self), index)
+        let result = spine_sequence_get_offsets(_sequencePtr, index)
         return ArrayFloat(fromPointer: result!)
     }
 
     /// Returns the specified base path with an optional numeric suffix for the specified index.
     public func getPath(_ basePath: String, _ index: Int32) -> String {
-        let result = spine_sequence_get_path(_ptr.assumingMemoryBound(to: spine_sequence_wrapper.self), basePath, index)
+        let result = spine_sequence_get_path(_sequencePtr, basePath, index)
         return String(cString: result!)
     }
 
     /// Computes UVs and offsets for the specified attachment. Must be called if the regions or
     /// attachment properties are changed.
     public func update(_ attachment: RegionAttachment) {
-        spine_sequence_update_1(_ptr.assumingMemoryBound(to: spine_sequence_wrapper.self), attachment._ptr.assumingMemoryBound(to: spine_region_attachment_wrapper.self))
+        spine_sequence_update_1(_sequencePtr, attachment._regionAttachmentPtr)
     }
 
     public func update2(_ attachment: MeshAttachment) {
-        spine_sequence_update_2(_ptr.assumingMemoryBound(to: spine_sequence_wrapper.self), attachment._ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self))
+        spine_sequence_update_2(_sequencePtr, attachment._meshAttachmentPtr)
     }
 
     public func dispose() {
-        spine_sequence_dispose(_ptr.assumingMemoryBound(to: spine_sequence_wrapper.self))
+        spine_sequence_dispose(_sequencePtr)
     }
 }

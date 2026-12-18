@@ -38,63 +38,66 @@ import SpineC
 @objc(SpineMeshAttachment)
 @objcMembers
 public class MeshAttachment: VertexAttachment {
+    public let _meshAttachmentPtr: spine_mesh_attachment
+
     @nonobjc
     public init(fromPointer ptr: spine_mesh_attachment) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_vertex_attachment_wrapper.self))
+        self._meshAttachmentPtr = ptr
+        super.init(fromPointer: spine_mesh_attachment_cast_to_vertex_attachment(ptr)!)
     }
 
     public convenience init(_ name: String, _ sequence: Sequence?) {
-        let ptr = spine_mesh_attachment_create(name, sequence?._ptr.assumingMemoryBound(to: spine_sequence_wrapper.self))
+        let ptr = spine_mesh_attachment_create(name, sequence?._sequencePtr)
         self.init(fromPointer: ptr!)
     }
 
     public var regionUVs: ArrayFloat {
         get {
-            let result = spine_mesh_attachment_get_region_u_vs(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self))
+            let result = spine_mesh_attachment_get_region_u_vs(_meshAttachmentPtr)
         return ArrayFloat(fromPointer: result!)
         }
         set {
-            spine_mesh_attachment_set_region_u_vs(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self))
+            spine_mesh_attachment_set_region_u_vs(_meshAttachmentPtr, newValue._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self))
         }
     }
 
     public var triangles: ArrayUnsignedShort {
         get {
-            let result = spine_mesh_attachment_get_triangles(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self))
+            let result = spine_mesh_attachment_get_triangles(_meshAttachmentPtr)
         return ArrayUnsignedShort(fromPointer: result!)
         }
         set {
-            spine_mesh_attachment_set_triangles(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_array_unsigned_short_wrapper.self))
+            spine_mesh_attachment_set_triangles(_meshAttachmentPtr, newValue._ptr.assumingMemoryBound(to: spine_array_unsigned_short_wrapper.self))
         }
     }
 
     public var hullLength: Int32 {
         get {
-            let result = spine_mesh_attachment_get_hull_length(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self))
+            let result = spine_mesh_attachment_get_hull_length(_meshAttachmentPtr)
         return result
         }
         set {
-            spine_mesh_attachment_set_hull_length(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self), newValue)
+            spine_mesh_attachment_set_hull_length(_meshAttachmentPtr, newValue)
         }
     }
 
     public var sequence: Sequence {
-        let result = spine_mesh_attachment_get_sequence(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self))
+        let result = spine_mesh_attachment_get_sequence(_meshAttachmentPtr)
         return Sequence(fromPointer: result!)
     }
 
     public var path: String {
         get {
-            let result = spine_mesh_attachment_get_path(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self))
+            let result = spine_mesh_attachment_get_path(_meshAttachmentPtr)
         return String(cString: result!)
         }
         set {
-            spine_mesh_attachment_set_path(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self), newValue)
+            spine_mesh_attachment_set_path(_meshAttachmentPtr, newValue)
         }
     }
 
     public var color: Color {
-        let result = spine_mesh_attachment_get_color(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self))
+        let result = spine_mesh_attachment_get_color(_meshAttachmentPtr)
         return Color(fromPointer: result!)
     }
 
@@ -103,11 +106,11 @@ public class MeshAttachment: VertexAttachment {
     /// but may have a different name or path, and therefore a different texture region.
     public var sourceMesh: MeshAttachment? {
         get {
-            let result = spine_mesh_attachment_get_source_mesh(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self))
+            let result = spine_mesh_attachment_get_source_mesh(_meshAttachmentPtr)
         return result.map { MeshAttachment(fromPointer: $0) }
         }
         set {
-            spine_mesh_attachment_set_source_mesh(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self), newValue?._ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self))
+            spine_mesh_attachment_set_source_mesh(_meshAttachmentPtr, newValue?._meshAttachmentPtr)
         }
     }
 
@@ -116,51 +119,56 @@ public class MeshAttachment: VertexAttachment {
     /// runtime.
     public var edges: ArrayUnsignedShort {
         get {
-            let result = spine_mesh_attachment_get_edges(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self))
+            let result = spine_mesh_attachment_get_edges(_meshAttachmentPtr)
         return ArrayUnsignedShort(fromPointer: result!)
         }
         set {
-            spine_mesh_attachment_set_edges(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_array_unsigned_short_wrapper.self))
+            spine_mesh_attachment_set_edges(_meshAttachmentPtr, newValue._ptr.assumingMemoryBound(to: spine_array_unsigned_short_wrapper.self))
         }
     }
 
     public var width: Float {
         get {
-            let result = spine_mesh_attachment_get_width(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self))
+            let result = spine_mesh_attachment_get_width(_meshAttachmentPtr)
         return result
         }
         set {
-            spine_mesh_attachment_set_width(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self), newValue)
+            spine_mesh_attachment_set_width(_meshAttachmentPtr, newValue)
         }
     }
 
     public var height: Float {
         get {
-            let result = spine_mesh_attachment_get_height(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self))
+            let result = spine_mesh_attachment_get_height(_meshAttachmentPtr)
         return result
         }
         set {
-            spine_mesh_attachment_set_height(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self), newValue)
+            spine_mesh_attachment_set_height(_meshAttachmentPtr, newValue)
         }
     }
 
     public func updateSequence() {
-        spine_mesh_attachment_update_sequence(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self))
+        spine_mesh_attachment_update_sequence(_meshAttachmentPtr)
     }
 
     public func newLinkedMesh() -> MeshAttachment {
-        let result = spine_mesh_attachment_new_linked_mesh(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self))
+        let result = spine_mesh_attachment_new_linked_mesh(_meshAttachmentPtr)
         return MeshAttachment(fromPointer: result!)
     }
 
     /// Computes UVs for a mesh attachment.
     ///
     /// - Parameter uvs: Output array for the computed UVs, same length as regionUVs.
-    public static func computeUVs(_ region: TextureRegion?, _ regionUVs: ArrayFloat, _ uvs: ArrayFloat) {
-        spine_mesh_attachment_compute_u_vs(region?._ptr.assumingMemoryBound(to: spine_texture_region_wrapper.self), regionUVs._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), uvs._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self))
+    public class func computeUVs(_ region: TextureRegion?, _ regionUVs: ArrayFloat, _ uvs: ArrayFloat) {
+        spine_mesh_attachment_compute_u_vs(region?._textureRegionPtr, regionUVs._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), uvs._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self))
+    }
+
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_mesh_attachment_rtti()
+        return Rtti(fromPointer: result!)
     }
 
     public func dispose() {
-        spine_mesh_attachment_dispose(_ptr.assumingMemoryBound(to: spine_mesh_attachment_wrapper.self))
+        spine_mesh_attachment_dispose(_meshAttachmentPtr)
     }
 }

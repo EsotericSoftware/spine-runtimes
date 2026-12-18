@@ -34,31 +34,43 @@
 import Foundation
 import SpineC
 
-/// AlphaTimeline wrapper
+/// The base class for timelines that change the alpha of a Color.
 @objc(SpineAlphaTimeline)
 @objcMembers
-public class AlphaTimeline: CurveTimeline1, SlotTimeline {
+open class AlphaTimeline: CurveTimeline1 {
+    public let _alphaTimelinePtr: spine_alpha_timeline
+
     @nonobjc
     public init(fromPointer ptr: spine_alpha_timeline) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_curve_timeline1_wrapper.self))
+        self._alphaTimelinePtr = ptr
+        super.init(fromPointer: spine_alpha_timeline_cast_to_curve_timeline1(ptr)!)
     }
 
-    public convenience init(_ frameCount: Int, _ bezierCount: Int, _ slotIndex: Int32) {
-        let ptr = spine_alpha_timeline_create(frameCount, bezierCount, slotIndex)
-        self.init(fromPointer: ptr!)
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_alpha_timeline_rtti()
+        return Rtti(fromPointer: result!)
     }
 
-    public var slotIndex: Int32 {
-        get {
-            let result = spine_alpha_timeline_get_slot_index(_ptr.assumingMemoryBound(to: spine_alpha_timeline_wrapper.self))
+    /// Linear search using a stride of 1.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search(_ frames: ArrayFloat, _ time: Float, _ last: Int32) -> Int32 {
+        let result = spine_alpha_timeline_search_1(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, last)
         return result
-        }
-        set {
-            spine_alpha_timeline_set_slot_index(_ptr.assumingMemoryBound(to: spine_alpha_timeline_wrapper.self), newValue)
-        }
     }
 
-    public func dispose() {
-        spine_alpha_timeline_dispose(_ptr.assumingMemoryBound(to: spine_alpha_timeline_wrapper.self))
+    /// Linear search using the specified stride.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search2(_ frames: ArrayFloat, _ time: Float, _ step: Int32, _ last: Int32) -> Int32 {
+        let result = spine_alpha_timeline_search_2(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, step, last)
+        return result
     }
+
 }

@@ -38,9 +38,13 @@ import SpineC
 @objc(SpinePhysicsConstraintResetTimeline)
 @objcMembers
 public class PhysicsConstraintResetTimeline: Timeline, ConstraintTimeline {
+    public let _physicsConstraintResetTimelinePtr: spine_physics_constraint_reset_timeline
+    public var _constraintTimelinePtr: spine_constraint_timeline { spine_physics_constraint_reset_timeline_cast_to_constraint_timeline(_physicsConstraintResetTimelinePtr)! }
+
     @nonobjc
     public init(fromPointer ptr: spine_physics_constraint_reset_timeline) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_timeline_wrapper.self))
+        self._physicsConstraintResetTimelinePtr = ptr
+        super.init(fromPointer: spine_physics_constraint_reset_timeline_cast_to_timeline(ptr)!)
     }
 
     /// - Parameter constraintIndex: -1 for all physics constraints in the skeleton.
@@ -49,22 +53,48 @@ public class PhysicsConstraintResetTimeline: Timeline, ConstraintTimeline {
         self.init(fromPointer: ptr!)
     }
 
+    /// The Skeleton::getConstraints() index of the physics constraint that will be reset when this
+    /// timeline is applied, or -1 if all physics constraints in the skeleton will be reset.
     public var constraintIndex: Int32 {
-        get {
-            let result = spine_physics_constraint_reset_timeline_get_constraint_index(_ptr.assumingMemoryBound(to: spine_physics_constraint_reset_timeline_wrapper.self))
+        let result = spine_physics_constraint_reset_timeline_get_constraint_index(_physicsConstraintResetTimelinePtr)
         return result
-        }
-        set {
-            spine_physics_constraint_reset_timeline_set_constraint_index(_ptr.assumingMemoryBound(to: spine_physics_constraint_reset_timeline_wrapper.self), newValue)
-        }
     }
 
     /// Sets the time for the specified frame.
+    ///
+    /// - Parameter frame: Between 0 and frameCount, inclusive.
     public func setFrame(_ frame: Int32, _ time: Float) {
-        spine_physics_constraint_reset_timeline_set_frame(_ptr.assumingMemoryBound(to: spine_physics_constraint_reset_timeline_wrapper.self), frame, time)
+        spine_physics_constraint_reset_timeline_set_frame(_physicsConstraintResetTimelinePtr, frame, time)
+    }
+
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_physics_constraint_reset_timeline_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
+    /// Linear search using a stride of 1.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search(_ frames: ArrayFloat, _ time: Float, _ last: Int32) -> Int32 {
+        let result = spine_physics_constraint_reset_timeline_search_1(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, last)
+        return result
+    }
+
+    /// Linear search using the specified stride.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search2(_ frames: ArrayFloat, _ time: Float, _ step: Int32, _ last: Int32) -> Int32 {
+        let result = spine_physics_constraint_reset_timeline_search_2(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, step, last)
+        return result
     }
 
     public func dispose() {
-        spine_physics_constraint_reset_timeline_dispose(_ptr.assumingMemoryBound(to: spine_physics_constraint_reset_timeline_wrapper.self))
+        spine_physics_constraint_reset_timeline_dispose(_physicsConstraintResetTimelinePtr)
     }
 }

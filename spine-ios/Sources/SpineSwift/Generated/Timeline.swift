@@ -41,52 +41,60 @@ import SpineC
 @objcMembers
 open class Timeline: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _timelinePtr: spine_timeline
 
     public init(fromPointer ptr: spine_timeline) {
+        self._timelinePtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
 
     public var rtti: Rtti {
-        let result = spine_timeline_get_rtti(_ptr.assumingMemoryBound(to: spine_timeline_wrapper.self))
+        let result = spine_timeline_get_rtti(_timelinePtr)
         return Rtti(fromPointer: result!)
     }
 
-    /// True if this timeline supports additive blending.
+    /// True if this timeline supports being applied additively.
     public var additive: Bool {
-        let result = spine_timeline_get_additive(_ptr.assumingMemoryBound(to: spine_timeline_wrapper.self))
+        let result = spine_timeline_get_additive(_timelinePtr)
         return result
     }
 
     /// True if this timeline sets values instantaneously and does not support interpolation between
     /// frames.
     public var instant: Bool {
-        let result = spine_timeline_get_instant(_ptr.assumingMemoryBound(to: spine_timeline_wrapper.self))
+        let result = spine_timeline_get_instant(_timelinePtr)
         return result
     }
 
+    /// The number of values stored per frame.
     public var frameEntries: Int {
-        let result = spine_timeline_get_frame_entries(_ptr.assumingMemoryBound(to: spine_timeline_wrapper.self))
+        let result = spine_timeline_get_frame_entries(_timelinePtr)
         return result
     }
 
+    /// The number of frames in this timeline.
     public var frameCount: Int {
-        let result = spine_timeline_get_frame_count(_ptr.assumingMemoryBound(to: spine_timeline_wrapper.self))
+        let result = spine_timeline_get_frame_count(_timelinePtr)
         return result
     }
 
+    /// The time in seconds and any other values for each frame.
     public var frames: ArrayFloat {
-        let result = spine_timeline_get_frames(_ptr.assumingMemoryBound(to: spine_timeline_wrapper.self))
+        let result = spine_timeline_get_frames(_timelinePtr)
         return ArrayFloat(fromPointer: result!)
     }
 
+    /// The duration of the timeline in seconds, which is usually the highest time of all frames in
+    /// the timeline.
     public var duration: Float {
-        let result = spine_timeline_get_duration(_ptr.assumingMemoryBound(to: spine_timeline_wrapper.self))
+        let result = spine_timeline_get_duration(_timelinePtr)
         return result
     }
 
+    /// Uniquely encodes both the type of this timeline and the skeleton properties that it affects.
     public var propertyIds: ArrayPropertyId {
-        let result = spine_timeline_get_property_ids(_ptr.assumingMemoryBound(to: spine_timeline_wrapper.self))
+        let result = spine_timeline_get_property_ids(_timelinePtr)
         return ArrayPropertyId(fromPointer: result!)
     }
 
@@ -99,17 +107,43 @@ open class Timeline: NSObject {
     /// - Parameter time: The time in seconds the skeleton is being posed for. Timelines find the frame before and after this time and interpolate between the frame values.
     /// - Parameter events: If any events are fired, they are added to this list. Can be NULL to ignore fired events or if no timelines fire events.
     /// - Parameter alpha: 0 applies setup or current values (depending on from), 1 uses timeline values, and intermediate values interpolate between them. Adjusting alpha over time can mix a timeline in or out.
-    /// - Parameter from: If true, alpha transitions between setup and timeline values, setup values are used before the first frame (current values are not used). If false, alpha transitions between current and timeline values, no change is made before the first frame.
+    /// - Parameter from: Controls how alpha and add mix from current or setup pose values to timeline values.
     /// - Parameter add: If true, for timelines that support it, their values are added to the setup or current values (depending on from).
-    /// - Parameter out: True when the animation is mixing out, else it is mixing in. Used by timelines that perform instant transitions.
-    /// - Parameter appliedPose: True to modify getAppliedPose(), else getPose() is modified.
-    public func apply(_ skeleton: Skeleton, _ lastTime: Float, _ time: Float, _ events: ArrayEvent?, _ alpha: Float, _ from: MixFrom, _ add: Bool, _ out: Bool, _ appliedPose: Bool) {
-        spine_timeline_apply(_ptr.assumingMemoryBound(to: spine_timeline_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self), lastTime, time, events?._ptr.assumingMemoryBound(to: spine_array_event_wrapper.self), alpha, spine_mix_from(rawValue: UInt32(from.rawValue)), add, out, appliedPose)
+    /// - Parameter mixOut: True when the animation is mixing out, else it is mixing in. Used by timelines that perform instant transitions.
+    /// - Parameter constrained: False to modify the pose, true to modify the applied pose, which first becomes a copy of the pose if it isn't one already.
+    /// - Parameter lastFrame: The frame index this timeline returned when it was last applied, or 0 (the default, eg for callers of the 4.3 API calling through a Timeline pointer). Makes finding the frame before time more efficient.
+    ///
+    /// - Returns: The frame index used, to pass as lastFrame the next time this timeline is applied.
+    public func apply(_ skeleton: Skeleton, _ lastTime: Float, _ time: Float, _ events: ArrayEvent?, _ alpha: Float, _ from: MixFrom, _ add: Bool, _ mixOut: Bool, _ constrained: Bool, _ lastFrame: Int32) -> Int32 {
+        let result = spine_timeline_apply(_timelinePtr, skeleton._skeletonPtr, lastTime, time, events?._ptr.assumingMemoryBound(to: spine_array_event_wrapper.self), alpha, spine_mix_from(rawValue: UInt32(from.rawValue)), add, mixOut, constrained, lastFrame)
+        return result
     }
 
-    public static func rttiStatic() -> Rtti {
+    public class func rttiStatic() -> Rtti {
         let result = spine_timeline_rtti()
         return Rtti(fromPointer: result!)
+    }
+
+    /// Linear search using a stride of 1.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    public class func search(_ frames: ArrayFloat, _ time: Float, _ last: Int32) -> Int32 {
+        let result = spine_timeline_search_1(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, last)
+        return result
+    }
+
+    /// Linear search using the specified stride.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    public class func search2(_ frames: ArrayFloat, _ time: Float, _ step: Int32, _ last: Int32) -> Int32 {
+        let result = spine_timeline_search_2(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, step, last)
+        return result
     }
 
 }

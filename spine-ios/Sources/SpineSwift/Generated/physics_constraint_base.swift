@@ -41,66 +41,108 @@ import SpineC
 @objc(SpinePhysicsConstraintBase)
 @objcMembers
 open class PhysicsConstraintBase: PosedActive, Posed, Constraint {
+    public let _physicsConstraintBasePtr: spine_physics_constraint_base
+    public var _constraintPtr: spine_constraint { spine_physics_constraint_base_cast_to_constraint(_physicsConstraintBasePtr)! }
+    public var _posedPtr: spine_posed { spine_physics_constraint_base_cast_to_posed(_physicsConstraintBasePtr)! }
+
     @nonobjc
     public init(fromPointer ptr: spine_physics_constraint_base) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_posed_active_wrapper.self))
+        self._physicsConstraintBasePtr = ptr
+        super.init(fromPointer: spine_physics_constraint_base_cast_to_posed_active(ptr)!)
     }
 
     public var data: ConstraintData {
-        let result = spine_physics_constraint_base_get_data(_ptr.assumingMemoryBound(to: spine_physics_constraint_base_wrapper.self))
+        let result = spine_physics_constraint_base_get_data(_physicsConstraintBasePtr)
         return PhysicsConstraintData(fromPointer: result!)
     }
 
     /// The unconstrained pose for this object, set by animations and application code.
     public var pose: PhysicsConstraintPose {
-        let result = spine_physics_constraint_base_get_pose(_ptr.assumingMemoryBound(to: spine_physics_constraint_base_wrapper.self))
+        let result = spine_physics_constraint_base_get_pose(_physicsConstraintBasePtr)
         return PhysicsConstraintPose(fromPointer: result!)
     }
 
-    /// The pose to use for rendering. If no constraints modify this pose, this is the same as
-    /// getPose(). Otherwise it is a copy of getPose() modified by constraints.
+    /// The pose to use for rendering. If no constraints modified this pose during the last
+    /// Skeleton::updateWorldTransform(Physics), this is the same as getPose(). Otherwise it is a
+    /// copy of getPose() modified by constraints. Which pose is applied can change each time the
+    /// world transform is updated, so the applied pose should not be kept across updates.
     public var appliedPose: PhysicsConstraintPose {
-        let result = spine_physics_constraint_base_get_applied_pose(_ptr.assumingMemoryBound(to: spine_physics_constraint_base_wrapper.self))
+        let result = spine_physics_constraint_base_get_applied_pose(_physicsConstraintBasePtr)
         return PhysicsConstraintPose(fromPointer: result!)
-    }
-
-    public var isPoseEqualToApplied: Bool {
-        let result = spine_physics_constraint_base_is_pose_equal_to_applied(_ptr.assumingMemoryBound(to: spine_physics_constraint_base_wrapper.self))
-        return result
     }
 
     public var rtti: Rtti {
-        let result = spine_physics_constraint_base_get_rtti(_ptr.assumingMemoryBound(to: spine_physics_constraint_base_wrapper.self))
+        let result = spine_physics_constraint_base_get_rtti(_physicsConstraintBasePtr)
         return Rtti(fromPointer: result!)
     }
 
+    /// Returns false when a bone or slot the constraint reads is inactive, in which case the
+    /// constraint isn't applied.
     public var isSourceActive: Bool {
-        let result = spine_physics_constraint_base_is_source_active(_ptr.assumingMemoryBound(to: spine_physics_constraint_base_wrapper.self))
+        let result = spine_physics_constraint_base_is_source_active(_physicsConstraintBasePtr)
         return result
     }
 
-    /// Sets the constrained pose to the unconstrained pose, as a starting point for constraints to
-    /// be applied.
-    public func resetConstrained() {
-        spine_physics_constraint_base_reset_constrained(_ptr.assumingMemoryBound(to: spine_physics_constraint_base_wrapper.self))
+    public func setupPose() {
+        spine_physics_constraint_base_setup_pose(_physicsConstraintBasePtr)
     }
 
-    /// Sets the applied pose to the constrained pose, in anticipation of the applied pose being
-    /// modified by constraints.
-    public func constrained() {
-        spine_physics_constraint_base_constrained(_ptr.assumingMemoryBound(to: spine_physics_constraint_base_wrapper.self))
+    /// Returns the constrained pose for a constraint to modify. The first time this is called after
+    /// Skeleton::updateWorldTransform(Physics), the unconstrained pose is copied to the constrained
+    /// pose, which becomes the applied pose.
+    public func constrain(_ skeleton: Skeleton) -> PhysicsConstraintPose {
+        let result = spine_physics_constraint_base_constrain(_physicsConstraintBasePtr, skeleton._skeletonPtr)
+        return PhysicsConstraintPose(fromPointer: result!)
     }
 
-    public func sort(_ skeleton: Skeleton) {
-        spine_physics_constraint_base_sort(_ptr.assumingMemoryBound(to: spine_physics_constraint_base_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self))
+    /// Copies the unconstrained pose to the constrained pose.
+    public func resetConstrained(_ skeleton: Skeleton) {
+        spine_physics_constraint_base_reset_constrained(_physicsConstraintBasePtr, skeleton._skeletonPtr)
     }
 
-    /// Inherited from Update
-    public func update(_ skeleton: Skeleton, _ physics: Physics) {
-        spine_physics_constraint_base_update(_ptr.assumingMemoryBound(to: spine_physics_constraint_base_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self), spine_physics(rawValue: UInt32(physics.rawValue)))
+    /// Sets the applied pose to the unconstrained pose.
+    public func unconstrained() {
+        spine_physics_constraint_base_unconstrained(_physicsConstraintBasePtr)
     }
 
-    public static func rttiStatic() -> Rtti {
+    /// Applies the constraint.
+    ///
+    /// - Parameter physics: Determines how physics and other non-deterministic updates are applied.
+    public func apply(_ skeleton: Skeleton, _ physics: Physics) {
+        spine_physics_constraint_base_apply(_physicsConstraintBasePtr, skeleton._skeletonPtr, spine_physics(rawValue: UInt32(physics.rawValue)))
+    }
+
+    /// Returns a copy of this constraint for the specified skeleton, which must be a copy of this
+    /// constraint's skeleton.
+    public func copyAttachment(_ skeleton: Skeleton) -> Constraint {
+        let result = spine_physics_constraint_base_copy(_physicsConstraintBasePtr, skeleton._skeletonPtr)
+        let rtti = spine_constraint_get_rtti(result!)
+        let rttiClassName = String(cString: spine_rtti_get_class_name(rtti)!)
+        switch rttiClassName {
+        case "IkConstraint":
+            let castedPtr = spine_constraint_cast_to_ik_constraint(result!)
+            return IkConstraint(fromPointer: castedPtr!)
+        case "PathConstraint":
+            let castedPtr = spine_constraint_cast_to_path_constraint(result!)
+            return PathConstraint(fromPointer: castedPtr!)
+        case "PhysicsConstraint":
+            let castedPtr = spine_constraint_cast_to_physics_constraint(result!)
+            return PhysicsConstraint(fromPointer: castedPtr!)
+        case "RangeConstraint":
+            let castedPtr = spine_constraint_cast_to_range_constraint(result!)
+            return RangeConstraint(fromPointer: castedPtr!)
+        case "Slider":
+            let castedPtr = spine_constraint_cast_to_slider(result!)
+            return Slider(fromPointer: castedPtr!)
+        case "TransformConstraint":
+            let castedPtr = spine_constraint_cast_to_transform_constraint(result!)
+            return TransformConstraint(fromPointer: castedPtr!)
+        default:
+            fatalError("Unknown concrete type: \(rttiClassName) for abstract class Constraint")
+        }
+    }
+
+    public class func rttiStatic() -> Rtti {
         let result = spine_physics_constraint_base_rtti()
         return Rtti(fromPointer: result!)
     }

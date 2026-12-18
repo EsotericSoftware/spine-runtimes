@@ -39,8 +39,10 @@ import SpineC
 @objcMembers
 public class TextureRegion: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _textureRegionPtr: spine_texture_region
 
     public init(fromPointer ptr: spine_texture_region) {
+        self._textureRegionPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
@@ -51,81 +53,81 @@ public class TextureRegion: NSObject {
     }
 
     public var rtti: Rtti {
-        let result = spine_texture_region_get_rtti(_ptr.assumingMemoryBound(to: spine_texture_region_wrapper.self))
+        let result = spine_texture_region_get_rtti(_textureRegionPtr)
         return Rtti(fromPointer: result!)
     }
 
     public var u: Float {
         get {
-            let result = spine_texture_region_get_u(_ptr.assumingMemoryBound(to: spine_texture_region_wrapper.self))
+            let result = spine_texture_region_get_u(_textureRegionPtr)
         return result
         }
         set {
-            spine_texture_region_set_u(_ptr.assumingMemoryBound(to: spine_texture_region_wrapper.self), newValue)
+            spine_texture_region_set_u(_textureRegionPtr, newValue)
         }
     }
 
     public var v: Float {
         get {
-            let result = spine_texture_region_get_v(_ptr.assumingMemoryBound(to: spine_texture_region_wrapper.self))
+            let result = spine_texture_region_get_v(_textureRegionPtr)
         return result
         }
         set {
-            spine_texture_region_set_v(_ptr.assumingMemoryBound(to: spine_texture_region_wrapper.self), newValue)
+            spine_texture_region_set_v(_textureRegionPtr, newValue)
         }
     }
 
     public var u2: Float {
         get {
-            let result = spine_texture_region_get_u2(_ptr.assumingMemoryBound(to: spine_texture_region_wrapper.self))
+            let result = spine_texture_region_get_u2(_textureRegionPtr)
         return result
         }
         set {
-            spine_texture_region_set_u2(_ptr.assumingMemoryBound(to: spine_texture_region_wrapper.self), newValue)
+            spine_texture_region_set_u2(_textureRegionPtr, newValue)
         }
     }
 
     public var v2: Float {
         get {
-            let result = spine_texture_region_get_v2(_ptr.assumingMemoryBound(to: spine_texture_region_wrapper.self))
+            let result = spine_texture_region_get_v2(_textureRegionPtr)
         return result
         }
         set {
-            spine_texture_region_set_v2(_ptr.assumingMemoryBound(to: spine_texture_region_wrapper.self), newValue)
+            spine_texture_region_set_v2(_textureRegionPtr, newValue)
         }
     }
 
     public var regionWidth: Int32 {
         get {
-            let result = spine_texture_region_get_region_width(_ptr.assumingMemoryBound(to: spine_texture_region_wrapper.self))
+            let result = spine_texture_region_get_region_width(_textureRegionPtr)
         return result
         }
         set {
-            spine_texture_region_set_region_width(_ptr.assumingMemoryBound(to: spine_texture_region_wrapper.self), newValue)
+            spine_texture_region_set_region_width(_textureRegionPtr, newValue)
         }
     }
 
     public var regionHeight: Int32 {
         get {
-            let result = spine_texture_region_get_region_height(_ptr.assumingMemoryBound(to: spine_texture_region_wrapper.self))
+            let result = spine_texture_region_get_region_height(_textureRegionPtr)
         return result
         }
         set {
-            spine_texture_region_set_region_height(_ptr.assumingMemoryBound(to: spine_texture_region_wrapper.self), newValue)
+            spine_texture_region_set_region_height(_textureRegionPtr, newValue)
         }
     }
 
     public var rendererObject: UnsafeMutableRawPointer? {
-        let result = spine_texture_region_get_renderer_object(_ptr.assumingMemoryBound(to: spine_texture_region_wrapper.self))
+        let result = spine_texture_region_get_renderer_object(_textureRegionPtr)
         return result
     }
 
-    public static func rttiStatic() -> Rtti {
+    public class func rttiStatic() -> Rtti {
         let result = spine_texture_region_rtti()
         return Rtti(fromPointer: result!)
     }
 
     public func dispose() {
-        spine_texture_region_dispose(_ptr.assumingMemoryBound(to: spine_texture_region_wrapper.self))
+        spine_texture_region_dispose(_textureRegionPtr)
     }
 }

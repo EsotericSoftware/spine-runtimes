@@ -39,24 +39,26 @@ import SpineC
 @objcMembers
 public class Atlas: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _atlasPtr: spine_atlas
 
     public init(fromPointer ptr: spine_atlas) {
+        self._atlasPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
 
     public var pages: ArrayAtlasPage {
-        let result = spine_atlas_get_pages(_ptr.assumingMemoryBound(to: spine_atlas_wrapper.self))
+        let result = spine_atlas_get_pages(_atlasPtr)
         return ArrayAtlasPage(fromPointer: result!)
     }
 
     public var regions: ArrayAtlasRegion {
-        let result = spine_atlas_get_regions(_ptr.assumingMemoryBound(to: spine_atlas_wrapper.self))
+        let result = spine_atlas_get_regions(_atlasPtr)
         return ArrayAtlasRegion(fromPointer: result!)
     }
 
     public func flipV() {
-        spine_atlas_flip_v(_ptr.assumingMemoryBound(to: spine_atlas_wrapper.self))
+        spine_atlas_flip_v(_atlasPtr)
     }
 
     /// Returns the first region found with the specified name. This method uses String comparison
@@ -65,11 +67,11 @@ public class Atlas: NSObject {
     ///
     /// - Returns: The region, or nullptr.
     public func findRegion(_ name: String) -> AtlasRegion? {
-        let result = spine_atlas_find_region(_ptr.assumingMemoryBound(to: spine_atlas_wrapper.self), name)
+        let result = spine_atlas_find_region(_atlasPtr, name)
         return result.map { AtlasRegion(fromPointer: $0) }
     }
 
     public func dispose() {
-        spine_atlas_dispose(_ptr.assumingMemoryBound(to: spine_atlas_wrapper.self))
+        spine_atlas_dispose(_atlasPtr)
     }
 }

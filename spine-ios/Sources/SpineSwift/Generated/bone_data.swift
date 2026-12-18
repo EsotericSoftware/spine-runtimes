@@ -38,93 +38,96 @@ import SpineC
 @objc(SpineBoneData)
 @objcMembers
 public class BoneData: PosedData {
+    public let _boneDataPtr: spine_bone_data
+
     @nonobjc
     public init(fromPointer ptr: spine_bone_data) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_posed_data_wrapper.self))
+        self._boneDataPtr = ptr
+        super.init(fromPointer: spine_bone_data_cast_to_posed_data(ptr)!)
     }
 
     public convenience init(_ index: Int32, _ name: String, _ parent: BoneData?) {
-        let ptr = spine_bone_data_create(index, name, parent?._ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self))
+        let ptr = spine_bone_data_create(index, name, parent?._boneDataPtr)
         self.init(fromPointer: ptr!)
     }
 
     /// The Skeleton::getBones() index for this bone.
     public var index: Int32 {
-        let result = spine_bone_data_get_index(_ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self))
+        let result = spine_bone_data_get_index(_boneDataPtr)
         return result
     }
 
     /// The parent bone, or NULL if this bone is the root.
     public var parent: BoneData? {
-        let result = spine_bone_data_get_parent(_ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self))
+        let result = spine_bone_data_get_parent(_boneDataPtr)
         return result.map { BoneData(fromPointer: $0) }
     }
 
     public var length: Float {
         get {
-            let result = spine_bone_data_get_length(_ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self))
+            let result = spine_bone_data_get_length(_boneDataPtr)
         return result
         }
         set {
-            spine_bone_data_set_length(_ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self), newValue)
+            spine_bone_data_set_length(_boneDataPtr, newValue)
         }
     }
 
     public var color: Color {
-        let result = spine_bone_data_get_color(_ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self))
+        let result = spine_bone_data_get_color(_boneDataPtr)
         return Color(fromPointer: result!)
     }
 
     /// The bone icon name as it was in Spine, or empty if nonessential data was not exported.
     public var icon: String {
         get {
-            let result = spine_bone_data_get_icon(_ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self))
+            let result = spine_bone_data_get_icon(_boneDataPtr)
         return String(cString: result!)
         }
         set {
-            spine_bone_data_set_icon(_ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self), newValue)
+            spine_bone_data_set_icon(_boneDataPtr, newValue)
         }
     }
 
     /// The bone icon's display size scale, or 1 if nonessential data was not exported.
     public var iconSize: Float {
         get {
-            let result = spine_bone_data_get_icon_size(_ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self))
+            let result = spine_bone_data_get_icon_size(_boneDataPtr)
         return result
         }
         set {
-            spine_bone_data_set_icon_size(_ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self), newValue)
+            spine_bone_data_set_icon_size(_boneDataPtr, newValue)
         }
     }
 
     /// The bone icon's display rotation in degrees, or 0 if nonessential data was not exported.
     public var iconRotation: Float {
         get {
-            let result = spine_bone_data_get_icon_rotation(_ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self))
+            let result = spine_bone_data_get_icon_rotation(_boneDataPtr)
         return result
         }
         set {
-            spine_bone_data_set_icon_rotation(_ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self), newValue)
+            spine_bone_data_set_icon_rotation(_boneDataPtr, newValue)
         }
     }
 
     public var visible: Bool {
         get {
-            let result = spine_bone_data_get_visible(_ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self))
+            let result = spine_bone_data_get_visible(_boneDataPtr)
         return result
         }
         set {
-            spine_bone_data_set_visible(_ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self), newValue)
+            spine_bone_data_set_visible(_boneDataPtr, newValue)
         }
     }
 
     /// The setup pose that most animations are relative to.
     public var setupPose: BonePose {
-        let result = spine_bone_data_get_setup_pose(_ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self))
+        let result = spine_bone_data_get_setup_pose(_boneDataPtr)
         return BonePose(fromPointer: result!)
     }
 
     public override func dispose() {
-        spine_bone_data_dispose(_ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self))
+        spine_bone_data_dispose(_boneDataPtr)
     }
 }

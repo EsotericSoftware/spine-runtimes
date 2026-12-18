@@ -38,9 +38,12 @@ import SpineC
 @objc(SpineToScaleY)
 @objcMembers
 public class ToScaleY: ToProperty {
+    public let _toScaleYPtr: spine_to_scale_y
+
     @nonobjc
     public init(fromPointer ptr: spine_to_scale_y) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_to_property_wrapper.self))
+        self._toScaleYPtr = ptr
+        super.init(fromPointer: spine_to_scale_y_cast_to_to_property(ptr)!)
     }
 
     public convenience init() {
@@ -48,7 +51,12 @@ public class ToScaleY: ToProperty {
         self.init(fromPointer: ptr!)
     }
 
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_to_scale_y_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
     public func dispose() {
-        spine_to_scale_y_dispose(_ptr.assumingMemoryBound(to: spine_to_scale_y_wrapper.self))
+        spine_to_scale_y_dispose(_toScaleYPtr)
     }
 }

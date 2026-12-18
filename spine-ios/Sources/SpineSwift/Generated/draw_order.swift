@@ -39,8 +39,10 @@ import SpineC
 @objcMembers
 public class DrawOrder: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _drawOrderPtr: spine_draw_order
 
     public init(fromPointer ptr: spine_draw_order) {
+        self._drawOrderPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
@@ -52,23 +54,38 @@ public class DrawOrder: NSObject {
 
     /// The unconstrained draw order, set by animations and application code.
     public var pose: ArraySlot {
-        let result = spine_draw_order_get_pose(_ptr.assumingMemoryBound(to: spine_draw_order_wrapper.self))
+        let result = spine_draw_order_get_pose(_drawOrderPtr)
         return ArraySlot(fromPointer: result!)
     }
 
     /// The constrained draw order for rendering. If no constraints modify the draw order, this is
     /// the same as getPose(). Otherwise it is a copy of getPose() modified by constraints.
     public var appliedPose: ArraySlot {
-        let result = spine_draw_order_get_applied_pose(_ptr.assumingMemoryBound(to: spine_draw_order_wrapper.self))
+        let result = spine_draw_order_get_applied_pose(_drawOrderPtr)
         return ArraySlot(fromPointer: result!)
     }
 
     /// Sets the unconstrained draw order to the setup pose order.
     public func setupPose() {
-        spine_draw_order_setup_pose(_ptr.assumingMemoryBound(to: spine_draw_order_wrapper.self))
+        spine_draw_order_setup_pose(_drawOrderPtr)
+    }
+
+    /// Sets the applied pose to the unconstrained pose.
+    public func unconstrained() {
+        spine_draw_order_unconstrained(_drawOrderPtr)
+    }
+
+    /// Returns the constrained draw order for a constraint to modify. The first time this is called
+    /// after Skeleton::updateWorldTransform(Physics), the constrained draw order becomes the
+    /// applied pose.
+    ///
+    /// - Parameter copy: True to copy the unconstrained draw order to the constrained draw order, false when all entries will be replaced.
+    public func constrain(_ copy: Bool) -> ArraySlot {
+        let result = spine_draw_order_constrain(_drawOrderPtr, copy)
+        return ArraySlot(fromPointer: result!)
     }
 
     public func dispose() {
-        spine_draw_order_dispose(_ptr.assumingMemoryBound(to: spine_draw_order_wrapper.self))
+        spine_draw_order_dispose(_drawOrderPtr)
     }
 }

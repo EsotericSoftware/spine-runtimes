@@ -39,8 +39,10 @@ import SpineC
 @objcMembers
 public class Polygon: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _polygonPtr: spine_polygon
 
     public init(fromPointer ptr: spine_polygon) {
+        self._polygonPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
@@ -52,25 +54,25 @@ public class Polygon: NSObject {
 
     public var vertices: ArrayFloat {
         get {
-            let result = spine_polygon_get__vertices(_ptr.assumingMemoryBound(to: spine_polygon_wrapper.self))
+            let result = spine_polygon_get__vertices(_polygonPtr)
         return ArrayFloat(fromPointer: result!)
         }
         set {
-            spine_polygon_set__vertices(_ptr.assumingMemoryBound(to: spine_polygon_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self))
+            spine_polygon_set__vertices(_polygonPtr, newValue._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self))
         }
     }
 
     public var count: Int32 {
         get {
-            let result = spine_polygon_get__count(_ptr.assumingMemoryBound(to: spine_polygon_wrapper.self))
+            let result = spine_polygon_get__count(_polygonPtr)
         return result
         }
         set {
-            spine_polygon_set__count(_ptr.assumingMemoryBound(to: spine_polygon_wrapper.self), newValue)
+            spine_polygon_set__count(_polygonPtr, newValue)
         }
     }
 
     public func dispose() {
-        spine_polygon_dispose(_ptr.assumingMemoryBound(to: spine_polygon_wrapper.self))
+        spine_polygon_dispose(_polygonPtr)
     }
 }

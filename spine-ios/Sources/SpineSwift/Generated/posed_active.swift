@@ -39,28 +39,23 @@ import SpineC
 @objcMembers
 open class PosedActive: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _posedActivePtr: spine_posed_active
 
     public init(fromPointer ptr: spine_posed_active) {
+        self._posedActivePtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
 
     /// Returns false when this won't be updated by Skeleton::updateWorldTransform(Physics) because
     /// a skin is required and the active skin does not contain this item. See Skin::getBones(),
-    /// Skin::getConstraints(), PosedData::getSkinRequired(), and Skeleton::updateCache().
+    /// Skin::getConstraints(), PosedData::getSkinRequired(), and Skeleton::updateActive().
     public var isActive: Bool {
-        let result = spine_posed_active_is_active(_ptr.assumingMemoryBound(to: spine_posed_active_wrapper.self))
+        let result = spine_posed_active_is_active(_posedActivePtr)
         return result
     }
 
-    public var active: Bool {
-        get { fatalError("Setter-only property") }
-        set(newValue) {
-            spine_posed_active_set_active(_ptr.assumingMemoryBound(to: spine_posed_active_wrapper.self), newValue)
-        }
-    }
-
     public func dispose() {
-        spine_posed_active_dispose(_ptr.assumingMemoryBound(to: spine_posed_active_wrapper.self))
+        spine_posed_active_dispose(_posedActivePtr)
     }
 }

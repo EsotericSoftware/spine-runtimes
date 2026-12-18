@@ -39,8 +39,10 @@ import SpineC
 @objcMembers
 public class Color: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _colorPtr: spine_color
 
     public init(fromPointer ptr: spine_color) {
+        self._colorPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
@@ -50,102 +52,102 @@ public class Color: NSObject {
         self.init(fromPointer: ptr!)
     }
 
-    public static func fromRGBA(_ r: Float, _ g: Float, _ b: Float, _ a: Float) -> Color {
+    public class func fromRGBA(_ r: Float, _ g: Float, _ b: Float, _ a: Float) -> Color {
         let ptr = spine_color_create2(r, g, b, a)
         return Color(fromPointer: ptr!)
     }
 
     public var r: Float {
         get {
-            let result = spine_color_get_r(_ptr.assumingMemoryBound(to: spine_color_wrapper.self))
+            let result = spine_color_get_r(_colorPtr)
         return result
         }
         set {
-            spine_color_set_r(_ptr.assumingMemoryBound(to: spine_color_wrapper.self), newValue)
+            spine_color_set_r(_colorPtr, newValue)
         }
     }
 
     public var g: Float {
         get {
-            let result = spine_color_get_g(_ptr.assumingMemoryBound(to: spine_color_wrapper.self))
+            let result = spine_color_get_g(_colorPtr)
         return result
         }
         set {
-            spine_color_set_g(_ptr.assumingMemoryBound(to: spine_color_wrapper.self), newValue)
+            spine_color_set_g(_colorPtr, newValue)
         }
     }
 
     public var b: Float {
         get {
-            let result = spine_color_get_b(_ptr.assumingMemoryBound(to: spine_color_wrapper.self))
+            let result = spine_color_get_b(_colorPtr)
         return result
         }
         set {
-            spine_color_set_b(_ptr.assumingMemoryBound(to: spine_color_wrapper.self), newValue)
+            spine_color_set_b(_colorPtr, newValue)
         }
     }
 
     public var a: Float {
         get {
-            let result = spine_color_get_a(_ptr.assumingMemoryBound(to: spine_color_wrapper.self))
+            let result = spine_color_get_a(_colorPtr)
         return result
         }
         set {
-            spine_color_set_a(_ptr.assumingMemoryBound(to: spine_color_wrapper.self), newValue)
+            spine_color_set_a(_colorPtr, newValue)
         }
     }
 
     public func clamp() -> Color {
-        let result = spine_color_clamp(_ptr.assumingMemoryBound(to: spine_color_wrapper.self))
+        let result = spine_color_clamp(_colorPtr)
         return Color(fromPointer: result!)
     }
 
-    public static func parseHex(_ value: String, _ index: Int) -> Float {
+    public class func parseHex(_ value: String, _ index: Int) -> Float {
         let result = spine_color_parse_hex(value, index)
         return result
     }
 
     /// Convert packed RGBA8888 integer to Color
     public func rgba8888ToColor(_ value: Int32) {
-        spine_color_rgba8888_to_color(_ptr.assumingMemoryBound(to: spine_color_wrapper.self), value)
+        spine_color_rgba8888_to_color(_colorPtr, value)
     }
 
     /// Convert packed RGB888 integer to Color (no alpha)
     public func rgb888ToColor(_ value: Int32) {
-        spine_color_rgb888_to_color(_ptr.assumingMemoryBound(to: spine_color_wrapper.self), value)
+        spine_color_rgb888_to_color(_colorPtr, value)
     }
 
     public func set(_ _r: Float, _ _g: Float, _ _b: Float, _ _a: Float) -> Color {
-        let result = spine_color_set_1(_ptr.assumingMemoryBound(to: spine_color_wrapper.self), _r, _g, _b, _a)
+        let result = spine_color_set_1(_colorPtr, _r, _g, _b, _a)
         return Color(fromPointer: result!)
     }
 
     public func set2(_ _r: Float, _ _g: Float, _ _b: Float) -> Color {
-        let result = spine_color_set_2(_ptr.assumingMemoryBound(to: spine_color_wrapper.self), _r, _g, _b)
+        let result = spine_color_set_2(_colorPtr, _r, _g, _b)
         return Color(fromPointer: result!)
     }
 
     public func set3(_ other: Color) -> Color {
-        let result = spine_color_set_3(_ptr.assumingMemoryBound(to: spine_color_wrapper.self), other._ptr.assumingMemoryBound(to: spine_color_wrapper.self))
+        let result = spine_color_set_3(_colorPtr, other._colorPtr)
         return Color(fromPointer: result!)
     }
 
     public func add(_ _r: Float, _ _g: Float, _ _b: Float, _ _a: Float) -> Color {
-        let result = spine_color_add_1(_ptr.assumingMemoryBound(to: spine_color_wrapper.self), _r, _g, _b, _a)
+        let result = spine_color_add_1(_colorPtr, _r, _g, _b, _a)
         return Color(fromPointer: result!)
     }
 
     public func add2(_ _r: Float, _ _g: Float, _ _b: Float) -> Color {
-        let result = spine_color_add_2(_ptr.assumingMemoryBound(to: spine_color_wrapper.self), _r, _g, _b)
+        let result = spine_color_add_2(_colorPtr, _r, _g, _b)
         return Color(fromPointer: result!)
     }
 
     public func add3(_ other: Color) -> Color {
-        let result = spine_color_add_3(_ptr.assumingMemoryBound(to: spine_color_wrapper.self), other._ptr.assumingMemoryBound(to: spine_color_wrapper.self))
+        let result = spine_color_add_3(_colorPtr, other._colorPtr)
         return Color(fromPointer: result!)
     }
 
     public func dispose() {
-        spine_color_dispose(_ptr.assumingMemoryBound(to: spine_color_wrapper.self))
+        spine_color_dispose(_colorPtr)
     }
 }

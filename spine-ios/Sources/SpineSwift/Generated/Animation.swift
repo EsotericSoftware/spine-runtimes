@@ -41,8 +41,10 @@ import SpineC
 @objcMembers
 public class Animation: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _animationPtr: spine_animation
 
     public init(fromPointer ptr: spine_animation) {
+        self._animationPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
@@ -53,57 +55,53 @@ public class Animation: NSObject {
         self.init(fromPointer: ptr!)
     }
 
-    /// If this list or the timelines it contains are modified, the timelines and bones must be set
-    /// again to recompute the animation's bone indices and timeline property IDs.
+    /// If this list or the timelines it contains are modified, the timelines must be set again to
+    /// recompute the animation's timeline property IDs.
     ///
     /// See setTimelines().
     public var timelines: ArrayTimeline {
-        let result = spine_animation_get_timelines(_ptr.assumingMemoryBound(to: spine_animation_wrapper.self))
+        get {
+            let result = spine_animation_get_timelines(_animationPtr)
         return ArrayTimeline(fromPointer: result!)
+        }
+        set {
+            spine_animation_set_timelines(_animationPtr, newValue._ptr.assumingMemoryBound(to: spine_array_timeline_wrapper.self))
+        }
     }
 
     /// The duration of the animation in seconds, which is usually the highest time of all frames in
-    /// the timeline. The duration is used to know when it has completed and when it should loop
-    /// back to the start.
+    /// the timelines. The duration is used to know when the animation has completed and, for
+    /// animations that repeat, when it should loop back to the start.
     public var duration: Float {
         get {
-            let result = spine_animation_get_duration(_ptr.assumingMemoryBound(to: spine_animation_wrapper.self))
+            let result = spine_animation_get_duration(_animationPtr)
         return result
         }
         set {
-            spine_animation_set_duration(_ptr.assumingMemoryBound(to: spine_animation_wrapper.self), newValue)
+            spine_animation_set_duration(_animationPtr, newValue)
         }
     }
 
-    /// The animation's name, which is unique across all animations in the skeleton.
-    public var name: String {
-        let result = spine_animation_get_name(_ptr.assumingMemoryBound(to: spine_animation_wrapper.self))
-        return String(cString: result!)
-    }
-
-    /// The Skeleton::getBones() indices affected by this animation.
+    /// The animation's name, unique across all animations in the skeleton.
     ///
-    /// See setTimelines() and BoneTimeline::getBoneIndex().
-    public var bones: ArrayInt {
-        let result = spine_animation_get_bones(_ptr.assumingMemoryBound(to: spine_animation_wrapper.self))
-        return ArrayInt(fromPointer: result!)
+    /// See SkeletonData::findAnimation().
+    public var name: String {
+        let result = spine_animation_get_name(_animationPtr)
+        return String(cString: result!)
     }
 
     /// The color of the animation as it was in Spine, or a default color if nonessential data was
     /// not exported.
     public var color: Color {
-        let result = spine_animation_get_color(_ptr.assumingMemoryBound(to: spine_animation_wrapper.self))
+        let result = spine_animation_get_color(_animationPtr)
         return Color(fromPointer: result!)
     }
 
-    /// Sets the timelines and bone indices.
-    public func setTimelines(_ timelines: ArrayTimeline, _ bones: ArrayInt) {
-        spine_animation_set_timelines(_ptr.assumingMemoryBound(to: spine_animation_wrapper.self), timelines._ptr.assumingMemoryBound(to: spine_array_timeline_wrapper.self), bones._ptr.assumingMemoryBound(to: spine_array_int_wrapper.self))
-    }
-
     /// Returns true if this animation contains a timeline with any of the specified property IDs.
+    ///
+    /// See Timeline::getPropertyIds().
     public func hasTimeline(_ ids: ArrayPropertyId) -> Bool {
-        let result = spine_animation_has_timeline(_ptr.assumingMemoryBound(to: spine_animation_wrapper.self), ids._ptr.assumingMemoryBound(to: spine_array_property_id_wrapper.self))
+        let result = spine_animation_has_timeline(_animationPtr, ids._ptr.assumingMemoryBound(to: spine_array_property_id_wrapper.self))
         return result
     }
 
@@ -114,29 +112,19 @@ public class Animation: NSObject {
     /// - Parameter skeleton: The skeleton the animation is applied to. This provides access to the bones, slots, and other skeleton components the timelines may change.
     /// - Parameter lastTime: The last time in seconds this animation was applied. Some timelines trigger only at discrete times, in which case all keys are triggered between lastTime (exclusive) and time (inclusive). Pass -1 the first time an animation is applied to ensure frame 0 is triggered.
     /// - Parameter time: The time in seconds the skeleton is being posed for. Timelines find the frame before and after this time and interpolate between the frame values.
-    /// - Parameter loop: True if time beyond the animation duration repeats the animation, else the last frame is used.
+    /// - Parameter loop: True if time beyond the getDuration() repeats the animation, else the last frame is used.
     /// - Parameter events: If any events are fired, they are added to this list. Can be NULL to ignore fired events or if no timelines fire events.
     /// - Parameter alpha: 0 applies setup or current values (depending on from), 1 uses timeline values, and intermediate values interpolate between them. Adjusting alpha over time can mix an animation in or out.
-    /// - Parameter from: If true, alpha transitions between setup and timeline values, setup values are used before the first frame (current values are not used). If false, alpha transitions between current and timeline values, no change is made before the first frame.
+    /// - Parameter from: Controls how alpha and add mix from current or setup pose values to timeline values.
     /// - Parameter add: If true, for timelines that support it, their values are added to the setup or current values (depending on from).
-    /// - Parameter out: True when the animation is mixing out, else it is mixing in. Used by timelines that perform instant transitions.
-    /// - Parameter appliedPose: True to modify getAppliedPose(), else the unconstrained pose is modified.
-    public func apply(_ skeleton: Skeleton, _ lastTime: Float, _ time: Float, _ loop: Bool, _ events: ArrayEvent?, _ alpha: Float, _ from: MixFrom, _ add: Bool, _ out: Bool, _ appliedPose: Bool) {
-        spine_animation_apply(_ptr.assumingMemoryBound(to: spine_animation_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self), lastTime, time, loop, events?._ptr.assumingMemoryBound(to: spine_array_event_wrapper.self), alpha, spine_mix_from(rawValue: UInt32(from.rawValue)), add, out, appliedPose)
-    }
-
-    /// - Parameter target: After the first and before the last entry.
-    public static func search(_ values: ArrayFloat, _ target: Float) -> Int32 {
-        let result = spine_animation_search_1(values._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), target)
-        return result
-    }
-
-    public static func search2(_ values: ArrayFloat, _ target: Float, _ step: Int32) -> Int32 {
-        let result = spine_animation_search_2(values._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), target, step)
-        return result
+    /// - Parameter mixOut: True when the animation is mixing out, else it is mixing in. Used by timelines that perform instant transitions.
+    /// - Parameter constrained: False to modify the pose, true to modify the applied pose, which first becomes a copy of the pose if it isn't one already.
+    /// - Parameter lastFrames: See lastFrame for Timeline::apply(). Can be NULL, else must hold getTimelines() size values, all 0 initially and whenever the timelines change.
+    public func apply(_ skeleton: Skeleton, _ lastTime: Float, _ time: Float, _ loop: Bool, _ events: ArrayEvent?, _ alpha: Float, _ from: MixFrom, _ add: Bool, _ mixOut: Bool, _ constrained: Bool, _ lastFrames: ArrayInt?) {
+        spine_animation_apply(_animationPtr, skeleton._skeletonPtr, lastTime, time, loop, events?._ptr.assumingMemoryBound(to: spine_array_event_wrapper.self), alpha, spine_mix_from(rawValue: UInt32(from.rawValue)), add, mixOut, constrained, lastFrames?._ptr.assumingMemoryBound(to: spine_array_int_wrapper.self))
     }
 
     public func dispose() {
-        spine_animation_dispose(_ptr.assumingMemoryBound(to: spine_animation_wrapper.self))
+        spine_animation_dispose(_animationPtr)
     }
 }

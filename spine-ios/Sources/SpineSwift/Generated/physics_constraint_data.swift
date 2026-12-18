@@ -41,9 +41,13 @@ import SpineC
 @objc(SpinePhysicsConstraintData)
 @objcMembers
 public class PhysicsConstraintData: PosedData, ConstraintData {
+    public let _physicsConstraintDataPtr: spine_physics_constraint_data
+    public var _constraintDataPtr: spine_constraint_data { spine_physics_constraint_data_cast_to_constraint_data(_physicsConstraintDataPtr)! }
+
     @nonobjc
     public init(fromPointer ptr: spine_physics_constraint_data) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_posed_data_wrapper.self))
+        self._physicsConstraintDataPtr = ptr
+        super.init(fromPointer: spine_physics_constraint_data_cast_to_posed_data(ptr)!)
     }
 
     public convenience init(_ name: String) {
@@ -52,194 +56,194 @@ public class PhysicsConstraintData: PosedData, ConstraintData {
     }
 
     public var rtti: Rtti {
-        let result = spine_physics_constraint_data_get_rtti(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self))
+        let result = spine_physics_constraint_data_get_rtti(_physicsConstraintDataPtr)
         return Rtti(fromPointer: result!)
     }
 
     /// The bone constrained by this physics constraint.
     public var bone: BoneData {
         get {
-            let result = spine_physics_constraint_data_get_bone(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self))
+            let result = spine_physics_constraint_data_get_bone(_physicsConstraintDataPtr)
         return BoneData(fromPointer: result!)
         }
         set {
-            spine_physics_constraint_data_set_bone(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self))
+            spine_physics_constraint_data_set_bone(_physicsConstraintDataPtr, newValue._boneDataPtr)
         }
     }
 
     /// The time in milliseconds required to advanced the physics simulation one step.
     public var step: Float {
         get {
-            let result = spine_physics_constraint_data_get_step(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self))
+            let result = spine_physics_constraint_data_get_step(_physicsConstraintDataPtr)
         return result
         }
         set {
-            spine_physics_constraint_data_set_step(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self), newValue)
+            spine_physics_constraint_data_set_step(_physicsConstraintDataPtr, newValue)
         }
     }
 
     /// Physics influence on x translation, 0-1.
     public var x: Float {
         get {
-            let result = spine_physics_constraint_data_get_x(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self))
+            let result = spine_physics_constraint_data_get_x(_physicsConstraintDataPtr)
         return result
         }
         set {
-            spine_physics_constraint_data_set_x(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self), newValue)
+            spine_physics_constraint_data_set_x(_physicsConstraintDataPtr, newValue)
         }
     }
 
     /// Physics influence on y translation, 0-1.
     public var y: Float {
         get {
-            let result = spine_physics_constraint_data_get_y(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self))
+            let result = spine_physics_constraint_data_get_y(_physicsConstraintDataPtr)
         return result
         }
         set {
-            spine_physics_constraint_data_set_y(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self), newValue)
+            spine_physics_constraint_data_set_y(_physicsConstraintDataPtr, newValue)
         }
     }
 
     /// Physics influence on rotation, 0-1.
     public var rotate: Float {
         get {
-            let result = spine_physics_constraint_data_get_rotate(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self))
+            let result = spine_physics_constraint_data_get_rotate(_physicsConstraintDataPtr)
         return result
         }
         set {
-            spine_physics_constraint_data_set_rotate(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self), newValue)
+            spine_physics_constraint_data_set_rotate(_physicsConstraintDataPtr, newValue)
         }
     }
 
     /// Physics influence on scaleX, 0-1.
     public var scaleX: Float {
         get {
-            let result = spine_physics_constraint_data_get_scale_x(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self))
+            let result = spine_physics_constraint_data_get_scale_x(_physicsConstraintDataPtr)
         return result
         }
         set {
-            spine_physics_constraint_data_set_scale_x(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self), newValue)
+            spine_physics_constraint_data_set_scale_x(_physicsConstraintDataPtr, newValue)
         }
     }
 
     /// Physics influence on shearX, 0-1.
     public var shearX: Float {
         get {
-            let result = spine_physics_constraint_data_get_shear_x(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self))
+            let result = spine_physics_constraint_data_get_shear_x(_physicsConstraintDataPtr)
         return result
         }
         set {
-            spine_physics_constraint_data_set_shear_x(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self), newValue)
+            spine_physics_constraint_data_set_shear_x(_physicsConstraintDataPtr, newValue)
         }
     }
 
     /// Movement greater than the limit will not have a greater affect on physics.
     public var limit: Float {
         get {
-            let result = spine_physics_constraint_data_get_limit(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self))
+            let result = spine_physics_constraint_data_get_limit(_physicsConstraintDataPtr)
         return result
         }
         set {
-            spine_physics_constraint_data_set_limit(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self), newValue)
+            spine_physics_constraint_data_set_limit(_physicsConstraintDataPtr, newValue)
         }
     }
 
     /// Determines how BonePose::getScaleY() changes when getScaleX() sets BonePose::getScaleX().
     public var scaleYMode: ScaleYMode {
         get {
-            let result = spine_physics_constraint_data_get_scale_y_mode(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self))
+            let result = spine_physics_constraint_data_get_scale_y_mode(_physicsConstraintDataPtr)
         return ScaleYMode(rawValue: Int32(result.rawValue))!
         }
         set {
-            spine_physics_constraint_data_set_scale_y_mode(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self), spine_scale_y_mode(rawValue: UInt32(newValue.rawValue)))
+            spine_physics_constraint_data_set_scale_y_mode(_physicsConstraintDataPtr, spine_scale_y_mode(rawValue: UInt32(newValue.rawValue)))
         }
     }
 
     /// True when this constraint's inertia is controlled by global slider timelines.
     public var inertiaGlobal: Bool {
         get {
-            let result = spine_physics_constraint_data_get_inertia_global(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self))
+            let result = spine_physics_constraint_data_get_inertia_global(_physicsConstraintDataPtr)
         return result
         }
         set {
-            spine_physics_constraint_data_set_inertia_global(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self), newValue)
+            spine_physics_constraint_data_set_inertia_global(_physicsConstraintDataPtr, newValue)
         }
     }
 
     /// True when this constraint's strength is controlled by global slider timelines.
     public var strengthGlobal: Bool {
         get {
-            let result = spine_physics_constraint_data_get_strength_global(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self))
+            let result = spine_physics_constraint_data_get_strength_global(_physicsConstraintDataPtr)
         return result
         }
         set {
-            spine_physics_constraint_data_set_strength_global(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self), newValue)
+            spine_physics_constraint_data_set_strength_global(_physicsConstraintDataPtr, newValue)
         }
     }
 
     /// True when this constraint's damping is controlled by global slider timelines.
     public var dampingGlobal: Bool {
         get {
-            let result = spine_physics_constraint_data_get_damping_global(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self))
+            let result = spine_physics_constraint_data_get_damping_global(_physicsConstraintDataPtr)
         return result
         }
         set {
-            spine_physics_constraint_data_set_damping_global(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self), newValue)
+            spine_physics_constraint_data_set_damping_global(_physicsConstraintDataPtr, newValue)
         }
     }
 
     /// True when this constraint's mass is controlled by global slider timelines.
     public var massGlobal: Bool {
         get {
-            let result = spine_physics_constraint_data_get_mass_global(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self))
+            let result = spine_physics_constraint_data_get_mass_global(_physicsConstraintDataPtr)
         return result
         }
         set {
-            spine_physics_constraint_data_set_mass_global(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self), newValue)
+            spine_physics_constraint_data_set_mass_global(_physicsConstraintDataPtr, newValue)
         }
     }
 
     /// True when this constraint's wind is controlled by global slider timelines.
     public var windGlobal: Bool {
         get {
-            let result = spine_physics_constraint_data_get_wind_global(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self))
+            let result = spine_physics_constraint_data_get_wind_global(_physicsConstraintDataPtr)
         return result
         }
         set {
-            spine_physics_constraint_data_set_wind_global(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self), newValue)
+            spine_physics_constraint_data_set_wind_global(_physicsConstraintDataPtr, newValue)
         }
     }
 
     /// True when this constraint's gravity is controlled by global slider timelines.
     public var gravityGlobal: Bool {
         get {
-            let result = spine_physics_constraint_data_get_gravity_global(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self))
+            let result = spine_physics_constraint_data_get_gravity_global(_physicsConstraintDataPtr)
         return result
         }
         set {
-            spine_physics_constraint_data_set_gravity_global(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self), newValue)
+            spine_physics_constraint_data_set_gravity_global(_physicsConstraintDataPtr, newValue)
         }
     }
 
     /// True when this constraint's mix is controlled by global slider timelines.
     public var mixGlobal: Bool {
         get {
-            let result = spine_physics_constraint_data_get_mix_global(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self))
+            let result = spine_physics_constraint_data_get_mix_global(_physicsConstraintDataPtr)
         return result
         }
         set {
-            spine_physics_constraint_data_set_mix_global(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self), newValue)
+            spine_physics_constraint_data_set_mix_global(_physicsConstraintDataPtr, newValue)
         }
     }
 
     /// The setup pose that most animations are relative to.
     public var setupPose: PhysicsConstraintPose {
-        let result = spine_physics_constraint_data_get_setup_pose(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self))
+        let result = spine_physics_constraint_data_get_setup_pose(_physicsConstraintDataPtr)
         return PhysicsConstraintPose(fromPointer: result!)
     }
 
     public func createMethod(_ skeleton: Skeleton) -> Constraint {
-        let result = spine_physics_constraint_data_create_method(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self))
+        let result = spine_physics_constraint_data_create_method(_physicsConstraintDataPtr, skeleton._skeletonPtr)
         let rtti = spine_constraint_get_rtti(result!)
         let rttiClassName = String(cString: spine_rtti_get_class_name(rtti)!)
         switch rttiClassName {
@@ -252,6 +256,9 @@ public class PhysicsConstraintData: PosedData, ConstraintData {
         case "PhysicsConstraint":
             let castedPtr = spine_constraint_cast_to_physics_constraint(result!)
             return PhysicsConstraint(fromPointer: castedPtr!)
+        case "RangeConstraint":
+            let castedPtr = spine_constraint_cast_to_range_constraint(result!)
+            return RangeConstraint(fromPointer: castedPtr!)
         case "Slider":
             let castedPtr = spine_constraint_cast_to_slider(result!)
             return Slider(fromPointer: castedPtr!)
@@ -263,12 +270,12 @@ public class PhysicsConstraintData: PosedData, ConstraintData {
         }
     }
 
-    public static func rttiStatic() -> Rtti {
+    public class func rttiStatic() -> Rtti {
         let result = spine_physics_constraint_data_rtti()
         return Rtti(fromPointer: result!)
     }
 
     public override func dispose() {
-        spine_physics_constraint_data_dispose(_ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self))
+        spine_physics_constraint_data_dispose(_physicsConstraintDataPtr)
     }
 }

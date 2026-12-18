@@ -38,7 +38,31 @@ public enum BlendMode: Int32, CaseIterable {
     case normal = 0
     case additive = 1
     case multiply = 2
-    case screen = 3
+    case multiply2 = 3
+    case screen = 4
+    case darken = 5
+    case lighten = 6
+    case subtract = 7
+    case exclusion = 8
+    case linearBurn = 9
+    case darkerColor = 10
+    case colorBurn = 11
+    case lighterColor = 12
+    case colorDodge = 13
+    case overlay = 14
+    case softLight = 15
+    case hardLight = 16
+    case vividLight = 17
+    case linearLight = 18
+    case pinLight = 19
+    case hardMix = 20
+    case difference = 21
+    case divide = 22
+    case hue = 23
+    case saturation = 24
+    case color = 25
+    case luminosity = 26
+    case hidden = 27
 
     public static func fromValue(_ value: Int32) -> BlendMode? {
         return BlendMode(rawValue: value)

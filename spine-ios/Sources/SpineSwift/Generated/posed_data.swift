@@ -39,8 +39,10 @@ import SpineC
 @objcMembers
 public class PosedData: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _posedDataPtr: spine_posed_data
 
     public init(fromPointer ptr: spine_posed_data) {
+        self._posedDataPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
@@ -51,7 +53,7 @@ public class PosedData: NSObject {
     }
 
     public var name: String {
-        let result = spine_posed_data_get_name(_ptr.assumingMemoryBound(to: spine_posed_data_wrapper.self))
+        let result = spine_posed_data_get_name(_posedDataPtr)
         return String(cString: result!)
     }
 
@@ -61,15 +63,15 @@ public class PosedData: NSObject {
     /// See Skin::getConstraints().
     public var skinRequired: Bool {
         get {
-            let result = spine_posed_data_get_skin_required(_ptr.assumingMemoryBound(to: spine_posed_data_wrapper.self))
+            let result = spine_posed_data_get_skin_required(_posedDataPtr)
         return result
         }
         set {
-            spine_posed_data_set_skin_required(_ptr.assumingMemoryBound(to: spine_posed_data_wrapper.self), newValue)
+            spine_posed_data_set_skin_required(_posedDataPtr, newValue)
         }
     }
 
     public func dispose() {
-        spine_posed_data_dispose(_ptr.assumingMemoryBound(to: spine_posed_data_wrapper.self))
+        spine_posed_data_dispose(_posedDataPtr)
     }
 }

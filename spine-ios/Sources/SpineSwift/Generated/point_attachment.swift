@@ -42,9 +42,12 @@ import SpineC
 @objc(SpinePointAttachment)
 @objcMembers
 public class PointAttachment: Attachment {
+    public let _pointAttachmentPtr: spine_point_attachment
+
     @nonobjc
     public init(fromPointer ptr: spine_point_attachment) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_attachment_wrapper.self))
+        self._pointAttachmentPtr = ptr
+        super.init(fromPointer: spine_point_attachment_cast_to_attachment(ptr)!)
     }
 
     public convenience init(_ name: String) {
@@ -55,48 +58,53 @@ public class PointAttachment: Attachment {
     /// The local x position.
     public var x: Float {
         get {
-            let result = spine_point_attachment_get_x(_ptr.assumingMemoryBound(to: spine_point_attachment_wrapper.self))
+            let result = spine_point_attachment_get_x(_pointAttachmentPtr)
         return result
         }
         set {
-            spine_point_attachment_set_x(_ptr.assumingMemoryBound(to: spine_point_attachment_wrapper.self), newValue)
+            spine_point_attachment_set_x(_pointAttachmentPtr, newValue)
         }
     }
 
     /// The local y position.
     public var y: Float {
         get {
-            let result = spine_point_attachment_get_y(_ptr.assumingMemoryBound(to: spine_point_attachment_wrapper.self))
+            let result = spine_point_attachment_get_y(_pointAttachmentPtr)
         return result
         }
         set {
-            spine_point_attachment_set_y(_ptr.assumingMemoryBound(to: spine_point_attachment_wrapper.self), newValue)
+            spine_point_attachment_set_y(_pointAttachmentPtr, newValue)
         }
     }
 
     /// The local rotation in degrees, counter clockwise.
     public var rotation: Float {
         get {
-            let result = spine_point_attachment_get_rotation(_ptr.assumingMemoryBound(to: spine_point_attachment_wrapper.self))
+            let result = spine_point_attachment_get_rotation(_pointAttachmentPtr)
         return result
         }
         set {
-            spine_point_attachment_set_rotation(_ptr.assumingMemoryBound(to: spine_point_attachment_wrapper.self), newValue)
+            spine_point_attachment_set_rotation(_pointAttachmentPtr, newValue)
         }
     }
 
     public var color: Color {
-        let result = spine_point_attachment_get_color(_ptr.assumingMemoryBound(to: spine_point_attachment_wrapper.self))
+        let result = spine_point_attachment_get_color(_pointAttachmentPtr)
         return Color(fromPointer: result!)
     }
 
     /// Computes the world rotation from the local rotation.
     public func computeWorldRotation(_ bone: BonePose) -> Float {
-        let result = spine_point_attachment_compute_world_rotation(_ptr.assumingMemoryBound(to: spine_point_attachment_wrapper.self), bone._ptr.assumingMemoryBound(to: spine_bone_pose_wrapper.self))
+        let result = spine_point_attachment_compute_world_rotation(_pointAttachmentPtr, bone._bonePosePtr)
         return result
     }
 
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_point_attachment_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
     public func dispose() {
-        spine_point_attachment_dispose(_ptr.assumingMemoryBound(to: spine_point_attachment_wrapper.self))
+        spine_point_attachment_dispose(_pointAttachmentPtr)
     }
 }

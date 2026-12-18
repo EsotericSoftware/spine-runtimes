@@ -38,25 +38,28 @@ import SpineC
 @objc(SpineSlotData)
 @objcMembers
 public class SlotData: PosedData {
+    public let _slotDataPtr: spine_slot_data
+
     @nonobjc
     public init(fromPointer ptr: spine_slot_data) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_posed_data_wrapper.self))
+        self._slotDataPtr = ptr
+        super.init(fromPointer: spine_slot_data_cast_to_posed_data(ptr)!)
     }
 
     public convenience init(_ index: Int32, _ name: String, _ boneData: BoneData) {
-        let ptr = spine_slot_data_create(index, name, boneData._ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self))
+        let ptr = spine_slot_data_create(index, name, boneData._boneDataPtr)
         self.init(fromPointer: ptr!)
     }
 
     /// The Skeleton::getSlots() index for this slot.
     public var index: Int32 {
-        let result = spine_slot_data_get_index(_ptr.assumingMemoryBound(to: spine_slot_data_wrapper.self))
+        let result = spine_slot_data_get_index(_slotDataPtr)
         return result
     }
 
     /// The bone this slot belongs to.
     public var boneData: BoneData {
-        let result = spine_slot_data_get_bone_data(_ptr.assumingMemoryBound(to: spine_slot_data_wrapper.self))
+        let result = spine_slot_data_get_bone_data(_slotDataPtr)
         return BoneData(fromPointer: result!)
     }
 
@@ -64,44 +67,39 @@ public class SlotData: PosedData {
     /// attachment is visible.
     public var attachmentName: String {
         get {
-            let result = spine_slot_data_get_attachment_name(_ptr.assumingMemoryBound(to: spine_slot_data_wrapper.self))
+            let result = spine_slot_data_get_attachment_name(_slotDataPtr)
         return String(cString: result!)
         }
         set {
-            spine_slot_data_set_attachment_name(_ptr.assumingMemoryBound(to: spine_slot_data_wrapper.self), newValue)
+            spine_slot_data_set_attachment_name(_slotDataPtr, newValue)
         }
     }
 
-    /// The blend mode for drawing the slot's attachment.
-    public var blendMode: BlendMode {
-        get {
-            let result = spine_slot_data_get_blend_mode(_ptr.assumingMemoryBound(to: spine_slot_data_wrapper.self))
-        return BlendMode(rawValue: Int32(result.rawValue))!
-        }
-        set {
-            spine_slot_data_set_blend_mode(_ptr.assumingMemoryBound(to: spine_slot_data_wrapper.self), spine_blend_mode(rawValue: UInt32(newValue.rawValue)))
-        }
+    /// Ordered group memberships, outer to inner.
+    public var groups: ArrayGroupData {
+        let result = spine_slot_data_get_groups(_slotDataPtr)
+        return ArrayGroupData(fromPointer: result!)
     }
 
     /// False if the slot was hidden in Spine and nonessential data was exported. Does not affect
     /// runtime rendering.
     public var visible: Bool {
         get {
-            let result = spine_slot_data_get_visible(_ptr.assumingMemoryBound(to: spine_slot_data_wrapper.self))
+            let result = spine_slot_data_get_visible(_slotDataPtr)
         return result
         }
         set {
-            spine_slot_data_set_visible(_ptr.assumingMemoryBound(to: spine_slot_data_wrapper.self), newValue)
+            spine_slot_data_set_visible(_slotDataPtr, newValue)
         }
     }
 
     /// The setup pose that most animations are relative to.
     public var setupPose: SlotPose {
-        let result = spine_slot_data_get_setup_pose(_ptr.assumingMemoryBound(to: spine_slot_data_wrapper.self))
+        let result = spine_slot_data_get_setup_pose(_slotDataPtr)
         return SlotPose(fromPointer: result!)
     }
 
     public override func dispose() {
-        spine_slot_data_dispose(_ptr.assumingMemoryBound(to: spine_slot_data_wrapper.self))
+        spine_slot_data_dispose(_slotDataPtr)
     }
 }

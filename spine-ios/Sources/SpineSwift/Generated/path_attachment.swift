@@ -38,9 +38,12 @@ import SpineC
 @objc(SpinePathAttachment)
 @objcMembers
 public class PathAttachment: VertexAttachment {
+    public let _pathAttachmentPtr: spine_path_attachment
+
     @nonobjc
     public init(fromPointer ptr: spine_path_attachment) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_vertex_attachment_wrapper.self))
+        self._pathAttachmentPtr = ptr
+        super.init(fromPointer: spine_path_attachment_cast_to_vertex_attachment(ptr)!)
     }
 
     public convenience init(_ name: String) {
@@ -51,21 +54,21 @@ public class PathAttachment: VertexAttachment {
     /// The length in the setup pose from the start of the path to the end of each curve.
     public var lengths: ArrayFloat {
         get {
-            let result = spine_path_attachment_get_lengths(_ptr.assumingMemoryBound(to: spine_path_attachment_wrapper.self))
+            let result = spine_path_attachment_get_lengths(_pathAttachmentPtr)
         return ArrayFloat(fromPointer: result!)
         }
         set {
-            spine_path_attachment_set_lengths(_ptr.assumingMemoryBound(to: spine_path_attachment_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self))
+            spine_path_attachment_set_lengths(_pathAttachmentPtr, newValue._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self))
         }
     }
 
     public var closed: Bool {
         get {
-            let result = spine_path_attachment_get_closed(_ptr.assumingMemoryBound(to: spine_path_attachment_wrapper.self))
+            let result = spine_path_attachment_get_closed(_pathAttachmentPtr)
         return result
         }
         set {
-            spine_path_attachment_set_closed(_ptr.assumingMemoryBound(to: spine_path_attachment_wrapper.self), newValue)
+            spine_path_attachment_set_closed(_pathAttachmentPtr, newValue)
         }
     }
 
@@ -73,20 +76,32 @@ public class PathAttachment: VertexAttachment {
     /// more accurate so movement along the path has a constant speed.
     public var constantSpeed: Bool {
         get {
-            let result = spine_path_attachment_get_constant_speed(_ptr.assumingMemoryBound(to: spine_path_attachment_wrapper.self))
+            let result = spine_path_attachment_get_constant_speed(_pathAttachmentPtr)
         return result
         }
         set {
-            spine_path_attachment_set_constant_speed(_ptr.assumingMemoryBound(to: spine_path_attachment_wrapper.self), newValue)
+            spine_path_attachment_set_constant_speed(_pathAttachmentPtr, newValue)
         }
     }
 
     public var color: Color {
-        let result = spine_path_attachment_get_color(_ptr.assumingMemoryBound(to: spine_path_attachment_wrapper.self))
+        let result = spine_path_attachment_get_color(_pathAttachmentPtr)
         return Color(fromPointer: result!)
     }
 
+    /// The distinct getBones() indices in ascending order, empty when there are no weighted
+    /// vertices.
+    public var influenceBones: ArrayInt {
+        let result = spine_path_attachment_get_influence_bones(_pathAttachmentPtr)
+        return ArrayInt(fromPointer: result!)
+    }
+
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_path_attachment_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
     public func dispose() {
-        spine_path_attachment_dispose(_ptr.assumingMemoryBound(to: spine_path_attachment_wrapper.self))
+        spine_path_attachment_dispose(_pathAttachmentPtr)
     }
 }

@@ -290,51 +290,34 @@ func runSkeletonDrawableTestSwift() {
                 }
             }
 
-            // Test calling PosedActive methods on Bone instance
-            print("\nTesting PosedActive methods on Bone:")
+            // Test calling PosedActive and Posed methods on a Bone instance. Bone inherits PosedActive and Posed through multiple
+            // inheritance in C++, so their pointers differ from the Bone pointer and the bindings must cast them.
+            print("\nTesting PosedActive and Posed methods on Bone:")
             if let bone = drawable.skeleton.findBone("rear-shin") {
                 print("  Found bone: \(bone.data.name)")
 
-                // Cast Bone to PosedActive and try to call PosedActive methods
                 let posedActive = bone as PosedActive
-                print("  Successfully cast Bone to PosedActive")
+                let isActive = posedActive.isActive
+                print("  isActive from PosedActive: \(isActive)")
+                if !isActive {
+                    fatalError("Bone should be active")
+                }
 
-                // Try to access PosedActive properties/methods
-                // This should work if the pointer is correct, or crash if there's an offset issue
-
-                // Get the isActive property (this is a PosedActive method)
-                let isActiveFromPosed = posedActive.isActive
-                print("  isActive from PosedActive: \(isActiveFromPosed)")
-
-                // Set active property through PosedActive
-                print("  Setting active to false through PosedActive...")
-                posedActive.active = false
-                print("  ✓ Set active property succeeded")
-
-                // Check if it's actually false
-                let isStillActive = posedActive.isActive
-                print("  isActive after setting to false: \(isStillActive)")
-
-                // Restore it
-                posedActive.active = true
-                print("  Restored active to true")
-
-                // Now test the Update protocol
-                let updateProtocol = bone as Update
-                print("  Successfully cast Bone to Update protocol")
-
-                // Call update with required parameters
-                print("  Calling update() through Update protocol...")
-                updateProtocol.update(drawable.skeleton, Physics.none)
-                print("  ✓ update() call succeeded through Update protocol")
+                // Calls a Posed method through the protocol, which uses the bone's Posed pointer
+                let posed = bone as Posed
+                let pose = bone.pose
+                let x = pose.x
+                pose.x = x + 10
+                posed.setupPose()
+                print("  Posed.setupPose() restored x: \(pose.x)")
+                if pose.x != x {
+                    fatalError("Posed.setupPose() didn't restore the bone's x")
+                }
 
                 // Test that we can still use Bone methods after casting
                 let appliedPose = bone.appliedPose
                 print("  Bone appliedPose still accessible: x=\(appliedPose.x), y=\(appliedPose.y)")
-
-                // The fact that this all works suggests the pointer is being handled correctly
-                // even though we're not using cast functions in the constructor chain
-                print("  ✓ All PosedActive and Update methods work correctly on Bone instance")
+                print("  ✓ All PosedActive and Posed methods work correctly on Bone instance")
             } else {
                 print("  Could not find bone 'rear-shin'")
             }

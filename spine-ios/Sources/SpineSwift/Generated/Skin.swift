@@ -35,14 +35,15 @@ import Foundation
 import SpineC
 
 /// Stores attachments by slot index and placeholder name. Multiple Skeleton instances can use the
-/// same skins. See SkeletonData::getDefaultSkin, Skeleton::getSkin, and
-/// http://esotericsoftware.com/spine-runtime-skins in the Spine Runtimes Guide.
+/// same skins, and lookups are safe on multiple threads while the skin isn't modified.
 @objc(SpineSkin)
 @objcMembers
 public class Skin: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _skinPtr: spine_skin
 
     public init(fromPointer ptr: spine_skin) {
+        self._skinPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
@@ -52,35 +53,51 @@ public class Skin: NSObject {
         self.init(fromPointer: ptr!)
     }
 
-    public var name: String {
-        let result = spine_skin_get_name(_ptr.assumingMemoryBound(to: spine_skin_wrapper.self))
-        return String(cString: result!)
-    }
-
     public var bones: ArrayBoneData {
-        let result = spine_skin_get_bones(_ptr.assumingMemoryBound(to: spine_skin_wrapper.self))
+        let result = spine_skin_get_bones(_skinPtr)
         return ArrayBoneData(fromPointer: result!)
     }
 
     public var constraints: ArrayConstraintData {
-        let result = spine_skin_get_constraints(_ptr.assumingMemoryBound(to: spine_skin_wrapper.self))
+        let result = spine_skin_get_constraints(_skinPtr)
         return ArrayConstraintData(fromPointer: result!)
     }
 
+    public var name: String {
+        let result = spine_skin_get_name(_skinPtr)
+        return String(cString: result!)
+    }
+
     public var color: Color {
-        let result = spine_skin_get_color(_ptr.assumingMemoryBound(to: spine_skin_wrapper.self))
+        let result = spine_skin_get_color(_skinPtr)
         return Color(fromPointer: result!)
     }
 
-    /// Adds an attachment to the skin for the specified slot index and placeholder name. If the
-    /// placeholder name already exists for the slot, the previous value is replaced.
+    /// Returns all attachments in insertion order.
+    public var getAttachments: ArraySkinEntry {
+        let result = spine_skin_get_attachments_1(_skinPtr)
+        return ArraySkinEntry(fromPointer: result!)
+    }
+
+    /// Adds an attachment to the skin for the specified slot index and placeholder name.
     public func setAttachment(_ slotIndex: Int, _ placeholder: String, _ attachment: Attachment?) {
-        spine_skin_set_attachment(_ptr.assumingMemoryBound(to: spine_skin_wrapper.self), slotIndex, placeholder, attachment?._ptr.assumingMemoryBound(to: spine_attachment_wrapper.self))
+        spine_skin_set_attachment(_skinPtr, slotIndex, placeholder, attachment?._attachmentPtr)
+    }
+
+    /// Adds all attachments, bones, and constraints from the specified skin to this skin.
+    public func addSkin(_ other: Skin) {
+        spine_skin_add_skin(_skinPtr, other._skinPtr)
+    }
+
+    /// Adds all bones and constraints and copies of all attachments from the specified skin to this
+    /// skin.
+    public func copySkin(_ other: Skin) {
+        spine_skin_copy_skin(_skinPtr, other._skinPtr)
     }
 
     /// Returns the attachment for the specified slot index and placeholder name, or NULL.
     public func getAttachment(_ slotIndex: Int, _ placeholder: String) -> Attachment? {
-        let result = spine_skin_get_attachment(_ptr.assumingMemoryBound(to: spine_skin_wrapper.self), slotIndex, placeholder)
+        let result = spine_skin_get_attachment(_skinPtr, slotIndex, placeholder)
         guard let ptr = result else { return nil }
         let rtti = spine_attachment_get_rtti(ptr)
         let rttiClassName = String(cString: spine_rtti_get_class_name(rtti)!)
@@ -103,37 +120,38 @@ public class Skin: NSObject {
         case "RegionAttachment":
             let castedPtr = spine_attachment_cast_to_region_attachment(ptr)
             return RegionAttachment(fromPointer: castedPtr!)
+        case "ScissorAttachment":
+            let castedPtr = spine_attachment_cast_to_scissor_attachment(ptr)
+            return ScissorAttachment(fromPointer: castedPtr!)
+        case "ShapeAttachment":
+            let castedPtr = spine_attachment_cast_to_shape_attachment(ptr)
+            return ShapeAttachment(fromPointer: castedPtr!)
         default:
             fatalError("Unknown concrete type: \(rttiClassName) for abstract class Attachment")
         }
     }
 
-    /// Removes the attachment from the skin.
+    /// Removes the attachment in the skin for the specified slot index and placeholder name, if
+    /// any.
     public func removeAttachment(_ slotIndex: Int, _ placeholder: String) {
-        spine_skin_remove_attachment(_ptr.assumingMemoryBound(to: spine_skin_wrapper.self), slotIndex, placeholder)
+        spine_skin_remove_attachment(_skinPtr, slotIndex, placeholder)
     }
 
-    /// Finds the attachments for a given slot. The results are added to the passed array of
-    /// Attachments.
-    ///
-    /// - Parameter slotIndex: The target slotIndex. To find the slot index, use SkeletonData::findSlot and SlotData::getIndex.
-    /// - Parameter attachments: Found Attachments will be added to this array.
     public func findAttachmentsForSlot(_ slotIndex: Int, _ attachments: ArrayAttachment) {
-        spine_skin_find_attachments_for_slot(_ptr.assumingMemoryBound(to: spine_skin_wrapper.self), slotIndex, attachments._ptr.assumingMemoryBound(to: spine_array_attachment_wrapper.self))
+        spine_skin_find_attachments_for_slot(_skinPtr, slotIndex, attachments._ptr.assumingMemoryBound(to: spine_array_attachment_wrapper.self))
     }
 
-    /// Adds all attachments, bones, and constraints from the specified skin to this skin.
-    public func addSkin(_ other: Skin) {
-        spine_skin_add_skin(_ptr.assumingMemoryBound(to: spine_skin_wrapper.self), other._ptr.assumingMemoryBound(to: spine_skin_wrapper.self))
+    /// Clears all attachments, bones, and constraints.
+    public func clear() {
+        spine_skin_clear(_skinPtr)
     }
 
-    /// Adds all attachments, bones, and constraints from the specified skin to this skin.
-    /// Attachments are deep copied.
-    public func copySkin(_ other: Skin) {
-        spine_skin_copy_skin(_ptr.assumingMemoryBound(to: spine_skin_wrapper.self), other._ptr.assumingMemoryBound(to: spine_skin_wrapper.self))
+    /// Adds all attachments for the specified slot index to the output array.
+    public func getAttachments2(_ slotIndex: Int, _ attachments: ArraySkinEntry) {
+        spine_skin_get_attachments_2(_skinPtr, slotIndex, attachments._ptr.assumingMemoryBound(to: spine_array_skin_entry_wrapper.self))
     }
 
     public func dispose() {
-        spine_skin_dispose(_ptr.assumingMemoryBound(to: spine_skin_wrapper.self))
+        spine_skin_dispose(_skinPtr)
     }
 }

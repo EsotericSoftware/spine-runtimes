@@ -342,6 +342,83 @@ public class ArrayPropertyId: NSObject {
     }
 }
 
+/// ArrayRangeProperty wrapper
+@objc(SpineArrayRangeProperty)
+@objcMembers
+public class ArrayRangeProperty: NSObject {
+    public let _ptr: UnsafeMutableRawPointer
+    private let _ownsMemory: Bool
+
+    public init(fromPointer ptr: spine_array_range_property, ownsMemory: Bool = false) {
+        self._ptr = UnsafeMutableRawPointer(ptr)
+        self._ownsMemory = ownsMemory
+        super.init()
+    }
+
+
+    /// Create a new empty array
+    public override convenience init() {
+        let ptr = spine_array_range_property_create()!
+        self.init(fromPointer: ptr, ownsMemory: true)
+    }
+
+    /// Create a new array with the specified initial capacity
+    public convenience init(capacity: Int) {
+        let ptr = spine_array_range_property_create_with_capacity(capacity)!
+        self.init(fromPointer: ptr, ownsMemory: true)
+    }
+
+    public var count: Int {
+        return Int(spine_array_range_property_size(_ptr.assumingMemoryBound(to: spine_array_range_property_wrapper.self)))
+    }
+
+    public subscript(index: Int) -> RangeProperty {
+        get {
+            precondition(index >= 0 && index < count, "Index out of bounds")
+            let buffer = spine_array_range_property_buffer(_ptr.assumingMemoryBound(to: spine_array_range_property_wrapper.self))!
+            return RangeProperty(rawValue: Int32(buffer[Int(index)].rawValue))!
+        }
+    }
+
+    /// Adds a value to the end of this array
+    public func add(_ value: RangeProperty) {
+        spine_array_range_property_add(_ptr.assumingMemoryBound(to: spine_array_range_property_wrapper.self), spine_range_property(rawValue: UInt32(value.rawValue)))
+    }
+
+    /// Removes all elements from this array
+    public func clear() {
+        spine_array_range_property_clear(_ptr.assumingMemoryBound(to: spine_array_range_property_wrapper.self))
+    }
+
+    /// Removes the element at the given index
+    @discardableResult
+    public func removeAt(_ index: Int) -> RangeProperty {
+        precondition(index >= 0 && index < count, "Index out of bounds")
+        let value = self[index]
+        spine_array_range_property_remove_at(_ptr.assumingMemoryBound(to: spine_array_range_property_wrapper.self), index)
+        return value
+    }
+
+    /// Sets the size of this array
+    public var length: Int {
+        get { count }
+        set {
+            spine_array_range_property_set_size(_ptr.assumingMemoryBound(to: spine_array_range_property_wrapper.self), newValue, spine_range_property(rawValue: 0))
+        }
+    }
+
+    /// Ensures this array has at least the given capacity
+    public func ensureCapacity(_ capacity: Int) {
+        spine_array_range_property_ensure_capacity(_ptr.assumingMemoryBound(to: spine_array_range_property_wrapper.self), capacity)
+    }
+
+    deinit {
+        if _ownsMemory {
+            spine_array_range_property_dispose(_ptr.assumingMemoryBound(to: spine_array_range_property_wrapper.self))
+        }
+    }
+}
+
 /// ArrayAnimation wrapper
 @objc(SpineArrayAnimation)
 @objcMembers
@@ -383,7 +460,7 @@ public class ArrayAnimation: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: Animation?) {
-        spine_array_animation_add(_ptr.assumingMemoryBound(to: spine_array_animation_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_animation_wrapper.self))
+        spine_array_animation_add(_ptr.assumingMemoryBound(to: spine_array_animation_wrapper.self), value?._animationPtr)
     }
 
     /// Removes all elements from this array
@@ -461,7 +538,7 @@ public class ArrayAtlasPage: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: AtlasPage?) {
-        spine_array_atlas_page_add(_ptr.assumingMemoryBound(to: spine_array_atlas_page_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self))
+        spine_array_atlas_page_add(_ptr.assumingMemoryBound(to: spine_array_atlas_page_wrapper.self), value?._atlasPagePtr)
     }
 
     /// Removes all elements from this array
@@ -539,7 +616,7 @@ public class ArrayAtlasRegion: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: AtlasRegion?) {
-        spine_array_atlas_region_add(_ptr.assumingMemoryBound(to: spine_array_atlas_region_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self))
+        spine_array_atlas_region_add(_ptr.assumingMemoryBound(to: spine_array_atlas_region_wrapper.self), value?._atlasRegionPtr)
     }
 
     /// Removes all elements from this array
@@ -633,6 +710,12 @@ public class ArrayAttachment: NSObject {
         case "RegionAttachment":
             let castedPtr = spine_attachment_cast_to_region_attachment(ptr)
             return RegionAttachment(fromPointer: castedPtr!)
+        case "ScissorAttachment":
+            let castedPtr = spine_attachment_cast_to_scissor_attachment(ptr)
+            return ScissorAttachment(fromPointer: castedPtr!)
+        case "ShapeAttachment":
+            let castedPtr = spine_attachment_cast_to_shape_attachment(ptr)
+            return ShapeAttachment(fromPointer: castedPtr!)
         default:
             fatalError("Unknown concrete type: \(rttiClassName) for abstract class Attachment")
         }
@@ -641,7 +724,7 @@ public class ArrayAttachment: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: Attachment?) {
-        spine_array_attachment_add(_ptr.assumingMemoryBound(to: spine_array_attachment_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_attachment_wrapper.self))
+        spine_array_attachment_add(_ptr.assumingMemoryBound(to: spine_array_attachment_wrapper.self), value?._attachmentPtr)
     }
 
     /// Removes all elements from this array
@@ -719,7 +802,7 @@ public class ArrayBone: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: Bone?) {
-        spine_array_bone_add(_ptr.assumingMemoryBound(to: spine_array_bone_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_bone_wrapper.self))
+        spine_array_bone_add(_ptr.assumingMemoryBound(to: spine_array_bone_wrapper.self), value?._bonePtr)
     }
 
     /// Removes all elements from this array
@@ -797,7 +880,7 @@ public class ArrayBoneData: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: BoneData?) {
-        spine_array_bone_data_add(_ptr.assumingMemoryBound(to: spine_array_bone_data_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self))
+        spine_array_bone_data_add(_ptr.assumingMemoryBound(to: spine_array_bone_data_wrapper.self), value?._boneDataPtr)
     }
 
     /// Removes all elements from this array
@@ -830,84 +913,6 @@ public class ArrayBoneData: NSObject {
     deinit {
         if _ownsMemory {
             spine_array_bone_data_dispose(_ptr.assumingMemoryBound(to: spine_array_bone_data_wrapper.self))
-        }
-    }
-}
-
-/// ArrayBonePose wrapper
-@objc(SpineArrayBonePose)
-@objcMembers
-public class ArrayBonePose: NSObject {
-    public let _ptr: UnsafeMutableRawPointer
-    private let _ownsMemory: Bool
-
-    public init(fromPointer ptr: spine_array_bone_pose, ownsMemory: Bool = false) {
-        self._ptr = UnsafeMutableRawPointer(ptr)
-        self._ownsMemory = ownsMemory
-        super.init()
-    }
-
-
-    /// Create a new empty array
-    public override convenience init() {
-        let ptr = spine_array_bone_pose_create()!
-        self.init(fromPointer: ptr, ownsMemory: true)
-    }
-
-    /// Create a new array with the specified initial capacity
-    public convenience init(capacity: Int) {
-        let ptr = spine_array_bone_pose_create_with_capacity(capacity)!
-        self.init(fromPointer: ptr, ownsMemory: true)
-    }
-
-    public var count: Int {
-        return Int(spine_array_bone_pose_size(_ptr.assumingMemoryBound(to: spine_array_bone_pose_wrapper.self)))
-    }
-
-    public subscript(index: Int) -> BonePose? {
-        get {
-            precondition(index >= 0 && index < count, "Index out of bounds")
-            let buffer = spine_array_bone_pose_buffer(_ptr.assumingMemoryBound(to: spine_array_bone_pose_wrapper.self))!
-            let elementPtr = buffer[Int(index)]
-            return elementPtr.map { BonePose(fromPointer: $0) }
-        }
-    }
-
-    /// Adds a value to the end of this array
-    public func add(_ value: BonePose?) {
-        spine_array_bone_pose_add(_ptr.assumingMemoryBound(to: spine_array_bone_pose_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_bone_pose_wrapper.self))
-    }
-
-    /// Removes all elements from this array
-    public func clear() {
-        spine_array_bone_pose_clear(_ptr.assumingMemoryBound(to: spine_array_bone_pose_wrapper.self))
-    }
-
-    /// Removes the element at the given index
-    @discardableResult
-    public func removeAt(_ index: Int) -> BonePose? {
-        precondition(index >= 0 && index < count, "Index out of bounds")
-        let value = self[index]
-        spine_array_bone_pose_remove_at(_ptr.assumingMemoryBound(to: spine_array_bone_pose_wrapper.self), index)
-        return value
-    }
-
-    /// Sets the size of this array
-    public var length: Int {
-        get { count }
-        set {
-            spine_array_bone_pose_set_size(_ptr.assumingMemoryBound(to: spine_array_bone_pose_wrapper.self), newValue, nil)
-        }
-    }
-
-    /// Ensures this array has at least the given capacity
-    public func ensureCapacity(_ capacity: Int) {
-        spine_array_bone_pose_ensure_capacity(_ptr.assumingMemoryBound(to: spine_array_bone_pose_wrapper.self), capacity)
-    }
-
-    deinit {
-        if _ownsMemory {
-            spine_array_bone_pose_dispose(_ptr.assumingMemoryBound(to: spine_array_bone_pose_wrapper.self))
         }
     }
 }
@@ -953,7 +958,7 @@ public class ArrayBoundingBoxAttachment: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: BoundingBoxAttachment?) {
-        spine_array_bounding_box_attachment_add(_ptr.assumingMemoryBound(to: spine_array_bounding_box_attachment_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_bounding_box_attachment_wrapper.self))
+        spine_array_bounding_box_attachment_add(_ptr.assumingMemoryBound(to: spine_array_bounding_box_attachment_wrapper.self), value?._boundingBoxAttachmentPtr)
     }
 
     /// Removes all elements from this array
@@ -1038,6 +1043,9 @@ public class ArrayConstraint: NSObject {
         case "PhysicsConstraint":
             let castedPtr = spine_constraint_cast_to_physics_constraint(ptr)
             return PhysicsConstraint(fromPointer: castedPtr!)
+        case "RangeConstraint":
+            let castedPtr = spine_constraint_cast_to_range_constraint(ptr)
+            return RangeConstraint(fromPointer: castedPtr!)
         case "Slider":
             let castedPtr = spine_constraint_cast_to_slider(ptr)
             return Slider(fromPointer: castedPtr!)
@@ -1052,7 +1060,7 @@ public class ArrayConstraint: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: Constraint?) {
-        spine_array_constraint_add(_ptr.assumingMemoryBound(to: spine_array_constraint_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_constraint_wrapper.self))
+        spine_array_constraint_add(_ptr.assumingMemoryBound(to: spine_array_constraint_wrapper.self), value?._constraintPtr)
     }
 
     /// Removes all elements from this array
@@ -1137,6 +1145,9 @@ public class ArrayConstraintData: NSObject {
         case "PhysicsConstraintData":
             let castedPtr = spine_constraint_data_cast_to_physics_constraint_data(ptr)
             return PhysicsConstraintData(fromPointer: castedPtr!)
+        case "RangeConstraintData":
+            let castedPtr = spine_constraint_data_cast_to_range_constraint_data(ptr)
+            return RangeConstraintData(fromPointer: castedPtr!)
         case "SliderData":
             let castedPtr = spine_constraint_data_cast_to_slider_data(ptr)
             return SliderData(fromPointer: castedPtr!)
@@ -1151,7 +1162,7 @@ public class ArrayConstraintData: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: ConstraintData?) {
-        spine_array_constraint_data_add(_ptr.assumingMemoryBound(to: spine_array_constraint_data_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_constraint_data_wrapper.self))
+        spine_array_constraint_data_add(_ptr.assumingMemoryBound(to: spine_array_constraint_data_wrapper.self), value?._constraintDataPtr)
     }
 
     /// Removes all elements from this array
@@ -1229,7 +1240,7 @@ public class ArrayEvent: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: Event?) {
-        spine_array_event_add(_ptr.assumingMemoryBound(to: spine_array_event_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_event_wrapper.self))
+        spine_array_event_add(_ptr.assumingMemoryBound(to: spine_array_event_wrapper.self), value?._eventPtr)
     }
 
     /// Removes all elements from this array
@@ -1307,7 +1318,7 @@ public class ArrayEventData: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: EventData?) {
-        spine_array_event_data_add(_ptr.assumingMemoryBound(to: spine_array_event_data_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_event_data_wrapper.self))
+        spine_array_event_data_add(_ptr.assumingMemoryBound(to: spine_array_event_data_wrapper.self), value?._eventDataPtr)
     }
 
     /// Removes all elements from this array
@@ -1383,6 +1394,12 @@ public class ArrayFromProperty: NSObject {
             let rtti = spine_from_property_get_rtti(ptr)
         let rttiClassName = String(cString: spine_rtti_get_class_name(rtti)!)
         switch rttiClassName {
+        case "FromDirection":
+            let castedPtr = spine_from_property_cast_to_from_direction(ptr)
+            return FromDirection(fromPointer: castedPtr!)
+        case "FromDistance":
+            let castedPtr = spine_from_property_cast_to_from_distance(ptr)
+            return FromDistance(fromPointer: castedPtr!)
         case "FromRotate":
             let castedPtr = spine_from_property_cast_to_from_rotate(ptr)
             return FromRotate(fromPointer: castedPtr!)
@@ -1409,7 +1426,7 @@ public class ArrayFromProperty: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: FromProperty?) {
-        spine_array_from_property_add(_ptr.assumingMemoryBound(to: spine_array_from_property_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_from_property_wrapper.self))
+        spine_array_from_property_add(_ptr.assumingMemoryBound(to: spine_array_from_property_wrapper.self), value?._fromPropertyPtr)
     }
 
     /// Removes all elements from this array
@@ -1442,6 +1459,162 @@ public class ArrayFromProperty: NSObject {
     deinit {
         if _ownsMemory {
             spine_array_from_property_dispose(_ptr.assumingMemoryBound(to: spine_array_from_property_wrapper.self))
+        }
+    }
+}
+
+/// ArrayGroup wrapper
+@objc(SpineArrayGroup)
+@objcMembers
+public class ArrayGroup: NSObject {
+    public let _ptr: UnsafeMutableRawPointer
+    private let _ownsMemory: Bool
+
+    public init(fromPointer ptr: spine_array_group, ownsMemory: Bool = false) {
+        self._ptr = UnsafeMutableRawPointer(ptr)
+        self._ownsMemory = ownsMemory
+        super.init()
+    }
+
+
+    /// Create a new empty array
+    public override convenience init() {
+        let ptr = spine_array_group_create()!
+        self.init(fromPointer: ptr, ownsMemory: true)
+    }
+
+    /// Create a new array with the specified initial capacity
+    public convenience init(capacity: Int) {
+        let ptr = spine_array_group_create_with_capacity(capacity)!
+        self.init(fromPointer: ptr, ownsMemory: true)
+    }
+
+    public var count: Int {
+        return Int(spine_array_group_size(_ptr.assumingMemoryBound(to: spine_array_group_wrapper.self)))
+    }
+
+    public subscript(index: Int) -> Group? {
+        get {
+            precondition(index >= 0 && index < count, "Index out of bounds")
+            let buffer = spine_array_group_buffer(_ptr.assumingMemoryBound(to: spine_array_group_wrapper.self))!
+            let elementPtr = buffer[Int(index)]
+            return elementPtr.map { Group(fromPointer: $0) }
+        }
+    }
+
+    /// Adds a value to the end of this array
+    public func add(_ value: Group?) {
+        spine_array_group_add(_ptr.assumingMemoryBound(to: spine_array_group_wrapper.self), value?._groupPtr)
+    }
+
+    /// Removes all elements from this array
+    public func clear() {
+        spine_array_group_clear(_ptr.assumingMemoryBound(to: spine_array_group_wrapper.self))
+    }
+
+    /// Removes the element at the given index
+    @discardableResult
+    public func removeAt(_ index: Int) -> Group? {
+        precondition(index >= 0 && index < count, "Index out of bounds")
+        let value = self[index]
+        spine_array_group_remove_at(_ptr.assumingMemoryBound(to: spine_array_group_wrapper.self), index)
+        return value
+    }
+
+    /// Sets the size of this array
+    public var length: Int {
+        get { count }
+        set {
+            spine_array_group_set_size(_ptr.assumingMemoryBound(to: spine_array_group_wrapper.self), newValue, nil)
+        }
+    }
+
+    /// Ensures this array has at least the given capacity
+    public func ensureCapacity(_ capacity: Int) {
+        spine_array_group_ensure_capacity(_ptr.assumingMemoryBound(to: spine_array_group_wrapper.self), capacity)
+    }
+
+    deinit {
+        if _ownsMemory {
+            spine_array_group_dispose(_ptr.assumingMemoryBound(to: spine_array_group_wrapper.self))
+        }
+    }
+}
+
+/// ArrayGroupData wrapper
+@objc(SpineArrayGroupData)
+@objcMembers
+public class ArrayGroupData: NSObject {
+    public let _ptr: UnsafeMutableRawPointer
+    private let _ownsMemory: Bool
+
+    public init(fromPointer ptr: spine_array_group_data, ownsMemory: Bool = false) {
+        self._ptr = UnsafeMutableRawPointer(ptr)
+        self._ownsMemory = ownsMemory
+        super.init()
+    }
+
+
+    /// Create a new empty array
+    public override convenience init() {
+        let ptr = spine_array_group_data_create()!
+        self.init(fromPointer: ptr, ownsMemory: true)
+    }
+
+    /// Create a new array with the specified initial capacity
+    public convenience init(capacity: Int) {
+        let ptr = spine_array_group_data_create_with_capacity(capacity)!
+        self.init(fromPointer: ptr, ownsMemory: true)
+    }
+
+    public var count: Int {
+        return Int(spine_array_group_data_size(_ptr.assumingMemoryBound(to: spine_array_group_data_wrapper.self)))
+    }
+
+    public subscript(index: Int) -> GroupData? {
+        get {
+            precondition(index >= 0 && index < count, "Index out of bounds")
+            let buffer = spine_array_group_data_buffer(_ptr.assumingMemoryBound(to: spine_array_group_data_wrapper.self))!
+            let elementPtr = buffer[Int(index)]
+            return elementPtr.map { GroupData(fromPointer: $0) }
+        }
+    }
+
+    /// Adds a value to the end of this array
+    public func add(_ value: GroupData?) {
+        spine_array_group_data_add(_ptr.assumingMemoryBound(to: spine_array_group_data_wrapper.self), value?._groupDataPtr)
+    }
+
+    /// Removes all elements from this array
+    public func clear() {
+        spine_array_group_data_clear(_ptr.assumingMemoryBound(to: spine_array_group_data_wrapper.self))
+    }
+
+    /// Removes the element at the given index
+    @discardableResult
+    public func removeAt(_ index: Int) -> GroupData? {
+        precondition(index >= 0 && index < count, "Index out of bounds")
+        let value = self[index]
+        spine_array_group_data_remove_at(_ptr.assumingMemoryBound(to: spine_array_group_data_wrapper.self), index)
+        return value
+    }
+
+    /// Sets the size of this array
+    public var length: Int {
+        get { count }
+        set {
+            spine_array_group_data_set_size(_ptr.assumingMemoryBound(to: spine_array_group_data_wrapper.self), newValue, nil)
+        }
+    }
+
+    /// Ensures this array has at least the given capacity
+    public func ensureCapacity(_ capacity: Int) {
+        spine_array_group_data_ensure_capacity(_ptr.assumingMemoryBound(to: spine_array_group_data_wrapper.self), capacity)
+    }
+
+    deinit {
+        if _ownsMemory {
+            spine_array_group_data_dispose(_ptr.assumingMemoryBound(to: spine_array_group_data_wrapper.self))
         }
     }
 }
@@ -1487,7 +1660,7 @@ public class ArrayPhysicsConstraint: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: PhysicsConstraint?) {
-        spine_array_physics_constraint_add(_ptr.assumingMemoryBound(to: spine_array_physics_constraint_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_physics_constraint_wrapper.self))
+        spine_array_physics_constraint_add(_ptr.assumingMemoryBound(to: spine_array_physics_constraint_wrapper.self), value?._physicsConstraintPtr)
     }
 
     /// Removes all elements from this array
@@ -1565,7 +1738,7 @@ public class ArrayPolygon: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: Polygon?) {
-        spine_array_polygon_add(_ptr.assumingMemoryBound(to: spine_array_polygon_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_polygon_wrapper.self))
+        spine_array_polygon_add(_ptr.assumingMemoryBound(to: spine_array_polygon_wrapper.self), value?._polygonPtr)
     }
 
     /// Removes all elements from this array
@@ -1643,7 +1816,7 @@ public class ArraySkin: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: Skin?) {
-        spine_array_skin_add(_ptr.assumingMemoryBound(to: spine_array_skin_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_skin_wrapper.self))
+        spine_array_skin_add(_ptr.assumingMemoryBound(to: spine_array_skin_wrapper.self), value?._skinPtr)
     }
 
     /// Removes all elements from this array
@@ -1676,6 +1849,84 @@ public class ArraySkin: NSObject {
     deinit {
         if _ownsMemory {
             spine_array_skin_dispose(_ptr.assumingMemoryBound(to: spine_array_skin_wrapper.self))
+        }
+    }
+}
+
+/// ArraySkinEntry wrapper
+@objc(SpineArraySkinEntry)
+@objcMembers
+public class ArraySkinEntry: NSObject {
+    public let _ptr: UnsafeMutableRawPointer
+    private let _ownsMemory: Bool
+
+    public init(fromPointer ptr: spine_array_skin_entry, ownsMemory: Bool = false) {
+        self._ptr = UnsafeMutableRawPointer(ptr)
+        self._ownsMemory = ownsMemory
+        super.init()
+    }
+
+
+    /// Create a new empty array
+    public override convenience init() {
+        let ptr = spine_array_skin_entry_create()!
+        self.init(fromPointer: ptr, ownsMemory: true)
+    }
+
+    /// Create a new array with the specified initial capacity
+    public convenience init(capacity: Int) {
+        let ptr = spine_array_skin_entry_create_with_capacity(capacity)!
+        self.init(fromPointer: ptr, ownsMemory: true)
+    }
+
+    public var count: Int {
+        return Int(spine_array_skin_entry_size(_ptr.assumingMemoryBound(to: spine_array_skin_entry_wrapper.self)))
+    }
+
+    public subscript(index: Int) -> SkinEntry? {
+        get {
+            precondition(index >= 0 && index < count, "Index out of bounds")
+            let buffer = spine_array_skin_entry_buffer(_ptr.assumingMemoryBound(to: spine_array_skin_entry_wrapper.self))!
+            let elementPtr = buffer[Int(index)]
+            return elementPtr.map { SkinEntry(fromPointer: $0) }
+        }
+    }
+
+    /// Adds a value to the end of this array
+    public func add(_ value: SkinEntry?) {
+        spine_array_skin_entry_add(_ptr.assumingMemoryBound(to: spine_array_skin_entry_wrapper.self), value?._skinEntryPtr)
+    }
+
+    /// Removes all elements from this array
+    public func clear() {
+        spine_array_skin_entry_clear(_ptr.assumingMemoryBound(to: spine_array_skin_entry_wrapper.self))
+    }
+
+    /// Removes the element at the given index
+    @discardableResult
+    public func removeAt(_ index: Int) -> SkinEntry? {
+        precondition(index >= 0 && index < count, "Index out of bounds")
+        let value = self[index]
+        spine_array_skin_entry_remove_at(_ptr.assumingMemoryBound(to: spine_array_skin_entry_wrapper.self), index)
+        return value
+    }
+
+    /// Sets the size of this array
+    public var length: Int {
+        get { count }
+        set {
+            spine_array_skin_entry_set_size(_ptr.assumingMemoryBound(to: spine_array_skin_entry_wrapper.self), newValue, nil)
+        }
+    }
+
+    /// Ensures this array has at least the given capacity
+    public func ensureCapacity(_ capacity: Int) {
+        spine_array_skin_entry_ensure_capacity(_ptr.assumingMemoryBound(to: spine_array_skin_entry_wrapper.self), capacity)
+    }
+
+    deinit {
+        if _ownsMemory {
+            spine_array_skin_entry_dispose(_ptr.assumingMemoryBound(to: spine_array_skin_entry_wrapper.self))
         }
     }
 }
@@ -1721,7 +1972,7 @@ public class ArraySlot: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: Slot?) {
-        spine_array_slot_add(_ptr.assumingMemoryBound(to: spine_array_slot_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_slot_wrapper.self))
+        spine_array_slot_add(_ptr.assumingMemoryBound(to: spine_array_slot_wrapper.self), value?._slotPtr)
     }
 
     /// Removes all elements from this array
@@ -1799,7 +2050,7 @@ public class ArraySlotData: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: SlotData?) {
-        spine_array_slot_data_add(_ptr.assumingMemoryBound(to: spine_array_slot_data_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_slot_data_wrapper.self))
+        spine_array_slot_data_add(_ptr.assumingMemoryBound(to: spine_array_slot_data_wrapper.self), value?._slotDataPtr)
     }
 
     /// Removes all elements from this array
@@ -1832,6 +2083,96 @@ public class ArraySlotData: NSObject {
     deinit {
         if _ownsMemory {
             spine_array_slot_data_dispose(_ptr.assumingMemoryBound(to: spine_array_slot_data_wrapper.self))
+        }
+    }
+}
+
+/// ArrayStyle wrapper
+@objc(SpineArrayStyle)
+@objcMembers
+public class ArrayStyle: NSObject {
+    public let _ptr: UnsafeMutableRawPointer
+    private let _ownsMemory: Bool
+
+    public init(fromPointer ptr: spine_array_style, ownsMemory: Bool = false) {
+        self._ptr = UnsafeMutableRawPointer(ptr)
+        self._ownsMemory = ownsMemory
+        super.init()
+    }
+
+
+    /// Create a new empty array
+    public override convenience init() {
+        let ptr = spine_array_style_create()!
+        self.init(fromPointer: ptr, ownsMemory: true)
+    }
+
+    /// Create a new array with the specified initial capacity
+    public convenience init(capacity: Int) {
+        let ptr = spine_array_style_create_with_capacity(capacity)!
+        self.init(fromPointer: ptr, ownsMemory: true)
+    }
+
+    public var count: Int {
+        return Int(spine_array_style_size(_ptr.assumingMemoryBound(to: spine_array_style_wrapper.self)))
+    }
+
+    public subscript(index: Int) -> Style? {
+        get {
+            precondition(index >= 0 && index < count, "Index out of bounds")
+            let buffer = spine_array_style_buffer(_ptr.assumingMemoryBound(to: spine_array_style_wrapper.self))!
+            let elementPtr = buffer[Int(index)]
+            guard let ptr = elementPtr else { return nil }
+            let rtti = spine_style_get_rtti(ptr)
+        let rttiClassName = String(cString: spine_rtti_get_class_name(rtti)!)
+        switch rttiClassName {
+        case "Fill":
+            let castedPtr = spine_style_cast_to_fill(ptr)
+            return Fill(fromPointer: castedPtr!)
+        case "Stroke":
+            let castedPtr = spine_style_cast_to_stroke(ptr)
+            return Stroke(fromPointer: castedPtr!)
+        default:
+            fatalError("Unknown concrete type: \(rttiClassName) for abstract class Style")
+        }
+        }
+    }
+
+    /// Adds a value to the end of this array
+    public func add(_ value: Style?) {
+        spine_array_style_add(_ptr.assumingMemoryBound(to: spine_array_style_wrapper.self), value?._stylePtr)
+    }
+
+    /// Removes all elements from this array
+    public func clear() {
+        spine_array_style_clear(_ptr.assumingMemoryBound(to: spine_array_style_wrapper.self))
+    }
+
+    /// Removes the element at the given index
+    @discardableResult
+    public func removeAt(_ index: Int) -> Style? {
+        precondition(index >= 0 && index < count, "Index out of bounds")
+        let value = self[index]
+        spine_array_style_remove_at(_ptr.assumingMemoryBound(to: spine_array_style_wrapper.self), index)
+        return value
+    }
+
+    /// Sets the size of this array
+    public var length: Int {
+        get { count }
+        set {
+            spine_array_style_set_size(_ptr.assumingMemoryBound(to: spine_array_style_wrapper.self), newValue, nil)
+        }
+    }
+
+    /// Ensures this array has at least the given capacity
+    public func ensureCapacity(_ capacity: Int) {
+        spine_array_style_ensure_capacity(_ptr.assumingMemoryBound(to: spine_array_style_wrapper.self), capacity)
+    }
+
+    deinit {
+        if _ownsMemory {
+            spine_array_style_dispose(_ptr.assumingMemoryBound(to: spine_array_style_wrapper.self))
         }
     }
 }
@@ -1877,7 +2218,7 @@ public class ArrayTextureRegion: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: TextureRegion?) {
-        spine_array_texture_region_add(_ptr.assumingMemoryBound(to: spine_array_texture_region_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_texture_region_wrapper.self))
+        spine_array_texture_region_add(_ptr.assumingMemoryBound(to: spine_array_texture_region_wrapper.self), value?._textureRegionPtr)
     }
 
     /// Removes all elements from this array
@@ -1953,9 +2294,6 @@ public class ArrayTimeline: NSObject {
             let rtti = spine_timeline_get_rtti(ptr)
         let rttiClassName = String(cString: spine_rtti_get_class_name(rtti)!)
         switch rttiClassName {
-        case "AlphaTimeline":
-            let castedPtr = spine_timeline_cast_to_alpha_timeline(ptr)
-            return AlphaTimeline(fromPointer: castedPtr!)
         case "AttachmentTimeline":
             let castedPtr = spine_timeline_cast_to_attachment_timeline(ptr)
             return AttachmentTimeline(fromPointer: castedPtr!)
@@ -1971,6 +2309,27 @@ public class ArrayTimeline: NSObject {
         case "EventTimeline":
             let castedPtr = spine_timeline_cast_to_event_timeline(ptr)
             return EventTimeline(fromPointer: castedPtr!)
+        case "GroupAlphaTimeline":
+            let castedPtr = spine_timeline_cast_to_group_alpha_timeline(ptr)
+            return GroupAlphaTimeline(fromPointer: castedPtr!)
+        case "GroupBlendTimeline":
+            let castedPtr = spine_timeline_cast_to_group_blend_timeline(ptr)
+            return GroupBlendTimeline(fromPointer: castedPtr!)
+        case "GroupClipTimeline":
+            let castedPtr = spine_timeline_cast_to_group_clip_timeline(ptr)
+            return GroupClipTimeline(fromPointer: castedPtr!)
+        case "GroupRGB2Timeline":
+            let castedPtr = spine_timeline_cast_to_group_rgb2_timeline(ptr)
+            return GroupRgb2Timeline(fromPointer: castedPtr!)
+        case "GroupRGBA2Timeline":
+            let castedPtr = spine_timeline_cast_to_group_rgba2_timeline(ptr)
+            return GroupRgba2Timeline(fromPointer: castedPtr!)
+        case "GroupRGBATimeline":
+            let castedPtr = spine_timeline_cast_to_group_rgba_timeline(ptr)
+            return GroupRgbaTimeline(fromPointer: castedPtr!)
+        case "GroupRGBTimeline":
+            let castedPtr = spine_timeline_cast_to_group_rgb_timeline(ptr)
+            return GroupRgbTimeline(fromPointer: castedPtr!)
         case "IkConstraintTimeline":
             let castedPtr = spine_timeline_cast_to_ik_constraint_timeline(ptr)
             return IkConstraintTimeline(fromPointer: castedPtr!)
@@ -2010,18 +2369,12 @@ public class ArrayTimeline: NSObject {
         case "PhysicsConstraintWindTimeline":
             let castedPtr = spine_timeline_cast_to_physics_constraint_wind_timeline(ptr)
             return PhysicsConstraintWindTimeline(fromPointer: castedPtr!)
-        case "Rgb2Timeline":
-            let castedPtr = spine_timeline_cast_to_rgb2_timeline(ptr)
-            return Rgb2Timeline(fromPointer: castedPtr!)
-        case "Rgba2Timeline":
-            let castedPtr = spine_timeline_cast_to_rgba2_timeline(ptr)
-            return Rgba2Timeline(fromPointer: castedPtr!)
-        case "RgbaTimeline":
-            let castedPtr = spine_timeline_cast_to_rgba_timeline(ptr)
-            return RgbaTimeline(fromPointer: castedPtr!)
-        case "RgbTimeline":
-            let castedPtr = spine_timeline_cast_to_rgb_timeline(ptr)
-            return RgbTimeline(fromPointer: castedPtr!)
+        case "RangeConstraintMixTimeline":
+            let castedPtr = spine_timeline_cast_to_range_constraint_mix_timeline(ptr)
+            return RangeConstraintMixTimeline(fromPointer: castedPtr!)
+        case "RangeConstraintTimeline":
+            let castedPtr = spine_timeline_cast_to_range_constraint_timeline(ptr)
+            return RangeConstraintTimeline(fromPointer: castedPtr!)
         case "RotateTimeline":
             let castedPtr = spine_timeline_cast_to_rotate_timeline(ptr)
             return RotateTimeline(fromPointer: castedPtr!)
@@ -2034,6 +2387,9 @@ public class ArrayTimeline: NSObject {
         case "ScaleYTimeline":
             let castedPtr = spine_timeline_cast_to_scale_y_timeline(ptr)
             return ScaleYTimeline(fromPointer: castedPtr!)
+        case "ScissorTimeline":
+            let castedPtr = spine_timeline_cast_to_scissor_timeline(ptr)
+            return ScissorTimeline(fromPointer: castedPtr!)
         case "SequenceTimeline":
             let castedPtr = spine_timeline_cast_to_sequence_timeline(ptr)
             return SequenceTimeline(fromPointer: castedPtr!)
@@ -2052,6 +2408,39 @@ public class ArrayTimeline: NSObject {
         case "SliderTimeline":
             let castedPtr = spine_timeline_cast_to_slider_timeline(ptr)
             return SliderTimeline(fromPointer: castedPtr!)
+        case "SlotAlphaTimeline":
+            let castedPtr = spine_timeline_cast_to_slot_alpha_timeline(ptr)
+            return SlotAlphaTimeline(fromPointer: castedPtr!)
+        case "SlotBlendTimeline":
+            let castedPtr = spine_timeline_cast_to_slot_blend_timeline(ptr)
+            return SlotBlendTimeline(fromPointer: castedPtr!)
+        case "SlotRGB2Timeline":
+            let castedPtr = spine_timeline_cast_to_slot_rgb2_timeline(ptr)
+            return SlotRgb2Timeline(fromPointer: castedPtr!)
+        case "SlotRGBA2Timeline":
+            let castedPtr = spine_timeline_cast_to_slot_rgba2_timeline(ptr)
+            return SlotRgba2Timeline(fromPointer: castedPtr!)
+        case "SlotRGBATimeline":
+            let castedPtr = spine_timeline_cast_to_slot_rgba_timeline(ptr)
+            return SlotRgbaTimeline(fromPointer: castedPtr!)
+        case "SlotRGBTimeline":
+            let castedPtr = spine_timeline_cast_to_slot_rgb_timeline(ptr)
+            return SlotRgbTimeline(fromPointer: castedPtr!)
+        case "StyleArrayTimeline":
+            let castedPtr = spine_timeline_cast_to_style_array_timeline(ptr)
+            return StyleArrayTimeline(fromPointer: castedPtr!)
+        case "StyleBoolTimeline":
+            let castedPtr = spine_timeline_cast_to_style_bool_timeline(ptr)
+            return StyleBoolTimeline(fromPointer: castedPtr!)
+        case "StyleColorTimeline":
+            let castedPtr = spine_timeline_cast_to_style_color_timeline(ptr)
+            return StyleColorTimeline(fromPointer: castedPtr!)
+        case "StyleSequenceTimeline":
+            let castedPtr = spine_timeline_cast_to_style_sequence_timeline(ptr)
+            return StyleSequenceTimeline(fromPointer: castedPtr!)
+        case "StyleTimeline1":
+            let castedPtr = spine_timeline_cast_to_style_timeline1(ptr)
+            return StyleTimeline1(fromPointer: castedPtr!)
         case "TransformConstraintTimeline":
             let castedPtr = spine_timeline_cast_to_transform_constraint_timeline(ptr)
             return TransformConstraintTimeline(fromPointer: castedPtr!)
@@ -2072,7 +2461,7 @@ public class ArrayTimeline: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: Timeline?) {
-        spine_array_timeline_add(_ptr.assumingMemoryBound(to: spine_array_timeline_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_timeline_wrapper.self))
+        spine_array_timeline_add(_ptr.assumingMemoryBound(to: spine_array_timeline_wrapper.self), value?._timelinePtr)
     }
 
     /// Removes all elements from this array
@@ -2148,6 +2537,12 @@ public class ArrayToProperty: NSObject {
             let rtti = spine_to_property_get_rtti(ptr)
         let rttiClassName = String(cString: spine_rtti_get_class_name(rtti)!)
         switch rttiClassName {
+        case "ToDirection":
+            let castedPtr = spine_to_property_cast_to_to_direction(ptr)
+            return ToDirection(fromPointer: castedPtr!)
+        case "ToDistance":
+            let castedPtr = spine_to_property_cast_to_to_distance(ptr)
+            return ToDistance(fromPointer: castedPtr!)
         case "ToRotate":
             let castedPtr = spine_to_property_cast_to_to_rotate(ptr)
             return ToRotate(fromPointer: castedPtr!)
@@ -2174,7 +2569,7 @@ public class ArrayToProperty: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: ToProperty?) {
-        spine_array_to_property_add(_ptr.assumingMemoryBound(to: spine_array_to_property_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_to_property_wrapper.self))
+        spine_array_to_property_add(_ptr.assumingMemoryBound(to: spine_array_to_property_wrapper.self), value?._toPropertyPtr)
     }
 
     /// Removes all elements from this array
@@ -2252,7 +2647,7 @@ public class ArrayTrackEntry: NSObject {
 
     /// Adds a value to the end of this array
     public func add(_ value: TrackEntry?) {
-        spine_array_track_entry_add(_ptr.assumingMemoryBound(to: spine_array_track_entry_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+        spine_array_track_entry_add(_ptr.assumingMemoryBound(to: spine_array_track_entry_wrapper.self), value?._trackEntryPtr)
     }
 
     /// Removes all elements from this array
@@ -2285,111 +2680,6 @@ public class ArrayTrackEntry: NSObject {
     deinit {
         if _ownsMemory {
             spine_array_track_entry_dispose(_ptr.assumingMemoryBound(to: spine_array_track_entry_wrapper.self))
-        }
-    }
-}
-
-/// ArrayUpdate wrapper
-@objc(SpineArrayUpdate)
-@objcMembers
-public class ArrayUpdate: NSObject {
-    public let _ptr: UnsafeMutableRawPointer
-    private let _ownsMemory: Bool
-
-    public init(fromPointer ptr: spine_array_update, ownsMemory: Bool = false) {
-        self._ptr = UnsafeMutableRawPointer(ptr)
-        self._ownsMemory = ownsMemory
-        super.init()
-    }
-
-
-    /// Create a new empty array
-    public override convenience init() {
-        let ptr = spine_array_update_create()!
-        self.init(fromPointer: ptr, ownsMemory: true)
-    }
-
-    /// Create a new array with the specified initial capacity
-    public convenience init(capacity: Int) {
-        let ptr = spine_array_update_create_with_capacity(capacity)!
-        self.init(fromPointer: ptr, ownsMemory: true)
-    }
-
-    public var count: Int {
-        return Int(spine_array_update_size(_ptr.assumingMemoryBound(to: spine_array_update_wrapper.self)))
-    }
-
-    public subscript(index: Int) -> Update? {
-        get {
-            precondition(index >= 0 && index < count, "Index out of bounds")
-            let buffer = spine_array_update_buffer(_ptr.assumingMemoryBound(to: spine_array_update_wrapper.self))!
-            let elementPtr = buffer[Int(index)]
-            guard let ptr = elementPtr else { return nil }
-            let rtti = spine_update_get_rtti(ptr)
-        let rttiClassName = String(cString: spine_rtti_get_class_name(rtti)!)
-        switch rttiClassName {
-        case "Bone":
-            let castedPtr = spine_update_cast_to_bone(ptr)
-            return Bone(fromPointer: castedPtr!)
-        case "BonePose":
-            let castedPtr = spine_update_cast_to_bone_pose(ptr)
-            return BonePose(fromPointer: castedPtr!)
-        case "IkConstraint":
-            let castedPtr = spine_update_cast_to_ik_constraint(ptr)
-            return IkConstraint(fromPointer: castedPtr!)
-        case "PathConstraint":
-            let castedPtr = spine_update_cast_to_path_constraint(ptr)
-            return PathConstraint(fromPointer: castedPtr!)
-        case "PhysicsConstraint":
-            let castedPtr = spine_update_cast_to_physics_constraint(ptr)
-            return PhysicsConstraint(fromPointer: castedPtr!)
-        case "Slider":
-            let castedPtr = spine_update_cast_to_slider(ptr)
-            return Slider(fromPointer: castedPtr!)
-        case "TransformConstraint":
-            let castedPtr = spine_update_cast_to_transform_constraint(ptr)
-            return TransformConstraint(fromPointer: castedPtr!)
-        default:
-            fatalError("Unknown concrete type: \(rttiClassName) for abstract class Update")
-        }
-        }
-    }
-
-    /// Adds a value to the end of this array
-    public func add(_ value: Update?) {
-        spine_array_update_add(_ptr.assumingMemoryBound(to: spine_array_update_wrapper.self), value?._ptr.assumingMemoryBound(to: spine_update_wrapper.self))
-    }
-
-    /// Removes all elements from this array
-    public func clear() {
-        spine_array_update_clear(_ptr.assumingMemoryBound(to: spine_array_update_wrapper.self))
-    }
-
-    /// Removes the element at the given index
-    @discardableResult
-    public func removeAt(_ index: Int) -> Update? {
-        precondition(index >= 0 && index < count, "Index out of bounds")
-        let value = self[index]
-        spine_array_update_remove_at(_ptr.assumingMemoryBound(to: spine_array_update_wrapper.self), index)
-        return value
-    }
-
-    /// Sets the size of this array
-    public var length: Int {
-        get { count }
-        set {
-            spine_array_update_set_size(_ptr.assumingMemoryBound(to: spine_array_update_wrapper.self), newValue, nil)
-        }
-    }
-
-    /// Ensures this array has at least the given capacity
-    public func ensureCapacity(_ capacity: Int) {
-        spine_array_update_ensure_capacity(_ptr.assumingMemoryBound(to: spine_array_update_wrapper.self), capacity)
-    }
-
-    deinit {
-        if _ownsMemory {
-            spine_array_update_dispose(_ptr.assumingMemoryBound(to: spine_array_update_wrapper.self))
         }
     }
 }

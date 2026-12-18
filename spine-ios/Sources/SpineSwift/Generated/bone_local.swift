@@ -39,8 +39,10 @@ import SpineC
 @objcMembers
 public class BoneLocal: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _boneLocalPtr: spine_bone_local
 
     public init(fromPointer ptr: spine_bone_local) {
+        self._boneLocalPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
@@ -53,88 +55,88 @@ public class BoneLocal: NSObject {
     /// The local x translation.
     public var x: Float {
         get {
-            let result = spine_bone_local_get_x(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self))
+            let result = spine_bone_local_get_x(_boneLocalPtr)
         return result
         }
         set {
-            spine_bone_local_set_x(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self), newValue)
+            spine_bone_local_set_x(_boneLocalPtr, newValue)
         }
     }
 
     /// The local y translation.
     public var y: Float {
         get {
-            let result = spine_bone_local_get_y(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self))
+            let result = spine_bone_local_get_y(_boneLocalPtr)
         return result
         }
         set {
-            spine_bone_local_set_y(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self), newValue)
+            spine_bone_local_set_y(_boneLocalPtr, newValue)
         }
     }
 
     /// The local rotation in degrees, counter clockwise.
     public var rotation: Float {
         get {
-            let result = spine_bone_local_get_rotation(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self))
+            let result = spine_bone_local_get_rotation(_boneLocalPtr)
         return result
         }
         set {
-            spine_bone_local_set_rotation(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self), newValue)
+            spine_bone_local_set_rotation(_boneLocalPtr, newValue)
         }
     }
 
     /// The local scaleX.
     public var scaleX: Float {
         get {
-            let result = spine_bone_local_get_scale_x(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self))
+            let result = spine_bone_local_get_scale_x(_boneLocalPtr)
         return result
         }
         set {
-            spine_bone_local_set_scale_x(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self), newValue)
+            spine_bone_local_set_scale_x(_boneLocalPtr, newValue)
         }
     }
 
     /// The local scaleY.
     public var scaleY: Float {
         get {
-            let result = spine_bone_local_get_scale_y(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self))
+            let result = spine_bone_local_get_scale_y(_boneLocalPtr)
         return result
         }
         set {
-            spine_bone_local_set_scale_y(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self), newValue)
+            spine_bone_local_set_scale_y(_boneLocalPtr, newValue)
         }
     }
 
     /// The local shearX.
     public var shearX: Float {
         get {
-            let result = spine_bone_local_get_shear_x(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self))
+            let result = spine_bone_local_get_shear_x(_boneLocalPtr)
         return result
         }
         set {
-            spine_bone_local_set_shear_x(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self), newValue)
+            spine_bone_local_set_shear_x(_boneLocalPtr, newValue)
         }
     }
 
     /// The local shearY.
     public var shearY: Float {
         get {
-            let result = spine_bone_local_get_shear_y(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self))
+            let result = spine_bone_local_get_shear_y(_boneLocalPtr)
         return result
         }
         set {
-            spine_bone_local_set_shear_y(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self), newValue)
+            spine_bone_local_set_shear_y(_boneLocalPtr, newValue)
         }
     }
 
     /// Determines how parent world transforms affect this bone.
     public var inherit: Inherit {
         get {
-            let result = spine_bone_local_get_inherit(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self))
+            let result = spine_bone_local_get_inherit(_boneLocalPtr)
         return Inherit(rawValue: Int32(result.rawValue))!
         }
         set {
-            spine_bone_local_set_inherit(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self), spine_inherit(rawValue: UInt32(newValue.rawValue)))
+            spine_bone_local_set_inherit(_boneLocalPtr, spine_inherit(rawValue: UInt32(newValue.rawValue)))
         }
     }
 
@@ -142,25 +144,25 @@ public class BoneLocal: NSObject {
     public var scale2: Float {
         get { fatalError("Setter-only property") }
         set(newValue) {
-            spine_bone_local_set_scale_2(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self), newValue)
+            spine_bone_local_set_scale_2(_boneLocalPtr, newValue)
         }
     }
 
     public func set(_ pose: BoneLocal) {
-        spine_bone_local_set(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self), pose._ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self))
+        spine_bone_local_set(_boneLocalPtr, pose._boneLocalPtr)
     }
 
     /// Sets local x and y translation.
     public func setPosition(_ x: Float, _ y: Float) {
-        spine_bone_local_set_position(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self), x, y)
+        spine_bone_local_set_position(_boneLocalPtr, x, y)
     }
 
     /// Sets local scaleX and scaleY.
     public func setScale(_ scaleX: Float, _ scaleY: Float) {
-        spine_bone_local_set_scale_1(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self), scaleX, scaleY)
+        spine_bone_local_set_scale_1(_boneLocalPtr, scaleX, scaleY)
     }
 
     public func dispose() {
-        spine_bone_local_dispose(_ptr.assumingMemoryBound(to: spine_bone_local_wrapper.self))
+        spine_bone_local_dispose(_boneLocalPtr)
     }
 }

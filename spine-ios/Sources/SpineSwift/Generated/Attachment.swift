@@ -40,25 +40,52 @@ import SpineC
 @objcMembers
 open class Attachment: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _attachmentPtr: spine_attachment
 
     public init(fromPointer ptr: spine_attachment) {
+        self._attachmentPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
 
     public var rtti: Rtti {
-        let result = spine_attachment_get_rtti(_ptr.assumingMemoryBound(to: spine_attachment_wrapper.self))
+        let result = spine_attachment_get_rtti(_attachmentPtr)
         return Rtti(fromPointer: result!)
     }
 
+    /// Ordered group memberships, outer to inner. Only used if hasGroups() is true, else the
+    /// attachment inherits the slot's groups.
+    public var groups: ArrayGroupData {
+        get {
+            let result = spine_attachment_get_groups(_attachmentPtr)
+        return ArrayGroupData(fromPointer: result!)
+        }
+        set {
+            spine_attachment_set_groups(_attachmentPtr, newValue._ptr.assumingMemoryBound(to: spine_array_group_data_wrapper.self))
+        }
+    }
+
+    /// False means the attachment inherits its slot's groups. True with an empty array means no
+    /// group memberships.
+    public var hasGroups: Bool {
+        let result = spine_attachment_has_groups(_attachmentPtr)
+        return result
+    }
+
     public var name: String {
-        let result = spine_attachment_get_name(_ptr.assumingMemoryBound(to: spine_attachment_wrapper.self))
+        let result = spine_attachment_get_name(_attachmentPtr)
         return String(cString: result!)
+    }
+
+    /// Returns a unique ID for this attachment.
+    public var id: Int32 {
+        let result = spine_attachment_get_id(_attachmentPtr)
+        return result
     }
 
     public var timelineAttachment: Attachment? {
         get {
-            let result = spine_attachment_get_timeline_attachment(_ptr.assumingMemoryBound(to: spine_attachment_wrapper.self))
+            let result = spine_attachment_get_timeline_attachment(_attachmentPtr)
         guard let ptr = result else { return nil }
         let rtti = spine_attachment_get_rtti(ptr)
         let rttiClassName = String(cString: spine_rtti_get_class_name(rtti)!)
@@ -81,32 +108,55 @@ open class Attachment: NSObject {
         case "RegionAttachment":
             let castedPtr = spine_attachment_cast_to_region_attachment(ptr)
             return RegionAttachment(fromPointer: castedPtr!)
+        case "ScissorAttachment":
+            let castedPtr = spine_attachment_cast_to_scissor_attachment(ptr)
+            return ScissorAttachment(fromPointer: castedPtr!)
+        case "ShapeAttachment":
+            let castedPtr = spine_attachment_cast_to_shape_attachment(ptr)
+            return ShapeAttachment(fromPointer: castedPtr!)
         default:
             fatalError("Unknown concrete type: \(rttiClassName) for abstract class Attachment")
         }
         }
         set {
-            spine_attachment_set_timeline_attachment(_ptr.assumingMemoryBound(to: spine_attachment_wrapper.self), newValue?._ptr.assumingMemoryBound(to: spine_attachment_wrapper.self))
+            spine_attachment_set_timeline_attachment(_attachmentPtr, newValue?._attachmentPtr)
         }
     }
 
     public var timelineSlots: ArrayInt {
         get {
-            let result = spine_attachment_get_timeline_slots(_ptr.assumingMemoryBound(to: spine_attachment_wrapper.self))
+            let result = spine_attachment_get_timeline_slots(_attachmentPtr)
         return ArrayInt(fromPointer: result!)
         }
         set {
-            spine_attachment_set_timeline_slots(_ptr.assumingMemoryBound(to: spine_attachment_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_array_int_wrapper.self))
+            spine_attachment_set_timeline_slots(_attachmentPtr, newValue._ptr.assumingMemoryBound(to: spine_array_int_wrapper.self))
         }
     }
 
-    public var refCount: Int32 {
-        let result = spine_attachment_get_ref_count(_ptr.assumingMemoryBound(to: spine_attachment_wrapper.self))
+    /// The setup values of the attachment's keyable properties, or an empty array if the attachment
+    /// has none.
+    public var setupBlock: ArrayFloat {
+        let result = spine_attachment_get_setup_block(_attachmentPtr)
+        return ArrayFloat(fromPointer: result!)
+    }
+
+    /// False if the attachment has no keyable properties, in which case getSetupBlock() is empty.
+    public var hasSetupBlock: Bool {
+        let result = spine_attachment_has_setup_block(_attachmentPtr)
         return result
     }
 
+    public var refCount: Int32 {
+        let result = spine_attachment_get_ref_count(_attachmentPtr)
+        return result
+    }
+
+    public func clearGroups() {
+        spine_attachment_clear_groups(_attachmentPtr)
+    }
+
     public func copyAttachment() -> Attachment {
-        let result = spine_attachment_copy(_ptr.assumingMemoryBound(to: spine_attachment_wrapper.self))
+        let result = spine_attachment_copy(_attachmentPtr)
         let rtti = spine_attachment_get_rtti(result!)
         let rttiClassName = String(cString: spine_rtti_get_class_name(rtti)!)
         switch rttiClassName {
@@ -128,6 +178,12 @@ open class Attachment: NSObject {
         case "RegionAttachment":
             let castedPtr = spine_attachment_cast_to_region_attachment(result!)
             return RegionAttachment(fromPointer: castedPtr!)
+        case "ScissorAttachment":
+            let castedPtr = spine_attachment_cast_to_scissor_attachment(result!)
+            return ScissorAttachment(fromPointer: castedPtr!)
+        case "ShapeAttachment":
+            let castedPtr = spine_attachment_cast_to_shape_attachment(result!)
+            return ShapeAttachment(fromPointer: castedPtr!)
         default:
             fatalError("Unknown concrete type: \(rttiClassName) for abstract class Attachment")
         }
@@ -139,19 +195,19 @@ open class Attachment: NSObject {
     /// - Parameter slots: The Skeleton::getSlots().
     /// - Parameter slotIndex: The timeline's primary slot index.
     public func isTimelineActive(_ slots: ArraySlot, _ slotIndex: Int32, _ appliedPose: Bool) -> Bool {
-        let result = spine_attachment_is_timeline_active(_ptr.assumingMemoryBound(to: spine_attachment_wrapper.self), slots._ptr.assumingMemoryBound(to: spine_array_slot_wrapper.self), slotIndex, appliedPose)
+        let result = spine_attachment_is_timeline_active(_attachmentPtr, slots._ptr.assumingMemoryBound(to: spine_array_slot_wrapper.self), slotIndex, appliedPose)
         return result
     }
 
     public func reference() {
-        spine_attachment_reference(_ptr.assumingMemoryBound(to: spine_attachment_wrapper.self))
+        spine_attachment_reference(_attachmentPtr)
     }
 
     public func dereference() {
-        spine_attachment_dereference(_ptr.assumingMemoryBound(to: spine_attachment_wrapper.self))
+        spine_attachment_dereference(_attachmentPtr)
     }
 
-    public static func rttiStatic() -> Rtti {
+    public class func rttiStatic() -> Rtti {
         let result = spine_attachment_rtti()
         return Rtti(fromPointer: result!)
     }

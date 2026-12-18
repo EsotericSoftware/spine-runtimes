@@ -41,6 +41,7 @@ const LICENSE_HEADER = licenseHeader('line');
 // Internal data model interfaces (mirroring Dart's structure)
 interface SwiftClass {
     name: string;                    // Swift class name (e.g., "Animation")
+    cName: string;                   // C type name (e.g., "spine_animation")
     type: 'concrete' | 'abstract' | 'protocol';  // 'interface' becomes 'protocol' in Swift
     inheritance: {
         extends?: string;              // Single parent class
@@ -88,6 +89,8 @@ export class SwiftWriter {
     private isInterface: Record<string, boolean> = {};
     private supertypes: Record<string, string[]> = {}; // for RTTI switching
     private subtypes: Record<string, string[]> = {};
+    // C type name -> static member (class func) name -> parameter types, to mark overrides of a superclass' class funcs
+    private staticSignatures = new Map<string, Map<string, string>>();
 
     constructor(private outputDir: string) {
         this.cleanOutputDirectory();
@@ -253,16 +256,41 @@ export class SwiftWriter {
         const swiftName = this.toSwiftTypeName(cType.name);
         const classType = this.determineClassType(cType);
         const inheritance = this.resolveInheritance(cType);
+        const members = this.processMembers(cType, classType);
+        if (classType !== 'protocol') this.markStaticOverrides(cType, members);
 
         return {
             name: swiftName,
+            cName: cType.name,
             type: classType,
             inheritance,
             imports: this.collectImports(cType),
-            members: this.processMembers(cType, classType),
+            members,
             hasRtti: this.hasRttiMethod(cType),
             documentation: cType.cppType?.documentation
         };
+    }
+
+    // Static methods and factories are class funcs. A class func with the same name and parameters as one of a superclass
+    // overrides it (Swift doesn't allow redeclaring it), eg SkeletonBinary.variant2 and SkeletonLoader.variant2.
+    private markStaticOverrides(cType: CClassOrStruct, members: SwiftMember[]): void {
+        const signatures = new Map<string, string>();
+        for (const member of members) {
+            const isFactory = member.type === 'constructor' && member.name !== member.swiftReturnType;
+            if (member.type !== 'static_method' && !isFactory) continue;
+            const signature = member.parameters.map(p => p.swiftType).join(',');
+            signatures.set(member.name, signature);
+            for (let parent = this.inheritance[cType.name]?.extends; parent; parent = this.inheritance[parent]?.extends) {
+                const parentSignature = this.staticSignatures.get(parent)?.get(member.name);
+                if (parentSignature === undefined) continue;
+                if (parentSignature !== signature) {
+                    throw new Error(`Static member ${cType.name}.${member.name} conflicts with ${parent}.${member.name}`);
+                }
+                member.isOverride = true;
+                break;
+            }
+        }
+        this.staticSignatures.set(cType.name, signatures);
     }
 
     // Unified Method Processing
@@ -359,11 +387,11 @@ export class SwiftWriter {
         
         // For concrete/abstract classes, create implementation
         const cTypeName = this.toCTypeName(this.toSwiftTypeName(cType.name));
-        const getterImpl = `let result = ${getter.name}(_ptr.assumingMemoryBound(to: ${cTypeName}_wrapper.self))
+        const getterImpl = `let result = ${getter.name}(${this.typedPtrName(cType.name)})
         ${this.generateReturnConversion(getter.returnType, 'result', getter.returnTypeNullable)}`;
         
         const setterParam = setter.parameters[1]; // First param is self
-        const setterImpl = `${setter.name}(_ptr.assumingMemoryBound(to: ${cTypeName}_wrapper.self), ${this.convertSwiftToC('newValue', setterParam)})`;
+        const setterImpl = `${setter.name}(${this.typedPtrName(cType.name)}, ${this.convertSwiftToC('newValue', setterParam)})`;
         
         const isOverride = this.isMethodOverride(getter, cType) || this.isMethodOverride(setter, cType);
         
@@ -391,8 +419,16 @@ export class SwiftWriter {
         }
     }
 
-    // Unified getter detection for ALL classes
+    // A method is static when it has no parameters or its first parameter isn't the instance (named self, of the class type).
+    private isStaticMethod(method: CMethod, cType: CClassOrStruct): boolean {
+        return method.parameters.length === 0 ||
+            (method.parameters[0].name !== 'self' && method.parameters[0].cType !== cType.name);
+    }
+
+    // Unified getter detection for ALL classes. Static methods (eg spine_sequence_timeline_get_sequence(attachment)) are never
+    // properties.
     private isGetter(method: CMethod): boolean {
+        if (method.parameters.length === 1 && method.parameters[0].name !== 'self') return false;
         return (method.name.includes('_get_') && method.parameters.length === 1) ||
             (method.returnType === 'bool' && method.parameters.length === 1 &&
                 (method.name.includes('_has_') || method.name.includes('_is_') || method.name.includes('_was_')));
@@ -401,6 +437,7 @@ export class SwiftWriter {
     private isSetter(method: CMethod, overloadedSetters?: Set<string>): boolean {
         const isBasicSetter = method.returnType === 'void' &&
             method.parameters.length === 2 &&
+            method.parameters[0].name === 'self' &&
             method.name.includes('_set_');
 
         if (!isBasicSetter) return false;
@@ -458,7 +495,7 @@ export class SwiftWriter {
             swiftReturnType: 'Void',
             parameters: [],
             isOverride: false,
-            implementation: `${destructor.name}(_ptr.assumingMemoryBound(to: ${cTypeName}_wrapper.self))`,
+            implementation: `${destructor.name}(${this.typedPtrName(cType.name)})`,
             cMethodName: destructor.name,
             documentation: destructor.documentation
         };
@@ -510,7 +547,7 @@ export class SwiftWriter {
         let implementation = '';
         if (classType !== 'protocol') {
             const cTypeName = this.toCTypeName(this.toSwiftTypeName(cType.name));
-            implementation = `let result = ${method.name}(_ptr.assumingMemoryBound(to: ${cTypeName}_wrapper.self))
+            implementation = `let result = ${method.name}(${this.typedPtrName(cType.name)})
         ${this.generateReturnConversion(method.returnType, 'result', method.returnTypeNullable)}`;
         }
 
@@ -552,7 +589,7 @@ export class SwiftWriter {
         let implementation = '';
         if (classType !== 'protocol') {
             const cTypeName = this.toCTypeName(this.toSwiftTypeName(cType.name));
-            implementation = `${method.name}(_ptr.assumingMemoryBound(to: ${cTypeName}_wrapper.self), ${this.convertSwiftToC('newValue', param)})`;
+            implementation = `${method.name}(${this.typedPtrName(cType.name)}, ${this.convertSwiftToC('newValue', param)})`;
         }
 
         const isOverride = this.isMethodOverride(method, cType);
@@ -574,9 +611,7 @@ export class SwiftWriter {
         const swiftReturnType = this.toSwiftReturnType(method.returnType, method.returnTypeNullable);
 
         // Check if this is a static method
-        const isStatic = method.parameters.length === 0 ||
-            (method.parameters[0].name !== 'self' &&
-                !method.parameters[0].cType.startsWith(cType.name));
+        const isStatic = this.isStaticMethod(method, cType);
 
         // Rename static rtti method to avoid conflict with getter
         if (isStatic && methodName === 'rtti') {
@@ -601,7 +636,7 @@ export class SwiftWriter {
         if (classType !== 'protocol' || methodName === 'rttiStatic') {
             const cTypeName = this.toCTypeName(this.toSwiftTypeName(cType.name));
             const args = method.parameters.map((p, i) => {
-                if (!isStatic && i === 0) return `_ptr.assumingMemoryBound(to: ${cTypeName}_wrapper.self)`; // self parameter
+                if (!isStatic && i === 0) return `${this.typedPtrName(cType.name)}`; // self parameter
                 return this.convertSwiftToC(p.name, p);
             }).join(', ');
 
@@ -714,6 +749,8 @@ ${declaration} {`;
 
         // Protocols need to declare _ptr so conforming types can be used polymorphically
         lines.push('    var _ptr: UnsafeMutableRawPointer { get }');
+        // The object's pointer for this protocol's C type, which conforming classes compute with a C cast function
+        lines.push(`    var ${this.typedPtrName(swiftClass.cName)}: ${swiftClass.cName} { get }`);
         
         // Generate abstract method signatures for protocols
         for (const member of swiftClass.members) {
@@ -727,12 +764,19 @@ ${declaration} {`;
     private generateClassBody(swiftClass: SwiftClass): string[] {
         const lines: string[] = [];
 
-        // Only root classes declare _ptr field (as UnsafeMutableRawPointer)
+        // Only root classes declare the _ptr field (as UnsafeMutableRawPointer), the root class' pointer.
         // Public readonly so users can cast as needed
         if (!swiftClass.inheritance.extends) {
             lines.push('    public let _ptr: UnsafeMutableRawPointer');
-            lines.push('');
         }
+        // Each class stores the object's pointer for its own C type. With multiple inheritance the pointers of a class and
+        // its bases can differ, so each class' members use their own pointer and subclasses pass a cast pointer to super.
+        lines.push(`    public let ${this.typedPtrName(swiftClass.cName)}: ${swiftClass.cName}`);
+        // Pointers for the protocols this class conforms to that its superclass doesn't
+        for (const iface of this.introducedInterfaces(swiftClass.cName)) {
+            lines.push(`    public var ${this.typedPtrName(iface)}: ${iface} { ${this.castFunctionName(swiftClass.cName, iface)}(${this.typedPtrName(swiftClass.cName)})! }`);
+        }
+        lines.push('');
 
         // Constructor
         lines.push(this.generatePointerConstructor(swiftClass));
@@ -793,24 +837,48 @@ ${declaration} {`;
     }
 
     private generatePointerConstructor(swiftClass: SwiftClass): string {
-        const cTypeName = this.toCTypeName(swiftClass.name);
-        
-        if (swiftClass.inheritance.extends) {
-            const parentTypeName = this.toCTypeName(swiftClass.inheritance.extends);
-            // Subclass - NO ptr field, pass typed pointer cast to parent type
+        const cTypeName = swiftClass.cName;
+        const ptrName = this.typedPtrName(cTypeName);
+
+        const parentCName = this.inheritance[cTypeName]?.extends;
+        if (parentCName) {
+            // Subclass - store own pointer, pass the pointer cast to the parent type (C++ adjusts it for multiple inheritance)
             // Use @nonobjc to prevent Objective-C selector conflicts
             return `    @nonobjc
     public init(fromPointer ptr: ${cTypeName}) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: ${parentTypeName}_wrapper.self))
+        self.${ptrName} = ptr
+        super.init(fromPointer: ${this.castFunctionName(cTypeName, parentCName)}(ptr)!)
     }`;
         } else {
             // Root class - HAS _ptr field, store as UnsafeMutableRawPointer
             // Must call super.init() since we inherit from NSObject
             return `    public init(fromPointer ptr: ${cTypeName}) {
+        self.${ptrName} = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }`;
         }
+    }
+
+    // Name of the property holding an object's pointer for the given C type, eg spine_bone_pose -> _bonePosePtr
+    private typedPtrName(cTypeName: string): string {
+        return `_${this.toCamelCase(cTypeName.replace(/^spine_/, ''))}Ptr`;
+    }
+
+    private castFunctionName(fromCType: string, toCType: string): string {
+        return `${fromCType}_cast_to_${toCType.replace(/^spine_/, '')}`;
+    }
+
+    // All interfaces (protocols) a class conforms to, directly or through its superclasses and other interfaces
+    private allInterfaces(cTypeName: string): Set<string> {
+        return new Set((this.supertypes[cTypeName] || []).filter(t => this.isInterface[t]));
+    }
+
+    // Interfaces a class conforms to that its superclass doesn't, sorted for deterministic output
+    private introducedInterfaces(cTypeName: string): string[] {
+        const parent = this.inheritance[cTypeName]?.extends;
+        const inherited = parent ? this.allInterfaces(parent) : new Set<string>();
+        return Array.from(this.allInterfaces(cTypeName)).filter(t => !inherited.has(t)).sort();
     }
 
     private generateProtocolMember(member: SwiftMember): string {
@@ -880,7 +948,7 @@ ${declaration} {`;
             case 'method':
             case 'static_method': {
                 const params = member.parameters.map(p => `_ ${p.name}: ${p.swiftType}`).join(', ');
-                const static_ = member.type === 'static_method' ? 'static ' : '';
+                const static_ = member.type === 'static_method' ? 'class ' : '';
                 const returnClause = member.swiftReturnType !== 'Void' ? ` -> ${member.swiftReturnType}` : '';
                 return `${docComment}    ${override}public ${static_}func ${member.name}(${params})${returnClause} {
         ${member.implementation}
@@ -908,7 +976,8 @@ ${declaration} {`;
     }`;
         } else {
             // Static factory method
-            return `${docComment}    public static func ${member.name}(${params}) -> ${member.swiftReturnType} {
+            const override = member.isOverride ? 'override ' : '';
+            return `${docComment}    public ${override}class func ${member.name}(${params}) -> ${member.swiftReturnType} {
         ${member.implementation}
     }`;
         }
@@ -1193,6 +1262,9 @@ ${declaration} {`;
                 lines.push('            return buffer[Int(index)]');
             } else if (elementType === 'property_id') {
                 lines.push('            return buffer[Int(index)]');
+            } else if (this.isEnumArrayType(elementType)) {
+                const swiftEnum = this.toSwiftTypeName(`spine_${elementType}`);
+                lines.push(`            return ${swiftEnum}(rawValue: Int32(buffer[Int(index)].rawValue))!`);
             } else {
                 // For object types
                 const swiftType = this.toSwiftTypeName(`spine_${toSnakeCase(elementType)}`);
@@ -1220,7 +1292,7 @@ ${declaration} {`;
                 lines.push('            precondition(index >= 0 && index < count, "Index out of bounds")');
 
                 const param = setMethod.parameters[2]; // The value parameter
-                const nullableParam = { ...param, isNullable: !this.isPrimitiveArrayType(elementType) };
+                const nullableParam = { ...param, isNullable: !this.isValueArrayType(elementType) };
                 const convertedValue = this.convertSwiftToC('newValue', nullableParam);
                 lines.push(`            ${setMethod.name}(_ptr.assumingMemoryBound(to: ${cTypeName}_wrapper.self), index, ${convertedValue})`);
                 lines.push('        }');
@@ -1237,7 +1309,7 @@ ${declaration} {`;
             lines.push(`    public func add(_ value: ${swiftElementType}) {`);
 
             const param = addMethod.parameters[1];
-            const nullableParam = { ...param, isNullable: !this.isPrimitiveArrayType(elementType) };
+            const nullableParam = { ...param, isNullable: !this.isValueArrayType(elementType) };
             const convertedValue = this.convertSwiftToC('value', nullableParam);
             lines.push(`        ${addMethod.name}(_ptr.assumingMemoryBound(to: ${cTypeName}_wrapper.self), ${convertedValue})`);
             lines.push('    }');
@@ -1279,6 +1351,8 @@ ${declaration} {`;
                 if (elementType === 'float') defaultValue = '0.0';
                 else if (elementType === 'bool') defaultValue = 'false';
                 lines.push(`            ${setSizeMethod.name}(_ptr.assumingMemoryBound(to: ${cTypeName}_wrapper.self), newValue, ${defaultValue})`);
+            } else if (this.isEnumArrayType(elementType)) {
+                lines.push(`            ${setSizeMethod.name}(_ptr.assumingMemoryBound(to: ${cTypeName}_wrapper.self), newValue, spine_${elementType}(rawValue: 0))`);
             } else {
                 lines.push(`            ${setSizeMethod.name}(_ptr.assumingMemoryBound(to: ${cTypeName}_wrapper.self), newValue, nil)`);
             }
@@ -1340,6 +1414,11 @@ ${declaration} {`;
             if (elementType === 'property_id') return 'Int64';
         }
 
+        // Enums are values, never null
+        if (this.isEnumArrayType(elementType)) {
+            return this.toSwiftTypeName(`spine_${elementType}`);
+        }
+
         // For object types, make them optional since arrays can contain nulls
         const swiftType = this.toSwiftTypeName(`spine_${toSnakeCase(elementType)}`);
         return swiftType + '?';
@@ -1347,6 +1426,16 @@ ${declaration} {`;
 
     private isPrimitiveArrayType(elementType: string): boolean {
         return ['int', 'float', 'bool', 'unsigned_short', 'property_id'].includes(elementType.toLowerCase());
+    }
+
+    // Arrays of C enums, eg spine_array_range_property
+    private isEnumArrayType(elementType: string): boolean {
+        return this.enumNames.has(`spine_${elementType}`);
+    }
+
+    // Arrays whose elements are values (primitives or enums), not nullable objects
+    private isValueArrayType(elementType: string): boolean {
+        return this.isPrimitiveArrayType(elementType) || this.isEnumArrayType(elementType);
     }
 
     // Helper methods
@@ -1403,9 +1492,7 @@ ${declaration} {`;
 
     private isMethodOverride(method: CMethod, cType: CClassOrStruct): boolean {
         // Static methods cannot be overridden
-        const isStatic = method.parameters.length === 0 ||
-            (method.parameters[0].name !== 'self' &&
-                !method.parameters[0].cType.startsWith(cType.name));
+        const isStatic = this.isStaticMethod(method, cType);
 
         if (isStatic) {
             return false;
@@ -1527,8 +1614,18 @@ ${declaration} {`;
             return `${param.cType}(rawValue: UInt32(${swiftValue}.rawValue))`;
         }
 
+        if (this.classMap.has(param.cType)) {
+            // Use the object's pointer for the parameter type, which for a mixin or a non-primary base differs from the
+            // object's own pointer.
+            const ptrName = this.typedPtrName(param.cType);
+            if (param.isNullable) {
+                return `${swiftValue}?.${ptrName}`;
+            }
+            return `${swiftValue}.${ptrName}`;
+        }
+
         if (param.cType.startsWith('spine_')) {
-            // Cast the raw pointer to the expected type
+            // Arrays: cast the raw pointer to the expected type
             const cTypeName = this.toCTypeName(this.toSwiftTypeName(param.cType));
             if (param.isNullable) {
                 return `${swiftValue}?._ptr.assumingMemoryBound(to: ${cTypeName}_wrapper.self)`;
@@ -1600,6 +1697,12 @@ ${declaration} {`;
 
         const concreteSubclasses = this.getConcreteSubclasses(abstractClass.name);
 
+        // Without RTTI (eg AttachmentLoader) the concrete type can't be determined: wrap the pointer in the abstract class,
+        // whose methods call the C++ virtual methods.
+        if (!this.hasRttiGetter(abstractClass) && !this.isInterface[abstractClass.name]) {
+            return `return ${abstractType}(fromPointer: ${resultVar})`;
+        }
+
         if (concreteSubclasses.length === 0) {
             return `fatalError("Cannot instantiate abstract class ${abstractType} from pointer - no concrete subclasses found")`;
         }
@@ -1610,9 +1713,8 @@ ${declaration} {`;
 
         for (const subclass of concreteSubclasses) {
             const swiftSubclass = this.toSwiftTypeName(subclass);
-            // RTTI returns the C++ class name in PascalCase (e.g., "TransformConstraint")
-            // We need to convert spine_transform_constraint -> TransformConstraint
-            const cppClassName = this.toPascalCase(subclass.replace('spine_', ''));
+            // RTTI returns the C++ class name (e.g., "TransformConstraint", "SlotRGBA2Timeline")
+            const cppClassName = this.classMap.get(subclass)?.cppType.name ?? this.toPascalCase(subclass.replace('spine_', ''));
             lines.push(`case "${cppClassName}":`);
             // Use C cast function to handle pointer adjustment
             const toType = subclass.replace('spine_', '');
@@ -1645,6 +1747,10 @@ ${declaration} {`;
 
     private isAbstract(cType: CClassOrStruct): boolean {
         return cType.cppType.isAbstract === true;
+    }
+
+    private hasRttiGetter(cType: CClassOrStruct): boolean {
+        return cType.methods.some(m => m.name === `${cType.name}_get_rtti`);
     }
 
     private getConstructorName(constr: CMethod, cType: CClassOrStruct): string {
@@ -1731,6 +1837,11 @@ ${declaration} {`;
     }
 
     private isMethodInherited(method: CMethod, cType: CClassOrStruct): boolean {
+        // Static methods belong to their class (eg rtti() returns the class' own RTTI), so they're never inherited.
+        if (this.isStaticMethod(method, cType)) {
+            return false;
+        }
+
         const parentName = this.inheritance[cType.name]?.extends;
         if (!parentName) {
             return false;

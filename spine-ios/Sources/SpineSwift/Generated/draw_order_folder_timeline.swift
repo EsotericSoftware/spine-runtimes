@@ -38,11 +38,16 @@ import SpineC
 @objc(SpineDrawOrderFolderTimeline)
 @objcMembers
 public class DrawOrderFolderTimeline: Timeline {
+    public let _drawOrderFolderTimelinePtr: spine_draw_order_folder_timeline
+
     @nonobjc
     public init(fromPointer ptr: spine_draw_order_folder_timeline) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_timeline_wrapper.self))
+        self._drawOrderFolderTimelinePtr = ptr
+        super.init(fromPointer: spine_draw_order_folder_timeline_cast_to_timeline(ptr)!)
     }
 
+    /// - Parameter slots: Skeleton::getSlots() indices controlled by this timeline, in setup order.
+    /// - Parameter slotCount: The maximum number of slots in the skeleton.
     public convenience init(_ frameCount: Int, _ slots: ArrayInt, _ slotCount: Int) {
         let ptr = spine_draw_order_folder_timeline_create(frameCount, slots._ptr.assumingMemoryBound(to: spine_array_int_wrapper.self), slotCount)
         self.init(fromPointer: ptr!)
@@ -50,7 +55,7 @@ public class DrawOrderFolderTimeline: Timeline {
 
     /// The Skeleton::getSlots() indices that this timeline affects, in setup order.
     public var slots: ArrayInt {
-        let result = spine_draw_order_folder_timeline_get_slots(_ptr.assumingMemoryBound(to: spine_draw_order_folder_timeline_wrapper.self))
+        let result = spine_draw_order_folder_timeline_get_slots(_drawOrderFolderTimelinePtr)
         return ArrayInt(fromPointer: result!)
     }
 
@@ -58,12 +63,39 @@ public class DrawOrderFolderTimeline: Timeline {
     ///
     /// - Parameter frame: Between 0 and frameCount, inclusive.
     /// - Parameter time: The frame time in seconds.
-    /// - Parameter drawOrder: Ordered getSlots() indices, or null to use setup pose order.
+    /// - Parameter drawOrder: Ordered getSlots() indices, or NULL to use setup pose order.
     public func setFrame(_ frame: Int, _ time: Float, _ drawOrder: ArrayInt?) {
-        spine_draw_order_folder_timeline_set_frame(_ptr.assumingMemoryBound(to: spine_draw_order_folder_timeline_wrapper.self), frame, time, drawOrder?._ptr.assumingMemoryBound(to: spine_array_int_wrapper.self))
+        spine_draw_order_folder_timeline_set_frame(_drawOrderFolderTimelinePtr, frame, time, drawOrder?._ptr.assumingMemoryBound(to: spine_array_int_wrapper.self))
+    }
+
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_draw_order_folder_timeline_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
+    /// Linear search using a stride of 1.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search(_ frames: ArrayFloat, _ time: Float, _ last: Int32) -> Int32 {
+        let result = spine_draw_order_folder_timeline_search_1(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, last)
+        return result
+    }
+
+    /// Linear search using the specified stride.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search2(_ frames: ArrayFloat, _ time: Float, _ step: Int32, _ last: Int32) -> Int32 {
+        let result = spine_draw_order_folder_timeline_search_2(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, step, last)
+        return result
     }
 
     public func dispose() {
-        spine_draw_order_folder_timeline_dispose(_ptr.assumingMemoryBound(to: spine_draw_order_folder_timeline_wrapper.self))
+        spine_draw_order_folder_timeline_dispose(_drawOrderFolderTimelinePtr)
     }
 }

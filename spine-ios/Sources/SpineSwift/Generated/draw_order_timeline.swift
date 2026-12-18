@@ -38,9 +38,12 @@ import SpineC
 @objc(SpineDrawOrderTimeline)
 @objcMembers
 public class DrawOrderTimeline: Timeline {
+    public let _drawOrderTimelinePtr: spine_draw_order_timeline
+
     @nonobjc
     public init(fromPointer ptr: spine_draw_order_timeline) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_timeline_wrapper.self))
+        self._drawOrderTimelinePtr = ptr
+        super.init(fromPointer: spine_draw_order_timeline_cast_to_timeline(ptr)!)
     }
 
     public convenience init(_ frameCount: Int) {
@@ -52,12 +55,39 @@ public class DrawOrderTimeline: Timeline {
     ///
     /// - Parameter frame: Between 0 and frameCount, inclusive.
     /// - Parameter time: The frame time in seconds.
-    /// - Parameter drawOrder: For each slot in Skeleton::getSlots(), the index of the slot in the new draw order. May be null to use setup pose draw order.
+    /// - Parameter drawOrder: Ordered Skeleton::getSlots() indices, or NULL to use setup pose order.
     public func setFrame(_ frame: Int, _ time: Float, _ drawOrder: ArrayInt?) {
-        spine_draw_order_timeline_set_frame(_ptr.assumingMemoryBound(to: spine_draw_order_timeline_wrapper.self), frame, time, drawOrder?._ptr.assumingMemoryBound(to: spine_array_int_wrapper.self))
+        spine_draw_order_timeline_set_frame(_drawOrderTimelinePtr, frame, time, drawOrder?._ptr.assumingMemoryBound(to: spine_array_int_wrapper.self))
+    }
+
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_draw_order_timeline_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
+    /// Linear search using a stride of 1.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search(_ frames: ArrayFloat, _ time: Float, _ last: Int32) -> Int32 {
+        let result = spine_draw_order_timeline_search_1(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, last)
+        return result
+    }
+
+    /// Linear search using the specified stride.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search2(_ frames: ArrayFloat, _ time: Float, _ step: Int32, _ last: Int32) -> Int32 {
+        let result = spine_draw_order_timeline_search_2(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, step, last)
+        return result
     }
 
     public func dispose() {
-        spine_draw_order_timeline_dispose(_ptr.assumingMemoryBound(to: spine_draw_order_timeline_wrapper.self))
+        spine_draw_order_timeline_dispose(_drawOrderTimelinePtr)
     }
 }

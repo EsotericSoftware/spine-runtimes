@@ -42,96 +42,109 @@ import SpineC
 /// BonePose::updateWorldTransform(Skeleton) and Skeleton::updateWorldTransform(Physics).
 @objc(SpineBone)
 @objcMembers
-public class Bone: PosedActive, Posed, Update {
+public class Bone: PosedActive, Posed {
+    public let _bonePtr: spine_bone
+    public var _posedPtr: spine_posed { spine_bone_cast_to_posed(_bonePtr)! }
+
     @nonobjc
     public init(fromPointer ptr: spine_bone) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_posed_active_wrapper.self))
+        self._bonePtr = ptr
+        super.init(fromPointer: spine_bone_cast_to_posed_active(ptr)!)
     }
 
     /// - Parameter parent: May be NULL.
     public convenience init(_ data: BoneData, _ parent: Bone?) {
-        let ptr = spine_bone_create(data._ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self), parent?._ptr.assumingMemoryBound(to: spine_bone_wrapper.self))
+        let ptr = spine_bone_create(data._boneDataPtr, parent?._bonePtr)
         self.init(fromPointer: ptr!)
     }
 
     /// Copy constructor. Does not copy the child bones.
-    public static func from(_ bone: Bone, _ parent: Bone?) -> Bone {
-        let ptr = spine_bone_create2(bone._ptr.assumingMemoryBound(to: spine_bone_wrapper.self), parent?._ptr.assumingMemoryBound(to: spine_bone_wrapper.self))
+    public class func from(_ bone: Bone, _ parent: Bone?) -> Bone {
+        let ptr = spine_bone_create2(bone._bonePtr, parent?._bonePtr)
         return Bone(fromPointer: ptr!)
     }
 
     public var rtti: Rtti {
-        let result = spine_bone_get_rtti(_ptr.assumingMemoryBound(to: spine_bone_wrapper.self))
+        let result = spine_bone_get_rtti(_bonePtr)
         return Rtti(fromPointer: result!)
     }
 
     /// The parent bone, or null if this is the root bone.
     public var parent: Bone? {
-        let result = spine_bone_get_parent(_ptr.assumingMemoryBound(to: spine_bone_wrapper.self))
+        let result = spine_bone_get_parent(_bonePtr)
         return result.map { Bone(fromPointer: $0) }
     }
 
     /// The immediate children of this bone.
     public var children: ArrayBone {
-        let result = spine_bone_get_children(_ptr.assumingMemoryBound(to: spine_bone_wrapper.self))
+        let result = spine_bone_get_children(_bonePtr)
         return ArrayBone(fromPointer: result!)
     }
 
     /// The setup pose data. May be shared with multiple instances.
     public var data: BoneData {
-        let result = spine_bone_get_data(_ptr.assumingMemoryBound(to: spine_bone_wrapper.self))
+        let result = spine_bone_get_data(_bonePtr)
         return BoneData(fromPointer: result!)
     }
 
     /// The unconstrained pose for this object, set by animations and application code.
     public var pose: BonePose {
-        let result = spine_bone_get_pose(_ptr.assumingMemoryBound(to: spine_bone_wrapper.self))
+        let result = spine_bone_get_pose(_bonePtr)
         return BonePose(fromPointer: result!)
     }
 
-    /// The pose to use for rendering. If no constraints modify this pose, this is the same as
-    /// getPose(). Otherwise it is a copy of getPose() modified by constraints.
+    /// The pose to use for rendering. If no constraints modified this pose during the last
+    /// Skeleton::updateWorldTransform(Physics), this is the same as getPose(). Otherwise it is a
+    /// copy of getPose() modified by constraints. Which pose is applied can change each time the
+    /// world transform is updated, so the applied pose should not be kept across updates.
     public var appliedPose: BonePose {
-        let result = spine_bone_get_applied_pose(_ptr.assumingMemoryBound(to: spine_bone_wrapper.self))
+        let result = spine_bone_get_applied_pose(_bonePtr)
         return BonePose(fromPointer: result!)
     }
 
-    public var isPoseEqualToApplied: Bool {
-        let result = spine_bone_is_pose_equal_to_applied(_ptr.assumingMemoryBound(to: spine_bone_wrapper.self))
-        return result
-    }
-
-    public static func isYDown() -> Bool {
+    public class func isYDown() -> Bool {
         let result = spine_bone_is_y_down()
         return result
     }
 
-    public static func setYDown(_ value: Bool) {
+    public class func setYDown(_ value: Bool) {
         spine_bone_set_y_down(value)
     }
 
-    public func update(_ skeleton: Skeleton, _ physics: Physics) {
-        spine_bone_update(_ptr.assumingMemoryBound(to: spine_bone_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self), spine_physics(rawValue: UInt32(physics.rawValue)))
+    public func resetConstrained(_ skeleton: Skeleton) {
+        spine_bone_reset_constrained(_bonePtr, skeleton._skeletonPtr)
     }
 
-    /// Sets the constrained pose to the unconstrained pose, as a starting point for constraints to
-    /// be applied.
-    public func resetConstrained() {
-        spine_bone_reset_constrained(_ptr.assumingMemoryBound(to: spine_bone_wrapper.self))
+    /// Returns the constrained pose after calling BonePose::modifyLocal(Skeleton & ).
+    public func modifyLocal(_ skeleton: Skeleton) -> BonePose {
+        let result = spine_bone_modify_local(_bonePtr, skeleton._skeletonPtr)
+        return BonePose(fromPointer: result!)
     }
 
-    /// Sets the applied pose to the constrained pose, in anticipation of the applied pose being
-    /// modified by constraints.
-    public func constrained() {
-        spine_bone_constrained(_ptr.assumingMemoryBound(to: spine_bone_wrapper.self))
+    /// Returns the constrained pose for a constraint to modify. The first time this is called after
+    /// Skeleton::updateWorldTransform(Physics), the unconstrained pose is copied to the constrained
+    /// pose, which becomes the applied pose.
+    public func constrain(_ skeleton: Skeleton) -> BonePose {
+        let result = spine_bone_constrain(_bonePtr, skeleton._skeletonPtr)
+        return BonePose(fromPointer: result!)
     }
 
-    public static func rttiStatic() -> Rtti {
+    /// Sets the applied pose to the unconstrained pose.
+    public func unconstrained() {
+        spine_bone_unconstrained(_bonePtr)
+    }
+
+    /// Sets the unconstrained pose to the setup pose.
+    public func setupPose() {
+        spine_bone_setup_pose(_bonePtr)
+    }
+
+    public class func rttiStatic() -> Rtti {
         let result = spine_bone_rtti()
         return Rtti(fromPointer: result!)
     }
 
     public override func dispose() {
-        spine_bone_dispose(_ptr.assumingMemoryBound(to: spine_bone_wrapper.self))
+        spine_bone_dispose(_bonePtr)
     }
 }

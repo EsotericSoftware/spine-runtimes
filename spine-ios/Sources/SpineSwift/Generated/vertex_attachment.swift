@@ -34,64 +34,92 @@
 import Foundation
 import SpineC
 
-/// An attachment with vertices that are transformed by one or more bones and can be deformed by
-/// SlotPose::getDeform().
+/// Base class for an attachment with vertices that are transformed by one or more bones and can be
+/// deformed by SlotPose::getDeform().
 @objc(SpineVertexAttachment)
 @objcMembers
 open class VertexAttachment: Attachment {
+    public let _vertexAttachmentPtr: spine_vertex_attachment
+
     @nonobjc
     public init(fromPointer ptr: spine_vertex_attachment) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_attachment_wrapper.self))
+        self._vertexAttachmentPtr = ptr
+        super.init(fromPointer: spine_vertex_attachment_cast_to_attachment(ptr)!)
     }
 
-    /// Gets a unique ID for this attachment.
-    public var id: Int32 {
-        let result = spine_vertex_attachment_get_id(_ptr.assumingMemoryBound(to: spine_vertex_attachment_wrapper.self))
-        return result
-    }
-
-    /// The bones that affect the vertices. The entries are, for each vertex, the number of bones
-    /// affecting the vertex followed by that many bone indices, which is Skeleton::getBones()
-    /// index. Empty if this attachment has no weights.
+    /// The bones that affect weighted vertices. Empty when getWeightedVertexCount() is zero.
     public var bones: ArrayInt {
         get {
-            let result = spine_vertex_attachment_get_bones(_ptr.assumingMemoryBound(to: spine_vertex_attachment_wrapper.self))
+            let result = spine_vertex_attachment_get_bones(_vertexAttachmentPtr)
         return ArrayInt(fromPointer: result!)
         }
         set {
-            spine_vertex_attachment_set_bones(_ptr.assumingMemoryBound(to: spine_vertex_attachment_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_array_int_wrapper.self))
+            spine_vertex_attachment_set_bones(_vertexAttachmentPtr, newValue._ptr.assumingMemoryBound(to: spine_array_int_wrapper.self))
         }
     }
 
-    /// The vertex positions in the bone's coordinate system. For a non-weighted attachment, the
-    /// values are x,y pairs for each vertex. For a weighted attachment, the values are x,y,weight
-    /// triplets for each bone affecting each vertex.
+    /// First getUnweightedVertexCount() values are x,y pairs. Remaining values are x,y,weight
+    /// influence triplets.
     public var vertices: ArrayFloat {
         get {
-            let result = spine_vertex_attachment_get_vertices(_ptr.assumingMemoryBound(to: spine_vertex_attachment_wrapper.self))
+            let result = spine_vertex_attachment_get_vertices(_vertexAttachmentPtr)
         return ArrayFloat(fromPointer: result!)
         }
         set {
-            spine_vertex_attachment_set_vertices(_ptr.assumingMemoryBound(to: spine_vertex_attachment_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self))
+            spine_vertex_attachment_set_vertices(_vertexAttachmentPtr, newValue._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self))
         }
     }
 
     public var worldVerticesLength: Int {
         get {
-            let result = spine_vertex_attachment_get_world_vertices_length(_ptr.assumingMemoryBound(to: spine_vertex_attachment_wrapper.self))
+            let result = spine_vertex_attachment_get_world_vertices_length(_vertexAttachmentPtr)
         return result
         }
         set {
-            spine_vertex_attachment_set_world_vertices_length(_ptr.assumingMemoryBound(to: spine_vertex_attachment_wrapper.self), newValue)
+            spine_vertex_attachment_set_world_vertices_length(_vertexAttachmentPtr, newValue)
         }
     }
 
-    public func copyTo(_ other: VertexAttachment) {
-        spine_vertex_attachment_copy_to(_ptr.assumingMemoryBound(to: spine_vertex_attachment_wrapper.self), other._ptr.assumingMemoryBound(to: spine_vertex_attachment_wrapper.self))
+    public var weightedVertexCount: Int {
+        get {
+            let result = spine_vertex_attachment_get_weighted_vertex_count(_vertexAttachmentPtr)
+        return result
+        }
+        set {
+            spine_vertex_attachment_set_weighted_vertex_count(_vertexAttachmentPtr, newValue)
+        }
     }
 
-    public func computeWorldVertices(_ skeleton: Skeleton, _ slot: Slot, _ start: Int, _ count: Int, _ worldVertices: ArrayFloat, _ offset: Int, _ stride: Int) {
-        spine_vertex_attachment_compute_world_vertices_2(_ptr.assumingMemoryBound(to: spine_vertex_attachment_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self), slot._ptr.assumingMemoryBound(to: spine_slot_wrapper.self), start, count, worldVertices._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), offset, stride)
+    public var unweightedVertexCount: Int {
+        let result = spine_vertex_attachment_get_unweighted_vertex_count(_vertexAttachmentPtr)
+        return result
+    }
+
+    /// The number of deform values required by this attachment.
+    public var deformLength: Int {
+        let result = spine_vertex_attachment_get_deform_length(_vertexAttachmentPtr)
+        return result
+    }
+
+    public func copyTo(_ other: VertexAttachment) {
+        spine_vertex_attachment_copy_to(_vertexAttachmentPtr, other._vertexAttachmentPtr)
+    }
+
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_vertex_attachment_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
+    public func computeWorldVertices(_ skeleton: Skeleton, _ slot: Slot, _ worldVertices: ArrayFloat, _ offset: Int32) {
+        spine_vertex_attachment_compute_world_vertices_2(_vertexAttachmentPtr, skeleton._skeletonPtr, slot._slotPtr, worldVertices._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), offset)
+    }
+
+    public func computeWorldVertices2(_ skeleton: Skeleton, _ slot: Slot, _ start: Int32, _ count: Int32, _ worldVertices: ArrayFloat, _ offset: Int32) {
+        spine_vertex_attachment_compute_world_vertices_4(_vertexAttachmentPtr, skeleton._skeletonPtr, slot._slotPtr, start, count, worldVertices._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), offset)
+    }
+
+    public func computeWorldVertices3(_ skeleton: Skeleton, _ slot: Slot, _ start: Int, _ count: Int, _ worldVertices: ArrayFloat, _ offset: Int, _ stride: Int) {
+        spine_vertex_attachment_compute_world_vertices_7(_vertexAttachmentPtr, skeleton._skeletonPtr, slot._slotPtr, start, count, worldVertices._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), offset, stride)
     }
 
 }

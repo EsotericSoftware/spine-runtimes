@@ -39,28 +39,30 @@ import SpineC
 @objcMembers
 public class Rtti: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _rttiPtr: spine_rtti
 
     public init(fromPointer ptr: spine_rtti) {
+        self._rttiPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
 
     public var rttiClassName: String? {
-        let result = spine_rtti_get_class_name(_ptr.assumingMemoryBound(to: spine_rtti_wrapper.self))
+        let result = spine_rtti_get_class_name(_rttiPtr)
         return result.map { String(cString: $0) }
     }
 
     public func isExactly(_ rtti: Rtti) -> Bool {
-        let result = spine_rtti_is_exactly(_ptr.assumingMemoryBound(to: spine_rtti_wrapper.self), rtti._ptr.assumingMemoryBound(to: spine_rtti_wrapper.self))
+        let result = spine_rtti_is_exactly(_rttiPtr, rtti._rttiPtr)
         return result
     }
 
     public func instanceOf(_ rtti: Rtti) -> Bool {
-        let result = spine_rtti_instance_of(_ptr.assumingMemoryBound(to: spine_rtti_wrapper.self), rtti._ptr.assumingMemoryBound(to: spine_rtti_wrapper.self))
+        let result = spine_rtti_instance_of(_rttiPtr, rtti._rttiPtr)
         return result
     }
 
     public func dispose() {
-        spine_rtti_dispose(_ptr.assumingMemoryBound(to: spine_rtti_wrapper.self))
+        spine_rtti_dispose(_rttiPtr)
     }
 }

@@ -42,85 +42,87 @@ import SpineC
 @objcMembers
 public class Event: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _eventPtr: spine_event
 
     public init(fromPointer ptr: spine_event) {
+        self._eventPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
 
     public convenience init(_ time: Float, _ data: EventData) {
-        let ptr = spine_event_create(time, data._ptr.assumingMemoryBound(to: spine_event_data_wrapper.self))
+        let ptr = spine_event_create(time, data._eventDataPtr)
         self.init(fromPointer: ptr!)
     }
 
     /// The event's setup pose data.
     public var data: EventData {
-        let result = spine_event_get_data(_ptr.assumingMemoryBound(to: spine_event_wrapper.self))
+        let result = spine_event_get_data(_eventPtr)
         return EventData(fromPointer: result!)
     }
 
     /// The animation time this event was keyed, or -1 for the setup pose.
     public var time: Float {
-        let result = spine_event_get_time(_ptr.assumingMemoryBound(to: spine_event_wrapper.self))
+        let result = spine_event_get_time(_eventPtr)
         return result
     }
 
     /// The integer payload for this event.
     public var intValue: Int32 {
         get {
-            let result = spine_event_get_int(_ptr.assumingMemoryBound(to: spine_event_wrapper.self))
+            let result = spine_event_get_int(_eventPtr)
         return result
         }
         set {
-            spine_event_set_int(_ptr.assumingMemoryBound(to: spine_event_wrapper.self), newValue)
+            spine_event_set_int(_eventPtr, newValue)
         }
     }
 
     /// The float payload for this event.
     public var floatValue: Float {
         get {
-            let result = spine_event_get_float(_ptr.assumingMemoryBound(to: spine_event_wrapper.self))
+            let result = spine_event_get_float(_eventPtr)
         return result
         }
         set {
-            spine_event_set_float(_ptr.assumingMemoryBound(to: spine_event_wrapper.self), newValue)
+            spine_event_set_float(_eventPtr, newValue)
         }
     }
 
     /// The string payload for this event.
     public var stringValue: String {
         get {
-            let result = spine_event_get_string(_ptr.assumingMemoryBound(to: spine_event_wrapper.self))
+            let result = spine_event_get_string(_eventPtr)
         return String(cString: result!)
         }
         set {
-            spine_event_set_string(_ptr.assumingMemoryBound(to: spine_event_wrapper.self), newValue)
+            spine_event_set_string(_eventPtr, newValue)
         }
     }
 
     /// If an audio path is set, the volume for the audio.
     public var volume: Float {
         get {
-            let result = spine_event_get_volume(_ptr.assumingMemoryBound(to: spine_event_wrapper.self))
+            let result = spine_event_get_volume(_eventPtr)
         return result
         }
         set {
-            spine_event_set_volume(_ptr.assumingMemoryBound(to: spine_event_wrapper.self), newValue)
+            spine_event_set_volume(_eventPtr, newValue)
         }
     }
 
     /// If an audio path is set, the left/right balance for the audio.
     public var balance: Float {
         get {
-            let result = spine_event_get_balance(_ptr.assumingMemoryBound(to: spine_event_wrapper.self))
+            let result = spine_event_get_balance(_eventPtr)
         return result
         }
         set {
-            spine_event_set_balance(_ptr.assumingMemoryBound(to: spine_event_wrapper.self), newValue)
+            spine_event_set_balance(_eventPtr, newValue)
         }
     }
 
     public func dispose() {
-        spine_event_dispose(_ptr.assumingMemoryBound(to: spine_event_wrapper.self))
+        spine_event_dispose(_eventPtr)
     }
 }

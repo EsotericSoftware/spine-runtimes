@@ -34,27 +34,57 @@
 import Foundation
 import SpineC
 
-/// Base class for timelines that animate two bone properties.
+/// The base class for timelines that change two bone properties with a curve.
 @objc(SpineBoneTimeline2)
 @objcMembers
 open class BoneTimeline2: CurveTimeline, BoneTimeline {
+    public let _boneTimeline2Ptr: spine_bone_timeline2
+    public var _boneTimelinePtr: spine_bone_timeline { spine_bone_timeline2_cast_to_bone_timeline(_boneTimeline2Ptr)! }
+
     @nonobjc
     public init(fromPointer ptr: spine_bone_timeline2) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_curve_timeline_wrapper.self))
+        self._boneTimeline2Ptr = ptr
+        super.init(fromPointer: spine_bone_timeline2_cast_to_curve_timeline(ptr)!)
     }
 
     public var boneIndex: Int32 {
-        get {
-            let result = spine_bone_timeline2_get_bone_index(_ptr.assumingMemoryBound(to: spine_bone_timeline2_wrapper.self))
+        let result = spine_bone_timeline2_get_bone_index(_boneTimeline2Ptr)
         return result
-        }
-        set {
-            spine_bone_timeline2_set_bone_index(_ptr.assumingMemoryBound(to: spine_bone_timeline2_wrapper.self), newValue)
-        }
     }
 
+    /// Sets the time and values for the specified frame.
+    ///
+    /// - Parameter frame: Between 0 and frameCount, inclusive.
+    /// - Parameter time: The frame time in seconds.
     public func setFrame(_ frame: Int, _ time: Float, _ value1: Float, _ value2: Float) {
-        spine_bone_timeline2_set_frame(_ptr.assumingMemoryBound(to: spine_bone_timeline2_wrapper.self), frame, time, value1, value2)
+        spine_bone_timeline2_set_frame(_boneTimeline2Ptr, frame, time, value1, value2)
+    }
+
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_bone_timeline2_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
+    /// Linear search using a stride of 1.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search(_ frames: ArrayFloat, _ time: Float, _ last: Int32) -> Int32 {
+        let result = spine_bone_timeline2_search_1(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, last)
+        return result
+    }
+
+    /// Linear search using the specified stride.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search2(_ frames: ArrayFloat, _ time: Float, _ step: Int32, _ last: Int32) -> Int32 {
+        let result = spine_bone_timeline2_search_2(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, step, last)
+        return result
     }
 
 }

@@ -39,8 +39,10 @@ import SpineC
 @objcMembers
 public class IkConstraintPose: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _ikConstraintPosePtr: spine_ik_constraint_pose
 
     public init(fromPointer ptr: spine_ik_constraint_pose) {
+        self._ikConstraintPosePtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
@@ -56,11 +58,11 @@ public class IkConstraintPose: NSObject {
     /// translation is set to 0.
     public var mix: Float {
         get {
-            let result = spine_ik_constraint_pose_get_mix(_ptr.assumingMemoryBound(to: spine_ik_constraint_pose_wrapper.self))
+            let result = spine_ik_constraint_pose_get_mix(_ikConstraintPosePtr)
         return result
         }
         set {
-            spine_ik_constraint_pose_set_mix(_ptr.assumingMemoryBound(to: spine_ik_constraint_pose_wrapper.self), newValue)
+            spine_ik_constraint_pose_set_mix(_ikConstraintPosePtr, newValue)
         }
     }
 
@@ -69,33 +71,33 @@ public class IkConstraintPose: NSObject {
     /// far out of range.
     public var softness: Float {
         get {
-            let result = spine_ik_constraint_pose_get_softness(_ptr.assumingMemoryBound(to: spine_ik_constraint_pose_wrapper.self))
+            let result = spine_ik_constraint_pose_get_softness(_ikConstraintPosePtr)
         return result
         }
         set {
-            spine_ik_constraint_pose_set_softness(_ptr.assumingMemoryBound(to: spine_ik_constraint_pose_wrapper.self), newValue)
+            spine_ik_constraint_pose_set_softness(_ikConstraintPosePtr, newValue)
         }
     }
 
     /// For two bone IK, controls the bend direction of the IK bones, either 1 or -1.
     public var bendDirection: Int32 {
         get {
-            let result = spine_ik_constraint_pose_get_bend_direction(_ptr.assumingMemoryBound(to: spine_ik_constraint_pose_wrapper.self))
+            let result = spine_ik_constraint_pose_get_bend_direction(_ikConstraintPosePtr)
         return result
         }
         set {
-            spine_ik_constraint_pose_set_bend_direction(_ptr.assumingMemoryBound(to: spine_ik_constraint_pose_wrapper.self), newValue)
+            spine_ik_constraint_pose_set_bend_direction(_ikConstraintPosePtr, newValue)
         }
     }
 
     /// For one bone IK, when true and the target is too close, the bone is scaled to reach it.
     public var compress: Bool {
         get {
-            let result = spine_ik_constraint_pose_get_compress(_ptr.assumingMemoryBound(to: spine_ik_constraint_pose_wrapper.self))
+            let result = spine_ik_constraint_pose_get_compress(_ikConstraintPosePtr)
         return result
         }
         set {
-            spine_ik_constraint_pose_set_compress(_ptr.assumingMemoryBound(to: spine_ik_constraint_pose_wrapper.self), newValue)
+            spine_ik_constraint_pose_set_compress(_ikConstraintPosePtr, newValue)
         }
     }
 
@@ -106,19 +108,19 @@ public class IkConstraintPose: NSObject {
     /// not applied.
     public var stretch: Bool {
         get {
-            let result = spine_ik_constraint_pose_get_stretch(_ptr.assumingMemoryBound(to: spine_ik_constraint_pose_wrapper.self))
+            let result = spine_ik_constraint_pose_get_stretch(_ikConstraintPosePtr)
         return result
         }
         set {
-            spine_ik_constraint_pose_set_stretch(_ptr.assumingMemoryBound(to: spine_ik_constraint_pose_wrapper.self), newValue)
+            spine_ik_constraint_pose_set_stretch(_ikConstraintPosePtr, newValue)
         }
     }
 
     public func set(_ pose: IkConstraintPose) {
-        spine_ik_constraint_pose_set(_ptr.assumingMemoryBound(to: spine_ik_constraint_pose_wrapper.self), pose._ptr.assumingMemoryBound(to: spine_ik_constraint_pose_wrapper.self))
+        spine_ik_constraint_pose_set(_ikConstraintPosePtr, pose._ikConstraintPosePtr)
     }
 
     public func dispose() {
-        spine_ik_constraint_pose_dispose(_ptr.assumingMemoryBound(to: spine_ik_constraint_pose_wrapper.self))
+        spine_ik_constraint_pose_dispose(_ikConstraintPosePtr)
     }
 }

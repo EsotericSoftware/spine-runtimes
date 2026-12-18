@@ -41,9 +41,13 @@ import SpineC
 @objc(SpinePathConstraintData)
 @objcMembers
 public class PathConstraintData: PosedData, ConstraintData {
+    public let _pathConstraintDataPtr: spine_path_constraint_data
+    public var _constraintDataPtr: spine_constraint_data { spine_path_constraint_data_cast_to_constraint_data(_pathConstraintDataPtr)! }
+
     @nonobjc
     public init(fromPointer ptr: spine_path_constraint_data) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_posed_data_wrapper.self))
+        self._pathConstraintDataPtr = ptr
+        super.init(fromPointer: spine_path_constraint_data_cast_to_posed_data(ptr)!)
     }
 
     public convenience init(_ name: String) {
@@ -52,79 +56,79 @@ public class PathConstraintData: PosedData, ConstraintData {
     }
 
     public var rtti: Rtti {
-        let result = spine_path_constraint_data_get_rtti(_ptr.assumingMemoryBound(to: spine_path_constraint_data_wrapper.self))
+        let result = spine_path_constraint_data_get_rtti(_pathConstraintDataPtr)
         return Rtti(fromPointer: result!)
     }
 
     /// The bones that will be modified by this path constraint.
     public var bones: ArrayBoneData {
-        let result = spine_path_constraint_data_get_bones(_ptr.assumingMemoryBound(to: spine_path_constraint_data_wrapper.self))
+        let result = spine_path_constraint_data_get_bones(_pathConstraintDataPtr)
         return ArrayBoneData(fromPointer: result!)
     }
 
     /// The slot whose path attachment will be used to constrained the bones.
     public var slot: SlotData {
         get {
-            let result = spine_path_constraint_data_get_slot(_ptr.assumingMemoryBound(to: spine_path_constraint_data_wrapper.self))
+            let result = spine_path_constraint_data_get_slot(_pathConstraintDataPtr)
         return SlotData(fromPointer: result!)
         }
         set {
-            spine_path_constraint_data_set_slot(_ptr.assumingMemoryBound(to: spine_path_constraint_data_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_slot_data_wrapper.self))
+            spine_path_constraint_data_set_slot(_pathConstraintDataPtr, newValue._slotDataPtr)
         }
     }
 
     /// The mode for positioning the first bone on the path.
     public var positionMode: PositionMode {
         get {
-            let result = spine_path_constraint_data_get_position_mode(_ptr.assumingMemoryBound(to: spine_path_constraint_data_wrapper.self))
+            let result = spine_path_constraint_data_get_position_mode(_pathConstraintDataPtr)
         return PositionMode(rawValue: Int32(result.rawValue))!
         }
         set {
-            spine_path_constraint_data_set_position_mode(_ptr.assumingMemoryBound(to: spine_path_constraint_data_wrapper.self), spine_position_mode(rawValue: UInt32(newValue.rawValue)))
+            spine_path_constraint_data_set_position_mode(_pathConstraintDataPtr, spine_position_mode(rawValue: UInt32(newValue.rawValue)))
         }
     }
 
     /// The mode for positioning the bones after the first bone on the path.
     public var spacingMode: SpacingMode {
         get {
-            let result = spine_path_constraint_data_get_spacing_mode(_ptr.assumingMemoryBound(to: spine_path_constraint_data_wrapper.self))
+            let result = spine_path_constraint_data_get_spacing_mode(_pathConstraintDataPtr)
         return SpacingMode(rawValue: Int32(result.rawValue))!
         }
         set {
-            spine_path_constraint_data_set_spacing_mode(_ptr.assumingMemoryBound(to: spine_path_constraint_data_wrapper.self), spine_spacing_mode(rawValue: UInt32(newValue.rawValue)))
+            spine_path_constraint_data_set_spacing_mode(_pathConstraintDataPtr, spine_spacing_mode(rawValue: UInt32(newValue.rawValue)))
         }
     }
 
     /// The mode for adjusting the rotation of the bones.
     public var rotateMode: RotateMode {
         get {
-            let result = spine_path_constraint_data_get_rotate_mode(_ptr.assumingMemoryBound(to: spine_path_constraint_data_wrapper.self))
+            let result = spine_path_constraint_data_get_rotate_mode(_pathConstraintDataPtr)
         return RotateMode(rawValue: Int32(result.rawValue))!
         }
         set {
-            spine_path_constraint_data_set_rotate_mode(_ptr.assumingMemoryBound(to: spine_path_constraint_data_wrapper.self), spine_rotate_mode(rawValue: UInt32(newValue.rawValue)))
+            spine_path_constraint_data_set_rotate_mode(_pathConstraintDataPtr, spine_rotate_mode(rawValue: UInt32(newValue.rawValue)))
         }
     }
 
     /// An offset added to the constrained bone rotation.
     public var offsetRotation: Float {
         get {
-            let result = spine_path_constraint_data_get_offset_rotation(_ptr.assumingMemoryBound(to: spine_path_constraint_data_wrapper.self))
+            let result = spine_path_constraint_data_get_offset_rotation(_pathConstraintDataPtr)
         return result
         }
         set {
-            spine_path_constraint_data_set_offset_rotation(_ptr.assumingMemoryBound(to: spine_path_constraint_data_wrapper.self), newValue)
+            spine_path_constraint_data_set_offset_rotation(_pathConstraintDataPtr, newValue)
         }
     }
 
     /// The setup pose that most animations are relative to.
     public var setupPose: PathConstraintPose {
-        let result = spine_path_constraint_data_get_setup_pose(_ptr.assumingMemoryBound(to: spine_path_constraint_data_wrapper.self))
+        let result = spine_path_constraint_data_get_setup_pose(_pathConstraintDataPtr)
         return PathConstraintPose(fromPointer: result!)
     }
 
     public func createMethod(_ skeleton: Skeleton) -> Constraint {
-        let result = spine_path_constraint_data_create_method(_ptr.assumingMemoryBound(to: spine_path_constraint_data_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self))
+        let result = spine_path_constraint_data_create_method(_pathConstraintDataPtr, skeleton._skeletonPtr)
         let rtti = spine_constraint_get_rtti(result!)
         let rttiClassName = String(cString: spine_rtti_get_class_name(rtti)!)
         switch rttiClassName {
@@ -137,6 +141,9 @@ public class PathConstraintData: PosedData, ConstraintData {
         case "PhysicsConstraint":
             let castedPtr = spine_constraint_cast_to_physics_constraint(result!)
             return PhysicsConstraint(fromPointer: castedPtr!)
+        case "RangeConstraint":
+            let castedPtr = spine_constraint_cast_to_range_constraint(result!)
+            return RangeConstraint(fromPointer: castedPtr!)
         case "Slider":
             let castedPtr = spine_constraint_cast_to_slider(result!)
             return Slider(fromPointer: castedPtr!)
@@ -148,12 +155,12 @@ public class PathConstraintData: PosedData, ConstraintData {
         }
     }
 
-    public static func rttiStatic() -> Rtti {
+    public class func rttiStatic() -> Rtti {
         let result = spine_path_constraint_data_rtti()
         return Rtti(fromPointer: result!)
     }
 
     public override func dispose() {
-        spine_path_constraint_data_dispose(_ptr.assumingMemoryBound(to: spine_path_constraint_data_wrapper.self))
+        spine_path_constraint_data_dispose(_pathConstraintDataPtr)
     }
 }

@@ -42,6 +42,8 @@ public enum AttachmentType: Int32, CaseIterable {
     case path = 4
     case point = 5
     case clipping = 6
+    case shape = 7
+    case scissor = 8
 
     public static func fromValue(_ value: Int32) -> AttachmentType? {
         return AttachmentType(rawValue: value)

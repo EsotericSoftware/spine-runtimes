@@ -39,59 +39,61 @@ import SpineC
 @objcMembers
 open class ToProperty: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _toPropertyPtr: spine_to_property
 
     public init(fromPointer ptr: spine_to_property) {
+        self._toPropertyPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
 
     public var rtti: Rtti {
-        let result = spine_to_property_get_rtti(_ptr.assumingMemoryBound(to: spine_to_property_wrapper.self))
+        let result = spine_to_property_get_rtti(_toPropertyPtr)
         return Rtti(fromPointer: result!)
     }
 
     public var offset: Float {
         get {
-            let result = spine_to_property_get__offset(_ptr.assumingMemoryBound(to: spine_to_property_wrapper.self))
+            let result = spine_to_property_get__offset(_toPropertyPtr)
         return result
         }
         set {
-            spine_to_property_set__offset(_ptr.assumingMemoryBound(to: spine_to_property_wrapper.self), newValue)
+            spine_to_property_set__offset(_toPropertyPtr, newValue)
         }
     }
 
     public var max: Float {
         get {
-            let result = spine_to_property_get__max(_ptr.assumingMemoryBound(to: spine_to_property_wrapper.self))
+            let result = spine_to_property_get__max(_toPropertyPtr)
         return result
         }
         set {
-            spine_to_property_set__max(_ptr.assumingMemoryBound(to: spine_to_property_wrapper.self), newValue)
+            spine_to_property_set__max(_toPropertyPtr, newValue)
         }
     }
 
     public var scale: Float {
         get {
-            let result = spine_to_property_get__scale(_ptr.assumingMemoryBound(to: spine_to_property_wrapper.self))
+            let result = spine_to_property_get__scale(_toPropertyPtr)
         return result
         }
         set {
-            spine_to_property_set__scale(_ptr.assumingMemoryBound(to: spine_to_property_wrapper.self), newValue)
+            spine_to_property_set__scale(_toPropertyPtr, newValue)
         }
     }
 
     /// Reads the mix for this property from the specified pose.
     public func mix(_ pose: TransformConstraintPose) -> Float {
-        let result = spine_to_property_mix(_ptr.assumingMemoryBound(to: spine_to_property_wrapper.self), pose._ptr.assumingMemoryBound(to: spine_transform_constraint_pose_wrapper.self))
+        let result = spine_to_property_mix(_toPropertyPtr, pose._transformConstraintPosePtr)
         return result
     }
 
     /// Applies the value to this property.
-    public func apply(_ skeleton: Skeleton, _ pose: TransformConstraintPose, _ bone: BonePose, _ value: Float, _ local: Bool, _ additive: Bool) {
-        spine_to_property_apply(_ptr.assumingMemoryBound(to: spine_to_property_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self), pose._ptr.assumingMemoryBound(to: spine_transform_constraint_pose_wrapper.self), bone._ptr.assumingMemoryBound(to: spine_bone_pose_wrapper.self), value, local, additive)
+    public func apply(_ skeleton: Skeleton, _ bone: BonePose, _ value: Float, _ mix: Float, _ local: Bool, _ relative: Bool, _ additive: Bool) {
+        spine_to_property_apply(_toPropertyPtr, skeleton._skeletonPtr, bone._bonePosePtr, value, mix, local, relative, additive)
     }
 
-    public static func rttiStatic() -> Rtti {
+    public class func rttiStatic() -> Rtti {
         let result = spine_to_property_rtti()
         return Rtti(fromPointer: result!)
     }

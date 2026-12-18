@@ -39,48 +39,50 @@ import SpineC
 @objcMembers
 public class EventQueueEntry: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _eventQueueEntryPtr: spine_event_queue_entry
 
     public init(fromPointer ptr: spine_event_queue_entry) {
+        self._eventQueueEntryPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
 
     public convenience init(_ eventType: EventType, _ trackEntry: TrackEntry?, _ event: Event?) {
-        let ptr = spine_event_queue_entry_create(spine_event_type(rawValue: UInt32(eventType.rawValue)), trackEntry?._ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), event?._ptr.assumingMemoryBound(to: spine_event_wrapper.self))
+        let ptr = spine_event_queue_entry_create(spine_event_type(rawValue: UInt32(eventType.rawValue)), trackEntry?._trackEntryPtr, event?._eventPtr)
         self.init(fromPointer: ptr!)
     }
 
     public var type: EventType {
         get {
-            let result = spine_event_queue_entry_get__type(_ptr.assumingMemoryBound(to: spine_event_queue_entry_wrapper.self))
+            let result = spine_event_queue_entry_get__type(_eventQueueEntryPtr)
         return EventType(rawValue: Int32(result.rawValue))!
         }
         set {
-            spine_event_queue_entry_set__type(_ptr.assumingMemoryBound(to: spine_event_queue_entry_wrapper.self), spine_event_type(rawValue: UInt32(newValue.rawValue)))
+            spine_event_queue_entry_set__type(_eventQueueEntryPtr, spine_event_type(rawValue: UInt32(newValue.rawValue)))
         }
     }
 
     public var entry: TrackEntry? {
         get {
-            let result = spine_event_queue_entry_get__entry(_ptr.assumingMemoryBound(to: spine_event_queue_entry_wrapper.self))
+            let result = spine_event_queue_entry_get__entry(_eventQueueEntryPtr)
         return result.map { TrackEntry(fromPointer: $0) }
         }
         set {
-            spine_event_queue_entry_set__entry(_ptr.assumingMemoryBound(to: spine_event_queue_entry_wrapper.self), newValue?._ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            spine_event_queue_entry_set__entry(_eventQueueEntryPtr, newValue?._trackEntryPtr)
         }
     }
 
     public var event: Event? {
         get {
-            let result = spine_event_queue_entry_get__event(_ptr.assumingMemoryBound(to: spine_event_queue_entry_wrapper.self))
+            let result = spine_event_queue_entry_get__event(_eventQueueEntryPtr)
         return result.map { Event(fromPointer: $0) }
         }
         set {
-            spine_event_queue_entry_set__event(_ptr.assumingMemoryBound(to: spine_event_queue_entry_wrapper.self), newValue?._ptr.assumingMemoryBound(to: spine_event_wrapper.self))
+            spine_event_queue_entry_set__event(_eventQueueEntryPtr, newValue?._eventPtr)
         }
     }
 
     public func dispose() {
-        spine_event_queue_entry_dispose(_ptr.assumingMemoryBound(to: spine_event_queue_entry_wrapper.self))
+        spine_event_queue_entry_dispose(_eventQueueEntryPtr)
     }
 }

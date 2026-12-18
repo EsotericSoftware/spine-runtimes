@@ -38,9 +38,12 @@ import SpineC
 @objc(SpineFromY)
 @objcMembers
 public class FromY: FromProperty {
+    public let _fromYPtr: spine_from_y
+
     @nonobjc
     public init(fromPointer ptr: spine_from_y) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_from_property_wrapper.self))
+        self._fromYPtr = ptr
+        super.init(fromPointer: spine_from_y_cast_to_from_property(ptr)!)
     }
 
     public convenience init() {
@@ -48,7 +51,12 @@ public class FromY: FromProperty {
         self.init(fromPointer: ptr!)
     }
 
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_from_y_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
     public func dispose() {
-        spine_from_y_dispose(_ptr.assumingMemoryBound(to: spine_from_y_wrapper.self))
+        spine_from_y_dispose(_fromYPtr)
     }
 }

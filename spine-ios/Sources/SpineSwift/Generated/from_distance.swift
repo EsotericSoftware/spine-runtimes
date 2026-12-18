@@ -34,23 +34,29 @@
 import Foundation
 import SpineC
 
-/// Base class for slot timelines that use curves.
-@objc(SpineSlotCurveTimeline)
+/// FromDistance wrapper
+@objc(SpineFromDistance)
 @objcMembers
-open class SlotCurveTimeline: CurveTimeline, SlotTimeline {
+public class FromDistance: FromProperty {
+    public let _fromDistancePtr: spine_from_distance
+
     @nonobjc
-    public init(fromPointer ptr: spine_slot_curve_timeline) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_curve_timeline_wrapper.self))
+    public init(fromPointer ptr: spine_from_distance) {
+        self._fromDistancePtr = ptr
+        super.init(fromPointer: spine_from_distance_cast_to_from_property(ptr)!)
     }
 
-    public var slotIndex: Int32 {
-        get {
-            let result = spine_slot_curve_timeline_get_slot_index(_ptr.assumingMemoryBound(to: spine_slot_curve_timeline_wrapper.self))
-        return result
-        }
-        set {
-            spine_slot_curve_timeline_set_slot_index(_ptr.assumingMemoryBound(to: spine_slot_curve_timeline_wrapper.self), newValue)
-        }
+    public convenience init() {
+        let ptr = spine_from_distance_create()
+        self.init(fromPointer: ptr!)
     }
 
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_from_distance_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
+    public func dispose() {
+        spine_from_distance_dispose(_fromDistancePtr)
+    }
 }

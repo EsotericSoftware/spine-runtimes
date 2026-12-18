@@ -41,7 +41,7 @@ public class SkeletonDrawable {
     public let animationStateData: AnimationStateData
 
     public init(skeletonData: SkeletonData) {
-        guard let drawable = spine_skeleton_drawable_create(skeletonData._ptr.assumingMemoryBound(to: spine_skeleton_data_wrapper.self)) else {
+        guard let drawable = spine_skeleton_drawable_create(skeletonData._skeletonDataPtr) else {
             fatalError("Failed to create skeleton drawable")
         }
         self._drawable = drawable

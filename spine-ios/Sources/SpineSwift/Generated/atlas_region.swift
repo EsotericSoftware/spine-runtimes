@@ -38,9 +38,12 @@ import SpineC
 @objc(SpineAtlasRegion)
 @objcMembers
 public class AtlasRegion: TextureRegion {
+    public let _atlasRegionPtr: spine_atlas_region
+
     @nonobjc
     public init(fromPointer ptr: spine_atlas_region) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_texture_region_wrapper.self))
+        self._atlasRegionPtr = ptr
+        super.init(fromPointer: spine_atlas_region_cast_to_texture_region(ptr)!)
     }
 
     public convenience init() {
@@ -50,165 +53,170 @@ public class AtlasRegion: TextureRegion {
 
     public var page: AtlasPage? {
         get {
-            let result = spine_atlas_region_get_page(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self))
+            let result = spine_atlas_region_get_page(_atlasRegionPtr)
         return result.map { AtlasPage(fromPointer: $0) }
         }
         set {
-            spine_atlas_region_set_page(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self), newValue?._ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self))
+            spine_atlas_region_set_page(_atlasRegionPtr, newValue?._atlasPagePtr)
         }
     }
 
     public var name: String {
         get {
-            let result = spine_atlas_region_get_name(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self))
+            let result = spine_atlas_region_get_name(_atlasRegionPtr)
         return String(cString: result!)
         }
         set {
-            spine_atlas_region_set_name(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self), newValue)
+            spine_atlas_region_set_name(_atlasRegionPtr, newValue)
         }
     }
 
     public var index: Int32 {
         get {
-            let result = spine_atlas_region_get_index(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self))
+            let result = spine_atlas_region_get_index(_atlasRegionPtr)
         return result
         }
         set {
-            spine_atlas_region_set_index(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self), newValue)
+            spine_atlas_region_set_index(_atlasRegionPtr, newValue)
         }
     }
 
     public var x: Int32 {
         get {
-            let result = spine_atlas_region_get_x(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self))
+            let result = spine_atlas_region_get_x(_atlasRegionPtr)
         return result
         }
         set {
-            spine_atlas_region_set_x(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self), newValue)
+            spine_atlas_region_set_x(_atlasRegionPtr, newValue)
         }
     }
 
     public var y: Int32 {
         get {
-            let result = spine_atlas_region_get_y(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self))
+            let result = spine_atlas_region_get_y(_atlasRegionPtr)
         return result
         }
         set {
-            spine_atlas_region_set_y(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self), newValue)
+            spine_atlas_region_set_y(_atlasRegionPtr, newValue)
         }
     }
 
     public var offsetX: Float {
         get {
-            let result = spine_atlas_region_get_offset_x(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self))
+            let result = spine_atlas_region_get_offset_x(_atlasRegionPtr)
         return result
         }
         set {
-            spine_atlas_region_set_offset_x(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self), newValue)
+            spine_atlas_region_set_offset_x(_atlasRegionPtr, newValue)
         }
     }
 
     public var offsetY: Float {
         get {
-            let result = spine_atlas_region_get_offset_y(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self))
+            let result = spine_atlas_region_get_offset_y(_atlasRegionPtr)
         return result
         }
         set {
-            spine_atlas_region_set_offset_y(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self), newValue)
+            spine_atlas_region_set_offset_y(_atlasRegionPtr, newValue)
         }
     }
 
     public var packedWidth: Int32 {
         get {
-            let result = spine_atlas_region_get_packed_width(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self))
+            let result = spine_atlas_region_get_packed_width(_atlasRegionPtr)
         return result
         }
         set {
-            spine_atlas_region_set_packed_width(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self), newValue)
+            spine_atlas_region_set_packed_width(_atlasRegionPtr, newValue)
         }
     }
 
     public var packedHeight: Int32 {
         get {
-            let result = spine_atlas_region_get_packed_height(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self))
+            let result = spine_atlas_region_get_packed_height(_atlasRegionPtr)
         return result
         }
         set {
-            spine_atlas_region_set_packed_height(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self), newValue)
+            spine_atlas_region_set_packed_height(_atlasRegionPtr, newValue)
         }
     }
 
     public var originalWidth: Int32 {
         get {
-            let result = spine_atlas_region_get_original_width(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self))
+            let result = spine_atlas_region_get_original_width(_atlasRegionPtr)
         return result
         }
         set {
-            spine_atlas_region_set_original_width(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self), newValue)
+            spine_atlas_region_set_original_width(_atlasRegionPtr, newValue)
         }
     }
 
     public var originalHeight: Int32 {
         get {
-            let result = spine_atlas_region_get_original_height(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self))
+            let result = spine_atlas_region_get_original_height(_atlasRegionPtr)
         return result
         }
         set {
-            spine_atlas_region_set_original_height(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self), newValue)
+            spine_atlas_region_set_original_height(_atlasRegionPtr, newValue)
         }
     }
 
     public var rotate: Bool {
         get {
-            let result = spine_atlas_region_get_rotate(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self))
+            let result = spine_atlas_region_get_rotate(_atlasRegionPtr)
         return result
         }
         set {
-            spine_atlas_region_set_rotate(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self), newValue)
+            spine_atlas_region_set_rotate(_atlasRegionPtr, newValue)
         }
     }
 
     public var degrees: Int32 {
         get {
-            let result = spine_atlas_region_get_degrees(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self))
+            let result = spine_atlas_region_get_degrees(_atlasRegionPtr)
         return result
         }
         set {
-            spine_atlas_region_set_degrees(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self), newValue)
+            spine_atlas_region_set_degrees(_atlasRegionPtr, newValue)
         }
     }
 
     public var splits: ArrayInt {
         get {
-            let result = spine_atlas_region_get_splits(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self))
+            let result = spine_atlas_region_get_splits(_atlasRegionPtr)
         return ArrayInt(fromPointer: result!)
         }
         set {
-            spine_atlas_region_set_splits(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_array_int_wrapper.self))
+            spine_atlas_region_set_splits(_atlasRegionPtr, newValue._ptr.assumingMemoryBound(to: spine_array_int_wrapper.self))
         }
     }
 
     public var pads: ArrayInt {
         get {
-            let result = spine_atlas_region_get_pads(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self))
+            let result = spine_atlas_region_get_pads(_atlasRegionPtr)
         return ArrayInt(fromPointer: result!)
         }
         set {
-            spine_atlas_region_set_pads(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_array_int_wrapper.self))
+            spine_atlas_region_set_pads(_atlasRegionPtr, newValue._ptr.assumingMemoryBound(to: spine_array_int_wrapper.self))
         }
     }
 
     public var values: ArrayFloat {
         get {
-            let result = spine_atlas_region_get_values(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self))
+            let result = spine_atlas_region_get_values(_atlasRegionPtr)
         return ArrayFloat(fromPointer: result!)
         }
         set {
-            spine_atlas_region_set_values(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self))
+            spine_atlas_region_set_values(_atlasRegionPtr, newValue._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self))
         }
     }
 
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_atlas_region_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
     public override func dispose() {
-        spine_atlas_region_dispose(_ptr.assumingMemoryBound(to: spine_atlas_region_wrapper.self))
+        spine_atlas_region_dispose(_atlasRegionPtr)
     }
 }

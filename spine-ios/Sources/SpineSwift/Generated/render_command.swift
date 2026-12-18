@@ -39,63 +39,65 @@ import SpineC
 @objcMembers
 public class RenderCommand: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _renderCommandPtr: spine_render_command
 
     public init(fromPointer ptr: spine_render_command) {
+        self._renderCommandPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
 
     public var positions: UnsafeMutablePointer<Float>? {
-        let result = spine_render_command_get_positions(_ptr.assumingMemoryBound(to: spine_render_command_wrapper.self))
+        let result = spine_render_command_get_positions(_renderCommandPtr)
         return result
     }
 
     public var uvs: UnsafeMutablePointer<Float>? {
-        let result = spine_render_command_get_uvs(_ptr.assumingMemoryBound(to: spine_render_command_wrapper.self))
+        let result = spine_render_command_get_uvs(_renderCommandPtr)
         return result
     }
 
     public var colors: UnsafeMutablePointer<UInt32>? {
-        let result = spine_render_command_get_colors(_ptr.assumingMemoryBound(to: spine_render_command_wrapper.self))
+        let result = spine_render_command_get_colors(_renderCommandPtr)
         return result
     }
 
     public var darkColors: UnsafeMutablePointer<UInt32>? {
-        let result = spine_render_command_get_dark_colors(_ptr.assumingMemoryBound(to: spine_render_command_wrapper.self))
+        let result = spine_render_command_get_dark_colors(_renderCommandPtr)
         return result
     }
 
     public var numVertices: Int32 {
-        let result = spine_render_command_get_num_vertices(_ptr.assumingMemoryBound(to: spine_render_command_wrapper.self))
+        let result = spine_render_command_get_num_vertices(_renderCommandPtr)
         return result
     }
 
     public var indices: UnsafeMutablePointer<UInt16>? {
-        let result = spine_render_command_get_indices(_ptr.assumingMemoryBound(to: spine_render_command_wrapper.self))
+        let result = spine_render_command_get_indices(_renderCommandPtr)
         return result
     }
 
     public var numIndices: Int32 {
-        let result = spine_render_command_get_num_indices(_ptr.assumingMemoryBound(to: spine_render_command_wrapper.self))
+        let result = spine_render_command_get_num_indices(_renderCommandPtr)
         return result
     }
 
     public var blendMode: BlendMode {
-        let result = spine_render_command_get_blend_mode(_ptr.assumingMemoryBound(to: spine_render_command_wrapper.self))
+        let result = spine_render_command_get_blend_mode(_renderCommandPtr)
         return BlendMode(rawValue: Int32(result.rawValue))!
     }
 
     public var texture: UnsafeMutableRawPointer? {
-        let result = spine_render_command_get_texture(_ptr.assumingMemoryBound(to: spine_render_command_wrapper.self))
+        let result = spine_render_command_get_texture(_renderCommandPtr)
         return result
     }
 
     public var next: RenderCommand? {
-        let result = spine_render_command_get_next(_ptr.assumingMemoryBound(to: spine_render_command_wrapper.self))
+        let result = spine_render_command_get_next(_renderCommandPtr)
         return result.map { RenderCommand(fromPointer: $0) }
     }
 
     public func dispose() {
-        spine_render_command_dispose(_ptr.assumingMemoryBound(to: spine_render_command_wrapper.self))
+        spine_render_command_dispose(_renderCommandPtr)
     }
 }

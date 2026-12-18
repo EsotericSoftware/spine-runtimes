@@ -39,8 +39,10 @@ import SpineC
 @objcMembers
 public class SkeletonRenderer: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _skeletonRendererPtr: spine_skeleton_renderer
 
     public init(fromPointer ptr: spine_skeleton_renderer) {
+        self._skeletonRendererPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
@@ -51,11 +53,11 @@ public class SkeletonRenderer: NSObject {
     }
 
     public func render(_ skeleton: Skeleton) -> RenderCommand? {
-        let result = spine_skeleton_renderer_render(_ptr.assumingMemoryBound(to: spine_skeleton_renderer_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self))
+        let result = spine_skeleton_renderer_render(_skeletonRendererPtr, skeleton._skeletonPtr)
         return result.map { RenderCommand(fromPointer: $0) }
     }
 
     public func dispose() {
-        spine_skeleton_renderer_dispose(_ptr.assumingMemoryBound(to: spine_skeleton_renderer_wrapper.self))
+        spine_skeleton_renderer_dispose(_skeletonRendererPtr)
     }
 }

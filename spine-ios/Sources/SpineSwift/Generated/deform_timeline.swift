@@ -34,24 +34,29 @@
 import Foundation
 import SpineC
 
-/// Changes a slot's deform to deform a VertexAttachment.
+/// Changes SlotPose::getDeform() to deform a VertexAttachment.
 @objc(SpineDeformTimeline)
 @objcMembers
-public class DeformTimeline: SlotCurveTimeline {
+public class DeformTimeline: PercentTimeline, SlotTimeline {
+    public let _deformTimelinePtr: spine_deform_timeline
+    public var _slotTimelinePtr: spine_slot_timeline { spine_deform_timeline_cast_to_slot_timeline(_deformTimelinePtr)! }
+
     @nonobjc
     public init(fromPointer ptr: spine_deform_timeline) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_slot_curve_timeline_wrapper.self))
+        self._deformTimelinePtr = ptr
+        super.init(fromPointer: spine_deform_timeline_cast_to_percent_timeline(ptr)!)
     }
 
     public convenience init(_ frameCount: Int, _ bezierCount: Int, _ slotIndex: Int32, _ attachment: VertexAttachment) {
-        let ptr = spine_deform_timeline_create(frameCount, bezierCount, slotIndex, attachment._ptr.assumingMemoryBound(to: spine_vertex_attachment_wrapper.self))
+        let ptr = spine_deform_timeline_create(frameCount, bezierCount, slotIndex, attachment._vertexAttachmentPtr)
         self.init(fromPointer: ptr!)
     }
 
-    /// The attachment whose vertices will be deformed.
+    /// The attachment that will be deformed.
+    ///
+    /// See VertexAttachment::getTimelineAttachment().
     public var attachment: VertexAttachment {
-        get {
-            let result = spine_deform_timeline_get_attachment(_ptr.assumingMemoryBound(to: spine_deform_timeline_wrapper.self))
+        let result = spine_deform_timeline_get_attachment(_deformTimelinePtr)
         let rtti = spine_vertex_attachment_get_rtti(result!)
         let rttiClassName = String(cString: spine_rtti_get_class_name(rtti)!)
         switch rttiClassName {
@@ -67,26 +72,56 @@ public class DeformTimeline: SlotCurveTimeline {
         case "PathAttachment":
             let castedPtr = spine_vertex_attachment_cast_to_path_attachment(result!)
             return PathAttachment(fromPointer: castedPtr!)
+        case "ShapeAttachment":
+            let castedPtr = spine_vertex_attachment_cast_to_shape_attachment(result!)
+            return ShapeAttachment(fromPointer: castedPtr!)
         default:
             fatalError("Unknown concrete type: \(rttiClassName) for abstract class VertexAttachment")
         }
-        }
-        set {
-            spine_deform_timeline_set_attachment(_ptr.assumingMemoryBound(to: spine_deform_timeline_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_vertex_attachment_wrapper.self))
-        }
+    }
+
+    public var slotIndex: Int32 {
+        let result = spine_deform_timeline_get_slot_index(_deformTimelinePtr)
+        return result
     }
 
     /// Sets the time and vertices for the specified frame.
-    public func setFrame(_ frameIndex: Int32, _ time: Float, _ vertices: ArrayFloat) {
-        spine_deform_timeline_set_frame(_ptr.assumingMemoryBound(to: spine_deform_timeline_wrapper.self), frameIndex, time, vertices._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self))
+    ///
+    /// - Parameter frame: Between 0 and frameCount, inclusive.
+    /// - Parameter time: The frame time in seconds.
+    /// - Parameter vertices: Absolute vertex positions and deform offsets, VertexAttachment::getDeformLength() values.
+    public func setFrame(_ frame: Int32, _ time: Float, _ vertices: ArrayFloat) {
+        spine_deform_timeline_set_frame(_deformTimelinePtr, frame, time, vertices._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self))
     }
 
-    public func getCurvePercent(_ time: Float, _ frame: Int32) -> Float {
-        let result = spine_deform_timeline_get_curve_percent(_ptr.assumingMemoryBound(to: spine_deform_timeline_wrapper.self), time, frame)
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_deform_timeline_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
+    /// Linear search using a stride of 1.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search(_ frames: ArrayFloat, _ time: Float, _ last: Int32) -> Int32 {
+        let result = spine_deform_timeline_search_1(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, last)
+        return result
+    }
+
+    /// Linear search using the specified stride.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search2(_ frames: ArrayFloat, _ time: Float, _ step: Int32, _ last: Int32) -> Int32 {
+        let result = spine_deform_timeline_search_2(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, step, last)
         return result
     }
 
     public func dispose() {
-        spine_deform_timeline_dispose(_ptr.assumingMemoryBound(to: spine_deform_timeline_wrapper.self))
+        spine_deform_timeline_dispose(_deformTimelinePtr)
     }
 }

@@ -39,8 +39,10 @@ import SpineC
 @objcMembers
 public class PhysicsConstraintPose: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _physicsConstraintPosePtr: spine_physics_constraint_pose
 
     public init(fromPointer ptr: spine_physics_constraint_pose) {
+        self._physicsConstraintPosePtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
@@ -53,85 +55,85 @@ public class PhysicsConstraintPose: NSObject {
     /// Controls how much bone movement is converted into physics movement.
     public var inertia: Float {
         get {
-            let result = spine_physics_constraint_pose_get_inertia(_ptr.assumingMemoryBound(to: spine_physics_constraint_pose_wrapper.self))
+            let result = spine_physics_constraint_pose_get_inertia(_physicsConstraintPosePtr)
         return result
         }
         set {
-            spine_physics_constraint_pose_set_inertia(_ptr.assumingMemoryBound(to: spine_physics_constraint_pose_wrapper.self), newValue)
+            spine_physics_constraint_pose_set_inertia(_physicsConstraintPosePtr, newValue)
         }
     }
 
     /// The amount of force used to return properties to the unconstrained value.
     public var strength: Float {
         get {
-            let result = spine_physics_constraint_pose_get_strength(_ptr.assumingMemoryBound(to: spine_physics_constraint_pose_wrapper.self))
+            let result = spine_physics_constraint_pose_get_strength(_physicsConstraintPosePtr)
         return result
         }
         set {
-            spine_physics_constraint_pose_set_strength(_ptr.assumingMemoryBound(to: spine_physics_constraint_pose_wrapper.self), newValue)
+            spine_physics_constraint_pose_set_strength(_physicsConstraintPosePtr, newValue)
         }
     }
 
     /// Reduces the speed of physics movements, with more of a reduction at higher speeds.
     public var damping: Float {
         get {
-            let result = spine_physics_constraint_pose_get_damping(_ptr.assumingMemoryBound(to: spine_physics_constraint_pose_wrapper.self))
+            let result = spine_physics_constraint_pose_get_damping(_physicsConstraintPosePtr)
         return result
         }
         set {
-            spine_physics_constraint_pose_set_damping(_ptr.assumingMemoryBound(to: spine_physics_constraint_pose_wrapper.self), newValue)
+            spine_physics_constraint_pose_set_damping(_physicsConstraintPosePtr, newValue)
         }
     }
 
     /// Determines susceptibility to acceleration.
     public var massInverse: Float {
         get {
-            let result = spine_physics_constraint_pose_get_mass_inverse(_ptr.assumingMemoryBound(to: spine_physics_constraint_pose_wrapper.self))
+            let result = spine_physics_constraint_pose_get_mass_inverse(_physicsConstraintPosePtr)
         return result
         }
         set {
-            spine_physics_constraint_pose_set_mass_inverse(_ptr.assumingMemoryBound(to: spine_physics_constraint_pose_wrapper.self), newValue)
+            spine_physics_constraint_pose_set_mass_inverse(_physicsConstraintPosePtr, newValue)
         }
     }
 
     /// Applies a constant force along the Skeleton::getWindX(), Skeleton::getWindY() vector.
     public var wind: Float {
         get {
-            let result = spine_physics_constraint_pose_get_wind(_ptr.assumingMemoryBound(to: spine_physics_constraint_pose_wrapper.self))
+            let result = spine_physics_constraint_pose_get_wind(_physicsConstraintPosePtr)
         return result
         }
         set {
-            spine_physics_constraint_pose_set_wind(_ptr.assumingMemoryBound(to: spine_physics_constraint_pose_wrapper.self), newValue)
+            spine_physics_constraint_pose_set_wind(_physicsConstraintPosePtr, newValue)
         }
     }
 
     /// Applies a constant force along the Skeleton::getGravityX(), Skeleton::getGravityY() vector.
     public var gravity: Float {
         get {
-            let result = spine_physics_constraint_pose_get_gravity(_ptr.assumingMemoryBound(to: spine_physics_constraint_pose_wrapper.self))
+            let result = spine_physics_constraint_pose_get_gravity(_physicsConstraintPosePtr)
         return result
         }
         set {
-            spine_physics_constraint_pose_set_gravity(_ptr.assumingMemoryBound(to: spine_physics_constraint_pose_wrapper.self), newValue)
+            spine_physics_constraint_pose_set_gravity(_physicsConstraintPosePtr, newValue)
         }
     }
 
     /// A percentage (0+) that controls the mix between the constrained and unconstrained poses.
     public var mix: Float {
         get {
-            let result = spine_physics_constraint_pose_get_mix(_ptr.assumingMemoryBound(to: spine_physics_constraint_pose_wrapper.self))
+            let result = spine_physics_constraint_pose_get_mix(_physicsConstraintPosePtr)
         return result
         }
         set {
-            spine_physics_constraint_pose_set_mix(_ptr.assumingMemoryBound(to: spine_physics_constraint_pose_wrapper.self), newValue)
+            spine_physics_constraint_pose_set_mix(_physicsConstraintPosePtr, newValue)
         }
     }
 
     public func set(_ pose: PhysicsConstraintPose) {
-        spine_physics_constraint_pose_set(_ptr.assumingMemoryBound(to: spine_physics_constraint_pose_wrapper.self), pose._ptr.assumingMemoryBound(to: spine_physics_constraint_pose_wrapper.self))
+        spine_physics_constraint_pose_set(_physicsConstraintPosePtr, pose._physicsConstraintPosePtr)
     }
 
     public func dispose() {
-        spine_physics_constraint_pose_dispose(_ptr.assumingMemoryBound(to: spine_physics_constraint_pose_wrapper.self))
+        spine_physics_constraint_pose_dispose(_physicsConstraintPosePtr)
     }
 }

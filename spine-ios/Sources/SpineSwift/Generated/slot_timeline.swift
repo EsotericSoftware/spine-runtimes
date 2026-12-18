@@ -34,10 +34,11 @@
 import Foundation
 import SpineC
 
-/// An interface for timelines which change the property of a slot.
+/// An interface for timelines that change a slot's properties.
 public protocol SlotTimeline {
     var _ptr: UnsafeMutableRawPointer { get }
+    var _slotTimelinePtr: spine_slot_timeline { get }
     var rtti: Rtti { get }
-    var slotIndex: Int32 { get set }
+    var slotIndex: Int32 { get }
     static func rttiStatic() -> Rtti
 }

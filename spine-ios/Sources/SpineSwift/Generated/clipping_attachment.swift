@@ -38,9 +38,12 @@ import SpineC
 @objc(SpineClippingAttachment)
 @objcMembers
 public class ClippingAttachment: VertexAttachment {
+    public let _clippingAttachmentPtr: spine_clipping_attachment
+
     @nonobjc
     public init(fromPointer ptr: spine_clipping_attachment) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_vertex_attachment_wrapper.self))
+        self._clippingAttachmentPtr = ptr
+        super.init(fromPointer: spine_clipping_attachment_cast_to_vertex_attachment(ptr)!)
     }
 
     public convenience init(_ name: String) {
@@ -52,11 +55,11 @@ public class ClippingAttachment: VertexAttachment {
     /// clipping is done until the end of the skeleton's rendering.
     public var endSlot: SlotData? {
         get {
-            let result = spine_clipping_attachment_get_end_slot(_ptr.assumingMemoryBound(to: spine_clipping_attachment_wrapper.self))
+            let result = spine_clipping_attachment_get_end_slot(_clippingAttachmentPtr)
         return result.map { SlotData(fromPointer: $0) }
         }
         set {
-            spine_clipping_attachment_set_end_slot(_ptr.assumingMemoryBound(to: spine_clipping_attachment_wrapper.self), newValue?._ptr.assumingMemoryBound(to: spine_slot_data_wrapper.self))
+            spine_clipping_attachment_set_end_slot(_clippingAttachmentPtr, newValue?._slotDataPtr)
         }
     }
 
@@ -65,11 +68,11 @@ public class ClippingAttachment: VertexAttachment {
     /// be concave and if so has an additional CPU cost. Inverse clipping always uses convex.
     public var convex: Bool {
         get {
-            let result = spine_clipping_attachment_get_convex(_ptr.assumingMemoryBound(to: spine_clipping_attachment_wrapper.self))
+            let result = spine_clipping_attachment_get_convex(_clippingAttachmentPtr)
         return result
         }
         set {
-            spine_clipping_attachment_set_convex(_ptr.assumingMemoryBound(to: spine_clipping_attachment_wrapper.self), newValue)
+            spine_clipping_attachment_set_convex(_clippingAttachmentPtr, newValue)
         }
     }
 
@@ -77,20 +80,25 @@ public class ClippingAttachment: VertexAttachment {
     /// the clipping polygon is visible and clipping is convex.
     public var inverse: Bool {
         get {
-            let result = spine_clipping_attachment_get_inverse(_ptr.assumingMemoryBound(to: spine_clipping_attachment_wrapper.self))
+            let result = spine_clipping_attachment_get_inverse(_clippingAttachmentPtr)
         return result
         }
         set {
-            spine_clipping_attachment_set_inverse(_ptr.assumingMemoryBound(to: spine_clipping_attachment_wrapper.self), newValue)
+            spine_clipping_attachment_set_inverse(_clippingAttachmentPtr, newValue)
         }
     }
 
     public var color: Color {
-        let result = spine_clipping_attachment_get_color(_ptr.assumingMemoryBound(to: spine_clipping_attachment_wrapper.self))
+        let result = spine_clipping_attachment_get_color(_clippingAttachmentPtr)
         return Color(fromPointer: result!)
     }
 
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_clipping_attachment_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
     public func dispose() {
-        spine_clipping_attachment_dispose(_ptr.assumingMemoryBound(to: spine_clipping_attachment_wrapper.self))
+        spine_clipping_attachment_dispose(_clippingAttachmentPtr)
     }
 }

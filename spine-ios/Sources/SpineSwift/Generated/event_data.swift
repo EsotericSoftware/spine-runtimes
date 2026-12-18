@@ -39,8 +39,10 @@ import SpineC
 @objcMembers
 public class EventData: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _eventDataPtr: spine_event_data
 
     public init(fromPointer ptr: spine_event_data) {
+        self._eventDataPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
@@ -52,33 +54,45 @@ public class EventData: NSObject {
 
     /// The name of the event, unique across all events in the skeleton.
     public var name: String {
-        let result = spine_event_data_get_name(_ptr.assumingMemoryBound(to: spine_event_data_wrapper.self))
+        let result = spine_event_data_get_name(_eventDataPtr)
         return String(cString: result!)
     }
 
     /// Path to an audio file relative to the audio folder as defined in Spine.
     public var audioPath: String {
         get {
-            let result = spine_event_data_get_audio_path(_ptr.assumingMemoryBound(to: spine_event_data_wrapper.self))
+            let result = spine_event_data_get_audio_path(_eventDataPtr)
         return String(cString: result!)
         }
         set {
-            spine_event_data_set_audio_path(_ptr.assumingMemoryBound(to: spine_event_data_wrapper.self), newValue)
+            spine_event_data_set_audio_path(_eventDataPtr, newValue)
+        }
+    }
+
+    /// True if the event has an audio path, even an empty one. Events with audio have a volume and
+    /// balance.
+    public var hasAudioPath: Bool {
+        get {
+            let result = spine_event_data_has_audio_path(_eventDataPtr)
+        return result
+        }
+        set {
+            spine_event_data_set_has_audio_path(_eventDataPtr, newValue)
         }
     }
 
     /// The setup values that are shared by all events with this data.
     public var getSetupPose: Event {
-        let result = spine_event_data_get_setup_pose_1(_ptr.assumingMemoryBound(to: spine_event_data_wrapper.self))
+        let result = spine_event_data_get_setup_pose_1(_eventDataPtr)
         return Event(fromPointer: result!)
     }
 
     public var setupPose2: Event {
-        let result = spine_event_data_get_setup_pose_2(_ptr.assumingMemoryBound(to: spine_event_data_wrapper.self))
+        let result = spine_event_data_get_setup_pose_2(_eventDataPtr)
         return Event(fromPointer: result!)
     }
 
     public func dispose() {
-        spine_event_data_dispose(_ptr.assumingMemoryBound(to: spine_event_data_wrapper.self))
+        spine_event_data_dispose(_eventDataPtr)
     }
 }

@@ -35,75 +35,18 @@ import SpineC
 // MARK: - Skin Extensions
 
 extension Skin {
-    /// Get all entries (slot/attachment pairs) in this skin
+    /// Get all entries (slot/attachment pairs) in this skin. The entries are owned by the skin and are valid until the skin
+    /// changes.
     public func getEntries() -> [SkinEntry] {
-        guard let entriesPtr = spine_skin_get_entries(_ptr.assumingMemoryBound(to: spine_skin_wrapper.self)) else {
-            return []
-        }
+        let attachments = getAttachments
+        return (0..<attachments.count).compactMap { attachments[$0] }
+    }
+}
 
-        defer {
-            spine_skin_entries_dispose(entriesPtr)
-        }
-
-        let numEntries = Int(spine_skin_entries_get_num_entries(entriesPtr))
-        var entries: [SkinEntry] = []
-
-        for i in 0..<numEntries {
-            guard let entryPtr = spine_skin_entries_get_entry(entriesPtr, Int32(i)) else {
-                continue
-            }
-
-            let slotIndex = Int(spine_skin_entry_get_slot_index(entryPtr))
-
-            guard let namePtr = spine_skin_entry_get_name(entryPtr) else {
-                continue
-            }
-            let name = String(cString: namePtr)
-
-            let attachmentPtr = spine_skin_entry_get_attachment(entryPtr)
-            var attachment: Attachment? = nil
-
-            if let attachmentPtr = attachmentPtr {
-                // Use RTTI to determine the concrete attachment type
-                let rtti = spine_attachment_get_rtti(attachmentPtr)
-                guard let classNamePtr = spine_rtti_get_class_name(rtti) else {
-                    continue
-                }
-                let className = String(cString: classNamePtr)
-
-                switch className {
-                case "RegionAttachment":
-                    attachment = RegionAttachment(
-                        fromPointer: UnsafeMutableRawPointer(attachmentPtr).assumingMemoryBound(to: spine_region_attachment_wrapper.self))
-                case "MeshAttachment":
-                    attachment = MeshAttachment(
-                        fromPointer: UnsafeMutableRawPointer(attachmentPtr).assumingMemoryBound(to: spine_mesh_attachment_wrapper.self))
-                case "BoundingBoxAttachment":
-                    attachment = BoundingBoxAttachment(
-                        fromPointer: UnsafeMutableRawPointer(attachmentPtr).assumingMemoryBound(to: spine_bounding_box_attachment_wrapper.self))
-                case "ClippingAttachment":
-                    attachment = ClippingAttachment(
-                        fromPointer: UnsafeMutableRawPointer(attachmentPtr).assumingMemoryBound(to: spine_clipping_attachment_wrapper.self))
-                case "PathAttachment":
-                    attachment = PathAttachment(
-                        fromPointer: UnsafeMutableRawPointer(attachmentPtr).assumingMemoryBound(to: spine_path_attachment_wrapper.self))
-                case "PointAttachment":
-                    attachment = PointAttachment(
-                        fromPointer: UnsafeMutableRawPointer(attachmentPtr).assumingMemoryBound(to: spine_point_attachment_wrapper.self))
-                default:
-                    // Unknown attachment type, treat as generic Attachment
-                    attachment = nil
-                }
-            }
-
-            entries.append(
-                SkinEntry(
-                    slotIndex: slotIndex,
-                    name: name,
-                    attachment: attachment
-                ))
-        }
-
-        return entries
+extension SkinEntry {
+    /// The placeholder name that the attachment is associated with.
+    @available(*, deprecated, renamed: "placeholder")
+    public var name: String {
+        return placeholder
     }
 }

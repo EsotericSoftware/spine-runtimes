@@ -42,14 +42,16 @@ import SpineC
 @objcMembers
 public class AnimationState: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _animationStatePtr: spine_animation_state
 
     public init(fromPointer ptr: spine_animation_state) {
+        self._animationStatePtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
 
     public convenience init(_ data: AnimationStateData) {
-        let ptr = spine_animation_state_create(data._ptr.assumingMemoryBound(to: spine_animation_state_data_wrapper.self))
+        let ptr = spine_animation_state_create(data._animationStateDataPtr)
         self.init(fromPointer: ptr!)
     }
 
@@ -60,20 +62,20 @@ public class AnimationState: NSObject {
     public var emptyAnimations: Float {
         get { fatalError("Setter-only property") }
         set(newValue) {
-            spine_animation_state_set_empty_animations(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self), newValue)
+            spine_animation_state_set_empty_animations(_animationStatePtr, newValue)
         }
     }
 
     /// The AnimationStateData to look up mix durations.
     public var data: AnimationStateData {
-        let result = spine_animation_state_get_data(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self))
+        let result = spine_animation_state_get_data(_animationStatePtr)
         return AnimationStateData(fromPointer: result!)
     }
 
     /// The list of tracks that have had animations, which may contain null entries for tracks that
     /// currently have no animation.
     public var tracks: ArrayTrackEntry {
-        let result = spine_animation_state_get_tracks(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self))
+        let result = spine_animation_state_get_tracks(_animationStatePtr)
         return ArrayTrackEntry(fromPointer: result!)
     }
 
@@ -83,32 +85,32 @@ public class AnimationState: NSObject {
     /// See TrackEntry::getTimeScale() for affecting a single animation.
     public var timeScale: Float {
         get {
-            let result = spine_animation_state_get_time_scale(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self))
+            let result = spine_animation_state_get_time_scale(_animationStatePtr)
         return result
         }
         set {
-            spine_animation_state_set_time_scale(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self), newValue)
+            spine_animation_state_set_time_scale(_animationStatePtr, newValue)
         }
     }
 
     public var manualTrackEntryDisposal: Bool {
         get {
-            let result = spine_animation_state_get_manual_track_entry_disposal(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self))
+            let result = spine_animation_state_get_manual_track_entry_disposal(_animationStatePtr)
         return result
         }
         set {
-            spine_animation_state_set_manual_track_entry_disposal(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self), newValue)
+            spine_animation_state_set_manual_track_entry_disposal(_animationStatePtr, newValue)
         }
     }
 
     public var rendererObject: UnsafeMutableRawPointer? {
-        let result = spine_animation_state_get_renderer_object(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self))
+        let result = spine_animation_state_get_renderer_object(_animationStatePtr)
         return result
     }
 
     /// Increments each track entry's track time, setting queued animations as current if needed.
     public func update(_ delta: Float) {
-        spine_animation_state_update(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self), delta)
+        spine_animation_state_update(_animationStatePtr, delta)
     }
 
     /// Poses the skeleton using the track entry animations. The animation state is not changed, so
@@ -116,7 +118,7 @@ public class AnimationState: NSObject {
     ///
     /// - Returns: True if any animations were applied.
     public func apply(_ skeleton: Skeleton) -> Bool {
-        let result = spine_animation_state_apply(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self))
+        let result = spine_animation_state_apply(_animationStatePtr, skeleton._skeletonPtr)
         return result
     }
 
@@ -125,7 +127,7 @@ public class AnimationState: NSObject {
     /// It may be desired to use AnimationState::setEmptyAnimations(float) to mix the skeletons back
     /// to the setup pose, rather than leaving them in their current pose.
     public func clearTracks() {
-        spine_animation_state_clear_tracks(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self))
+        spine_animation_state_clear_tracks(_animationStatePtr)
     }
 
     /// Removes all animations from the track, leaving skeletons in their current pose.
@@ -133,7 +135,7 @@ public class AnimationState: NSObject {
     /// It may be desired to use AnimationState::setEmptyAnimation(int, float) to mix the skeletons
     /// back to the setup pose, rather than leaving them in their current pose.
     public func clearTrack(_ trackIndex: Int) {
-        spine_animation_state_clear_track(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self), trackIndex)
+        spine_animation_state_clear_track(_animationStatePtr, trackIndex)
     }
 
     /// Sets an empty animation for a track, discarding any queued animations, and sets the track
@@ -157,7 +159,7 @@ public class AnimationState: NSObject {
 ///
     /// See Empty animations in the Spine Runtimes Guide.
     public func setEmptyAnimation(_ trackIndex: Int, _ mixDuration: Float) -> TrackEntry {
-        let result = spine_animation_state_set_empty_animation(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self), trackIndex, mixDuration)
+        let result = spine_animation_state_set_empty_animation(_animationStatePtr, trackIndex, mixDuration)
         return TrackEntry(fromPointer: result!)
     }
 
@@ -171,33 +173,33 @@ public class AnimationState: NSObject {
     ///
     /// - Returns: A track entry to allow further customization of animation playback. References to the track entry must not be kept after the AnimationStateListener::dispose(TrackEntry) event occurs.
     public func addEmptyAnimation(_ trackIndex: Int, _ mixDuration: Float, _ delay: Float) -> TrackEntry {
-        let result = spine_animation_state_add_empty_animation(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self), trackIndex, mixDuration, delay)
+        let result = spine_animation_state_add_empty_animation(_animationStatePtr, trackIndex, mixDuration, delay)
         return TrackEntry(fromPointer: result!)
     }
 
     /// - Returns: The track entry for the animation currently playing on the track, or NULL if no animation is currently playing.
     public func getTrack(_ trackIndex: Int) -> TrackEntry? {
-        let result = spine_animation_state_get_track(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self), trackIndex)
+        let result = spine_animation_state_get_track(_animationStatePtr, trackIndex)
         return result.map { TrackEntry(fromPointer: $0) }
     }
 
     public func disableQueue() {
-        spine_animation_state_disable_queue(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self))
+        spine_animation_state_disable_queue(_animationStatePtr)
     }
 
     public func enableQueue() {
-        spine_animation_state_enable_queue(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self))
+        spine_animation_state_enable_queue(_animationStatePtr)
     }
 
     public func disposeTrackEntry(_ entry: TrackEntry?) {
-        spine_animation_state_dispose_track_entry(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self), entry?._ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+        spine_animation_state_dispose_track_entry(_animationStatePtr, entry?._trackEntryPtr)
     }
 
     /// Sets an animation by name.
     ///
     /// See setAnimation(int, Animation, bool).
     public func setAnimation(_ trackIndex: Int, _ animationName: String, _ loop: Bool) -> TrackEntry {
-        let result = spine_animation_state_set_animation_1(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self), trackIndex, animationName, loop)
+        let result = spine_animation_state_set_animation_1(_animationStatePtr, trackIndex, animationName, loop)
         return TrackEntry(fromPointer: result!)
     }
 
@@ -210,7 +212,7 @@ public class AnimationState: NSObject {
     ///
     /// - Returns: A track entry to allow further customization of animation playback. References to the track entry must not be kept after AnimationState.Dispose.
     public func setAnimation2(_ trackIndex: Int, _ animation: Animation, _ loop: Bool) -> TrackEntry {
-        let result = spine_animation_state_set_animation_2(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self), trackIndex, animation._ptr.assumingMemoryBound(to: spine_animation_wrapper.self), loop)
+        let result = spine_animation_state_set_animation_2(_animationStatePtr, trackIndex, animation._animationPtr, loop)
         return TrackEntry(fromPointer: result!)
     }
 
@@ -218,7 +220,7 @@ public class AnimationState: NSObject {
     ///
     /// See addAnimation(int, Animation, bool, float).
     public func addAnimation(_ trackIndex: Int, _ animationName: String, _ loop: Bool, _ delay: Float) -> TrackEntry {
-        let result = spine_animation_state_add_animation_1(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self), trackIndex, animationName, loop, delay)
+        let result = spine_animation_state_add_animation_1(_animationStatePtr, trackIndex, animationName, loop, delay)
         return TrackEntry(fromPointer: result!)
     }
 
@@ -229,11 +231,11 @@ public class AnimationState: NSObject {
     ///
     /// - Returns: A track entry to allow further customization of animation playback. References to the track entry must not be kept after AnimationState.Dispose
     public func addAnimation2(_ trackIndex: Int, _ animation: Animation, _ loop: Bool, _ delay: Float) -> TrackEntry {
-        let result = spine_animation_state_add_animation_2(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self), trackIndex, animation._ptr.assumingMemoryBound(to: spine_animation_wrapper.self), loop, delay)
+        let result = spine_animation_state_add_animation_2(_animationStatePtr, trackIndex, animation._animationPtr, loop, delay)
         return TrackEntry(fromPointer: result!)
     }
 
     public func dispose() {
-        spine_animation_state_dispose(_ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self))
+        spine_animation_state_dispose(_animationStatePtr)
     }
 }

@@ -34,50 +34,53 @@
 import Foundation
 import SpineC
 
-/// SkeletonJson wrapper
+/// Loads skeleton data in the Spine JSON format.
+///
+/// JSON is human readable but the binary format is much smaller on disk and faster to load. See
+/// SkeletonBinary.
+///
+/// See [Spine JSON format](https://esotericsoftware.com/spine-json-format) and [JSON and binary
+/// data](https://esotericsoftware.com/spine-loading-skeleton-data#JSON-and-binary-data) in the
+/// Spine Runtimes Guide.
 @objc(SpineSkeletonJson)
 @objcMembers
-public class SkeletonJson: NSObject {
-    public let _ptr: UnsafeMutableRawPointer
+public class SkeletonJson: SkeletonLoader {
+    public let _skeletonJsonPtr: spine_skeleton_json
 
+    @nonobjc
     public init(fromPointer ptr: spine_skeleton_json) {
-        self._ptr = UnsafeMutableRawPointer(ptr)
-        super.init()
+        self._skeletonJsonPtr = ptr
+        super.init(fromPointer: spine_skeleton_json_cast_to_skeleton_loader(ptr)!)
     }
 
     public convenience init(_ atlas: Atlas) {
-        let ptr = spine_skeleton_json_create(atlas._ptr.assumingMemoryBound(to: spine_atlas_wrapper.self))
+        let ptr = spine_skeleton_json_create(atlas._atlasPtr)
         self.init(fromPointer: ptr!)
     }
 
-    public static func variant2(_ attachmentLoader: AttachmentLoader, _ ownsLoader: Bool) -> SkeletonJson {
-        let ptr = spine_skeleton_json_create2(attachmentLoader._ptr.assumingMemoryBound(to: spine_attachment_loader_wrapper.self), ownsLoader)
+    public override class func variant2(_ attachmentLoader: AttachmentLoader, _ ownsLoader: Bool) -> SkeletonJson {
+        let ptr = spine_skeleton_json_create2(attachmentLoader._attachmentLoaderPtr, ownsLoader)
         return SkeletonJson(fromPointer: ptr!)
     }
 
-    public var scale: Float {
-        get { fatalError("Setter-only property") }
-        set(newValue) {
-            spine_skeleton_json_set_scale(_ptr.assumingMemoryBound(to: spine_skeleton_json_wrapper.self), newValue)
-        }
-    }
-
     public var error: String {
-        let result = spine_skeleton_json_get_error(_ptr.assumingMemoryBound(to: spine_skeleton_json_wrapper.self))
+        let result = spine_skeleton_json_get_error(_skeletonJsonPtr)
         return String(cString: result!)
     }
 
+    /// Returns NULL on failure, see getError().
     public func readSkeletonDataFile(_ path: String) -> SkeletonData? {
-        let result = spine_skeleton_json_read_skeleton_data_file(_ptr.assumingMemoryBound(to: spine_skeleton_json_wrapper.self), path)
+        let result = spine_skeleton_json_read_skeleton_data_file(_skeletonJsonPtr, path)
         return result.map { SkeletonData(fromPointer: $0) }
     }
 
+    /// Returns NULL on failure, see getError().
     public func readSkeletonData(_ json: String) -> SkeletonData? {
-        let result = spine_skeleton_json_read_skeleton_data(_ptr.assumingMemoryBound(to: spine_skeleton_json_wrapper.self), json)
+        let result = spine_skeleton_json_read_skeleton_data(_skeletonJsonPtr, json)
         return result.map { SkeletonData(fromPointer: $0) }
     }
 
-    public func dispose() {
-        spine_skeleton_json_dispose(_ptr.assumingMemoryBound(to: spine_skeleton_json_wrapper.self))
+    public override func dispose() {
+        spine_skeleton_json_dispose(_skeletonJsonPtr)
     }
 }

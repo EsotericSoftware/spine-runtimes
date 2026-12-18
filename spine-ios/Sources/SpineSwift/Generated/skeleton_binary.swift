@@ -37,42 +37,36 @@ import SpineC
 /// SkeletonBinary wrapper
 @objc(SpineSkeletonBinary)
 @objcMembers
-public class SkeletonBinary: NSObject {
-    public let _ptr: UnsafeMutableRawPointer
+public class SkeletonBinary: SkeletonLoader {
+    public let _skeletonBinaryPtr: spine_skeleton_binary
 
+    @nonobjc
     public init(fromPointer ptr: spine_skeleton_binary) {
-        self._ptr = UnsafeMutableRawPointer(ptr)
-        super.init()
+        self._skeletonBinaryPtr = ptr
+        super.init(fromPointer: spine_skeleton_binary_cast_to_skeleton_loader(ptr)!)
     }
 
     public convenience init(_ atlas: Atlas) {
-        let ptr = spine_skeleton_binary_create(atlas._ptr.assumingMemoryBound(to: spine_atlas_wrapper.self))
+        let ptr = spine_skeleton_binary_create(atlas._atlasPtr)
         self.init(fromPointer: ptr!)
     }
 
-    public static func variant2(_ attachmentLoader: AttachmentLoader, _ ownsLoader: Bool) -> SkeletonBinary {
-        let ptr = spine_skeleton_binary_create2(attachmentLoader._ptr.assumingMemoryBound(to: spine_attachment_loader_wrapper.self), ownsLoader)
+    public override class func variant2(_ attachmentLoader: AttachmentLoader, _ ownsLoader: Bool) -> SkeletonBinary {
+        let ptr = spine_skeleton_binary_create2(attachmentLoader._attachmentLoaderPtr, ownsLoader)
         return SkeletonBinary(fromPointer: ptr!)
     }
 
-    public var scale: Float {
-        get { fatalError("Setter-only property") }
-        set(newValue) {
-            spine_skeleton_binary_set_scale(_ptr.assumingMemoryBound(to: spine_skeleton_binary_wrapper.self), newValue)
-        }
-    }
-
     public var error: String {
-        let result = spine_skeleton_binary_get_error(_ptr.assumingMemoryBound(to: spine_skeleton_binary_wrapper.self))
+        let result = spine_skeleton_binary_get_error(_skeletonBinaryPtr)
         return String(cString: result!)
     }
 
     public func readSkeletonDataFile(_ path: String) -> SkeletonData? {
-        let result = spine_skeleton_binary_read_skeleton_data_file(_ptr.assumingMemoryBound(to: spine_skeleton_binary_wrapper.self), path)
+        let result = spine_skeleton_binary_read_skeleton_data_file(_skeletonBinaryPtr, path)
         return result.map { SkeletonData(fromPointer: $0) }
     }
 
-    public func dispose() {
-        spine_skeleton_binary_dispose(_ptr.assumingMemoryBound(to: spine_skeleton_binary_wrapper.self))
+    public override func dispose() {
+        spine_skeleton_binary_dispose(_skeletonBinaryPtr)
     }
 }

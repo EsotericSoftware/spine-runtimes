@@ -32,12 +32,16 @@
 // AUTO GENERATED FILE, DO NOT EDIT.
 
 import Foundation
-import SpineC
 
-/// The interface for items updated by Skeleton::updateWorldTransform().
-public protocol Update {
-    var _ptr: UnsafeMutableRawPointer { get }
-    var rtti: Rtti { get }
-    func update(_ skeleton: Skeleton, _ physics: Physics)
-    static func rttiStatic() -> Rtti
+/// Cap enum
+public enum Cap: Int32, CaseIterable {
+    case butt = 0
+    case square = 1
+    case triangle = 2
+    case round = 3
+    case arc = 4
+
+    public static func fromValue(_ value: Int32) -> Cap? {
+        return Cap(rawValue: value)
+    }
 }

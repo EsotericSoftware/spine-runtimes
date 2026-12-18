@@ -37,7 +37,8 @@ import SpineC
 /// Base interface for posed objects.
 public protocol Posed {
     var _ptr: UnsafeMutableRawPointer { get }
-    var isPoseEqualToApplied: Bool { get }
-    func constrained()
-    func resetConstrained()
+    var _posedPtr: spine_posed { get }
+    func unconstrained()
+    func resetConstrained(_ skeleton: Skeleton)
+    func setupPose()
 }

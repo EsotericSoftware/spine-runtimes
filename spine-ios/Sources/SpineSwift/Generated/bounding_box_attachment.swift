@@ -38,9 +38,12 @@ import SpineC
 @objc(SpineBoundingBoxAttachment)
 @objcMembers
 public class BoundingBoxAttachment: VertexAttachment {
+    public let _boundingBoxAttachmentPtr: spine_bounding_box_attachment
+
     @nonobjc
     public init(fromPointer ptr: spine_bounding_box_attachment) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_vertex_attachment_wrapper.self))
+        self._boundingBoxAttachmentPtr = ptr
+        super.init(fromPointer: spine_bounding_box_attachment_cast_to_vertex_attachment(ptr)!)
     }
 
     public convenience init(_ name: String) {
@@ -49,11 +52,16 @@ public class BoundingBoxAttachment: VertexAttachment {
     }
 
     public var color: Color {
-        let result = spine_bounding_box_attachment_get_color(_ptr.assumingMemoryBound(to: spine_bounding_box_attachment_wrapper.self))
+        let result = spine_bounding_box_attachment_get_color(_boundingBoxAttachmentPtr)
         return Color(fromPointer: result!)
     }
 
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_bounding_box_attachment_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
     public func dispose() {
-        spine_bounding_box_attachment_dispose(_ptr.assumingMemoryBound(to: spine_bounding_box_attachment_wrapper.self))
+        spine_bounding_box_attachment_dispose(_boundingBoxAttachmentPtr)
     }
 }

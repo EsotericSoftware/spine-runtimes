@@ -39,8 +39,10 @@ import SpineC
 @objcMembers
 public class PathConstraintPose: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _pathConstraintPosePtr: spine_path_constraint_pose
 
     public init(fromPointer ptr: spine_path_constraint_pose) {
+        self._pathConstraintPosePtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
@@ -53,33 +55,33 @@ public class PathConstraintPose: NSObject {
     /// The position along the path.
     public var position: Float {
         get {
-            let result = spine_path_constraint_pose_get_position(_ptr.assumingMemoryBound(to: spine_path_constraint_pose_wrapper.self))
+            let result = spine_path_constraint_pose_get_position(_pathConstraintPosePtr)
         return result
         }
         set {
-            spine_path_constraint_pose_set_position(_ptr.assumingMemoryBound(to: spine_path_constraint_pose_wrapper.self), newValue)
+            spine_path_constraint_pose_set_position(_pathConstraintPosePtr, newValue)
         }
     }
 
     /// The spacing between bones.
     public var spacing: Float {
         get {
-            let result = spine_path_constraint_pose_get_spacing(_ptr.assumingMemoryBound(to: spine_path_constraint_pose_wrapper.self))
+            let result = spine_path_constraint_pose_get_spacing(_pathConstraintPosePtr)
         return result
         }
         set {
-            spine_path_constraint_pose_set_spacing(_ptr.assumingMemoryBound(to: spine_path_constraint_pose_wrapper.self), newValue)
+            spine_path_constraint_pose_set_spacing(_pathConstraintPosePtr, newValue)
         }
     }
 
     /// A percentage (0-1) that controls the mix between the constrained and unconstrained rotation.
     public var mixRotate: Float {
         get {
-            let result = spine_path_constraint_pose_get_mix_rotate(_ptr.assumingMemoryBound(to: spine_path_constraint_pose_wrapper.self))
+            let result = spine_path_constraint_pose_get_mix_rotate(_pathConstraintPosePtr)
         return result
         }
         set {
-            spine_path_constraint_pose_set_mix_rotate(_ptr.assumingMemoryBound(to: spine_path_constraint_pose_wrapper.self), newValue)
+            spine_path_constraint_pose_set_mix_rotate(_pathConstraintPosePtr, newValue)
         }
     }
 
@@ -87,11 +89,11 @@ public class PathConstraintPose: NSObject {
     /// translation X.
     public var mixX: Float {
         get {
-            let result = spine_path_constraint_pose_get_mix_x(_ptr.assumingMemoryBound(to: spine_path_constraint_pose_wrapper.self))
+            let result = spine_path_constraint_pose_get_mix_x(_pathConstraintPosePtr)
         return result
         }
         set {
-            spine_path_constraint_pose_set_mix_x(_ptr.assumingMemoryBound(to: spine_path_constraint_pose_wrapper.self), newValue)
+            spine_path_constraint_pose_set_mix_x(_pathConstraintPosePtr, newValue)
         }
     }
 
@@ -99,19 +101,19 @@ public class PathConstraintPose: NSObject {
     /// translation Y.
     public var mixY: Float {
         get {
-            let result = spine_path_constraint_pose_get_mix_y(_ptr.assumingMemoryBound(to: spine_path_constraint_pose_wrapper.self))
+            let result = spine_path_constraint_pose_get_mix_y(_pathConstraintPosePtr)
         return result
         }
         set {
-            spine_path_constraint_pose_set_mix_y(_ptr.assumingMemoryBound(to: spine_path_constraint_pose_wrapper.self), newValue)
+            spine_path_constraint_pose_set_mix_y(_pathConstraintPosePtr, newValue)
         }
     }
 
     public func set(_ pose: PathConstraintPose) {
-        spine_path_constraint_pose_set(_ptr.assumingMemoryBound(to: spine_path_constraint_pose_wrapper.self), pose._ptr.assumingMemoryBound(to: spine_path_constraint_pose_wrapper.self))
+        spine_path_constraint_pose_set(_pathConstraintPosePtr, pose._pathConstraintPosePtr)
     }
 
     public func dispose() {
-        spine_path_constraint_pose_dispose(_ptr.assumingMemoryBound(to: spine_path_constraint_pose_wrapper.self))
+        spine_path_constraint_pose_dispose(_pathConstraintPosePtr)
     }
 }

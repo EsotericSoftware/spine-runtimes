@@ -37,6 +37,7 @@ import SpineC
 /// ConstraintData wrapper
 public protocol ConstraintData {
     var _ptr: UnsafeMutableRawPointer { get }
+    var _constraintDataPtr: spine_constraint_data { get }
     var rtti: Rtti { get }
     var name: String { get }
     var skinRequired: Bool { get }

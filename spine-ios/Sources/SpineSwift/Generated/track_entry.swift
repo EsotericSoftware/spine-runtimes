@@ -39,8 +39,10 @@ import SpineC
 @objcMembers
 public class TrackEntry: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _trackEntryPtr: spine_track_entry
 
     public init(fromPointer ptr: spine_track_entry) {
+        self._trackEntryPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
@@ -52,23 +54,23 @@ public class TrackEntry: NSObject {
 
     /// The index of the track where this entry is either current or queued.
     public var trackIndex: Int32 {
-        let result = spine_track_entry_get_track_index(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+        let result = spine_track_entry_get_track_index(_trackEntryPtr)
         return result
     }
 
     /// The animation to apply for this track entry.
     public var animation: Animation {
         get {
-            let result = spine_track_entry_get_animation(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            let result = spine_track_entry_get_animation(_trackEntryPtr)
         return Animation(fromPointer: result!)
         }
         set {
-            spine_track_entry_set_animation(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_animation_wrapper.self))
+            spine_track_entry_set_animation(_trackEntryPtr, newValue._animationPtr)
         }
     }
 
     public var previous: TrackEntry? {
-        let result = spine_track_entry_get_previous(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+        let result = spine_track_entry_get_previous(_trackEntryPtr)
         return result.map { TrackEntry(fromPointer: $0) }
     }
 
@@ -76,11 +78,11 @@ public class TrackEntry: NSObject {
     /// if played beyond its duration.
     public var loop: Bool {
         get {
-            let result = spine_track_entry_get_loop(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            let result = spine_track_entry_get_loop(_trackEntryPtr)
         return result
         }
         set {
-            spine_track_entry_set_loop(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue)
+            spine_track_entry_set_loop(_trackEntryPtr, newValue)
         }
     }
 
@@ -89,31 +91,31 @@ public class TrackEntry: NSObject {
     /// entry only before AnimationState::apply() is next called.
     public var additive: Bool {
         get {
-            let result = spine_track_entry_get_additive(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            let result = spine_track_entry_get_additive(_trackEntryPtr)
         return result
         }
         set {
-            spine_track_entry_set_additive(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue)
+            spine_track_entry_set_additive(_trackEntryPtr, newValue)
         }
     }
 
     public var reverse: Bool {
         get {
-            let result = spine_track_entry_get_reverse(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            let result = spine_track_entry_get_reverse(_trackEntryPtr)
         return result
         }
         set {
-            spine_track_entry_set_reverse(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue)
+            spine_track_entry_set_reverse(_trackEntryPtr, newValue)
         }
     }
 
     public var shortestRotation: Bool {
         get {
-            let result = spine_track_entry_get_shortest_rotation(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            let result = spine_track_entry_get_shortest_rotation(_trackEntryPtr)
         return result
         }
         set {
-            spine_track_entry_set_shortest_rotation(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue)
+            spine_track_entry_set_shortest_rotation(_trackEntryPtr, newValue)
         }
     }
 
@@ -130,11 +132,11 @@ public class TrackEntry: NSObject {
     /// afterward, use setMixDuration(float, float) so this delay is adjusted.
     public var delay: Float {
         get {
-            let result = spine_track_entry_get_delay(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            let result = spine_track_entry_get_delay(_trackEntryPtr)
         return result
         }
         set {
-            spine_track_entry_set_delay(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue)
+            spine_track_entry_set_delay(_trackEntryPtr, newValue)
         }
     }
 
@@ -147,11 +149,11 @@ public class TrackEntry: NSObject {
     /// from the start of the animation.
     public var trackTime: Float {
         get {
-            let result = spine_track_entry_get_track_time(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            let result = spine_track_entry_get_track_time(_trackEntryPtr)
         return result
         }
         set {
-            spine_track_entry_set_track_time(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue)
+            spine_track_entry_set_track_time(_trackEntryPtr, newValue)
         }
     }
 
@@ -166,11 +168,11 @@ public class TrackEntry: NSObject {
     /// have the animation abruptly cease being applied, leaving the current pose.
     public var trackEnd: Float {
         get {
-            let result = spine_track_entry_get_track_end(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            let result = spine_track_entry_get_track_end(_trackEntryPtr)
         return result
         }
         set {
-            spine_track_entry_set_track_end(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue)
+            spine_track_entry_set_track_end(_trackEntryPtr, newValue)
         }
     }
 
@@ -181,11 +183,11 @@ public class TrackEntry: NSObject {
     /// firing events from the start of the animation.
     public var animationStart: Float {
         get {
-            let result = spine_track_entry_get_animation_start(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            let result = spine_track_entry_get_animation_start(_trackEntryPtr)
         return result
         }
         set {
-            spine_track_entry_set_animation_start(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue)
+            spine_track_entry_set_animation_start(_trackEntryPtr, newValue)
         }
     }
 
@@ -194,11 +196,11 @@ public class TrackEntry: NSObject {
     /// animationStart. Defaults to the animation duration.
     public var animationEnd: Float {
         get {
-            let result = spine_track_entry_get_animation_end(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            let result = spine_track_entry_get_animation_end(_trackEntryPtr)
         return result
         }
         set {
-            spine_track_entry_set_animation_end(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue)
+            spine_track_entry_set_animation_end(_trackEntryPtr, newValue)
         }
     }
 
@@ -208,18 +210,18 @@ public class TrackEntry: NSObject {
     /// triggers on frame 0 happen the first time this animation is applied.
     public var animationLast: Float {
         get {
-            let result = spine_track_entry_get_animation_last(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            let result = spine_track_entry_get_animation_last(_trackEntryPtr)
         return result
         }
         set {
-            spine_track_entry_set_animation_last(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue)
+            spine_track_entry_set_animation_last(_trackEntryPtr, newValue)
         }
     }
 
     /// Uses the track time to compute animationTime, which is always between animationStart and
     /// animationEnd. When trackTime is 0, animationTime is equal to animationStart.
     public var animationTime: Float {
-        let result = spine_track_entry_get_animation_time(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+        let result = spine_track_entry_get_animation_time(_trackEntryPtr)
         return result
     }
 
@@ -238,11 +240,11 @@ public class TrackEntry: NSObject {
     /// See AnimationState::getTimeScale() for affecting all animations.
     public var timeScale: Float {
         get {
-            let result = spine_track_entry_get_time_scale(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            let result = spine_track_entry_get_time_scale(_trackEntryPtr)
         return result
         }
         set {
-            spine_track_entry_set_time_scale(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue)
+            spine_track_entry_set_time_scale(_trackEntryPtr, newValue)
         }
     }
 
@@ -254,11 +256,11 @@ public class TrackEntry: NSObject {
     /// frame render.
     public var alpha: Float {
         get {
-            let result = spine_track_entry_get_alpha(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            let result = spine_track_entry_get_alpha(_trackEntryPtr)
         return result
         }
         set {
-            spine_track_entry_set_alpha(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue)
+            spine_track_entry_set_alpha(_trackEntryPtr, newValue)
         }
     }
 
@@ -267,11 +269,11 @@ public class TrackEntry: NSObject {
     /// applied for an animation being mixed out.
     public var eventThreshold: Float {
         get {
-            let result = spine_track_entry_get_event_threshold(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            let result = spine_track_entry_get_event_threshold(_trackEntryPtr)
         return result
         }
         set {
-            spine_track_entry_set_event_threshold(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue)
+            spine_track_entry_set_event_threshold(_trackEntryPtr, newValue)
         }
     }
 
@@ -280,11 +282,11 @@ public class TrackEntry: NSObject {
     /// timelines are not applied for an animation being mixed out.
     public var mixAttachmentThreshold: Float {
         get {
-            let result = spine_track_entry_get_mix_attachment_threshold(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            let result = spine_track_entry_get_mix_attachment_threshold(_trackEntryPtr)
         return result
         }
         set {
-            spine_track_entry_set_mix_attachment_threshold(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue)
+            spine_track_entry_set_mix_attachment_threshold(_trackEntryPtr, newValue)
         }
     }
 
@@ -293,11 +295,11 @@ public class TrackEntry: NSObject {
     /// 0, so attachment timelines are always applied.
     public var alphaAttachmentThreshold: Float {
         get {
-            let result = spine_track_entry_get_alpha_attachment_threshold(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            let result = spine_track_entry_get_alpha_attachment_threshold(_trackEntryPtr)
         return result
         }
         set {
-            spine_track_entry_set_alpha_attachment_threshold(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue)
+            spine_track_entry_set_alpha_attachment_threshold(_trackEntryPtr, newValue)
         }
     }
 
@@ -306,23 +308,23 @@ public class TrackEntry: NSObject {
     /// timelines are not applied for an animation being mixed out.
     public var mixDrawOrderThreshold: Float {
         get {
-            let result = spine_track_entry_get_mix_draw_order_threshold(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            let result = spine_track_entry_get_mix_draw_order_threshold(_trackEntryPtr)
         return result
         }
         set {
-            spine_track_entry_set_mix_draw_order_threshold(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue)
+            spine_track_entry_set_mix_draw_order_threshold(_trackEntryPtr, newValue)
         }
     }
 
     /// The animation queued to start after this animation, or NULL.
     public var next: TrackEntry? {
-        let result = spine_track_entry_get_next(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+        let result = spine_track_entry_get_next(_trackEntryPtr)
         return result.map { TrackEntry(fromPointer: $0) }
     }
 
     /// Returns true if at least one loop has been completed.
     public var isComplete: Bool {
-        let result = spine_track_entry_is_complete(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+        let result = spine_track_entry_is_complete(_trackEntryPtr)
         return result
     }
 
@@ -330,11 +332,11 @@ public class TrackEntry: NSObject {
     /// animation. May be slightly more than mixDuration when the mix is complete.
     public var mixTime: Float {
         get {
-            let result = spine_track_entry_get_mix_time(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            let result = spine_track_entry_get_mix_time(_trackEntryPtr)
         return result
         }
         set {
-            spine_track_entry_set_mix_time(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue)
+            spine_track_entry_set_mix_time(_trackEntryPtr, newValue)
         }
     }
 
@@ -348,7 +350,7 @@ public class TrackEntry: NSObject {
     /// When using AnimationState::addAnimation(int, Animation, bool, float) with a delay less than
     /// or equal to 0, note the Delay is set using the mix duration from the AnimationStateData
     public var mixDuration: Float {
-        let result = spine_track_entry_get_mix_duration(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+        let result = spine_track_entry_get_mix_duration(_trackEntryPtr)
         return result
     }
 
@@ -356,11 +358,11 @@ public class TrackEntry: NSObject {
     /// the previous animation to this animation. Defaults to linear.
     public var mixInterpolation: Interpolation {
         get {
-            let result = spine_track_entry_get_mix_interpolation(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            let result = spine_track_entry_get_mix_interpolation(_trackEntryPtr)
         return Interpolation(fromPointer: result!)
         }
         set {
-            spine_track_entry_set_mix_interpolation(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_interpolation_wrapper.self))
+            spine_track_entry_set_mix_interpolation(_trackEntryPtr, newValue._interpolationPtr)
         }
     }
 
@@ -368,7 +370,7 @@ public class TrackEntry: NSObject {
     /// mixing is currently occurring. When mixing from multiple animations, MixingFrom makes up a
     /// doubly linked list with MixingTo.
     public var mixingFrom: TrackEntry? {
-        let result = spine_track_entry_get_mixing_from(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+        let result = spine_track_entry_get_mixing_from(_trackEntryPtr)
         return result.map { TrackEntry(fromPointer: $0) }
     }
 
@@ -376,18 +378,18 @@ public class TrackEntry: NSObject {
     /// is currently occurring. When mixing to multiple animations, MixingTo makes up a doubly
     /// linked list with MixingFrom.
     public var mixingTo: TrackEntry? {
-        let result = spine_track_entry_get_mixing_to(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+        let result = spine_track_entry_get_mixing_to(_trackEntryPtr)
         return result.map { TrackEntry(fromPointer: $0) }
     }
 
     public var trackComplete: Float {
-        let result = spine_track_entry_get_track_complete(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+        let result = spine_track_entry_get_track_complete(_trackEntryPtr)
         return result
     }
 
     /// Returns true if this entry is for the empty animation.
     public var isEmptyAnimation: Bool {
-        let result = spine_track_entry_is_empty_animation(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+        let result = spine_track_entry_is_empty_animation(_trackEntryPtr)
         return result
     }
 
@@ -395,14 +397,14 @@ public class TrackEntry: NSObject {
     ///
     /// See AnimationState::apply(Skeleton).
     public var wasApplied: Bool {
-        let result = spine_track_entry_was_applied(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+        let result = spine_track_entry_was_applied(_trackEntryPtr)
         return result
     }
 
     /// Returns true if there is a next track entry that is ready to become the current track entry
     /// during the next AnimationState::update(float)}
     public var isNextReady: Bool {
-        let result = spine_track_entry_is_next_ready(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+        let result = spine_track_entry_is_next_ready(_trackEntryPtr)
         return result
     }
 
@@ -410,23 +412,23 @@ public class TrackEntry: NSObject {
     /// instantiated.
     public var animationState: AnimationState? {
         get {
-            let result = spine_track_entry_get_animation_state(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+            let result = spine_track_entry_get_animation_state(_trackEntryPtr)
         return result.map { AnimationState(fromPointer: $0) }
         }
         set {
-            spine_track_entry_set_animation_state(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue?._ptr.assumingMemoryBound(to: spine_animation_state_wrapper.self))
+            spine_track_entry_set_animation_state(_trackEntryPtr, newValue?._animationStatePtr)
         }
     }
 
     public var rendererObject: UnsafeMutableRawPointer? {
-        let result = spine_track_entry_get_renderer_object(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+        let result = spine_track_entry_get_renderer_object(_trackEntryPtr)
         return result
     }
 
     public var setMixDuration: Float {
         get { fatalError("Setter-only property") }
         set(newValue) {
-            spine_track_entry_set_mix_duration_1(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), newValue)
+            spine_track_entry_set_mix_duration_1(_trackEntryPtr, newValue)
         }
     }
 
@@ -440,17 +442,17 @@ public class TrackEntry: NSObject {
     /// would flip to the other side when that direction became the long way. TrackEntry chooses the
     /// short way the first time it is applied and remembers that direction.
     public func resetRotationDirections() {
-        spine_track_entry_reset_rotation_directions(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+        spine_track_entry_reset_rotation_directions(_trackEntryPtr)
     }
 
     /// Sets both mixDuration and delay.
     ///
     /// - Parameter delay: If > 0, sets delay. If < = 0, the delay set is the duration of the previous track entry minus the specified mix duration plus the specified delay (ie the mix ends at (delay = 0) or before (delay < 0) the previous track entry duration). If the previous entry is looping, its next loop completion is used instead of its duration.
     public func setMixDuration2(_ mixDuration: Float, _ delay: Float) {
-        spine_track_entry_set_mix_duration_2(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self), mixDuration, delay)
+        spine_track_entry_set_mix_duration_2(_trackEntryPtr, mixDuration, delay)
     }
 
     public func dispose() {
-        spine_track_entry_dispose(_ptr.assumingMemoryBound(to: spine_track_entry_wrapper.self))
+        spine_track_entry_dispose(_trackEntryPtr)
     }
 }

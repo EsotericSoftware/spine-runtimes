@@ -34,13 +34,16 @@
 import Foundation
 import SpineC
 
-/// Changes a bone's local shearX and shearY.
+/// Changes BonePose::getShearX() and BonePose::getShearY().
 @objc(SpineShearTimeline)
 @objcMembers
 public class ShearTimeline: BoneTimeline2 {
+    public let _shearTimelinePtr: spine_shear_timeline
+
     @nonobjc
     public init(fromPointer ptr: spine_shear_timeline) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_bone_timeline2_wrapper.self))
+        self._shearTimelinePtr = ptr
+        super.init(fromPointer: spine_shear_timeline_cast_to_bone_timeline2(ptr)!)
     }
 
     public convenience init(_ frameCount: Int, _ bezierCount: Int, _ boneIndex: Int32) {
@@ -48,7 +51,34 @@ public class ShearTimeline: BoneTimeline2 {
         self.init(fromPointer: ptr!)
     }
 
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_shear_timeline_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
+    /// Linear search using a stride of 1.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search(_ frames: ArrayFloat, _ time: Float, _ last: Int32) -> Int32 {
+        let result = spine_shear_timeline_search_1(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, last)
+        return result
+    }
+
+    /// Linear search using the specified stride.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search2(_ frames: ArrayFloat, _ time: Float, _ step: Int32, _ last: Int32) -> Int32 {
+        let result = spine_shear_timeline_search_2(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, step, last)
+        return result
+    }
+
     public func dispose() {
-        spine_shear_timeline_dispose(_ptr.assumingMemoryBound(to: spine_shear_timeline_wrapper.self))
+        spine_shear_timeline_dispose(_shearTimelinePtr)
     }
 }

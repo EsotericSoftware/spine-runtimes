@@ -34,13 +34,16 @@
 import Foundation
 import SpineC
 
-/// Changes a bone's local scaleY.
+/// Changes BonePose::getScaleY().
 @objc(SpineScaleYTimeline)
 @objcMembers
 public class ScaleYTimeline: BoneTimeline1 {
+    public let _scaleYTimelinePtr: spine_scale_y_timeline
+
     @nonobjc
     public init(fromPointer ptr: spine_scale_y_timeline) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_bone_timeline1_wrapper.self))
+        self._scaleYTimelinePtr = ptr
+        super.init(fromPointer: spine_scale_y_timeline_cast_to_bone_timeline1(ptr)!)
     }
 
     public convenience init(_ frameCount: Int, _ bezierCount: Int, _ boneIndex: Int32) {
@@ -48,7 +51,34 @@ public class ScaleYTimeline: BoneTimeline1 {
         self.init(fromPointer: ptr!)
     }
 
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_scale_y_timeline_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
+    /// Linear search using a stride of 1.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search(_ frames: ArrayFloat, _ time: Float, _ last: Int32) -> Int32 {
+        let result = spine_scale_y_timeline_search_1(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, last)
+        return result
+    }
+
+    /// Linear search using the specified stride.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search2(_ frames: ArrayFloat, _ time: Float, _ step: Int32, _ last: Int32) -> Int32 {
+        let result = spine_scale_y_timeline_search_2(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, step, last)
+        return result
+    }
+
     public func dispose() {
-        spine_scale_y_timeline_dispose(_ptr.assumingMemoryBound(to: spine_scale_y_timeline_wrapper.self))
+        spine_scale_y_timeline_dispose(_scaleYTimelinePtr)
     }
 }

@@ -37,4 +37,5 @@ import SpineC
 /// LinkedMesh wrapper
 public protocol LinkedMesh {
     var _ptr: UnsafeMutableRawPointer { get }
+    var _linkedMeshPtr: spine_linked_mesh { get }
 }

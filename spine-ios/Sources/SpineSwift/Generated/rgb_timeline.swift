@@ -34,18 +34,16 @@
 import Foundation
 import SpineC
 
-/// Changes RGB for a slot's color.
+/// The base class for timelines that change the RGB of a Color.
 @objc(SpineRgbTimeline)
 @objcMembers
-public class RgbTimeline: SlotCurveTimeline {
+open class RgbTimeline: CurveTimeline {
+    public let _rgbTimelinePtr: spine_rgb_timeline
+
     @nonobjc
     public init(fromPointer ptr: spine_rgb_timeline) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_slot_curve_timeline_wrapper.self))
-    }
-
-    public convenience init(_ frameCount: Int, _ bezierCount: Int, _ slotIndex: Int32) {
-        let ptr = spine_rgb_timeline_create(frameCount, bezierCount, slotIndex)
-        self.init(fromPointer: ptr!)
+        self._rgbTimelinePtr = ptr
+        super.init(fromPointer: spine_rgb_timeline_cast_to_curve_timeline(ptr)!)
     }
 
     /// Sets the time and color for the specified frame.
@@ -53,10 +51,34 @@ public class RgbTimeline: SlotCurveTimeline {
     /// - Parameter frame: Between 0 and frameCount, inclusive.
     /// - Parameter time: The frame time in seconds.
     public func setFrame(_ frame: Int32, _ time: Float, _ r: Float, _ g: Float, _ b: Float) {
-        spine_rgb_timeline_set_frame(_ptr.assumingMemoryBound(to: spine_rgb_timeline_wrapper.self), frame, time, r, g, b)
+        spine_rgb_timeline_set_frame(_rgbTimelinePtr, frame, time, r, g, b)
     }
 
-    public func dispose() {
-        spine_rgb_timeline_dispose(_ptr.assumingMemoryBound(to: spine_rgb_timeline_wrapper.self))
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_rgb_timeline_rtti()
+        return Rtti(fromPointer: result!)
     }
+
+    /// Linear search using a stride of 1.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search(_ frames: ArrayFloat, _ time: Float, _ last: Int32) -> Int32 {
+        let result = spine_rgb_timeline_search_1(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, last)
+        return result
+    }
+
+    /// Linear search using the specified stride.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search2(_ frames: ArrayFloat, _ time: Float, _ step: Int32, _ last: Int32) -> Int32 {
+        let result = spine_rgb_timeline_search_2(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, step, last)
+        return result
+    }
+
 }

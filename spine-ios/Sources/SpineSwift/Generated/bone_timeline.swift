@@ -34,10 +34,11 @@
 import Foundation
 import SpineC
 
-/// An interface for timelines which change the property of a bone.
+/// An interface for timelines that change a bone's properties.
 public protocol BoneTimeline {
     var _ptr: UnsafeMutableRawPointer { get }
+    var _boneTimelinePtr: spine_bone_timeline { get }
     var rtti: Rtti { get }
-    var boneIndex: Int32 { get set }
+    var boneIndex: Int32 { get }
     static func rttiStatic() -> Rtti
 }

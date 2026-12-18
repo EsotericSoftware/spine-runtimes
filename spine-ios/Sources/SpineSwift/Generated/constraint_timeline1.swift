@@ -38,19 +38,45 @@ import SpineC
 @objc(SpineConstraintTimeline1)
 @objcMembers
 open class ConstraintTimeline1: CurveTimeline1, ConstraintTimeline {
+    public let _constraintTimeline1Ptr: spine_constraint_timeline1
+    public var _constraintTimelinePtr: spine_constraint_timeline { spine_constraint_timeline1_cast_to_constraint_timeline(_constraintTimeline1Ptr)! }
+
     @nonobjc
     public init(fromPointer ptr: spine_constraint_timeline1) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_curve_timeline1_wrapper.self))
+        self._constraintTimeline1Ptr = ptr
+        super.init(fromPointer: spine_constraint_timeline1_cast_to_curve_timeline1(ptr)!)
     }
 
     public var constraintIndex: Int32 {
-        get {
-            let result = spine_constraint_timeline1_get_constraint_index(_ptr.assumingMemoryBound(to: spine_constraint_timeline1_wrapper.self))
+        let result = spine_constraint_timeline1_get_constraint_index(_constraintTimeline1Ptr)
         return result
-        }
-        set {
-            spine_constraint_timeline1_set_constraint_index(_ptr.assumingMemoryBound(to: spine_constraint_timeline1_wrapper.self), newValue)
-        }
+    }
+
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_constraint_timeline1_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
+    /// Linear search using a stride of 1.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search(_ frames: ArrayFloat, _ time: Float, _ last: Int32) -> Int32 {
+        let result = spine_constraint_timeline1_search_1(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, last)
+        return result
+    }
+
+    /// Linear search using the specified stride.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search2(_ frames: ArrayFloat, _ time: Float, _ step: Int32, _ last: Int32) -> Int32 {
+        let result = spine_constraint_timeline1_search_2(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, step, last)
+        return result
     }
 
 }

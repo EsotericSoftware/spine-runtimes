@@ -38,9 +38,12 @@ import SpineC
 @objc(SpineEventTimeline)
 @objcMembers
 public class EventTimeline: Timeline {
+    public let _eventTimelinePtr: spine_event_timeline
+
     @nonobjc
     public init(fromPointer ptr: spine_event_timeline) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_timeline_wrapper.self))
+        self._eventTimelinePtr = ptr
+        super.init(fromPointer: spine_event_timeline_cast_to_timeline(ptr)!)
     }
 
     public convenience init(_ frameCount: Int) {
@@ -50,7 +53,7 @@ public class EventTimeline: Timeline {
 
     /// The event for each frame.
     public var events: ArrayEvent {
-        let result = spine_event_timeline_get_events(_ptr.assumingMemoryBound(to: spine_event_timeline_wrapper.self))
+        let result = spine_event_timeline_get_events(_eventTimelinePtr)
         return ArrayEvent(fromPointer: result!)
     }
 
@@ -58,10 +61,37 @@ public class EventTimeline: Timeline {
     ///
     /// - Parameter frame: Between 0 and frameCount, inclusive.
     public func setFrame(_ frame: Int, _ event: Event) {
-        spine_event_timeline_set_frame(_ptr.assumingMemoryBound(to: spine_event_timeline_wrapper.self), frame, event._ptr.assumingMemoryBound(to: spine_event_wrapper.self))
+        spine_event_timeline_set_frame(_eventTimelinePtr, frame, event._eventPtr)
+    }
+
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_event_timeline_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
+    /// Linear search using a stride of 1.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search(_ frames: ArrayFloat, _ time: Float, _ last: Int32) -> Int32 {
+        let result = spine_event_timeline_search_1(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, last)
+        return result
+    }
+
+    /// Linear search using the specified stride.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search2(_ frames: ArrayFloat, _ time: Float, _ step: Int32, _ last: Int32) -> Int32 {
+        let result = spine_event_timeline_search_2(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, step, last)
+        return result
     }
 
     public func dispose() {
-        spine_event_timeline_dispose(_ptr.assumingMemoryBound(to: spine_event_timeline_wrapper.self))
+        spine_event_timeline_dispose(_eventTimelinePtr)
     }
 }

@@ -43,64 +43,83 @@ import SpineC
 @objcMembers
 public class Slot: NSObject, Posed {
     public let _ptr: UnsafeMutableRawPointer
+    public let _slotPtr: spine_slot
+    public var _posedPtr: spine_posed { spine_slot_cast_to_posed(_slotPtr)! }
 
     public init(fromPointer ptr: spine_slot) {
+        self._slotPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
 
     public convenience init(_ data: SlotData, _ skeleton: Skeleton) {
-        let ptr = spine_slot_create(data._ptr.assumingMemoryBound(to: spine_slot_data_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self))
+        let ptr = spine_slot_create(data._slotDataPtr, skeleton._skeletonPtr)
         self.init(fromPointer: ptr!)
+    }
+
+    /// Copy constructor.
+    public class func from(_ slot: Slot, _ bone: Bone, _ skeleton: Skeleton) -> Slot {
+        let ptr = spine_slot_create2(slot._slotPtr, bone._bonePtr, skeleton._skeletonPtr)
+        return Slot(fromPointer: ptr!)
     }
 
     /// The bone this slot belongs to.
     public var bone: Bone {
-        let result = spine_slot_get_bone(_ptr.assumingMemoryBound(to: spine_slot_wrapper.self))
+        let result = spine_slot_get_bone(_slotPtr)
         return Bone(fromPointer: result!)
+    }
+
+    /// True if the slot's attachment isn't drawn because the applied blend mode of the slot, or of
+    /// a group the attachment is in, is BlendMode_Hidden. The groups are the attachment's own
+    /// (Attachment::hasGroups()), else the slot's (SlotData::getGroups()).
+    public var isHidden: Bool {
+        let result = spine_slot_is_hidden(_slotPtr)
+        return result
     }
 
     /// The setup pose data. May be shared with multiple instances.
     public var data: SlotData {
-        let result = spine_slot_get_data(_ptr.assumingMemoryBound(to: spine_slot_wrapper.self))
+        let result = spine_slot_get_data(_slotPtr)
         return SlotData(fromPointer: result!)
     }
 
     /// The unconstrained pose for this object, set by animations and application code.
     public var pose: SlotPose {
-        let result = spine_slot_get_pose(_ptr.assumingMemoryBound(to: spine_slot_wrapper.self))
+        let result = spine_slot_get_pose(_slotPtr)
         return SlotPose(fromPointer: result!)
     }
 
-    /// The pose to use for rendering. If no constraints modify this pose, this is the same as
-    /// getPose(). Otherwise it is a copy of getPose() modified by constraints.
+    /// The pose to use for rendering. If no constraints modified this pose during the last
+    /// Skeleton::updateWorldTransform(Physics), this is the same as getPose(). Otherwise it is a
+    /// copy of getPose() modified by constraints. Which pose is applied can change each time the
+    /// world transform is updated, so the applied pose should not be kept across updates.
     public var appliedPose: SlotPose {
-        let result = spine_slot_get_applied_pose(_ptr.assumingMemoryBound(to: spine_slot_wrapper.self))
+        let result = spine_slot_get_applied_pose(_slotPtr)
         return SlotPose(fromPointer: result!)
-    }
-
-    public var isPoseEqualToApplied: Bool {
-        let result = spine_slot_is_pose_equal_to_applied(_ptr.assumingMemoryBound(to: spine_slot_wrapper.self))
-        return result
     }
 
     public func setupPose() {
-        spine_slot_setup_pose(_ptr.assumingMemoryBound(to: spine_slot_wrapper.self))
+        spine_slot_setup_pose(_slotPtr)
     }
 
-    /// Sets the constrained pose to the unconstrained pose, as a starting point for constraints to
-    /// be applied.
-    public func resetConstrained() {
-        spine_slot_reset_constrained(_ptr.assumingMemoryBound(to: spine_slot_wrapper.self))
+    public func resetConstrained(_ skeleton: Skeleton) {
+        spine_slot_reset_constrained(_slotPtr, skeleton._skeletonPtr)
     }
 
-    /// Sets the applied pose to the constrained pose, in anticipation of the applied pose being
-    /// modified by constraints.
-    public func constrained() {
-        spine_slot_constrained(_ptr.assumingMemoryBound(to: spine_slot_wrapper.self))
+    /// Returns the constrained pose for a constraint to modify. The first time this is called after
+    /// Skeleton::updateWorldTransform(Physics), the unconstrained pose is copied to the constrained
+    /// pose, which becomes the applied pose.
+    public func constrain(_ skeleton: Skeleton) -> SlotPose {
+        let result = spine_slot_constrain(_slotPtr, skeleton._skeletonPtr)
+        return SlotPose(fromPointer: result!)
+    }
+
+    /// Sets the applied pose to the unconstrained pose.
+    public func unconstrained() {
+        spine_slot_unconstrained(_slotPtr)
     }
 
     public func dispose() {
-        spine_slot_dispose(_ptr.assumingMemoryBound(to: spine_slot_wrapper.self))
+        spine_slot_dispose(_slotPtr)
     }
 }

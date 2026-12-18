@@ -34,10 +34,11 @@
 import Foundation
 import SpineC
 
-/// An interface for timelines which change the property of a constraint.
+/// An interface for timelines that change a constraint's properties.
 public protocol ConstraintTimeline {
     var _ptr: UnsafeMutableRawPointer { get }
+    var _constraintTimelinePtr: spine_constraint_timeline { get }
     var rtti: Rtti { get }
-    var constraintIndex: Int32 { get set }
+    var constraintIndex: Int32 { get }
     static func rttiStatic() -> Rtti
 }

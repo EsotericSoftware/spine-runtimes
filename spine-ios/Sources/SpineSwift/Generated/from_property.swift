@@ -39,38 +39,47 @@ import SpineC
 @objcMembers
 open class FromProperty: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _fromPropertyPtr: spine_from_property
 
     public init(fromPointer ptr: spine_from_property) {
+        self._fromPropertyPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
 
     public var rtti: Rtti {
-        let result = spine_from_property_get_rtti(_ptr.assumingMemoryBound(to: spine_from_property_wrapper.self))
+        let result = spine_from_property_get_rtti(_fromPropertyPtr)
         return Rtti(fromPointer: result!)
     }
 
     public var offset: Float {
         get {
-            let result = spine_from_property_get__offset(_ptr.assumingMemoryBound(to: spine_from_property_wrapper.self))
+            let result = spine_from_property_get__offset(_fromPropertyPtr)
         return result
         }
         set {
-            spine_from_property_set__offset(_ptr.assumingMemoryBound(to: spine_from_property_wrapper.self), newValue)
+            spine_from_property_set__offset(_fromPropertyPtr, newValue)
         }
     }
 
     public var to: ArrayToProperty? {
         get {
-            let result = spine_from_property_get__to(_ptr.assumingMemoryBound(to: spine_from_property_wrapper.self))
+            let result = spine_from_property_get__to(_fromPropertyPtr)
         return result.map { ArrayToProperty(fromPointer: $0) }
         }
         set {
-            spine_from_property_set__to(_ptr.assumingMemoryBound(to: spine_from_property_wrapper.self), newValue?._ptr.assumingMemoryBound(to: spine_array_to_property_wrapper.self))
+            spine_from_property_set__to(_fromPropertyPtr, newValue?._ptr.assumingMemoryBound(to: spine_array_to_property_wrapper.self))
         }
     }
 
-    public static func rttiStatic() -> Rtti {
+    /// When true, the value is an angle that is wrapped to within 180 degrees of the middle of the
+    /// mapped range.
+    public func wrap(_ local: Bool) -> Bool {
+        let result = spine_from_property_wrap(_fromPropertyPtr, local)
+        return result
+    }
+
+    public class func rttiStatic() -> Rtti {
         let result = spine_from_property_rtti()
         return Rtti(fromPointer: result!)
     }

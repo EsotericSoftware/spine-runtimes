@@ -38,9 +38,13 @@ import SpineC
 @objc(SpineIkConstraintData)
 @objcMembers
 public class IkConstraintData: PosedData, ConstraintData {
+    public let _ikConstraintDataPtr: spine_ik_constraint_data
+    public var _constraintDataPtr: spine_constraint_data { spine_ik_constraint_data_cast_to_constraint_data(_ikConstraintDataPtr)! }
+
     @nonobjc
     public init(fromPointer ptr: spine_ik_constraint_data) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_posed_data_wrapper.self))
+        self._ikConstraintDataPtr = ptr
+        super.init(fromPointer: spine_ik_constraint_data_cast_to_posed_data(ptr)!)
     }
 
     public convenience init(_ name: String) {
@@ -49,24 +53,24 @@ public class IkConstraintData: PosedData, ConstraintData {
     }
 
     public var rtti: Rtti {
-        let result = spine_ik_constraint_data_get_rtti(_ptr.assumingMemoryBound(to: spine_ik_constraint_data_wrapper.self))
+        let result = spine_ik_constraint_data_get_rtti(_ikConstraintDataPtr)
         return Rtti(fromPointer: result!)
     }
 
     /// The bones that are constrained by this IK Constraint.
     public var bones: ArrayBoneData {
-        let result = spine_ik_constraint_data_get_bones(_ptr.assumingMemoryBound(to: spine_ik_constraint_data_wrapper.self))
+        let result = spine_ik_constraint_data_get_bones(_ikConstraintDataPtr)
         return ArrayBoneData(fromPointer: result!)
     }
 
     /// The bone that is the IK target.
     public var target: BoneData {
         get {
-            let result = spine_ik_constraint_data_get_target(_ptr.assumingMemoryBound(to: spine_ik_constraint_data_wrapper.self))
+            let result = spine_ik_constraint_data_get_target(_ikConstraintDataPtr)
         return BoneData(fromPointer: result!)
         }
         set {
-            spine_ik_constraint_data_set_target(_ptr.assumingMemoryBound(to: spine_ik_constraint_data_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self))
+            spine_ik_constraint_data_set_target(_ikConstraintDataPtr, newValue._boneDataPtr)
         }
     }
 
@@ -74,22 +78,22 @@ public class IkConstraintData: PosedData, ConstraintData {
     /// IkConstraintPose::getStretch() sets BonePose::getScaleX().
     public var scaleYMode: ScaleYMode {
         get {
-            let result = spine_ik_constraint_data_get_scale_y_mode(_ptr.assumingMemoryBound(to: spine_ik_constraint_data_wrapper.self))
+            let result = spine_ik_constraint_data_get_scale_y_mode(_ikConstraintDataPtr)
         return ScaleYMode(rawValue: Int32(result.rawValue))!
         }
         set {
-            spine_ik_constraint_data_set_scale_y_mode(_ptr.assumingMemoryBound(to: spine_ik_constraint_data_wrapper.self), spine_scale_y_mode(rawValue: UInt32(newValue.rawValue)))
+            spine_ik_constraint_data_set_scale_y_mode(_ikConstraintDataPtr, spine_scale_y_mode(rawValue: UInt32(newValue.rawValue)))
         }
     }
 
     /// The setup pose that most animations are relative to.
     public var setupPose: IkConstraintPose {
-        let result = spine_ik_constraint_data_get_setup_pose(_ptr.assumingMemoryBound(to: spine_ik_constraint_data_wrapper.self))
+        let result = spine_ik_constraint_data_get_setup_pose(_ikConstraintDataPtr)
         return IkConstraintPose(fromPointer: result!)
     }
 
     public func createMethod(_ skeleton: Skeleton) -> Constraint {
-        let result = spine_ik_constraint_data_create_method(_ptr.assumingMemoryBound(to: spine_ik_constraint_data_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self))
+        let result = spine_ik_constraint_data_create_method(_ikConstraintDataPtr, skeleton._skeletonPtr)
         let rtti = spine_constraint_get_rtti(result!)
         let rttiClassName = String(cString: spine_rtti_get_class_name(rtti)!)
         switch rttiClassName {
@@ -102,6 +106,9 @@ public class IkConstraintData: PosedData, ConstraintData {
         case "PhysicsConstraint":
             let castedPtr = spine_constraint_cast_to_physics_constraint(result!)
             return PhysicsConstraint(fromPointer: castedPtr!)
+        case "RangeConstraint":
+            let castedPtr = spine_constraint_cast_to_range_constraint(result!)
+            return RangeConstraint(fromPointer: castedPtr!)
         case "Slider":
             let castedPtr = spine_constraint_cast_to_slider(result!)
             return Slider(fromPointer: castedPtr!)
@@ -113,12 +120,12 @@ public class IkConstraintData: PosedData, ConstraintData {
         }
     }
 
-    public static func rttiStatic() -> Rtti {
+    public class func rttiStatic() -> Rtti {
         let result = spine_ik_constraint_data_rtti()
         return Rtti(fromPointer: result!)
     }
 
     public override func dispose() {
-        spine_ik_constraint_data_dispose(_ptr.assumingMemoryBound(to: spine_ik_constraint_data_wrapper.self))
+        spine_ik_constraint_data_dispose(_ikConstraintDataPtr)
     }
 }

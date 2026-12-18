@@ -39,8 +39,10 @@ import SpineC
 @objcMembers
 public class AtlasPage: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _atlasPagePtr: spine_atlas_page
 
     public init(fromPointer ptr: spine_atlas_page) {
+        self._atlasPagePtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
@@ -52,120 +54,120 @@ public class AtlasPage: NSObject {
 
     public var name: String {
         get {
-            let result = spine_atlas_page_get_name(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self))
+            let result = spine_atlas_page_get_name(_atlasPagePtr)
         return String(cString: result!)
         }
         set {
-            spine_atlas_page_set_name(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self), newValue)
+            spine_atlas_page_set_name(_atlasPagePtr, newValue)
         }
     }
 
     public var texturePath: String {
         get {
-            let result = spine_atlas_page_get_texture_path(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self))
+            let result = spine_atlas_page_get_texture_path(_atlasPagePtr)
         return String(cString: result!)
         }
         set {
-            spine_atlas_page_set_texture_path(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self), newValue)
+            spine_atlas_page_set_texture_path(_atlasPagePtr, newValue)
         }
     }
 
     public var format: Format {
         get {
-            let result = spine_atlas_page_get_format(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self))
+            let result = spine_atlas_page_get_format(_atlasPagePtr)
         return Format(rawValue: Int32(result.rawValue))!
         }
         set {
-            spine_atlas_page_set_format(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self), spine_format(rawValue: UInt32(newValue.rawValue)))
+            spine_atlas_page_set_format(_atlasPagePtr, spine_format(rawValue: UInt32(newValue.rawValue)))
         }
     }
 
     public var minFilter: TextureFilter {
         get {
-            let result = spine_atlas_page_get_min_filter(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self))
+            let result = spine_atlas_page_get_min_filter(_atlasPagePtr)
         return TextureFilter(rawValue: Int32(result.rawValue))!
         }
         set {
-            spine_atlas_page_set_min_filter(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self), spine_texture_filter(rawValue: UInt32(newValue.rawValue)))
+            spine_atlas_page_set_min_filter(_atlasPagePtr, spine_texture_filter(rawValue: UInt32(newValue.rawValue)))
         }
     }
 
     public var magFilter: TextureFilter {
         get {
-            let result = spine_atlas_page_get_mag_filter(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self))
+            let result = spine_atlas_page_get_mag_filter(_atlasPagePtr)
         return TextureFilter(rawValue: Int32(result.rawValue))!
         }
         set {
-            spine_atlas_page_set_mag_filter(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self), spine_texture_filter(rawValue: UInt32(newValue.rawValue)))
+            spine_atlas_page_set_mag_filter(_atlasPagePtr, spine_texture_filter(rawValue: UInt32(newValue.rawValue)))
         }
     }
 
     public var uWrap: TextureWrap {
         get {
-            let result = spine_atlas_page_get_u_wrap(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self))
+            let result = spine_atlas_page_get_u_wrap(_atlasPagePtr)
         return TextureWrap(rawValue: Int32(result.rawValue))!
         }
         set {
-            spine_atlas_page_set_u_wrap(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self), spine_texture_wrap(rawValue: UInt32(newValue.rawValue)))
+            spine_atlas_page_set_u_wrap(_atlasPagePtr, spine_texture_wrap(rawValue: UInt32(newValue.rawValue)))
         }
     }
 
     public var vWrap: TextureWrap {
         get {
-            let result = spine_atlas_page_get_v_wrap(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self))
+            let result = spine_atlas_page_get_v_wrap(_atlasPagePtr)
         return TextureWrap(rawValue: Int32(result.rawValue))!
         }
         set {
-            spine_atlas_page_set_v_wrap(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self), spine_texture_wrap(rawValue: UInt32(newValue.rawValue)))
+            spine_atlas_page_set_v_wrap(_atlasPagePtr, spine_texture_wrap(rawValue: UInt32(newValue.rawValue)))
         }
     }
 
     public var width: Int32 {
         get {
-            let result = spine_atlas_page_get_width(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self))
+            let result = spine_atlas_page_get_width(_atlasPagePtr)
         return result
         }
         set {
-            spine_atlas_page_set_width(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self), newValue)
+            spine_atlas_page_set_width(_atlasPagePtr, newValue)
         }
     }
 
     public var height: Int32 {
         get {
-            let result = spine_atlas_page_get_height(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self))
+            let result = spine_atlas_page_get_height(_atlasPagePtr)
         return result
         }
         set {
-            spine_atlas_page_set_height(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self), newValue)
+            spine_atlas_page_set_height(_atlasPagePtr, newValue)
         }
     }
 
     public var pma: Bool {
         get {
-            let result = spine_atlas_page_get_pma(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self))
+            let result = spine_atlas_page_get_pma(_atlasPagePtr)
         return result
         }
         set {
-            spine_atlas_page_set_pma(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self), newValue)
+            spine_atlas_page_set_pma(_atlasPagePtr, newValue)
         }
     }
 
     public var index: Int32 {
         get {
-            let result = spine_atlas_page_get_index(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self))
+            let result = spine_atlas_page_get_index(_atlasPagePtr)
         return result
         }
         set {
-            spine_atlas_page_set_index(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self), newValue)
+            spine_atlas_page_set_index(_atlasPagePtr, newValue)
         }
     }
 
     public var texture: UnsafeMutableRawPointer? {
-        let result = spine_atlas_page_get_texture(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self))
+        let result = spine_atlas_page_get_texture(_atlasPagePtr)
         return result
     }
 
     public func dispose() {
-        spine_atlas_page_dispose(_ptr.assumingMemoryBound(to: spine_atlas_page_wrapper.self))
+        spine_atlas_page_dispose(_atlasPagePtr)
     }
 }

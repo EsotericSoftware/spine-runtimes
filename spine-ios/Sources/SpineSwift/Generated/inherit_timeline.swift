@@ -34,13 +34,17 @@
 import Foundation
 import SpineC
 
-/// Changes a bone's inherit mode.
+/// Changes BonePose::getInherit().
 @objc(SpineInheritTimeline)
 @objcMembers
 public class InheritTimeline: Timeline, BoneTimeline {
+    public let _inheritTimelinePtr: spine_inherit_timeline
+    public var _boneTimelinePtr: spine_bone_timeline { spine_inherit_timeline_cast_to_bone_timeline(_inheritTimelinePtr)! }
+
     @nonobjc
     public init(fromPointer ptr: spine_inherit_timeline) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_timeline_wrapper.self))
+        self._inheritTimelinePtr = ptr
+        super.init(fromPointer: spine_inherit_timeline_cast_to_timeline(ptr)!)
     }
 
     public convenience init(_ frameCount: Int, _ boneIndex: Int32) {
@@ -49,13 +53,8 @@ public class InheritTimeline: Timeline, BoneTimeline {
     }
 
     public var boneIndex: Int32 {
-        get {
-            let result = spine_inherit_timeline_get_bone_index(_ptr.assumingMemoryBound(to: spine_inherit_timeline_wrapper.self))
+        let result = spine_inherit_timeline_get_bone_index(_inheritTimelinePtr)
         return result
-        }
-        set {
-            spine_inherit_timeline_set_bone_index(_ptr.assumingMemoryBound(to: spine_inherit_timeline_wrapper.self), newValue)
-        }
     }
 
     /// Sets the inherit transform mode for the specified frame.
@@ -63,10 +62,37 @@ public class InheritTimeline: Timeline, BoneTimeline {
     /// - Parameter frame: Between 0 and frameCount, inclusive.
     /// - Parameter time: The frame time in seconds.
     public func setFrame(_ frame: Int32, _ time: Float, _ inherit: Inherit) {
-        spine_inherit_timeline_set_frame(_ptr.assumingMemoryBound(to: spine_inherit_timeline_wrapper.self), frame, time, spine_inherit(rawValue: UInt32(inherit.rawValue)))
+        spine_inherit_timeline_set_frame(_inheritTimelinePtr, frame, time, spine_inherit(rawValue: UInt32(inherit.rawValue)))
+    }
+
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_inherit_timeline_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
+    /// Linear search using a stride of 1.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search(_ frames: ArrayFloat, _ time: Float, _ last: Int32) -> Int32 {
+        let result = spine_inherit_timeline_search_1(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, last)
+        return result
+    }
+
+    /// Linear search using the specified stride.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search2(_ frames: ArrayFloat, _ time: Float, _ step: Int32, _ last: Int32) -> Int32 {
+        let result = spine_inherit_timeline_search_2(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, step, last)
+        return result
     }
 
     public func dispose() {
-        spine_inherit_timeline_dispose(_ptr.assumingMemoryBound(to: spine_inherit_timeline_wrapper.self))
+        spine_inherit_timeline_dispose(_inheritTimelinePtr)
     }
 }

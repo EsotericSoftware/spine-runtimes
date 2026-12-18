@@ -34,13 +34,19 @@
 import Foundation
 import SpineC
 
-/// Changes an IK constraint's mix, softness, bend direction, stretch, and compress values.
+/// Changes IkConstraintPose::getMix(), IkConstraintPose::getSoftness(),
+/// IkConstraintPose::getBendDirection(), IkConstraintPose::getStretch(), and
+/// IkConstraintPose::getCompress().
 @objc(SpineIkConstraintTimeline)
 @objcMembers
 public class IkConstraintTimeline: CurveTimeline, ConstraintTimeline {
+    public let _ikConstraintTimelinePtr: spine_ik_constraint_timeline
+    public var _constraintTimelinePtr: spine_constraint_timeline { spine_ik_constraint_timeline_cast_to_constraint_timeline(_ikConstraintTimelinePtr)! }
+
     @nonobjc
     public init(fromPointer ptr: spine_ik_constraint_timeline) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_curve_timeline_wrapper.self))
+        self._ikConstraintTimelinePtr = ptr
+        super.init(fromPointer: spine_ik_constraint_timeline_cast_to_curve_timeline(ptr)!)
     }
 
     public convenience init(_ frameCount: Int, _ bezierCount: Int, _ constraintIndex: Int32) {
@@ -49,25 +55,48 @@ public class IkConstraintTimeline: CurveTimeline, ConstraintTimeline {
     }
 
     public var constraintIndex: Int32 {
-        get {
-            let result = spine_ik_constraint_timeline_get_constraint_index(_ptr.assumingMemoryBound(to: spine_ik_constraint_timeline_wrapper.self))
+        let result = spine_ik_constraint_timeline_get_constraint_index(_ikConstraintTimelinePtr)
         return result
-        }
-        set {
-            spine_ik_constraint_timeline_set_constraint_index(_ptr.assumingMemoryBound(to: spine_ik_constraint_timeline_wrapper.self), newValue)
-        }
     }
 
-    /// Sets the time, mix, softness, bend direction, compress, and stretch for the specified frame.
+    /// SETFRAMEChanges IkConstraintPose::getMix(), IkConstraintPose::getSoftness(),
+    /// IkConstraintPose::getBendDirection(), IkConstraintPose::getStretch(), and
+    /// IkConstraintPose::getCompress().
     ///
     /// - Parameter frame: Between 0 and frameCount, inclusive.
     /// - Parameter time: The frame time in seconds.
-    /// - Parameter bendDirection: 1 or -1.
     public func setFrame(_ frame: Int32, _ time: Float, _ mix: Float, _ softness: Float, _ bendDirection: Int32, _ compress: Bool, _ stretch: Bool) {
-        spine_ik_constraint_timeline_set_frame(_ptr.assumingMemoryBound(to: spine_ik_constraint_timeline_wrapper.self), frame, time, mix, softness, bendDirection, compress, stretch)
+        spine_ik_constraint_timeline_set_frame(_ikConstraintTimelinePtr, frame, time, mix, softness, bendDirection, compress, stretch)
+    }
+
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_ik_constraint_timeline_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
+    /// Linear search using a stride of 1.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search(_ frames: ArrayFloat, _ time: Float, _ last: Int32) -> Int32 {
+        let result = spine_ik_constraint_timeline_search_1(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, last)
+        return result
+    }
+
+    /// Linear search using the specified stride.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search2(_ frames: ArrayFloat, _ time: Float, _ step: Int32, _ last: Int32) -> Int32 {
+        let result = spine_ik_constraint_timeline_search_2(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, step, last)
+        return result
     }
 
     public func dispose() {
-        spine_ik_constraint_timeline_dispose(_ptr.assumingMemoryBound(to: spine_ik_constraint_timeline_wrapper.self))
+        spine_ik_constraint_timeline_dispose(_ikConstraintTimelinePtr)
     }
 }

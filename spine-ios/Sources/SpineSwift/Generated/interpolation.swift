@@ -39,48 +39,50 @@ import SpineC
 @objcMembers
 public class Interpolation: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _interpolationPtr: spine_interpolation
 
     public init(fromPointer ptr: spine_interpolation) {
+        self._interpolationPtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
 
-    public static func linear() -> Interpolation {
+    public class func linear() -> Interpolation {
         let result = spine_interpolation_linear()
         return Interpolation(fromPointer: result!)
     }
 
     /// Aka "smoothstep".
-    public static func smooth() -> Interpolation {
+    public class func smooth() -> Interpolation {
         let result = spine_interpolation_smooth()
         return Interpolation(fromPointer: result!)
     }
 
     /// Slow, then fast.
-    public static func slowFast() -> Interpolation {
+    public class func slowFast() -> Interpolation {
         let result = spine_interpolation_slow_fast()
         return Interpolation(fromPointer: result!)
     }
 
     /// Fast, then slow.
-    public static func fastSlow() -> Interpolation {
+    public class func fastSlow() -> Interpolation {
         let result = spine_interpolation_fast_slow()
         return Interpolation(fromPointer: result!)
     }
 
-    public static func circle() -> Interpolation {
+    public class func circle() -> Interpolation {
         let result = spine_interpolation_circle()
         return Interpolation(fromPointer: result!)
     }
 
     /// - Parameter a: Alpha value between 0 and 1.
     public func apply(_ a: Float) -> Float {
-        let result = spine_interpolation_apply_1(_ptr.assumingMemoryBound(to: spine_interpolation_wrapper.self), a)
+        let result = spine_interpolation_apply_1(_interpolationPtr, a)
         return result
     }
 
     public func apply2(_ start: Float, _ end: Float, _ a: Float) -> Float {
-        let result = spine_interpolation_apply_2(_ptr.assumingMemoryBound(to: spine_interpolation_wrapper.self), start, end, a)
+        let result = spine_interpolation_apply_2(_interpolationPtr, start, end, a)
         return result
     }
 

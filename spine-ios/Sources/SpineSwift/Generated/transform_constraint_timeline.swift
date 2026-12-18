@@ -34,39 +34,71 @@
 import Foundation
 import SpineC
 
-/// Changes a transform constraint's rotate, x, y, scaleX, scaleY, and shearY mix values.
+/// Changes TransformConstraintPose::getMixRotate(), TransformConstraintPose::getMixX(),
+/// TransformConstraintPose::getMixY(), TransformConstraintPose::getMixScaleX(),
+/// TransformConstraintPose::getMixScaleY(), TransformConstraintPose::getMixShearY(),
+/// TransformConstraintPose::getMixDistance(), and TransformConstraintPose::getMixDirection().
 @objc(SpineTransformConstraintTimeline)
 @objcMembers
 public class TransformConstraintTimeline: CurveTimeline, ConstraintTimeline {
+    public let _transformConstraintTimelinePtr: spine_transform_constraint_timeline
+    public var _constraintTimelinePtr: spine_constraint_timeline { spine_transform_constraint_timeline_cast_to_constraint_timeline(_transformConstraintTimelinePtr)! }
+
     @nonobjc
     public init(fromPointer ptr: spine_transform_constraint_timeline) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_curve_timeline_wrapper.self))
+        self._transformConstraintTimelinePtr = ptr
+        super.init(fromPointer: spine_transform_constraint_timeline_cast_to_curve_timeline(ptr)!)
     }
 
-    public convenience init(_ frameCount: Int, _ bezierCount: Int, _ transformConstraintIndex: Int32) {
-        let ptr = spine_transform_constraint_timeline_create(frameCount, bezierCount, transformConstraintIndex)
+    public convenience init(_ frameCount: Int, _ bezierCount: Int, _ constraintIndex: Int32) {
+        let ptr = spine_transform_constraint_timeline_create(frameCount, bezierCount, constraintIndex)
         self.init(fromPointer: ptr!)
     }
 
     public var constraintIndex: Int32 {
-        get {
-            let result = spine_transform_constraint_timeline_get_constraint_index(_ptr.assumingMemoryBound(to: spine_transform_constraint_timeline_wrapper.self))
+        let result = spine_transform_constraint_timeline_get_constraint_index(_transformConstraintTimelinePtr)
         return result
-        }
-        set {
-            spine_transform_constraint_timeline_set_constraint_index(_ptr.assumingMemoryBound(to: spine_transform_constraint_timeline_wrapper.self), newValue)
-        }
     }
 
-    /// Sets the time, rotate mix, translate mix, scale mix, and shear mix for the specified frame.
+    /// SETFRAMEChanges TransformConstraintPose::getMixRotate(), TransformConstraintPose::getMixX(),
+    /// TransformConstraintPose::getMixY(), TransformConstraintPose::getMixScaleX(),
+    /// TransformConstraintPose::getMixScaleY(), TransformConstraintPose::getMixShearY(),
+    /// TransformConstraintPose::getMixDistance(), and TransformConstraintPose::getMixDirection().
     ///
     /// - Parameter frame: Between 0 and frameCount, inclusive.
     /// - Parameter time: The frame time in seconds.
-    public func setFrame(_ frame: Int32, _ time: Float, _ mixRotate: Float, _ mixX: Float, _ mixY: Float, _ mixScaleX: Float, _ mixScaleY: Float, _ mixShearY: Float) {
-        spine_transform_constraint_timeline_set_frame(_ptr.assumingMemoryBound(to: spine_transform_constraint_timeline_wrapper.self), frame, time, mixRotate, mixX, mixY, mixScaleX, mixScaleY, mixShearY)
+    public func setFrame(_ frame: Int32, _ time: Float, _ mixRotate: Float, _ mixX: Float, _ mixY: Float, _ mixScaleX: Float, _ mixScaleY: Float, _ mixShearY: Float, _ mixDistance: Float, _ mixDirection: Float) {
+        spine_transform_constraint_timeline_set_frame(_transformConstraintTimelinePtr, frame, time, mixRotate, mixX, mixY, mixScaleX, mixScaleY, mixShearY, mixDistance, mixDirection)
+    }
+
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_transform_constraint_timeline_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
+    /// Linear search using a stride of 1.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search(_ frames: ArrayFloat, _ time: Float, _ last: Int32) -> Int32 {
+        let result = spine_transform_constraint_timeline_search_1(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, last)
+        return result
+    }
+
+    /// Linear search using the specified stride.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search2(_ frames: ArrayFloat, _ time: Float, _ step: Int32, _ last: Int32) -> Int32 {
+        let result = spine_transform_constraint_timeline_search_2(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, step, last)
+        return result
     }
 
     public func dispose() {
-        spine_transform_constraint_timeline_dispose(_ptr.assumingMemoryBound(to: spine_transform_constraint_timeline_wrapper.self))
+        spine_transform_constraint_timeline_dispose(_transformConstraintTimelinePtr)
     }
 }

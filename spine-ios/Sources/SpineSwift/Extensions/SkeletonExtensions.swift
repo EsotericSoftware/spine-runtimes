@@ -35,12 +35,17 @@ import SpineC
 // MARK: - Skeleton Extensions
 
 extension Skeleton {
-    /// Get the axis-aligned bounding box (AABB) containing all world vertices of the skeleton
+    /// Get the axis-aligned bounding box (AABB) containing the world vertices of the skeleton's region, mesh, and shape
+    /// attachments, except those of hidden slots (`Slot.isHidden`). If nothing is bounded, all values are 0.
     public var bounds: Bounds {
         let output = ArrayFloat()
         spine_skeleton_get_bounds(
-            _ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self),
+            _skeletonPtr,
             output._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self))
+        // When nothing is bounded, spine-cpp's getBounds returns false and a negative size.
+        if output[2] < 0 || output[3] < 0 {
+            return Bounds(x: 0, y: 0, width: 0, height: 0)
+        }
         let bounds = Bounds(
             x: output[0],
             y: output[1],
@@ -54,7 +59,7 @@ extension Skeleton {
     public func getPosition() -> Vector {
         let output = ArrayFloat()
         spine_skeleton_get_position_v(
-            _ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self),
+            _skeletonPtr,
             output._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self))
         let position = Vector(x: output[0], y: output[1])
         return position

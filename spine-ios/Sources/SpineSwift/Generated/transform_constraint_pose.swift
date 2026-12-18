@@ -39,8 +39,10 @@ import SpineC
 @objcMembers
 public class TransformConstraintPose: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _transformConstraintPosePtr: spine_transform_constraint_pose
 
     public init(fromPointer ptr: spine_transform_constraint_pose) {
+        self._transformConstraintPosePtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
@@ -54,11 +56,11 @@ public class TransformConstraintPose: NSObject {
     /// rotation.
     public var mixRotate: Float {
         get {
-            let result = spine_transform_constraint_pose_get_mix_rotate(_ptr.assumingMemoryBound(to: spine_transform_constraint_pose_wrapper.self))
+            let result = spine_transform_constraint_pose_get_mix_rotate(_transformConstraintPosePtr)
         return result
         }
         set {
-            spine_transform_constraint_pose_set_mix_rotate(_ptr.assumingMemoryBound(to: spine_transform_constraint_pose_wrapper.self), newValue)
+            spine_transform_constraint_pose_set_mix_rotate(_transformConstraintPosePtr, newValue)
         }
     }
 
@@ -66,11 +68,11 @@ public class TransformConstraintPose: NSObject {
     /// translation X.
     public var mixX: Float {
         get {
-            let result = spine_transform_constraint_pose_get_mix_x(_ptr.assumingMemoryBound(to: spine_transform_constraint_pose_wrapper.self))
+            let result = spine_transform_constraint_pose_get_mix_x(_transformConstraintPosePtr)
         return result
         }
         set {
-            spine_transform_constraint_pose_set_mix_x(_ptr.assumingMemoryBound(to: spine_transform_constraint_pose_wrapper.self), newValue)
+            spine_transform_constraint_pose_set_mix_x(_transformConstraintPosePtr, newValue)
         }
     }
 
@@ -78,11 +80,11 @@ public class TransformConstraintPose: NSObject {
     /// translation Y.
     public var mixY: Float {
         get {
-            let result = spine_transform_constraint_pose_get_mix_y(_ptr.assumingMemoryBound(to: spine_transform_constraint_pose_wrapper.self))
+            let result = spine_transform_constraint_pose_get_mix_y(_transformConstraintPosePtr)
         return result
         }
         set {
-            spine_transform_constraint_pose_set_mix_y(_ptr.assumingMemoryBound(to: spine_transform_constraint_pose_wrapper.self), newValue)
+            spine_transform_constraint_pose_set_mix_y(_transformConstraintPosePtr, newValue)
         }
     }
 
@@ -90,11 +92,11 @@ public class TransformConstraintPose: NSObject {
     /// scale X.
     public var mixScaleX: Float {
         get {
-            let result = spine_transform_constraint_pose_get_mix_scale_x(_ptr.assumingMemoryBound(to: spine_transform_constraint_pose_wrapper.self))
+            let result = spine_transform_constraint_pose_get_mix_scale_x(_transformConstraintPosePtr)
         return result
         }
         set {
-            spine_transform_constraint_pose_set_mix_scale_x(_ptr.assumingMemoryBound(to: spine_transform_constraint_pose_wrapper.self), newValue)
+            spine_transform_constraint_pose_set_mix_scale_x(_transformConstraintPosePtr, newValue)
         }
     }
 
@@ -102,11 +104,11 @@ public class TransformConstraintPose: NSObject {
     /// scale Y.
     public var mixScaleY: Float {
         get {
-            let result = spine_transform_constraint_pose_get_mix_scale_y(_ptr.assumingMemoryBound(to: spine_transform_constraint_pose_wrapper.self))
+            let result = spine_transform_constraint_pose_get_mix_scale_y(_transformConstraintPosePtr)
         return result
         }
         set {
-            spine_transform_constraint_pose_set_mix_scale_y(_ptr.assumingMemoryBound(to: spine_transform_constraint_pose_wrapper.self), newValue)
+            spine_transform_constraint_pose_set_mix_scale_y(_transformConstraintPosePtr, newValue)
         }
     }
 
@@ -114,19 +116,43 @@ public class TransformConstraintPose: NSObject {
     /// shear Y.
     public var mixShearY: Float {
         get {
-            let result = spine_transform_constraint_pose_get_mix_shear_y(_ptr.assumingMemoryBound(to: spine_transform_constraint_pose_wrapper.self))
+            let result = spine_transform_constraint_pose_get_mix_shear_y(_transformConstraintPosePtr)
         return result
         }
         set {
-            spine_transform_constraint_pose_set_mix_shear_y(_ptr.assumingMemoryBound(to: spine_transform_constraint_pose_wrapper.self), newValue)
+            spine_transform_constraint_pose_set_mix_shear_y(_transformConstraintPosePtr, newValue)
+        }
+    }
+
+    /// A percentage (unbounded) that controls the mix between the constrained and unconstrained
+    /// distance.
+    public var mixDistance: Float {
+        get {
+            let result = spine_transform_constraint_pose_get_mix_distance(_transformConstraintPosePtr)
+        return result
+        }
+        set {
+            spine_transform_constraint_pose_set_mix_distance(_transformConstraintPosePtr, newValue)
+        }
+    }
+
+    /// A percentage (unbounded) that controls the mix between the constrained and unconstrained
+    /// direction.
+    public var mixDirection: Float {
+        get {
+            let result = spine_transform_constraint_pose_get_mix_direction(_transformConstraintPosePtr)
+        return result
+        }
+        set {
+            spine_transform_constraint_pose_set_mix_direction(_transformConstraintPosePtr, newValue)
         }
     }
 
     public func set(_ pose: TransformConstraintPose) {
-        spine_transform_constraint_pose_set(_ptr.assumingMemoryBound(to: spine_transform_constraint_pose_wrapper.self), pose._ptr.assumingMemoryBound(to: spine_transform_constraint_pose_wrapper.self))
+        spine_transform_constraint_pose_set(_transformConstraintPosePtr, pose._transformConstraintPosePtr)
     }
 
     public func dispose() {
-        spine_transform_constraint_pose_dispose(_ptr.assumingMemoryBound(to: spine_transform_constraint_pose_wrapper.self))
+        spine_transform_constraint_pose_dispose(_transformConstraintPosePtr)
     }
 }

@@ -58,16 +58,3 @@ public struct Vector {
         self.y = y
     }
 }
-
-/// Represents an entry in a skin
-public struct SkinEntry {
-    public let slotIndex: Int
-    public let name: String
-    public let attachment: Attachment?
-
-    internal init(slotIndex: Int, name: String, attachment: Attachment?) {
-        self.slotIndex = slotIndex
-        self.name = name
-        self.attachment = attachment
-    }
-}

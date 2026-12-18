@@ -38,51 +38,54 @@ import SpineC
 @objc(SpinePhysicsConstraint)
 @objcMembers
 public class PhysicsConstraint: PhysicsConstraintBase {
+    public let _physicsConstraintPtr: spine_physics_constraint
+
     @nonobjc
     public init(fromPointer ptr: spine_physics_constraint) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_physics_constraint_base_wrapper.self))
+        self._physicsConstraintPtr = ptr
+        super.init(fromPointer: spine_physics_constraint_cast_to_physics_constraint_base(ptr)!)
     }
 
     public convenience init(_ data: PhysicsConstraintData, _ skeleton: Skeleton) {
-        let ptr = spine_physics_constraint_create(data._ptr.assumingMemoryBound(to: spine_physics_constraint_data_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self))
+        let ptr = spine_physics_constraint_create(data._physicsConstraintDataPtr, skeleton._skeletonPtr)
         self.init(fromPointer: ptr!)
     }
 
     /// The bone constrained by this physics constraint.
-    public var bone: BonePose {
+    public var bone: Bone {
         get {
-            let result = spine_physics_constraint_get_bone(_ptr.assumingMemoryBound(to: spine_physics_constraint_wrapper.self))
-        return BonePose(fromPointer: result!)
+            let result = spine_physics_constraint_get_bone(_physicsConstraintPtr)
+        return Bone(fromPointer: result!)
         }
         set {
-            spine_physics_constraint_set_bone(_ptr.assumingMemoryBound(to: spine_physics_constraint_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_bone_pose_wrapper.self))
+            spine_physics_constraint_set_bone(_physicsConstraintPtr, newValue._bonePtr)
         }
-    }
-
-    public func copyAttachment(_ skeleton: Skeleton) -> PhysicsConstraint {
-        let result = spine_physics_constraint_copy(_ptr.assumingMemoryBound(to: spine_physics_constraint_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self))
-        return PhysicsConstraint(fromPointer: result!)
     }
 
     /// Resets all physics state that was the result of previous movement. Use this after moving a
     /// bone to prevent physics from reacting to the movement.
     public func reset(_ skeleton: Skeleton) {
-        spine_physics_constraint_reset(_ptr.assumingMemoryBound(to: spine_physics_constraint_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self))
+        spine_physics_constraint_reset(_physicsConstraintPtr, skeleton._skeletonPtr)
     }
 
-    /// Translates the physics constraint so the next update() forces are applied as if the bone
+    /// Translates the physics constraint so the next apply() forces are applied as if the bone
     /// moved an additional amount in world space.
     public func translate(_ x: Float, _ y: Float) {
-        spine_physics_constraint_translate(_ptr.assumingMemoryBound(to: spine_physics_constraint_wrapper.self), x, y)
+        spine_physics_constraint_translate(_physicsConstraintPtr, x, y)
     }
 
-    /// Rotates the physics constraint so the next update() forces are applied as if the bone
-    /// rotated around the specified point in world space.
+    /// Rotates the physics constraint so the next apply() forces are applied as if the bone rotated
+    /// around the specified point in world space.
     public func rotate(_ x: Float, _ y: Float, _ degrees: Float) {
-        spine_physics_constraint_rotate(_ptr.assumingMemoryBound(to: spine_physics_constraint_wrapper.self), x, y, degrees)
+        spine_physics_constraint_rotate(_physicsConstraintPtr, x, y, degrees)
+    }
+
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_physics_constraint_rtti()
+        return Rtti(fromPointer: result!)
     }
 
     public override func dispose() {
-        spine_physics_constraint_dispose(_ptr.assumingMemoryBound(to: spine_physics_constraint_wrapper.self))
+        spine_physics_constraint_dispose(_physicsConstraintPtr)
     }
 }

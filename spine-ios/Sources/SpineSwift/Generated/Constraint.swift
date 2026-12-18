@@ -35,12 +35,15 @@ import Foundation
 import SpineC
 
 /// Constraint wrapper
-public protocol Constraint: Update {
+public protocol Constraint {
     var _ptr: UnsafeMutableRawPointer { get }
+    var _constraintPtr: spine_constraint { get }
     var rtti: Rtti { get }
     var data: ConstraintData { get }
     var isSourceActive: Bool { get }
-    func sort(_ skeleton: Skeleton)
-    func update(_ skeleton: Skeleton, _ physics: Physics)
+    var isActive: Bool { get }
+    func apply(_ skeleton: Skeleton, _ physics: Physics)
+    func setupPose()
+    func copyAttachment(_ skeleton: Skeleton) -> Constraint
     static func rttiStatic() -> Rtti
 }

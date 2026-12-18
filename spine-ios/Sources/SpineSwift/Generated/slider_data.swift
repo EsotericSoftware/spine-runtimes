@@ -38,9 +38,13 @@ import SpineC
 @objc(SpineSliderData)
 @objcMembers
 public class SliderData: PosedData, ConstraintData {
+    public let _sliderDataPtr: spine_slider_data
+    public var _constraintDataPtr: spine_constraint_data { spine_slider_data_cast_to_constraint_data(_sliderDataPtr)! }
+
     @nonobjc
     public init(fromPointer ptr: spine_slider_data) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_posed_data_wrapper.self))
+        self._sliderDataPtr = ptr
+        super.init(fromPointer: spine_slider_data_cast_to_posed_data(ptr)!)
     }
 
     public convenience init(_ name: String) {
@@ -49,18 +53,18 @@ public class SliderData: PosedData, ConstraintData {
     }
 
     public var rtti: Rtti {
-        let result = spine_slider_data_get_rtti(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self))
+        let result = spine_slider_data_get_rtti(_sliderDataPtr)
         return Rtti(fromPointer: result!)
     }
 
     /// The animation the slider will apply.
     public var animation: Animation {
         get {
-            let result = spine_slider_data_get_animation(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self))
+            let result = spine_slider_data_get_animation(_sliderDataPtr)
         return Animation(fromPointer: result!)
         }
         set {
-            spine_slider_data_set_animation(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_animation_wrapper.self))
+            spine_slider_data_set_animation(_sliderDataPtr, newValue._animationPtr)
         }
     }
 
@@ -68,45 +72,73 @@ public class SliderData: PosedData, ConstraintData {
     /// it.
     public var additive: Bool {
         get {
-            let result = spine_slider_data_get_additive(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self))
+            let result = spine_slider_data_get_additive(_sliderDataPtr)
         return result
         }
         set {
-            spine_slider_data_set_additive(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self), newValue)
+            spine_slider_data_set_additive(_sliderDataPtr, newValue)
         }
     }
 
     /// When true, the animation repeats after its duration, otherwise the last frame is used.
     public var loop: Bool {
         get {
-            let result = spine_slider_data_get_loop(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self))
+            let result = spine_slider_data_get_loop(_sliderDataPtr)
         return result
         }
         set {
-            spine_slider_data_set_loop(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self), newValue)
+            spine_slider_data_set_loop(_sliderDataPtr, newValue)
         }
     }
 
     /// When set, the bone's transform property is used to set the slider's SliderPose::getTime().
     public var bone: BoneData? {
         get {
-            let result = spine_slider_data_get_bone(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self))
+            let result = spine_slider_data_get_bone(_sliderDataPtr)
         return result.map { BoneData(fromPointer: $0) }
         }
         set {
-            spine_slider_data_set_bone(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self), newValue?._ptr.assumingMemoryBound(to: spine_bone_data_wrapper.self))
+            spine_slider_data_set_bone(_sliderDataPtr, newValue?._boneDataPtr)
         }
     }
 
     /// When a bone is set, the specified transform property is used to set the slider's
-    /// SliderPose::getTime().
+    /// SliderPose::getTime(). When set, the world transform read from the vertices is used to set
+    /// the slider's time. Owned by this data.
+    public var vertexSource: VertexSource? {
+        get {
+            let result = spine_slider_data_get_vertex_source(_sliderDataPtr)
+        return result.map { VertexSource(fromPointer: $0) }
+        }
+        set {
+            spine_slider_data_set_vertex_source(_sliderDataPtr, newValue?._vertexSourcePtr)
+        }
+    }
+
+    /// When a bone is set, the bone is read relative to this bone.
+    public var relative: BoneData? {
+        get {
+            let result = spine_slider_data_get_relative(_sliderDataPtr)
+        return result.map { BoneData(fromPointer: $0) }
+        }
+        set {
+            spine_slider_data_set_relative(_sliderDataPtr, newValue?._boneDataPtr)
+        }
+    }
+
     public var property: FromProperty? {
         get {
-            let result = spine_slider_data_get_property(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self))
+            let result = spine_slider_data_get_property(_sliderDataPtr)
         guard let ptr = result else { return nil }
         let rtti = spine_from_property_get_rtti(ptr)
         let rttiClassName = String(cString: spine_rtti_get_class_name(rtti)!)
         switch rttiClassName {
+        case "FromDirection":
+            let castedPtr = spine_from_property_cast_to_from_direction(ptr)
+            return FromDirection(fromPointer: castedPtr!)
+        case "FromDistance":
+            let castedPtr = spine_from_property_cast_to_from_distance(ptr)
+            return FromDistance(fromPointer: castedPtr!)
         case "FromRotate":
             let castedPtr = spine_from_property_cast_to_from_rotate(ptr)
             return FromRotate(fromPointer: castedPtr!)
@@ -130,29 +162,29 @@ public class SliderData: PosedData, ConstraintData {
         }
         }
         set {
-            spine_slider_data_set_property(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self), newValue?._ptr.assumingMemoryBound(to: spine_from_property_wrapper.self))
+            spine_slider_data_set_property(_sliderDataPtr, newValue?._fromPropertyPtr)
         }
     }
 
     /// When a bone is set, this is the scale of the property value in relation to the slider time.
     public var scale: Float {
         get {
-            let result = spine_slider_data_get_scale(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self))
+            let result = spine_slider_data_get_scale(_sliderDataPtr)
         return result
         }
         set {
-            spine_slider_data_set_scale(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self), newValue)
+            spine_slider_data_set_scale(_sliderDataPtr, newValue)
         }
     }
 
     /// When a bone is set, the offset is added to the property.
     public var offset: Float {
         get {
-            let result = spine_slider_data_get_offset(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self))
+            let result = spine_slider_data_get_offset(_sliderDataPtr)
         return result
         }
         set {
-            spine_slider_data_set_offset(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self), newValue)
+            spine_slider_data_set_offset(_sliderDataPtr, newValue)
         }
     }
 
@@ -160,35 +192,46 @@ public class SliderData: PosedData, ConstraintData {
     /// nonessential data was not exported.
     public var max: Float {
         get {
-            let result = spine_slider_data_get_max(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self))
+            let result = spine_slider_data_get_max(_sliderDataPtr)
         return result
         }
         set {
-            spine_slider_data_set_max(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self), newValue)
+            spine_slider_data_set_max(_sliderDataPtr, newValue)
         }
     }
 
     /// When true and a bone is set, the bone's local transform property is read instead of its
-    /// world transform.
-    public var local: Bool {
+    /// world transform. When a bone is set and not looping, a percentage (0-1) of half of the time
+    /// range from the offset to the max where the time slows.
+    public var softness: Float {
         get {
-            let result = spine_slider_data_get_local(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self))
+            let result = spine_slider_data_get_softness(_sliderDataPtr)
         return result
         }
         set {
-            spine_slider_data_set_local(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self), newValue)
+            spine_slider_data_set_softness(_sliderDataPtr, newValue)
+        }
+    }
+
+    public var local: Bool {
+        get {
+            let result = spine_slider_data_get_local(_sliderDataPtr)
+        return result
+        }
+        set {
+            spine_slider_data_set_local(_sliderDataPtr, newValue)
         }
     }
 
     /// The setup pose that most animations are relative to.
     public var setupPose: SliderPose {
-        let result = spine_slider_data_get_setup_pose(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self))
+        let result = spine_slider_data_get_setup_pose(_sliderDataPtr)
         return SliderPose(fromPointer: result!)
     }
 
     /// Creates a slider instance.
     public func createMethod(_ skeleton: Skeleton) -> Constraint {
-        let result = spine_slider_data_create_method(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self))
+        let result = spine_slider_data_create_method(_sliderDataPtr, skeleton._skeletonPtr)
         let rtti = spine_constraint_get_rtti(result!)
         let rttiClassName = String(cString: spine_rtti_get_class_name(rtti)!)
         switch rttiClassName {
@@ -201,6 +244,9 @@ public class SliderData: PosedData, ConstraintData {
         case "PhysicsConstraint":
             let castedPtr = spine_constraint_cast_to_physics_constraint(result!)
             return PhysicsConstraint(fromPointer: castedPtr!)
+        case "RangeConstraint":
+            let castedPtr = spine_constraint_cast_to_range_constraint(result!)
+            return RangeConstraint(fromPointer: castedPtr!)
         case "Slider":
             let castedPtr = spine_constraint_cast_to_slider(result!)
             return Slider(fromPointer: castedPtr!)
@@ -212,12 +258,12 @@ public class SliderData: PosedData, ConstraintData {
         }
     }
 
-    public static func rttiStatic() -> Rtti {
+    public class func rttiStatic() -> Rtti {
         let result = spine_slider_data_rtti()
         return Rtti(fromPointer: result!)
     }
 
     public override func dispose() {
-        spine_slider_data_dispose(_ptr.assumingMemoryBound(to: spine_slider_data_wrapper.self))
+        spine_slider_data_dispose(_sliderDataPtr)
     }
 }

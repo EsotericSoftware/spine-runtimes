@@ -39,8 +39,10 @@ import SpineC
 @objcMembers
 public class SliderPose: NSObject {
     public let _ptr: UnsafeMutableRawPointer
+    public let _sliderPosePtr: spine_slider_pose
 
     public init(fromPointer ptr: spine_slider_pose) {
+        self._sliderPosePtr = ptr
         self._ptr = UnsafeMutableRawPointer(ptr)
         super.init()
     }
@@ -53,11 +55,11 @@ public class SliderPose: NSObject {
     /// The time in SliderData::getAnimation() to apply the animation.
     public var time: Float {
         get {
-            let result = spine_slider_pose_get_time(_ptr.assumingMemoryBound(to: spine_slider_pose_wrapper.self))
+            let result = spine_slider_pose_get_time(_sliderPosePtr)
         return result
         }
         set {
-            spine_slider_pose_set_time(_ptr.assumingMemoryBound(to: spine_slider_pose_wrapper.self), newValue)
+            spine_slider_pose_set_time(_sliderPosePtr, newValue)
         }
     }
 
@@ -65,19 +67,19 @@ public class SliderPose: NSObject {
     /// poses.
     public var mix: Float {
         get {
-            let result = spine_slider_pose_get_mix(_ptr.assumingMemoryBound(to: spine_slider_pose_wrapper.self))
+            let result = spine_slider_pose_get_mix(_sliderPosePtr)
         return result
         }
         set {
-            spine_slider_pose_set_mix(_ptr.assumingMemoryBound(to: spine_slider_pose_wrapper.self), newValue)
+            spine_slider_pose_set_mix(_sliderPosePtr, newValue)
         }
     }
 
     public func set(_ pose: SliderPose) {
-        spine_slider_pose_set(_ptr.assumingMemoryBound(to: spine_slider_pose_wrapper.self), pose._ptr.assumingMemoryBound(to: spine_slider_pose_wrapper.self))
+        spine_slider_pose_set(_sliderPosePtr, pose._sliderPosePtr)
     }
 
     public func dispose() {
-        spine_slider_pose_dispose(_ptr.assumingMemoryBound(to: spine_slider_pose_wrapper.self))
+        spine_slider_pose_dispose(_sliderPosePtr)
     }
 }

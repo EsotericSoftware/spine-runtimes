@@ -38,51 +38,42 @@ import SpineC
 @objc(SpineIkConstraint)
 @objcMembers
 public class IkConstraint: IkConstraintBase {
+    public let _ikConstraintPtr: spine_ik_constraint
+
     @nonobjc
     public init(fromPointer ptr: spine_ik_constraint) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_ik_constraint_base_wrapper.self))
+        self._ikConstraintPtr = ptr
+        super.init(fromPointer: spine_ik_constraint_cast_to_ik_constraint_base(ptr)!)
     }
 
     public convenience init(_ data: IkConstraintData, _ skeleton: Skeleton) {
-        let ptr = spine_ik_constraint_create(data._ptr.assumingMemoryBound(to: spine_ik_constraint_data_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self))
+        let ptr = spine_ik_constraint_create(data._ikConstraintDataPtr, skeleton._skeletonPtr)
         self.init(fromPointer: ptr!)
     }
 
-    public var bones: ArrayBonePose {
-        let result = spine_ik_constraint_get_bones(_ptr.assumingMemoryBound(to: spine_ik_constraint_wrapper.self))
-        return ArrayBonePose(fromPointer: result!)
+    /// The 1 or 2 bones that will be modified by this IK constraint.
+    public var bones: ArrayBone {
+        let result = spine_ik_constraint_get_bones(_ikConstraintPtr)
+        return ArrayBone(fromPointer: result!)
     }
 
+    /// The bone that is the IK target.
     public var target: Bone {
         get {
-            let result = spine_ik_constraint_get_target(_ptr.assumingMemoryBound(to: spine_ik_constraint_wrapper.self))
+            let result = spine_ik_constraint_get_target(_ikConstraintPtr)
         return Bone(fromPointer: result!)
         }
         set {
-            spine_ik_constraint_set_target(_ptr.assumingMemoryBound(to: spine_ik_constraint_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_bone_wrapper.self))
+            spine_ik_constraint_set_target(_ikConstraintPtr, newValue._bonePtr)
         }
     }
 
-    public func copyAttachment(_ skeleton: Skeleton) -> IkConstraint {
-        let result = spine_ik_constraint_copy(_ptr.assumingMemoryBound(to: spine_ik_constraint_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self))
-        return IkConstraint(fromPointer: result!)
-    }
-
-    /// Adjusts the local rotation of the bone so the world position of the tip is as close to the
-    /// target position as possible. The target is specified in the world coordinate system.
-    public static func apply(_ skeleton: Skeleton, _ bone: BonePose, _ targetX: Float, _ targetY: Float, _ compress: Bool, _ stretch: Bool, _ scaleYMode: ScaleYMode, _ mix: Float) {
-        spine_ik_constraint_apply_1(skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self), bone._ptr.assumingMemoryBound(to: spine_bone_pose_wrapper.self), targetX, targetY, compress, stretch, spine_scale_y_mode(rawValue: UInt32(scaleYMode.rawValue)), mix)
-    }
-
-    /// Adjusts the parent and child bone rotations so the tip of the child is as close to the
-    /// target position as possible. The target is specified in the world coordinate system.
-    ///
-    /// - Parameter child: A direct descendant of the parent bone.
-    public static func apply2(_ skeleton: Skeleton, _ parent: BonePose, _ child: BonePose, _ targetX: Float, _ targetY: Float, _ bendDirection: Int32, _ stretch: Bool, _ scaleYMode: ScaleYMode, _ softness: Float, _ mix: Float) {
-        spine_ik_constraint_apply_2(skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self), parent._ptr.assumingMemoryBound(to: spine_bone_pose_wrapper.self), child._ptr.assumingMemoryBound(to: spine_bone_pose_wrapper.self), targetX, targetY, bendDirection, stretch, spine_scale_y_mode(rawValue: UInt32(scaleYMode.rawValue)), softness, mix)
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_ik_constraint_rtti()
+        return Rtti(fromPointer: result!)
     }
 
     public override func dispose() {
-        spine_ik_constraint_dispose(_ptr.assumingMemoryBound(to: spine_ik_constraint_wrapper.self))
+        spine_ik_constraint_dispose(_ikConstraintPtr)
     }
 }

@@ -34,13 +34,16 @@
 import Foundation
 import SpineC
 
-/// Changes a path constraint's position.
+/// Changes PathConstraintPose::getPosition().
 @objc(SpinePathConstraintPositionTimeline)
 @objcMembers
 public class PathConstraintPositionTimeline: ConstraintTimeline1 {
+    public let _pathConstraintPositionTimelinePtr: spine_path_constraint_position_timeline
+
     @nonobjc
     public init(fromPointer ptr: spine_path_constraint_position_timeline) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_constraint_timeline1_wrapper.self))
+        self._pathConstraintPositionTimelinePtr = ptr
+        super.init(fromPointer: spine_path_constraint_position_timeline_cast_to_constraint_timeline1(ptr)!)
     }
 
     public convenience init(_ frameCount: Int, _ bezierCount: Int, _ constraintIndex: Int32) {
@@ -48,7 +51,34 @@ public class PathConstraintPositionTimeline: ConstraintTimeline1 {
         self.init(fromPointer: ptr!)
     }
 
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_path_constraint_position_timeline_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
+    /// Linear search using a stride of 1.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search(_ frames: ArrayFloat, _ time: Float, _ last: Int32) -> Int32 {
+        let result = spine_path_constraint_position_timeline_search_1(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, last)
+        return result
+    }
+
+    /// Linear search using the specified stride.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search2(_ frames: ArrayFloat, _ time: Float, _ step: Int32, _ last: Int32) -> Int32 {
+        let result = spine_path_constraint_position_timeline_search_2(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, step, last)
+        return result
+    }
+
     public func dispose() {
-        spine_path_constraint_position_timeline_dispose(_ptr.assumingMemoryBound(to: spine_path_constraint_position_timeline_wrapper.self))
+        spine_path_constraint_position_timeline_dispose(_pathConstraintPositionTimelinePtr)
     }
 }

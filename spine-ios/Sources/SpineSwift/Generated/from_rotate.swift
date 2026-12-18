@@ -38,9 +38,12 @@ import SpineC
 @objc(SpineFromRotate)
 @objcMembers
 public class FromRotate: FromProperty {
+    public let _fromRotatePtr: spine_from_rotate
+
     @nonobjc
     public init(fromPointer ptr: spine_from_rotate) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_from_property_wrapper.self))
+        self._fromRotatePtr = ptr
+        super.init(fromPointer: spine_from_rotate_cast_to_from_property(ptr)!)
     }
 
     public convenience init() {
@@ -48,7 +51,12 @@ public class FromRotate: FromProperty {
         self.init(fromPointer: ptr!)
     }
 
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_from_rotate_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
     public func dispose() {
-        spine_from_rotate_dispose(_ptr.assumingMemoryBound(to: spine_from_rotate_wrapper.self))
+        spine_from_rotate_dispose(_fromRotatePtr)
     }
 }

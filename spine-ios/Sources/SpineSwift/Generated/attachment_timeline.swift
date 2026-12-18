@@ -34,13 +34,17 @@
 import Foundation
 import SpineC
 
-/// AttachmentTimeline wrapper
+/// Changes SlotPose::getAttachment().
 @objc(SpineAttachmentTimeline)
 @objcMembers
 public class AttachmentTimeline: Timeline, SlotTimeline {
+    public let _attachmentTimelinePtr: spine_attachment_timeline
+    public var _slotTimelinePtr: spine_slot_timeline { spine_attachment_timeline_cast_to_slot_timeline(_attachmentTimelinePtr)! }
+
     @nonobjc
     public init(fromPointer ptr: spine_attachment_timeline) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_timeline_wrapper.self))
+        self._attachmentTimelinePtr = ptr
+        super.init(fromPointer: spine_attachment_timeline_cast_to_timeline(ptr)!)
     }
 
     public convenience init(_ frameCount: Int, _ slotIndex: Int32) {
@@ -49,24 +53,47 @@ public class AttachmentTimeline: Timeline, SlotTimeline {
     }
 
     public var slotIndex: Int32 {
-        get {
-            let result = spine_attachment_timeline_get_slot_index(_ptr.assumingMemoryBound(to: spine_attachment_timeline_wrapper.self))
+        let result = spine_attachment_timeline_get_slot_index(_attachmentTimelinePtr)
         return result
-        }
-        set {
-            spine_attachment_timeline_set_slot_index(_ptr.assumingMemoryBound(to: spine_attachment_timeline_wrapper.self), newValue)
-        }
     }
 
     /// Sets the time and attachment name for the specified frame.
     ///
     /// - Parameter frame: Between 0 and frameCount, inclusive.
     /// - Parameter time: The frame time in seconds.
+    /// - Parameter attachmentName: An empty string clears the attachment.
     public func setFrame(_ frame: Int32, _ time: Float, _ attachmentName: String) {
-        spine_attachment_timeline_set_frame(_ptr.assumingMemoryBound(to: spine_attachment_timeline_wrapper.self), frame, time, attachmentName)
+        spine_attachment_timeline_set_frame(_attachmentTimelinePtr, frame, time, attachmentName)
+    }
+
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_attachment_timeline_rtti()
+        return Rtti(fromPointer: result!)
+    }
+
+    /// Linear search using a stride of 1.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search(_ frames: ArrayFloat, _ time: Float, _ last: Int32) -> Int32 {
+        let result = spine_attachment_timeline_search_1(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, last)
+        return result
+    }
+
+    /// Linear search using the specified stride.
+    ///
+    /// - Parameter time: Must be >= the first value in frames.
+    /// - Parameter last: A value previously returned by this method for these frames to resume the search, or 0.
+    ///
+    /// - Returns: The index of the last value < = time.
+    override public class func search2(_ frames: ArrayFloat, _ time: Float, _ step: Int32, _ last: Int32) -> Int32 {
+        let result = spine_attachment_timeline_search_2(frames._ptr.assumingMemoryBound(to: spine_array_float_wrapper.self), time, step, last)
+        return result
     }
 
     public func dispose() {
-        spine_attachment_timeline_dispose(_ptr.assumingMemoryBound(to: spine_attachment_timeline_wrapper.self))
+        spine_attachment_timeline_dispose(_attachmentTimelinePtr)
     }
 }

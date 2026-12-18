@@ -38,39 +38,42 @@ import SpineC
 @objc(SpinePathConstraint)
 @objcMembers
 public class PathConstraint: PathConstraintBase {
+    public let _pathConstraintPtr: spine_path_constraint
+
     @nonobjc
     public init(fromPointer ptr: spine_path_constraint) {
-        super.init(fromPointer: UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: spine_path_constraint_base_wrapper.self))
+        self._pathConstraintPtr = ptr
+        super.init(fromPointer: spine_path_constraint_cast_to_path_constraint_base(ptr)!)
     }
 
     public convenience init(_ data: PathConstraintData, _ skeleton: Skeleton) {
-        let ptr = spine_path_constraint_create(data._ptr.assumingMemoryBound(to: spine_path_constraint_data_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self))
+        let ptr = spine_path_constraint_create(data._pathConstraintDataPtr, skeleton._skeletonPtr)
         self.init(fromPointer: ptr!)
     }
 
     /// The bones that will be modified by this path constraint.
-    public var bones: ArrayBonePose {
-        let result = spine_path_constraint_get_bones(_ptr.assumingMemoryBound(to: spine_path_constraint_wrapper.self))
-        return ArrayBonePose(fromPointer: result!)
+    public var bones: ArrayBone {
+        let result = spine_path_constraint_get_bones(_pathConstraintPtr)
+        return ArrayBone(fromPointer: result!)
     }
 
     /// The slot whose path attachment will be used to constrained the bones.
     public var slot: Slot {
         get {
-            let result = spine_path_constraint_get_slot(_ptr.assumingMemoryBound(to: spine_path_constraint_wrapper.self))
+            let result = spine_path_constraint_get_slot(_pathConstraintPtr)
         return Slot(fromPointer: result!)
         }
         set {
-            spine_path_constraint_set_slot(_ptr.assumingMemoryBound(to: spine_path_constraint_wrapper.self), newValue._ptr.assumingMemoryBound(to: spine_slot_wrapper.self))
+            spine_path_constraint_set_slot(_pathConstraintPtr, newValue._slotPtr)
         }
     }
 
-    public func copyAttachment(_ skeleton: Skeleton) -> PathConstraint {
-        let result = spine_path_constraint_copy(_ptr.assumingMemoryBound(to: spine_path_constraint_wrapper.self), skeleton._ptr.assumingMemoryBound(to: spine_skeleton_wrapper.self))
-        return PathConstraint(fromPointer: result!)
+    override public class func rttiStatic() -> Rtti {
+        let result = spine_path_constraint_rtti()
+        return Rtti(fromPointer: result!)
     }
 
     public override func dispose() {
-        spine_path_constraint_dispose(_ptr.assumingMemoryBound(to: spine_path_constraint_wrapper.self))
+        spine_path_constraint_dispose(_pathConstraintPtr)
     }
 }

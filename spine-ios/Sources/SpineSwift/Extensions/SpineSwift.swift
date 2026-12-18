@@ -89,7 +89,7 @@ public func loadAtlas(_ atlasData: String) throws -> Atlas {
 
 /// Load skeleton data from JSON string
 public func loadSkeletonDataJson(atlas: Atlas, jsonData: String, path: String = "") throws -> SkeletonData {
-    let result = spine_skeleton_data_load_json(atlas._ptr.assumingMemoryBound(to: spine_atlas_wrapper.self), jsonData, path)
+    let result = spine_skeleton_data_load_json(atlas._atlasPtr, jsonData, path)
 
     // Check for error
     if let errorPtr = spine_skeleton_data_result_get_error(result) {
@@ -113,7 +113,7 @@ public func loadSkeletonDataJson(atlas: Atlas, jsonData: String, path: String = 
 public func loadSkeletonDataBinary(atlas: Atlas, binaryData: Data, path: String = "") throws -> SkeletonData {
     let result = binaryData.withUnsafeBytes { buffer in
         spine_skeleton_data_load_binary(
-            atlas._ptr.assumingMemoryBound(to: spine_atlas_wrapper.self),
+            atlas._atlasPtr,
             buffer.bindMemory(to: UInt8.self).baseAddress,
             Int32(buffer.count),
             path
