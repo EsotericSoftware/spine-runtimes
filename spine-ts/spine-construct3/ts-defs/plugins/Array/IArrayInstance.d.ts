@@ -3,7 +3,7 @@ type ArrayValueType = string | number;
 
 /** Represents the Array object.
  * @see {@link https://www.construct.net/make-games/manuals/construct-3/scripting/scripting-reference/plugin-interfaces/array | IArrayInstance documentation } */
-declare class IArrayInstance extends IWorldInstance
+declare class IArrayInstance extends IInstance
 {
 	readonly width: number;
 	readonly height: number;

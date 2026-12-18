@@ -47,7 +47,7 @@ type JSONValue = string | number | boolean | null
 type JSONObject = { [x: string]: JSONValue };
 type JSONArray = Array<JSONValue>;
 
-type CallFunctionParameter = string | number;
+type CallFunctionParameter = string | number | boolean;
 type CallFunctionReturnValue = string | number | null;
 
 interface ConstructEvent {

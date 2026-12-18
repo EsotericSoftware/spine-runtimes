@@ -45,6 +45,17 @@ declare class IRenderer
 	setFrontFaceWinding(m: RendererFrontFaceWinding): void;
 	getFrontFaceWinding(): RendererFrontFaceWinding;
 
+	setAlphaTestEnabled(e: boolean): void;
+	isAlphaTestEnabled(): boolean;
+	setAlphaThreshold(threshold: number): void;
+	getAlphaThreshold(): number;
+
+	set3dLightingEnabled(e: boolean): void;
+	is3dLightingEnabled(): boolean;
+
+	setScissorRect(x: number, y: number, w: number, h: number): void;
+	removeScissorRect(): void;
+
 	rect(r: DOMRect): void;
 	rect2(l: number, t: number, r: number, b: number): void;
 
@@ -57,7 +68,7 @@ declare class IRenderer
 	quad3D2(tlx: number, tly: number, tlz: number, trx: number, try_: number, trz: number, brx: number, bry: number, brz: number, blx: number, bly: number, blz: number, texQuad: DOMQuad): void;
 	quad3D3(tlx: number, tly: number, tlz: number, trx: number, try_: number, trz: number, brx: number, bry: number, brz: number, blx: number, bly: number, blz: number, texQuad: DOMQuad, colorArr: Float32Array): void;
 
-	drawMesh(posArr: Float32Array, uvArr: Float32Array, indexArr: Uint16Array, colorArr?: Float32Array): void;
+	drawMesh(posArr: Float32Array, uvArr: Float32Array, indexArr: Uint16Array, colorArr?: Float32Array, normalArr?: Float32Array): void;
 	createMeshData(vertexCount: number, indexCount: number, opts?: CreateMeshDataOptions): IMeshData;
 	drawMeshData(meshData: IMeshData, indexOffset?: number, indexCount?: number): void;
 

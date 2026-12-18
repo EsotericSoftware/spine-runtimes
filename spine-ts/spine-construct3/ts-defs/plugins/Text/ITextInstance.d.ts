@@ -6,6 +6,8 @@ declare class ITextInstance extends IWorldInstance
 	text: string;
 
 	typewriterText(str: string, duration: number): void;
+	typewriterFinish(): void;
+	
 	fontFace: string;
 	isBold: boolean;
 	isItalic: boolean;

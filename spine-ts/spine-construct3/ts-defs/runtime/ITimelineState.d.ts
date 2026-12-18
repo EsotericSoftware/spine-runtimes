@@ -4,4 +4,6 @@
 declare class ITimelineState extends ITimelineStateBase
 {
 	readonly name: string;
+
+	resetHierarchies(): void;
 }

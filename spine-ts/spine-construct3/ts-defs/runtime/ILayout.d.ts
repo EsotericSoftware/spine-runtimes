@@ -37,6 +37,11 @@ declare class ILayout extends ConstructEventTarget<LayoutEventMap>
     sampling: SamplingModeOrAutoType;
     readonly activeSampling: SamplingModeType;
 
+    /** @deprecated - use ambientLightColor */
+    ambientLightAmount: number;
+    
+    ambientLightColor: Vec3Arr;
+
     getLayer(nameOrIndex: LayerParameter): IAnyProjectLayer | null;
     getAllLayers(): IAnyProjectLayer[];
     allLayers(): Generator<IAnyProjectLayer>;

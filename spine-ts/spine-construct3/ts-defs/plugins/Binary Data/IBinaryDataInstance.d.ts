@@ -1,7 +1,7 @@
 ﻿
 /** Represents the Binary Data object.
  * @see {@link https://www.construct.net/make-games/manuals/construct-3/scripting/scripting-reference/plugin-interfaces/binary-data | IBinaryDataInstance documentation } */
-declare class IBinaryDataInstance extends IWorldInstance
+declare class IBinaryDataInstance extends IInstance
 {
 	/** Set the content of the Binary Data by copying the provided ArrayBuffer
 	 * or typed array.	 */

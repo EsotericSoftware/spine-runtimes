@@ -6,6 +6,8 @@ declare class ISpriteFontInstance extends IWorldInstance
 	text: string;
 
 	typewriterText(str: string, duration: number): void;
+	typewriterFinish(): void;
+	
 	characterScale: number;
 	characterSpacing: number;
 	lineHeight: number;

@@ -1,4 +1,7 @@
 declare namespace SDK {
+
+	type IWorldInstanceMaterialSurfaceType = "no-lighting" | "flat" | "smooth";
+
 	class IWorldInstance extends IObjectInstance {
 		GetBoundingBox(): SDK.Rect;
 		GetQuad(): SDK.Quad;
@@ -52,11 +55,6 @@ declare namespace SDK {
 		SetAngle(a: number): void;
 		GetAngle(): number;
 
-		SetQuaternion(qx: number, qy: number, qz: number, qw: number): void;
-		GetQuaternion(): Vec4Arr;
-		SetRotationEuler(rx: number, ry: number, rz: number): void;
-		GetRotationEuler(): Vec3Arr;
-
 		GetLayer(): SDK.ILayer;
 		GetLayout(): SDK.ILayout;
 
@@ -66,5 +64,14 @@ declare namespace SDK {
 		GetSampling(): SamplingModeOrAutoType;
 
 		GetActiveSampling(): SamplingModeType;
+
+		SetMaterialSurfaceType(m: IWorldInstanceMaterialSurfaceType): void;
+		GetMaterialSurfaceType(): IWorldInstanceMaterialSurfaceType;
+		SetTransmissiveness(t: number): void;
+		GetTransmissiveness(): number;
+		GetMetallic(): number;
+		SetMetallic(m: number): void;
+		GetRoughness(): number;
+		SetRoughness(r: number): void;
 	}
 }

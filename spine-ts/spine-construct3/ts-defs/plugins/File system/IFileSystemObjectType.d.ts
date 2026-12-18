@@ -72,6 +72,7 @@ declare class IFileSystemObjectType<InstType extends IInstance = IInstance> exte
 	removeEventListener<K extends keyof FSObjectTypeEventMap<InstType>>(type: K, listener: (ev: FSObjectTypeEventMap<InstType>[K]) => any): void;
 
 	readonly isSupported: boolean;
+	readonly supportsPickers: boolean;
 	readonly desktopFeaturesSupported: boolean;
 
 	hasPickerTag(pickerTag: string): boolean;
