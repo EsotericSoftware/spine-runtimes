@@ -39,6 +39,7 @@ import 'animation.dart';
 import 'arrays.dart';
 import 'bone_data.dart';
 import 'event_data.dart';
+import 'group_data.dart';
 import 'skin.dart';
 import 'slot_data.dart';
 
@@ -52,6 +53,9 @@ class SkeletonData {
 
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
+
+  /// The native pointer for the C type spine_skeleton_data
+  Pointer<spine_skeleton_data_wrapper> get skeletonDataNativePtr => _ptr;
 
   factory SkeletonData() {
     final ptr = SpineBindings.bindings.spine_skeleton_data_create();
@@ -75,6 +79,15 @@ class SkeletonData {
   SlotData? findSlot(String slotName) {
     final result = SpineBindings.bindings.spine_skeleton_data_find_slot(_ptr, slotName.toNativeUtf8().cast<Char>());
     return result.address == 0 ? null : SlotData.fromPointer(result);
+  }
+
+  /// Finds a group by comparing each group's name. It is more efficient to
+  /// cache the results of this method than to call it multiple times.
+  ///
+  /// Returns May be NULL.
+  GroupData? findGroup(String groupName) {
+    final result = SpineBindings.bindings.spine_skeleton_data_find_group(_ptr, groupName.toNativeUtf8().cast<Char>());
+    return result.address == 0 ? null : GroupData.fromPointer(result);
   }
 
   /// Returns May be NULL.
@@ -127,6 +140,12 @@ class SkeletonData {
     return ArraySlotData.fromPointer(result);
   }
 
+  /// The skeleton's groups.
+  ArrayGroupData get groups {
+    final result = SpineBindings.bindings.spine_skeleton_data_get_groups(_ptr);
+    return ArrayGroupData.fromPointer(result);
+  }
+
   /// All skins, including the default skin.
   ArraySkin get skins {
     final result = SpineBindings.bindings.spine_skeleton_data_get_skins(_ptr);
@@ -143,8 +162,7 @@ class SkeletonData {
   }
 
   set defaultSkin(Skin? value) {
-    SpineBindings.bindings
-        .spine_skeleton_data_set_default_skin(_ptr, value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+    SpineBindings.bindings.spine_skeleton_data_set_default_skin(_ptr, value?.skinNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// The skeleton's events.

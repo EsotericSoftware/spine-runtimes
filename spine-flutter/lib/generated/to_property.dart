@@ -48,6 +48,9 @@ abstract class ToProperty {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_to_property
+  Pointer<spine_to_property_wrapper> get toPropertyNativePtr => _ptr;
+
   Rtti get rtti {
     final result = SpineBindings.bindings.spine_to_property_get_rtti(_ptr);
     return Rtti.fromPointer(result);
@@ -55,14 +58,14 @@ abstract class ToProperty {
 
   /// Reads the mix for this property from the specified pose.
   double mix(TransformConstraintPose pose) {
-    final result = SpineBindings.bindings.spine_to_property_mix(_ptr, pose.nativePtr.cast());
+    final result = SpineBindings.bindings.spine_to_property_mix(_ptr, pose.transformConstraintPoseNativePtr);
     return result;
   }
 
   /// Applies the value to this property.
-  void apply(Skeleton skeleton, TransformConstraintPose pose, BonePose bone, double value, bool local, bool additive) {
+  void apply(Skeleton skeleton, BonePose bone, double value, double mix, bool local, bool relative, bool additive) {
     SpineBindings.bindings.spine_to_property_apply(
-        _ptr, skeleton.nativePtr.cast(), pose.nativePtr.cast(), bone.nativePtr.cast(), value, local, additive);
+        _ptr, skeleton.skeletonNativePtr, bone.bonePoseNativePtr, value, mix, local, relative, additive);
   }
 
   static Rtti rttiStatic() {

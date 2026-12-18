@@ -34,6 +34,7 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'arrays.dart';
 import 'path_constraint_base.dart';
 import 'path_constraint_data.dart';
@@ -51,8 +52,12 @@ class PathConstraint extends PathConstraintBase {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_path_constraint
+  Pointer<spine_path_constraint_wrapper> get pathConstraintNativePtr => _ptr;
+
   factory PathConstraint(PathConstraintData data, Skeleton skeleton) {
-    final ptr = SpineBindings.bindings.spine_path_constraint_create(data.nativePtr.cast(), skeleton.nativePtr.cast());
+    final ptr = SpineBindings.bindings
+        .spine_path_constraint_create(data.pathConstraintDataNativePtr, skeleton.skeletonNativePtr);
     return PathConstraint.fromPointer(ptr);
   }
 
@@ -61,15 +66,10 @@ class PathConstraint extends PathConstraintBase {
     SpineBindings.bindings.spine_path_constraint_dispose(_ptr);
   }
 
-  PathConstraint copy(Skeleton skeleton) {
-    final result = SpineBindings.bindings.spine_path_constraint_copy(_ptr, skeleton.nativePtr.cast());
-    return PathConstraint.fromPointer(result);
-  }
-
   /// The bones that will be modified by this path constraint.
-  ArrayBonePose get bones {
+  ArrayBone get bones {
     final result = SpineBindings.bindings.spine_path_constraint_get_bones(_ptr);
-    return ArrayBonePose.fromPointer(result);
+    return ArrayBone.fromPointer(result);
   }
 
   /// The slot whose path attachment will be used to constrained the bones.
@@ -79,6 +79,11 @@ class PathConstraint extends PathConstraintBase {
   }
 
   set slot(Slot value) {
-    SpineBindings.bindings.spine_path_constraint_set_slot(_ptr, value.nativePtr.cast());
+    SpineBindings.bindings.spine_path_constraint_set_slot(_ptr, value.slotNativePtr);
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_path_constraint_rtti();
+    return Rtti.fromPointer(result);
   }
 }

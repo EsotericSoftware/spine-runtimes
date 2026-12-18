@@ -47,9 +47,12 @@ class EventQueueEntry {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_event_queue_entry
+  Pointer<spine_event_queue_entry_wrapper> get eventQueueEntryNativePtr => _ptr;
+
   factory EventQueueEntry(EventType eventType, TrackEntry? trackEntry, Event? event) {
     final ptr = SpineBindings.bindings.spine_event_queue_entry_create(eventType.value,
-        trackEntry?.nativePtr.cast() ?? Pointer.fromAddress(0), event?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        trackEntry?.trackEntryNativePtr ?? Pointer.fromAddress(0), event?.eventNativePtr ?? Pointer.fromAddress(0));
     return EventQueueEntry.fromPointer(ptr);
   }
 
@@ -72,7 +75,8 @@ class EventQueueEntry {
   }
 
   set entry(TrackEntry? value) {
-    SpineBindings.bindings.spine_event_queue_entry_set__entry(_ptr, value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+    SpineBindings.bindings
+        .spine_event_queue_entry_set__entry(_ptr, value?.trackEntryNativePtr ?? Pointer.fromAddress(0));
   }
 
   Event? get event {
@@ -81,6 +85,6 @@ class EventQueueEntry {
   }
 
   set event(Event? value) {
-    SpineBindings.bindings.spine_event_queue_entry_set__event(_ptr, value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+    SpineBindings.bindings.spine_event_queue_entry_set__event(_ptr, value?.eventNativePtr ?? Pointer.fromAddress(0));
   }
 }

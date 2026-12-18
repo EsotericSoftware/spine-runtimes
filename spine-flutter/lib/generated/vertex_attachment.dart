@@ -34,13 +34,14 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'arrays.dart';
 import 'attachment.dart';
 import 'skeleton.dart';
 import 'slot.dart';
 
-/// An attachment with vertices that are transformed by one or more bones and
-/// can be deformed by SlotPose::getDeform().
+/// Base class for an attachment with vertices that are transformed by one or
+/// more bones and can be deformed by SlotPose::getDeform().
 abstract class VertexAttachment extends Attachment {
   final Pointer<spine_vertex_attachment_wrapper> _ptr;
 
@@ -51,16 +52,11 @@ abstract class VertexAttachment extends Attachment {
   @override
   Pointer get nativePtr => _ptr;
 
-  /// Gets a unique ID for this attachment.
-  int get id {
-    final result = SpineBindings.bindings.spine_vertex_attachment_get_id(_ptr);
-    return result;
-  }
+  /// The native pointer for the C type spine_vertex_attachment
+  Pointer<spine_vertex_attachment_wrapper> get vertexAttachmentNativePtr => _ptr;
 
-  /// The bones that affect the vertices. The entries are, for each vertex, the
-  /// number of bones affecting the vertex followed by that many bone indices,
-  /// which is Skeleton::getBones() index. Empty if this attachment has no
-  /// weights.
+  /// The bones that affect weighted vertices. Empty when
+  /// getWeightedVertexCount() is zero.
   ArrayInt get bones {
     final result = SpineBindings.bindings.spine_vertex_attachment_get_bones(_ptr);
     return ArrayInt.fromPointer(result);
@@ -70,10 +66,8 @@ abstract class VertexAttachment extends Attachment {
     SpineBindings.bindings.spine_vertex_attachment_set_bones(_ptr, value.nativePtr.cast());
   }
 
-  /// The vertex positions in the bone's coordinate system. For a non-weighted
-  /// attachment, the values are x,y pairs for each vertex. For a weighted
-  /// attachment, the values are x,y,weight triplets for each bone affecting
-  /// each vertex.
+  /// First getUnweightedVertexCount() values are x,y pairs. Remaining values
+  /// are x,y,weight influence triplets.
   ArrayFloat get vertices {
     final result = SpineBindings.bindings.spine_vertex_attachment_get_vertices(_ptr);
     return ArrayFloat.fromPointer(result);
@@ -92,13 +86,48 @@ abstract class VertexAttachment extends Attachment {
     SpineBindings.bindings.spine_vertex_attachment_set_world_vertices_length(_ptr, value);
   }
 
-  void copyTo(VertexAttachment other) {
-    SpineBindings.bindings.spine_vertex_attachment_copy_to(_ptr, other.nativePtr.cast());
+  int get weightedVertexCount {
+    final result = SpineBindings.bindings.spine_vertex_attachment_get_weighted_vertex_count(_ptr);
+    return result;
   }
 
-  void computeWorldVertices(
+  set weightedVertexCount(int value) {
+    SpineBindings.bindings.spine_vertex_attachment_set_weighted_vertex_count(_ptr, value);
+  }
+
+  int get unweightedVertexCount {
+    final result = SpineBindings.bindings.spine_vertex_attachment_get_unweighted_vertex_count(_ptr);
+    return result;
+  }
+
+  /// The number of deform values required by this attachment.
+  int get deformLength {
+    final result = SpineBindings.bindings.spine_vertex_attachment_get_deform_length(_ptr);
+    return result;
+  }
+
+  void copyTo(VertexAttachment other) {
+    SpineBindings.bindings.spine_vertex_attachment_copy_to(_ptr, other.vertexAttachmentNativePtr);
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_vertex_attachment_rtti();
+    return Rtti.fromPointer(result);
+  }
+
+  void computeWorldVertices(Skeleton skeleton, Slot slot, ArrayFloat worldVertices, int offset) {
+    SpineBindings.bindings.spine_vertex_attachment_compute_world_vertices_2(
+        _ptr, skeleton.skeletonNativePtr, slot.slotNativePtr, worldVertices.nativePtr.cast(), offset);
+  }
+
+  void computeWorldVertices2(Skeleton skeleton, Slot slot, int start, int count, ArrayFloat worldVertices, int offset) {
+    SpineBindings.bindings.spine_vertex_attachment_compute_world_vertices_4(
+        _ptr, skeleton.skeletonNativePtr, slot.slotNativePtr, start, count, worldVertices.nativePtr.cast(), offset);
+  }
+
+  void computeWorldVertices3(
       Skeleton skeleton, Slot slot, int start, int count, ArrayFloat worldVertices, int offset, int stride) {
-    SpineBindings.bindings.spine_vertex_attachment_compute_world_vertices_2(_ptr, skeleton.nativePtr.cast(),
-        slot.nativePtr.cast(), start, count, worldVertices.nativePtr.cast(), offset, stride);
+    SpineBindings.bindings.spine_vertex_attachment_compute_world_vertices_7(_ptr, skeleton.skeletonNativePtr,
+        slot.slotNativePtr, start, count, worldVertices.nativePtr.cast(), offset, stride);
   }
 }

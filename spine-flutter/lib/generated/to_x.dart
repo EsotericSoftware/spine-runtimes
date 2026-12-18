@@ -34,6 +34,7 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'to_property.dart';
 
 /// ToX wrapper
@@ -46,6 +47,9 @@ class ToX extends ToProperty {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_to_x
+  Pointer<spine_to_x_wrapper> get toXNativePtr => _ptr;
+
   factory ToX() {
     final ptr = SpineBindings.bindings.spine_to_x_create();
     return ToX.fromPointer(ptr);
@@ -53,5 +57,10 @@ class ToX extends ToProperty {
 
   void dispose() {
     SpineBindings.bindings.spine_to_x_dispose(_ptr);
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_to_x_rtti();
+    return Rtti.fromPointer(result);
   }
 }

@@ -38,11 +38,11 @@ import '../spine_bindings.dart';
 import 'arrays.dart';
 import 'mesh_attachment.dart';
 import 'region_attachment.dart';
+import 'sequence_mode.dart';
 import 'slot_pose.dart';
 import 'texture_region.dart';
 
-/// Holds texture regions, UVs, and vertex offsets for rendering a region or
-/// mesh attachment. Regions must be populated and update() called before use.
+/// Sequence wrapper
 class Sequence {
   final Pointer<spine_sequence_wrapper> _ptr;
 
@@ -50,6 +50,9 @@ class Sequence {
 
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
+
+  /// The native pointer for the C type spine_sequence
+  Pointer<spine_sequence_wrapper> get sequenceNativePtr => _ptr;
 
   /// [count] The number of texture regions this sequence will display.
   /// [pathSuffix] If true, getPath(String, int) has a numeric suffix. If false, all regions will use the same path, so count should be 1.
@@ -60,7 +63,7 @@ class Sequence {
 
   /// Copy constructor.
   factory Sequence.from(Sequence other) {
-    final ptr = SpineBindings.bindings.spine_sequence_create2(other.nativePtr.cast());
+    final ptr = SpineBindings.bindings.spine_sequence_create2(other.sequenceNativePtr);
     return Sequence.fromPointer(ptr);
   }
 
@@ -76,7 +79,17 @@ class Sequence {
 
   /// Returns the getRegions() index for SlotPose::getSequenceIndex().
   int resolveIndex(SlotPose pose) {
-    final result = SpineBindings.bindings.spine_sequence_resolve_index(_ptr, pose.nativePtr.cast());
+    final result = SpineBindings.bindings.spine_sequence_resolve_index(_ptr, pose.slotPoseNativePtr);
+    return result;
+  }
+
+  /// Returns the regions index to display for the specified time and mode.
+  ///
+  /// [index] The index at beforeTime.
+  /// [beforeTime] The time of the frame that set the index.
+  /// [delay] The time between regions.
+  int indexAt(double time, SequenceMode mode, int index, double beforeTime, double delay) {
+    final result = SpineBindings.bindings.spine_sequence_index_at(_ptr, time, mode.value, index, beforeTime, delay);
     return result;
   }
 
@@ -153,10 +166,10 @@ class Sequence {
   /// Computes UVs and offsets for the specified attachment. Must be called if
   /// the regions or attachment properties are changed.
   void update(RegionAttachment attachment) {
-    SpineBindings.bindings.spine_sequence_update_1(_ptr, attachment.nativePtr.cast());
+    SpineBindings.bindings.spine_sequence_update_1(_ptr, attachment.regionAttachmentNativePtr);
   }
 
   void update2(MeshAttachment attachment) {
-    SpineBindings.bindings.spine_sequence_update_2(_ptr, attachment.nativePtr.cast());
+    SpineBindings.bindings.spine_sequence_update_2(_ptr, attachment.meshAttachmentNativePtr);
   }
 }

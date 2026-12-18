@@ -34,11 +34,9 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
-import 'rtti.dart';
+import 'arrays.dart';
 import 'bone_local.dart';
-import 'physics.dart';
 import 'skeleton.dart';
-import 'update.dart';
 
 /// The applied local pose and world transform for a bone. This is the bone's
 /// unconstrained pose with constraints applied and the world transform computed
@@ -53,7 +51,7 @@ import 'update.dart';
 /// every descendant bone. It may be more convenient to modify the local
 /// transform instead, then call Skeleton::updateWorldTransform(Physics) to
 /// update the world transforms for all bones and apply constraints.
-class BonePose extends BoneLocal implements Update {
+class BonePose extends BoneLocal {
   final Pointer<spine_bone_pose_wrapper> _ptr;
 
   BonePose.fromPointer(this._ptr) : super.fromPointer(SpineBindings.bindings.spine_bone_pose_cast_to_bone_local(_ptr));
@@ -61,6 +59,9 @@ class BonePose extends BoneLocal implements Update {
   /// Get the native pointer for FFI calls
   @override
   Pointer get nativePtr => _ptr;
+
+  /// The native pointer for the C type spine_bone_pose
+  Pointer<spine_bone_pose_wrapper> get bonePoseNativePtr => _ptr;
 
   factory BonePose() {
     final ptr = SpineBindings.bindings.spine_bone_pose_create();
@@ -72,17 +73,13 @@ class BonePose extends BoneLocal implements Update {
     SpineBindings.bindings.spine_bone_pose_dispose(_ptr);
   }
 
-  @override
-  Rtti get rtti {
-    final result = SpineBindings.bindings.spine_bone_pose_get_rtti(_ptr);
-    return Rtti.fromPointer(result);
-  }
-
   /// Called by Skeleton::updateCache() to compute the world transform, if
-  /// needed.
-  @override
-  void update(Skeleton skeleton, Physics physics) {
-    SpineBindings.bindings.spine_bone_pose_update(_ptr, skeleton.nativePtr.cast(), physics.value);
+  /// needed. Computes the world transform if it is not current, first computing
+  /// parent world transforms as needed. Must be called on the applied pose
+  /// before reading world values during
+  /// Skeleton::updateWorldTransform(Physics), eg by constraints.
+  void validateWorldTransform(Skeleton skeleton) {
+    SpineBindings.bindings.spine_bone_pose_validate_world_transform(_ptr, skeleton.skeletonNativePtr);
   }
 
   /// Computes the world transform using the parent bone's world transform and
@@ -90,7 +87,7 @@ class BonePose extends BoneLocal implements Update {
   ///
   /// See World transforms in the Spine Runtimes Guide.
   void updateWorldTransform(Skeleton skeleton) {
-    SpineBindings.bindings.spine_bone_pose_update_world_transform(_ptr, skeleton.nativePtr.cast());
+    SpineBindings.bindings.spine_bone_pose_update_world_transform(_ptr, skeleton.skeletonNativePtr);
   }
 
   /// Computes the local transform values from the world transform.
@@ -100,7 +97,7 @@ class BonePose extends BoneLocal implements Update {
   /// equivalent to the local transform used to compute the world transform, but
   /// may not be identical.
   void updateLocalTransform(Skeleton skeleton) {
-    SpineBindings.bindings.spine_bone_pose_update_local_transform(_ptr, skeleton.nativePtr.cast());
+    SpineBindings.bindings.spine_bone_pose_update_local_transform(_ptr, skeleton.skeletonNativePtr);
   }
 
   /// If the world transform has been modified by constraints and the local
@@ -108,15 +105,21 @@ class BonePose extends BoneLocal implements Update {
   /// after Skeleton::updateWorldTransform(Physics) before using the applied
   /// local transform.
   void validateLocalTransform(Skeleton skeleton) {
-    SpineBindings.bindings.spine_bone_pose_validate_local_transform(_ptr, skeleton.nativePtr.cast());
+    SpineBindings.bindings.spine_bone_pose_validate_local_transform(_ptr, skeleton.skeletonNativePtr);
   }
 
+  /// Validates the local transform and marks the world transform of this bone
+  /// and its descendants as not current. Must be called on the applied pose
+  /// before modifying local values during
+  /// Skeleton::updateWorldTransform(Physics).
   void modifyLocal(Skeleton skeleton) {
-    SpineBindings.bindings.spine_bone_pose_modify_local(_ptr, skeleton.nativePtr.cast());
+    SpineBindings.bindings.spine_bone_pose_modify_local(_ptr, skeleton.skeletonNativePtr);
   }
 
-  void modifyWorld(Skeleton skeleton) {
-    SpineBindings.bindings.spine_bone_pose_modify_world(_ptr, skeleton.nativePtr.cast());
+  /// Computes stale bones between bones whose world values were written after
+  /// modifyWorld(Skeleton & , Array <Bone *> & , size_t).
+  static void validateParents(Skeleton skeleton, ArrayBone bones, int count) {
+    SpineBindings.bindings.spine_bone_pose_validate_parents(skeleton.skeletonNativePtr, bones.nativePtr.cast(), count);
   }
 
   /// The world transform [a b][c d] x-axis x component.
@@ -223,8 +226,18 @@ class BonePose extends BoneLocal implements Update {
     SpineBindings.bindings.spine_bone_pose_rotate_world(_ptr, degrees);
   }
 
-  static Rtti rttiStatic() {
-    final result = SpineBindings.bindings.spine_bone_pose_rtti();
-    return Rtti.fromPointer(result);
+  /// Validates the parent world transform, marks the local transform stale and
+  /// the world transforms of descendants as not current. Must be called on the
+  /// applied pose before modifying world values during
+  /// Skeleton::updateWorldTransform(Physics).
+  void modifyWorld(Skeleton skeleton) {
+    SpineBindings.bindings.spine_bone_pose_modify_world_1(_ptr, skeleton.skeletonNativePtr);
+  }
+
+  /// modifyWorld(Skeleton & ) for bones that may be descendants of each other,
+  /// so a bone's new world transform isn't reset by an ancestor's. Call
+  /// validateParents() after the world values were written.
+  static void modifyWorld2(Skeleton skeleton, ArrayBone bones, int count) {
+    SpineBindings.bindings.spine_bone_pose_modify_world_2(skeleton.skeletonNativePtr, bones.nativePtr.cast(), count);
   }
 }

@@ -35,28 +35,38 @@ import 'package:universal_ffi/ffi.dart';
 import 'package:universal_ffi/ffi_utils.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'arrays.dart';
 import 'bounding_box_attachment.dart';
 import 'clipping_attachment.dart';
 import 'mesh_attachment.dart';
 import 'path_attachment.dart';
-import 'slot_curve_timeline.dart';
+import 'percent_timeline.dart';
+import 'shape_attachment.dart';
+import 'slot_timeline.dart';
 import 'vertex_attachment.dart';
 
-/// Changes a slot's deform to deform a VertexAttachment.
-class DeformTimeline extends SlotCurveTimeline {
+/// Changes SlotPose::getDeform() to deform a VertexAttachment.
+class DeformTimeline extends PercentTimeline implements SlotTimeline {
   final Pointer<spine_deform_timeline_wrapper> _ptr;
 
   DeformTimeline.fromPointer(this._ptr)
-      : super.fromPointer(SpineBindings.bindings.spine_deform_timeline_cast_to_slot_curve_timeline(_ptr));
+      : super.fromPointer(SpineBindings.bindings.spine_deform_timeline_cast_to_percent_timeline(_ptr));
 
   /// Get the native pointer for FFI calls
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_deform_timeline
+  Pointer<spine_deform_timeline_wrapper> get deformTimelineNativePtr => _ptr;
+
+  @override
+  Pointer<spine_slot_timeline_wrapper> get slotTimelineNativePtr =>
+      SpineBindings.bindings.spine_deform_timeline_cast_to_slot_timeline(_ptr);
+
   factory DeformTimeline(int frameCount, int bezierCount, int slotIndex, VertexAttachment attachment) {
     final ptr = SpineBindings.bindings
-        .spine_deform_timeline_create(frameCount, bezierCount, slotIndex, attachment.nativePtr.cast());
+        .spine_deform_timeline_create(frameCount, bezierCount, slotIndex, attachment.vertexAttachmentNativePtr);
     return DeformTimeline.fromPointer(ptr);
   }
 
@@ -65,11 +75,17 @@ class DeformTimeline extends SlotCurveTimeline {
   }
 
   /// Sets the time and vertices for the specified frame.
-  void setFrame(int frameIndex, double time, ArrayFloat vertices) {
-    SpineBindings.bindings.spine_deform_timeline_set_frame(_ptr, frameIndex, time, vertices.nativePtr.cast());
+  ///
+  /// [frame] Between 0 and frameCount, inclusive.
+  /// [time] The frame time in seconds.
+  /// [vertices] Absolute vertex positions and deform offsets, VertexAttachment::getDeformLength() values.
+  void setFrame(int frame, double time, ArrayFloat vertices) {
+    SpineBindings.bindings.spine_deform_timeline_set_frame(_ptr, frame, time, vertices.nativePtr.cast());
   }
 
-  /// The attachment whose vertices will be deformed.
+  /// The attachment that will be deformed.
+  ///
+  /// See VertexAttachment::getTimelineAttachment().
   VertexAttachment get attachment {
     final result = SpineBindings.bindings.spine_deform_timeline_get_attachment(_ptr);
     final rtti = SpineBindings.bindings.spine_vertex_attachment_get_rtti(result);
@@ -87,17 +103,44 @@ class DeformTimeline extends SlotCurveTimeline {
       case 'PathAttachment':
         final castedPtr = SpineBindings.bindings.spine_vertex_attachment_cast_to_path_attachment(result);
         return PathAttachment.fromPointer(castedPtr);
+      case 'ShapeAttachment':
+        final castedPtr = SpineBindings.bindings.spine_vertex_attachment_cast_to_shape_attachment(result);
+        return ShapeAttachment.fromPointer(castedPtr);
       default:
         throw UnsupportedError('Unknown concrete type: $className for abstract class VertexAttachment');
     }
   }
 
-  set attachment(VertexAttachment value) {
-    SpineBindings.bindings.spine_deform_timeline_set_attachment(_ptr, value.nativePtr.cast());
+  @override
+  int get slotIndex {
+    final result = SpineBindings.bindings.spine_deform_timeline_get_slot_index(_ptr);
+    return result;
   }
 
-  double getCurvePercent(double time, int frame) {
-    final result = SpineBindings.bindings.spine_deform_timeline_get_curve_percent(_ptr, time, frame);
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_deform_timeline_rtti();
+    return Rtti.fromPointer(result);
+  }
+
+  /// Linear search using a stride of 1.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search(ArrayFloat frames, double time, int last) {
+    final result = SpineBindings.bindings.spine_deform_timeline_search_1(frames.nativePtr.cast(), time, last);
+    return result;
+  }
+
+  /// Linear search using the specified stride.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search2(ArrayFloat frames, double time, int step, int last) {
+    final result = SpineBindings.bindings.spine_deform_timeline_search_2(frames.nativePtr.cast(), time, step, last);
     return result;
   }
 }

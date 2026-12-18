@@ -34,11 +34,18 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
+import 'arrays.dart';
 import 'constraint_timeline.dart';
 import 'curve_timeline.dart';
 
-/// Changes a transform constraint's rotate, x, y, scaleX, scaleY, and shearY
-/// mix values.
+/// Changes TransformConstraintPose::getMixRotate(),
+/// TransformConstraintPose::getMixX(), TransformConstraintPose::getMixY(),
+/// TransformConstraintPose::getMixScaleX(),
+/// TransformConstraintPose::getMixScaleY(),
+/// TransformConstraintPose::getMixShearY(),
+/// TransformConstraintPose::getMixDistance(), and
+/// TransformConstraintPose::getMixDirection().
 class TransformConstraintTimeline extends CurveTimeline implements ConstraintTimeline {
   final Pointer<spine_transform_constraint_timeline_wrapper> _ptr;
 
@@ -49,25 +56,21 @@ class TransformConstraintTimeline extends CurveTimeline implements ConstraintTim
   @override
   Pointer get nativePtr => _ptr;
 
-  factory TransformConstraintTimeline(int frameCount, int bezierCount, int transformConstraintIndex) {
-    final ptr = SpineBindings.bindings
-        .spine_transform_constraint_timeline_create(frameCount, bezierCount, transformConstraintIndex);
+  /// The native pointer for the C type spine_transform_constraint_timeline
+  Pointer<spine_transform_constraint_timeline_wrapper> get transformConstraintTimelineNativePtr => _ptr;
+
+  @override
+  Pointer<spine_constraint_timeline_wrapper> get constraintTimelineNativePtr =>
+      SpineBindings.bindings.spine_transform_constraint_timeline_cast_to_constraint_timeline(_ptr);
+
+  factory TransformConstraintTimeline(int frameCount, int bezierCount, int constraintIndex) {
+    final ptr =
+        SpineBindings.bindings.spine_transform_constraint_timeline_create(frameCount, bezierCount, constraintIndex);
     return TransformConstraintTimeline.fromPointer(ptr);
   }
 
   void dispose() {
     SpineBindings.bindings.spine_transform_constraint_timeline_dispose(_ptr);
-  }
-
-  /// Sets the time, rotate mix, translate mix, scale mix, and shear mix for the
-  /// specified frame.
-  ///
-  /// [frame] Between 0 and frameCount, inclusive.
-  /// [time] The frame time in seconds.
-  void setFrame(int frame, double time, double mixRotate, double mixX, double mixY, double mixScaleX, double mixScaleY,
-      double mixShearY) {
-    SpineBindings.bindings.spine_transform_constraint_timeline_set_frame(
-        _ptr, frame, time, mixRotate, mixX, mixY, mixScaleX, mixScaleY, mixShearY);
   }
 
   @override
@@ -76,8 +79,48 @@ class TransformConstraintTimeline extends CurveTimeline implements ConstraintTim
     return result;
   }
 
-  @override
-  set constraintIndex(int value) {
-    SpineBindings.bindings.spine_transform_constraint_timeline_set_constraint_index(_ptr, value);
+  /// SETFRAMEChanges TransformConstraintPose::getMixRotate(),
+  /// TransformConstraintPose::getMixX(), TransformConstraintPose::getMixY(),
+  /// TransformConstraintPose::getMixScaleX(),
+  /// TransformConstraintPose::getMixScaleY(),
+  /// TransformConstraintPose::getMixShearY(),
+  /// TransformConstraintPose::getMixDistance(), and
+  /// TransformConstraintPose::getMixDirection().
+  ///
+  /// [frame] Between 0 and frameCount, inclusive.
+  /// [time] The frame time in seconds.
+  void setFrame(int frame, double time, double mixRotate, double mixX, double mixY, double mixScaleX, double mixScaleY,
+      double mixShearY, double mixDistance, double mixDirection) {
+    SpineBindings.bindings.spine_transform_constraint_timeline_set_frame(
+        _ptr, frame, time, mixRotate, mixX, mixY, mixScaleX, mixScaleY, mixShearY, mixDistance, mixDirection);
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_transform_constraint_timeline_rtti();
+    return Rtti.fromPointer(result);
+  }
+
+  /// Linear search using a stride of 1.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search(ArrayFloat frames, double time, int last) {
+    final result =
+        SpineBindings.bindings.spine_transform_constraint_timeline_search_1(frames.nativePtr.cast(), time, last);
+    return result;
+  }
+
+  /// Linear search using the specified stride.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search2(ArrayFloat frames, double time, int step, int last) {
+    final result =
+        SpineBindings.bindings.spine_transform_constraint_timeline_search_2(frames.nativePtr.cast(), time, step, last);
+    return result;
   }
 }

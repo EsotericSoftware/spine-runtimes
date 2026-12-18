@@ -32,15 +32,16 @@
 // AUTO GENERATED FILE, DO NOT EDIT.
 
 import 'package:universal_ffi/ffi.dart';
+import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
 import 'rtti.dart';
 
-/// An interface for timelines which change the property of a constraint.
+/// An interface for timelines that change a constraint's properties.
 abstract class ConstraintTimeline {
   Pointer get nativePtr;
+  Pointer<spine_constraint_timeline_wrapper> get constraintTimelineNativePtr;
   Rtti get rtti;
   int get constraintIndex;
-  set constraintIndex(int value);
   static Rtti rttiStatic() {
     final result = SpineBindings.bindings.spine_constraint_timeline_rtti();
     return Rtti.fromPointer(result);

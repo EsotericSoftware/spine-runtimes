@@ -34,11 +34,12 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
+import 'arrays.dart';
 import 'curve_timeline1.dart';
-import 'slot_timeline.dart';
 
-/// AlphaTimeline wrapper
-class AlphaTimeline extends CurveTimeline1 implements SlotTimeline {
+/// The base class for timelines that change the alpha of a Color.
+abstract class AlphaTimeline extends CurveTimeline1 {
   final Pointer<spine_alpha_timeline_wrapper> _ptr;
 
   AlphaTimeline.fromPointer(this._ptr)
@@ -48,23 +49,33 @@ class AlphaTimeline extends CurveTimeline1 implements SlotTimeline {
   @override
   Pointer get nativePtr => _ptr;
 
-  factory AlphaTimeline(int frameCount, int bezierCount, int slotIndex) {
-    final ptr = SpineBindings.bindings.spine_alpha_timeline_create(frameCount, bezierCount, slotIndex);
-    return AlphaTimeline.fromPointer(ptr);
+  /// The native pointer for the C type spine_alpha_timeline
+  Pointer<spine_alpha_timeline_wrapper> get alphaTimelineNativePtr => _ptr;
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_alpha_timeline_rtti();
+    return Rtti.fromPointer(result);
   }
 
-  void dispose() {
-    SpineBindings.bindings.spine_alpha_timeline_dispose(_ptr);
-  }
-
-  @override
-  int get slotIndex {
-    final result = SpineBindings.bindings.spine_alpha_timeline_get_slot_index(_ptr);
+  /// Linear search using a stride of 1.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search(ArrayFloat frames, double time, int last) {
+    final result = SpineBindings.bindings.spine_alpha_timeline_search_1(frames.nativePtr.cast(), time, last);
     return result;
   }
 
-  @override
-  set slotIndex(int value) {
-    SpineBindings.bindings.spine_alpha_timeline_set_slot_index(_ptr, value);
+  /// Linear search using the specified stride.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search2(ArrayFloat frames, double time, int step, int last) {
+    final result = SpineBindings.bindings.spine_alpha_timeline_search_2(frames.nativePtr.cast(), time, step, last);
+    return result;
   }
 }

@@ -38,26 +38,34 @@ import '../spine_bindings.dart';
 import 'atlas.dart';
 import 'attachment_loader.dart';
 import 'skeleton_data.dart';
+import 'skeleton_loader.dart';
 
 /// SkeletonBinary wrapper
-class SkeletonBinary {
+class SkeletonBinary extends SkeletonLoader {
   final Pointer<spine_skeleton_binary_wrapper> _ptr;
 
-  SkeletonBinary.fromPointer(this._ptr);
+  SkeletonBinary.fromPointer(this._ptr)
+      : super.fromPointer(SpineBindings.bindings.spine_skeleton_binary_cast_to_skeleton_loader(_ptr));
 
   /// Get the native pointer for FFI calls
+  @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_skeleton_binary
+  Pointer<spine_skeleton_binary_wrapper> get skeletonBinaryNativePtr => _ptr;
+
   factory SkeletonBinary(Atlas atlas) {
-    final ptr = SpineBindings.bindings.spine_skeleton_binary_create(atlas.nativePtr.cast());
+    final ptr = SpineBindings.bindings.spine_skeleton_binary_create(atlas.atlasNativePtr);
     return SkeletonBinary.fromPointer(ptr);
   }
 
   factory SkeletonBinary.variant2(AttachmentLoader attachmentLoader, bool ownsLoader) {
-    final ptr = SpineBindings.bindings.spine_skeleton_binary_create2(attachmentLoader.nativePtr.cast(), ownsLoader);
+    final ptr =
+        SpineBindings.bindings.spine_skeleton_binary_create2(attachmentLoader.attachmentLoaderNativePtr, ownsLoader);
     return SkeletonBinary.fromPointer(ptr);
   }
 
+  @override
   void dispose() {
     SpineBindings.bindings.spine_skeleton_binary_dispose(_ptr);
   }
@@ -66,10 +74,6 @@ class SkeletonBinary {
     final result =
         SpineBindings.bindings.spine_skeleton_binary_read_skeleton_data_file(_ptr, path.toNativeUtf8().cast<Char>());
     return result.address == 0 ? null : SkeletonData.fromPointer(result);
-  }
-
-  set scale(double value) {
-    SpineBindings.bindings.spine_skeleton_binary_set_scale(_ptr, value);
   }
 
   String get error {

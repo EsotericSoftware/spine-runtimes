@@ -34,6 +34,8 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
+import 'arrays.dart';
 import 'constraint_timeline.dart';
 import 'timeline.dart';
 
@@ -48,6 +50,13 @@ class PhysicsConstraintResetTimeline extends Timeline implements ConstraintTimel
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_physics_constraint_reset_timeline
+  Pointer<spine_physics_constraint_reset_timeline_wrapper> get physicsConstraintResetTimelineNativePtr => _ptr;
+
+  @override
+  Pointer<spine_constraint_timeline_wrapper> get constraintTimelineNativePtr =>
+      SpineBindings.bindings.spine_physics_constraint_reset_timeline_cast_to_constraint_timeline(_ptr);
+
   /// [constraintIndex] -1 for all physics constraints in the skeleton.
   factory PhysicsConstraintResetTimeline(int frameCount, int constraintIndex) {
     final ptr = SpineBindings.bindings.spine_physics_constraint_reset_timeline_create(frameCount, constraintIndex);
@@ -58,19 +67,48 @@ class PhysicsConstraintResetTimeline extends Timeline implements ConstraintTimel
     SpineBindings.bindings.spine_physics_constraint_reset_timeline_dispose(_ptr);
   }
 
+  /// The Skeleton::getConstraints() index of the physics constraint that will
+  /// be reset when this timeline is applied, or -1 if all physics constraints
+  /// in the skeleton will be reset.
   @override
   int get constraintIndex {
     final result = SpineBindings.bindings.spine_physics_constraint_reset_timeline_get_constraint_index(_ptr);
     return result;
   }
 
-  @override
-  set constraintIndex(int value) {
-    SpineBindings.bindings.spine_physics_constraint_reset_timeline_set_constraint_index(_ptr, value);
-  }
-
   /// Sets the time for the specified frame.
+  ///
+  /// [frame] Between 0 and frameCount, inclusive.
   void setFrame(int frame, double time) {
     SpineBindings.bindings.spine_physics_constraint_reset_timeline_set_frame(_ptr, frame, time);
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_physics_constraint_reset_timeline_rtti();
+    return Rtti.fromPointer(result);
+  }
+
+  /// Linear search using a stride of 1.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search(ArrayFloat frames, double time, int last) {
+    final result =
+        SpineBindings.bindings.spine_physics_constraint_reset_timeline_search_1(frames.nativePtr.cast(), time, last);
+    return result;
+  }
+
+  /// Linear search using the specified stride.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search2(ArrayFloat frames, double time, int step, int last) {
+    final result = SpineBindings.bindings
+        .spine_physics_constraint_reset_timeline_search_2(frames.nativePtr.cast(), time, step, last);
+    return result;
   }
 }

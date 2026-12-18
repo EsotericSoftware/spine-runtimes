@@ -34,27 +34,23 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
-import 'slot_curve_timeline.dart';
+import 'rtti.dart';
+import 'arrays.dart';
+import 'curve_timeline.dart';
 
-/// Changes RGB for a slot's color.
-class RgbTimeline extends SlotCurveTimeline {
+/// The base class for timelines that change the RGB of a Color.
+abstract class RgbTimeline extends CurveTimeline {
   final Pointer<spine_rgb_timeline_wrapper> _ptr;
 
   RgbTimeline.fromPointer(this._ptr)
-      : super.fromPointer(SpineBindings.bindings.spine_rgb_timeline_cast_to_slot_curve_timeline(_ptr));
+      : super.fromPointer(SpineBindings.bindings.spine_rgb_timeline_cast_to_curve_timeline(_ptr));
 
   /// Get the native pointer for FFI calls
   @override
   Pointer get nativePtr => _ptr;
 
-  factory RgbTimeline(int frameCount, int bezierCount, int slotIndex) {
-    final ptr = SpineBindings.bindings.spine_rgb_timeline_create(frameCount, bezierCount, slotIndex);
-    return RgbTimeline.fromPointer(ptr);
-  }
-
-  void dispose() {
-    SpineBindings.bindings.spine_rgb_timeline_dispose(_ptr);
-  }
+  /// The native pointer for the C type spine_rgb_timeline
+  Pointer<spine_rgb_timeline_wrapper> get rgbTimelineNativePtr => _ptr;
 
   /// Sets the time and color for the specified frame.
   ///
@@ -62,5 +58,32 @@ class RgbTimeline extends SlotCurveTimeline {
   /// [time] The frame time in seconds.
   void setFrame(int frame, double time, double r, double g, double b) {
     SpineBindings.bindings.spine_rgb_timeline_set_frame(_ptr, frame, time, r, g, b);
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_rgb_timeline_rtti();
+    return Rtti.fromPointer(result);
+  }
+
+  /// Linear search using a stride of 1.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search(ArrayFloat frames, double time, int last) {
+    final result = SpineBindings.bindings.spine_rgb_timeline_search_1(frames.nativePtr.cast(), time, last);
+    return result;
+  }
+
+  /// Linear search using the specified stride.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search2(ArrayFloat frames, double time, int step, int last) {
+    final result = SpineBindings.bindings.spine_rgb_timeline_search_2(frames.nativePtr.cast(), time, step, last);
+    return result;
   }
 }

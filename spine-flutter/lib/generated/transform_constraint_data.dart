@@ -38,16 +38,19 @@ import '../spine_bindings.dart';
 import 'rtti.dart';
 import 'arrays.dart';
 import 'bone_data.dart';
+import 'bone_pose.dart';
 import 'constraint.dart';
 import 'constraint_data.dart';
 import 'ik_constraint.dart';
 import 'path_constraint.dart';
 import 'physics_constraint.dart';
 import 'posed_data.dart';
+import 'range_constraint.dart';
 import 'skeleton.dart';
 import 'slider.dart';
 import 'transform_constraint.dart';
 import 'transform_constraint_pose.dart';
+import 'vertex_source.dart';
 
 /// Stores the setup pose for a TransformConstraint.
 ///
@@ -62,6 +65,13 @@ class TransformConstraintData extends PosedData implements ConstraintData {
   /// Get the native pointer for FFI calls
   @override
   Pointer get nativePtr => _ptr;
+
+  /// The native pointer for the C type spine_transform_constraint_data
+  Pointer<spine_transform_constraint_data_wrapper> get transformConstraintDataNativePtr => _ptr;
+
+  @override
+  Pointer<spine_constraint_data_wrapper> get constraintDataNativePtr =>
+      SpineBindings.bindings.spine_transform_constraint_data_cast_to_constraint_data(_ptr);
 
   factory TransformConstraintData(String name) {
     final ptr = SpineBindings.bindings.spine_transform_constraint_data_create(name.toNativeUtf8().cast<Char>());
@@ -82,7 +92,7 @@ class TransformConstraintData extends PosedData implements ConstraintData {
   @override
   Constraint createMethod(Skeleton skeleton) {
     final result =
-        SpineBindings.bindings.spine_transform_constraint_data_create_method(_ptr, skeleton.nativePtr.cast());
+        SpineBindings.bindings.spine_transform_constraint_data_create_method(_ptr, skeleton.skeletonNativePtr);
     final rtti = SpineBindings.bindings.spine_constraint_get_rtti(result);
     final className = SpineBindings.bindings.spine_rtti_get_class_name(rtti).cast<Utf8>().toDartString();
     switch (className) {
@@ -95,6 +105,9 @@ class TransformConstraintData extends PosedData implements ConstraintData {
       case 'PhysicsConstraint':
         final castedPtr = SpineBindings.bindings.spine_constraint_cast_to_physics_constraint(result);
         return PhysicsConstraint.fromPointer(castedPtr);
+      case 'RangeConstraint':
+        final castedPtr = SpineBindings.bindings.spine_constraint_cast_to_range_constraint(result);
+        return RangeConstraint.fromPointer(castedPtr);
       case 'Slider':
         final castedPtr = SpineBindings.bindings.spine_constraint_cast_to_slider(result);
         return Slider.fromPointer(castedPtr);
@@ -112,14 +125,54 @@ class TransformConstraintData extends PosedData implements ConstraintData {
     return ArrayBoneData.fromPointer(result);
   }
 
-  /// The bone whose world transform will be copied to the constrained bones.
-  BoneData get source {
+  /// The bone whose world transform will be copied to the constrained bones, or
+  /// NULL when the getVertexSource() is used.
+  BoneData? get source {
     final result = SpineBindings.bindings.spine_transform_constraint_data_get_source(_ptr);
-    return BoneData.fromPointer(result);
+    return result.address == 0 ? null : BoneData.fromPointer(result);
   }
 
-  set source(BoneData value) {
-    SpineBindings.bindings.spine_transform_constraint_data_set_source(_ptr, value.nativePtr.cast());
+  set source(BoneData? value) {
+    SpineBindings.bindings
+        .spine_transform_constraint_data_set_source(_ptr, value?.boneDataNativePtr ?? Pointer.fromAddress(0));
+  }
+
+  /// When set, the world transform is read from vertices instead of the source
+  /// bone. Owned by this data.
+  VertexSource? get vertexSource {
+    final result = SpineBindings.bindings.spine_transform_constraint_data_get_vertex_source(_ptr);
+    return result.address == 0 ? null : VertexSource.fromPointer(result);
+  }
+
+  set vertexSource(VertexSource? value) {
+    SpineBindings.bindings.spine_transform_constraint_data_set_vertex_source(
+        _ptr, value?.vertexSourceNativePtr ?? Pointer.fromAddress(0));
+  }
+
+  /// When set, the source bone is read relative to this bone, see
+  /// getLocalSource(). Otherwise distance and direction are relative to the
+  /// source bone's parent or the skeleton origin.
+  BoneData? get relativeSource {
+    final result = SpineBindings.bindings.spine_transform_constraint_data_get_relative_source(_ptr);
+    return result.address == 0 ? null : BoneData.fromPointer(result);
+  }
+
+  set relativeSource(BoneData? value) {
+    SpineBindings.bindings
+        .spine_transform_constraint_data_set_relative_source(_ptr, value?.boneDataNativePtr ?? Pointer.fromAddress(0));
+  }
+
+  /// When set, the constrained bones are set relative to this bone, see
+  /// getLocalTarget(). Otherwise distance and direction are relative to each
+  /// constrained bone's parent or the skeleton origin.
+  BoneData? get relativeTarget {
+    final result = SpineBindings.bindings.spine_transform_constraint_data_get_relative_target(_ptr);
+    return result.address == 0 ? null : BoneData.fromPointer(result);
+  }
+
+  set relativeTarget(BoneData? value) {
+    SpineBindings.bindings
+        .spine_transform_constraint_data_set_relative_target(_ptr, value?.boneDataNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// An offset added to the constrained bone rotation.
@@ -214,8 +267,8 @@ class TransformConstraintData extends PosedData implements ConstraintData {
     SpineBindings.bindings.spine_transform_constraint_data_set_additive(_ptr, value);
   }
 
-  /// Prevents constrained bones from exceeding the ranged defined by offset and
-  /// max.
+  /// Prevents constrained bones from exceeding the range defined by
+  /// ToProperty::_offset and ToProperty::_max.
   bool get clamp {
     final result = SpineBindings.bindings.spine_transform_constraint_data_get_clamp(_ptr);
     return result;
@@ -225,10 +278,47 @@ class TransformConstraintData extends PosedData implements ConstraintData {
     SpineBindings.bindings.spine_transform_constraint_data_set_clamp(_ptr, value);
   }
 
+  /// When clamped, a percentage (0-1) of half of each property's range, the
+  /// distance from the limits where the value slows.
+  double get softness {
+    final result = SpineBindings.bindings.spine_transform_constraint_data_get_softness(_ptr);
+    return result;
+  }
+
+  set softness(double value) {
+    SpineBindings.bindings.spine_transform_constraint_data_set_softness(_ptr, value);
+  }
+
   /// The mapping of transform properties to other transform properties.
   ArrayFromProperty get properties {
     final result = SpineBindings.bindings.spine_transform_constraint_data_get_properties(_ptr);
     return ArrayFromProperty.fromPointer(result);
+  }
+
+  /// Returns the angle wrapped to within 180 degrees of the center.
+  static double wrap(double degrees, double center) {
+    final result = SpineBindings.bindings.spine_transform_constraint_data_wrap(degrees, center);
+    return result;
+  }
+
+  /// Sets out to the bone's world transform relative to another bone, so world
+  /// FromProperty values and ToProperty values are relative to it.
+  static void relative(
+      Skeleton skeleton, BonePose bone, BonePose relative, bool local, double offsetX, double offsetY, BonePose out) {
+    SpineBindings.bindings.spine_transform_constraint_data_relative(skeleton.skeletonNativePtr, bone.bonePoseNativePtr,
+        relative.bonePoseNativePtr, local, offsetX, offsetY, out.bonePoseNativePtr);
+  }
+
+  /// Sets the bone's world transform from a pose relative to another bone, the
+  /// inverse of relative().
+  static void world(Skeleton skeleton, BonePose pose, BonePose relative, bool local, BonePose bone) {
+    SpineBindings.bindings.spine_transform_constraint_data_world(
+        skeleton.skeletonNativePtr, pose.bonePoseNativePtr, relative.bonePoseNativePtr, local, bone.bonePoseNativePtr);
+  }
+
+  int mapped() {
+    final result = SpineBindings.bindings.spine_transform_constraint_data_mapped(_ptr);
+    return result;
   }
 
   /// The setup pose that most animations are relative to.
@@ -240,5 +330,12 @@ class TransformConstraintData extends PosedData implements ConstraintData {
   static Rtti rttiStatic() {
     final result = SpineBindings.bindings.spine_transform_constraint_data_rtti();
     return Rtti.fromPointer(result);
+  }
+
+  /// Sets the distance or direction of the bone from the origin.
+  static void polar(Skeleton skeleton, BonePose bone, double value, bool local, bool relative, bool additive,
+      double mix, bool distance) {
+    SpineBindings.bindings.spine_transform_constraint_data_polar_2(
+        skeleton.skeletonNativePtr, bone.bonePoseNativePtr, value, local, relative, additive, mix, distance);
   }
 }

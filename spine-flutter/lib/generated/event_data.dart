@@ -46,6 +46,9 @@ class EventData {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_event_data
+  Pointer<spine_event_data_wrapper> get eventDataNativePtr => _ptr;
+
   factory EventData(String name) {
     final ptr = SpineBindings.bindings.spine_event_data_create(name.toNativeUtf8().cast<Char>());
     return EventData.fromPointer(ptr);
@@ -67,8 +70,20 @@ class EventData {
     return result.cast<Utf8>().toDartString();
   }
 
+  /// Also sets hasAudioPath() to true.
   set audioPath(String value) {
     SpineBindings.bindings.spine_event_data_set_audio_path(_ptr, value.toNativeUtf8().cast<Char>());
+  }
+
+  /// True if the event has an audio path, even an empty one. Events with audio
+  /// have a volume and balance.
+  bool get hasAudioPath {
+    final result = SpineBindings.bindings.spine_event_data_has_audio_path(_ptr);
+    return result;
+  }
+
+  set hasAudioPath(bool value) {
+    SpineBindings.bindings.spine_event_data_set_has_audio_path(_ptr, value);
   }
 
   /// The setup values that are shared by all events with this data.

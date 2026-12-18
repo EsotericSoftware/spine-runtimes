@@ -45,6 +45,9 @@ class TextureRegion {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_texture_region
+  Pointer<spine_texture_region_wrapper> get textureRegionNativePtr => _ptr;
+
   factory TextureRegion() {
     final ptr = SpineBindings.bindings.spine_texture_region_create();
     return TextureRegion.fromPointer(ptr);

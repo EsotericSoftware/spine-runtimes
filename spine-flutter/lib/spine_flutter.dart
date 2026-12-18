@@ -29,8 +29,11 @@
 // SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
 
-import 'spine_dart.dart';
-export 'spine_dart.dart';
+// Spine's Paint (shape paints) and Align (stroke alignment) are hidden, so they don't shadow Flutter's Paint (dart:ui) or clash
+// with Flutter's Align widget in code importing this library. Import 'package:spine_flutter/spine_dart.dart', eg with a
+// prefix, to use them.
+import 'spine_dart.dart' hide Paint, Align;
+export 'spine_dart.dart' hide Paint, Align;
 import 'raw_image_provider.dart';
 export 'spine_widget.dart';
 export 'raw_image_provider.dart';
@@ -120,19 +123,23 @@ class AtlasFlutter extends Atlas {
       final image = frameInfo.image;
       pages.add(image);
 
-      // Create paints for each blend mode
+      // Create paints for each blend mode, sharing one paint per Flutter blend mode
       final pagePaints = <BlendMode, Paint>{};
+      final flutterPaints = <rendering.BlendMode, Paint>{};
       for (final blendMode in BlendMode.values) {
-        pagePaints[blendMode] = Paint()
-          ..shader = ImageShader(
-            image,
-            TileMode.clamp,
-            TileMode.clamp,
-            Matrix4.identity().storage,
-            filterQuality: filterQuality,
-          )
-          ..isAntiAlias = true
-          ..blendMode = blendMode.toFlutterBlendMode();
+        final flutterBlendMode = blendMode.toFlutterBlendMode();
+        pagePaints[blendMode] = flutterPaints.putIfAbsent(
+            flutterBlendMode,
+            () => Paint()
+              ..shader = ImageShader(
+                image,
+                TileMode.clamp,
+                TileMode.clamp,
+                Matrix4.identity().storage,
+                filterQuality: filterQuality,
+              )
+              ..isAntiAlias = true
+              ..blendMode = flutterBlendMode);
       }
       paints.add(pagePaints);
     }
@@ -258,16 +265,26 @@ class SkeletonDataFlutter extends SkeletonData {
 
 /// Extension to convert Spine BlendMode to Flutter BlendMode
 extension BlendModeExtensions on BlendMode {
+  /// Returns the Flutter blend mode to draw this blend mode with. Render commands only carry simple blend modes: spine-cpp's
+  /// SkeletonRenderer replaces special modes with their fallback ([BlendPose.blendFallback]), draws additive with a blend
+  /// amount of 0 as normal, and skips hidden slots ([Slot.isHidden]). Modes Flutter can't draw (multiply2, subtract, linear
+  /// burn) and any other modes are drawn as normal.
   rendering.BlendMode toFlutterBlendMode() {
     switch (this) {
-      case BlendMode.normal:
-        return rendering.BlendMode.srcOver;
       case BlendMode.additive:
         return rendering.BlendMode.plus;
       case BlendMode.multiply:
         return rendering.BlendMode.multiply;
       case BlendMode.screen:
         return rendering.BlendMode.screen;
+      case BlendMode.darken:
+        return rendering.BlendMode.darken;
+      case BlendMode.lighten:
+        return rendering.BlendMode.lighten;
+      case BlendMode.exclusion:
+        return rendering.BlendMode.exclusion;
+      default:
+        return rendering.BlendMode.srcOver;
     }
   }
 }
@@ -491,6 +508,9 @@ class SkeletonDrawableFlutter extends SkeletonDrawable {
     var commands = renderFlutter();
 
     for (final cmd in commands) {
+      // Hidden slots are never drawn. spine-cpp's SkeletonRenderer already skips them, this is only a safeguard.
+      if (cmd.blendMode == BlendMode.hidden) continue;
+
       // Get the paint for this atlas page and blend mode
       Paint? paint;
       if (cmd.atlasPageIndex < atlasFlutter.atlasPagePaints.length) {

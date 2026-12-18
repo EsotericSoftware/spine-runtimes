@@ -35,7 +35,7 @@ import 'package:universal_ffi/ffi.dart';
 import 'package:universal_ffi/ffi_utils.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
-import 'blend_mode.dart';
+import 'arrays.dart';
 import 'bone_data.dart';
 import 'posed_data.dart';
 import 'slot_pose.dart';
@@ -50,9 +50,12 @@ class SlotData extends PosedData {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_slot_data
+  Pointer<spine_slot_data_wrapper> get slotDataNativePtr => _ptr;
+
   factory SlotData(int index, String name, BoneData boneData) {
     final ptr = SpineBindings.bindings
-        .spine_slot_data_create(index, name.toNativeUtf8().cast<Char>(), boneData.nativePtr.cast());
+        .spine_slot_data_create(index, name.toNativeUtf8().cast<Char>(), boneData.boneDataNativePtr);
     return SlotData.fromPointer(ptr);
   }
 
@@ -84,14 +87,10 @@ class SlotData extends PosedData {
     return result.cast<Utf8>().toDartString();
   }
 
-  /// The blend mode for drawing the slot's attachment.
-  BlendMode get blendMode {
-    final result = SpineBindings.bindings.spine_slot_data_get_blend_mode(_ptr);
-    return BlendMode.fromValue(result);
-  }
-
-  set blendMode(BlendMode value) {
-    SpineBindings.bindings.spine_slot_data_set_blend_mode(_ptr, value.value);
+  /// Ordered group memberships, outer to inner.
+  ArrayGroupData get groups {
+    final result = SpineBindings.bindings.spine_slot_data_get_groups(_ptr);
+    return ArrayGroupData.fromPointer(result);
   }
 
   /// False if the slot was hidden in Spine and nonessential data was exported.

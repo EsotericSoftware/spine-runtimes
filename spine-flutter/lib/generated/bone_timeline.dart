@@ -32,15 +32,16 @@
 // AUTO GENERATED FILE, DO NOT EDIT.
 
 import 'package:universal_ffi/ffi.dart';
+import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
 import 'rtti.dart';
 
-/// An interface for timelines which change the property of a bone.
+/// An interface for timelines that change a bone's properties.
 abstract class BoneTimeline {
   Pointer get nativePtr;
+  Pointer<spine_bone_timeline_wrapper> get boneTimelineNativePtr;
   Rtti get rtti;
   int get boneIndex;
-  set boneIndex(int value);
   static Rtti rttiStatic() {
     final result = SpineBindings.bindings.spine_bone_timeline_rtti();
     return Rtti.fromPointer(result);

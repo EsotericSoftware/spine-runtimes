@@ -32,24 +32,24 @@
 // AUTO GENERATED FILE, DO NOT EDIT.
 
 import 'package:universal_ffi/ffi.dart';
+import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
 import 'rtti.dart';
 import 'constraint_data.dart';
 import 'physics.dart';
 import 'skeleton.dart';
-import 'update.dart';
 
 /// Constraint wrapper
-abstract class Constraint implements Update {
-  @override
+abstract class Constraint {
   Pointer get nativePtr;
-  @override
+  Pointer<spine_constraint_wrapper> get constraintNativePtr;
   Rtti get rtti;
   ConstraintData get data;
-  void sort(Skeleton skeleton);
+  void apply(Skeleton skeleton, Physics physics);
   bool get isSourceActive;
-  @override
-  void update(Skeleton skeleton, Physics physics);
+  bool get isActive;
+  void setupPose();
+  Constraint copy(Skeleton skeleton);
   static Rtti rttiStatic() {
     final result = SpineBindings.bindings.spine_constraint_rtti();
     return Rtti.fromPointer(result);

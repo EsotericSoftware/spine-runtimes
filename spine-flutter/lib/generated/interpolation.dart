@@ -45,6 +45,9 @@ class Interpolation {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_interpolation
+  Pointer<spine_interpolation_wrapper> get interpolationNativePtr => _ptr;
+
   static Interpolation linear() {
     final result = SpineBindings.bindings.spine_interpolation_linear();
     return Interpolation.fromPointer(result);

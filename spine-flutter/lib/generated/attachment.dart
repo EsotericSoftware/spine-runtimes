@@ -43,6 +43,8 @@ import 'mesh_attachment.dart';
 import 'path_attachment.dart';
 import 'point_attachment.dart';
 import 'region_attachment.dart';
+import 'scissor_attachment.dart';
+import 'shape_attachment.dart';
 
 /// The base class for all attachments. Multiple Skeleton instances, slots, or
 /// skins can use the same attachments.
@@ -54,14 +56,45 @@ abstract class Attachment {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_attachment
+  Pointer<spine_attachment_wrapper> get attachmentNativePtr => _ptr;
+
   Rtti get rtti {
     final result = SpineBindings.bindings.spine_attachment_get_rtti(_ptr);
     return Rtti.fromPointer(result);
   }
 
+  /// Ordered group memberships, outer to inner. Only used if hasGroups() is
+  /// true, else the attachment inherits the slot's groups.
+  ArrayGroupData get groups {
+    final result = SpineBindings.bindings.spine_attachment_get_groups(_ptr);
+    return ArrayGroupData.fromPointer(result);
+  }
+
+  /// False means the attachment inherits its slot's groups. True with an empty
+  /// array means no group memberships.
+  bool get hasGroups {
+    final result = SpineBindings.bindings.spine_attachment_has_groups(_ptr);
+    return result;
+  }
+
+  set groups(ArrayGroupData value) {
+    SpineBindings.bindings.spine_attachment_set_groups(_ptr, value.nativePtr.cast());
+  }
+
+  void clearGroups() {
+    SpineBindings.bindings.spine_attachment_clear_groups(_ptr);
+  }
+
   String get name {
     final result = SpineBindings.bindings.spine_attachment_get_name(_ptr);
     return result.cast<Utf8>().toDartString();
+  }
+
+  /// Returns a unique ID for this attachment.
+  int get id {
+    final result = SpineBindings.bindings.spine_attachment_get_id(_ptr);
+    return result;
   }
 
   Attachment copy() {
@@ -87,6 +120,12 @@ abstract class Attachment {
       case 'RegionAttachment':
         final castedPtr = SpineBindings.bindings.spine_attachment_cast_to_region_attachment(result);
         return RegionAttachment.fromPointer(castedPtr);
+      case 'ScissorAttachment':
+        final castedPtr = SpineBindings.bindings.spine_attachment_cast_to_scissor_attachment(result);
+        return ScissorAttachment.fromPointer(castedPtr);
+      case 'ShapeAttachment':
+        final castedPtr = SpineBindings.bindings.spine_attachment_cast_to_shape_attachment(result);
+        return ShapeAttachment.fromPointer(castedPtr);
       default:
         throw UnsupportedError('Unknown concrete type: $className for abstract class Attachment');
     }
@@ -116,6 +155,12 @@ abstract class Attachment {
       case 'RegionAttachment':
         final castedPtr = SpineBindings.bindings.spine_attachment_cast_to_region_attachment(result);
         return RegionAttachment.fromPointer(castedPtr);
+      case 'ScissorAttachment':
+        final castedPtr = SpineBindings.bindings.spine_attachment_cast_to_scissor_attachment(result);
+        return ScissorAttachment.fromPointer(castedPtr);
+      case 'ShapeAttachment':
+        final castedPtr = SpineBindings.bindings.spine_attachment_cast_to_shape_attachment(result);
+        return ShapeAttachment.fromPointer(castedPtr);
       default:
         throw UnsupportedError('Unknown concrete type: $className for abstract class Attachment');
     }
@@ -123,7 +168,7 @@ abstract class Attachment {
 
   set timelineAttachment(Attachment? value) {
     SpineBindings.bindings
-        .spine_attachment_set_timeline_attachment(_ptr, value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_attachment_set_timeline_attachment(_ptr, value?.attachmentNativePtr ?? Pointer.fromAddress(0));
   }
 
   ArrayInt get timelineSlots {
@@ -143,6 +188,20 @@ abstract class Attachment {
   bool isTimelineActive(ArraySlot slots, int slotIndex, bool appliedPose) {
     final result = SpineBindings.bindings
         .spine_attachment_is_timeline_active(_ptr, slots.nativePtr.cast(), slotIndex, appliedPose);
+    return result;
+  }
+
+  /// The setup values of the attachment's keyable properties, or an empty array
+  /// if the attachment has none.
+  ArrayFloat get setupBlock {
+    final result = SpineBindings.bindings.spine_attachment_get_setup_block(_ptr);
+    return ArrayFloat.fromPointer(result);
+  }
+
+  /// False if the attachment has no keyable properties, in which case
+  /// getSetupBlock() is empty.
+  bool get hasSetupBlock {
+    final result = SpineBindings.bindings.spine_attachment_has_setup_block(_ptr);
     return result;
   }
 

@@ -44,6 +44,9 @@ class PathConstraintPose {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_path_constraint_pose
+  Pointer<spine_path_constraint_pose_wrapper> get pathConstraintPoseNativePtr => _ptr;
+
   factory PathConstraintPose() {
     final ptr = SpineBindings.bindings.spine_path_constraint_pose_create();
     return PathConstraintPose.fromPointer(ptr);
@@ -54,7 +57,7 @@ class PathConstraintPose {
   }
 
   void set(PathConstraintPose pose) {
-    SpineBindings.bindings.spine_path_constraint_pose_set(_ptr, pose.nativePtr.cast());
+    SpineBindings.bindings.spine_path_constraint_pose_set(_ptr, pose.pathConstraintPoseNativePtr);
   }
 
   /// The position along the path.

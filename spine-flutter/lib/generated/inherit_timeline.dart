@@ -34,11 +34,13 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
+import 'arrays.dart';
 import 'bone_timeline.dart';
 import 'inherit.dart';
 import 'timeline.dart';
 
-/// Changes a bone's inherit mode.
+/// Changes BonePose::getInherit().
 class InheritTimeline extends Timeline implements BoneTimeline {
   final Pointer<spine_inherit_timeline_wrapper> _ptr;
 
@@ -48,6 +50,13 @@ class InheritTimeline extends Timeline implements BoneTimeline {
   /// Get the native pointer for FFI calls
   @override
   Pointer get nativePtr => _ptr;
+
+  /// The native pointer for the C type spine_inherit_timeline
+  Pointer<spine_inherit_timeline_wrapper> get inheritTimelineNativePtr => _ptr;
+
+  @override
+  Pointer<spine_bone_timeline_wrapper> get boneTimelineNativePtr =>
+      SpineBindings.bindings.spine_inherit_timeline_cast_to_bone_timeline(_ptr);
 
   factory InheritTimeline(int frameCount, int boneIndex) {
     final ptr = SpineBindings.bindings.spine_inherit_timeline_create(frameCount, boneIndex);
@@ -72,8 +81,30 @@ class InheritTimeline extends Timeline implements BoneTimeline {
     return result;
   }
 
-  @override
-  set boneIndex(int value) {
-    SpineBindings.bindings.spine_inherit_timeline_set_bone_index(_ptr, value);
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_inherit_timeline_rtti();
+    return Rtti.fromPointer(result);
+  }
+
+  /// Linear search using a stride of 1.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search(ArrayFloat frames, double time, int last) {
+    final result = SpineBindings.bindings.spine_inherit_timeline_search_1(frames.nativePtr.cast(), time, last);
+    return result;
+  }
+
+  /// Linear search using the specified stride.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search2(ArrayFloat frames, double time, int step, int last) {
+    final result = SpineBindings.bindings.spine_inherit_timeline_search_2(frames.nativePtr.cast(), time, step, last);
+    return result;
   }
 }

@@ -35,6 +35,7 @@ import 'package:universal_ffi/ffi.dart';
 import 'package:universal_ffi/ffi_utils.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'arrays.dart';
 import 'color.dart';
 import 'sequence.dart';
@@ -52,9 +53,12 @@ class MeshAttachment extends VertexAttachment {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_mesh_attachment
+  Pointer<spine_mesh_attachment_wrapper> get meshAttachmentNativePtr => _ptr;
+
   factory MeshAttachment(String name, Sequence? sequence) {
     final ptr = SpineBindings.bindings.spine_mesh_attachment_create(
-        name.toNativeUtf8().cast<Char>(), sequence?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        name.toNativeUtf8().cast<Char>(), sequence?.sequenceNativePtr ?? Pointer.fromAddress(0));
     return MeshAttachment.fromPointer(ptr);
   }
 
@@ -123,7 +127,7 @@ class MeshAttachment extends VertexAttachment {
 
   set sourceMesh(MeshAttachment? value) {
     SpineBindings.bindings
-        .spine_mesh_attachment_set_source_mesh(_ptr, value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_mesh_attachment_set_source_mesh(_ptr, value?.meshAttachmentNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Vertex index pairs describing edges for controlling triangulation, or
@@ -166,6 +170,11 @@ class MeshAttachment extends VertexAttachment {
   /// [uvs] Output array for the computed UVs, same length as regionUVs.
   static void computeUVs(TextureRegion? region, ArrayFloat regionUVs, ArrayFloat uvs) {
     SpineBindings.bindings.spine_mesh_attachment_compute_u_vs(
-        region?.nativePtr.cast() ?? Pointer.fromAddress(0), regionUVs.nativePtr.cast(), uvs.nativePtr.cast());
+        region?.textureRegionNativePtr ?? Pointer.fromAddress(0), regionUVs.nativePtr.cast(), uvs.nativePtr.cast());
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_mesh_attachment_rtti();
+    return Rtti.fromPointer(result);
   }
 }

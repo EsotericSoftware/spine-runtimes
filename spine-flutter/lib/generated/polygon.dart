@@ -45,6 +45,9 @@ class Polygon {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_polygon
+  Pointer<spine_polygon_wrapper> get polygonNativePtr => _ptr;
+
   factory Polygon() {
     final ptr = SpineBindings.bindings.spine_polygon_create();
     return Polygon.fromPointer(ptr);

@@ -46,6 +46,9 @@ class SkeletonRenderer {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_skeleton_renderer
+  Pointer<spine_skeleton_renderer_wrapper> get skeletonRendererNativePtr => _ptr;
+
   factory SkeletonRenderer() {
     final ptr = SpineBindings.bindings.spine_skeleton_renderer_create();
     return SkeletonRenderer.fromPointer(ptr);
@@ -56,7 +59,7 @@ class SkeletonRenderer {
   }
 
   RenderCommand? render(Skeleton skeleton) {
-    final result = SpineBindings.bindings.spine_skeleton_renderer_render(_ptr, skeleton.nativePtr.cast());
+    final result = SpineBindings.bindings.spine_skeleton_renderer_render(_ptr, skeleton.skeletonNativePtr);
     return result.address == 0 ? null : RenderCommand.fromPointer(result);
   }
 }

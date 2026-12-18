@@ -44,6 +44,9 @@ class IkConstraintPose {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_ik_constraint_pose
+  Pointer<spine_ik_constraint_pose_wrapper> get ikConstraintPoseNativePtr => _ptr;
+
   factory IkConstraintPose() {
     final ptr = SpineBindings.bindings.spine_ik_constraint_pose_create();
     return IkConstraintPose.fromPointer(ptr);
@@ -54,7 +57,7 @@ class IkConstraintPose {
   }
 
   void set(IkConstraintPose pose) {
-    SpineBindings.bindings.spine_ik_constraint_pose_set(_ptr, pose.nativePtr.cast());
+    SpineBindings.bindings.spine_ik_constraint_pose_set(_ptr, pose.ikConstraintPoseNativePtr);
   }
 
   /// A percentage (0-1) that controls the mix between the constrained and

@@ -45,6 +45,9 @@ class RenderCommand {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_render_command
+  Pointer<spine_render_command_wrapper> get renderCommandNativePtr => _ptr;
+
   void dispose() {
     SpineBindings.bindings.spine_render_command_dispose(_ptr);
   }

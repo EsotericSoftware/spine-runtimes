@@ -40,6 +40,8 @@ import 'animation.dart';
 import 'bone_data.dart';
 import 'constraint.dart';
 import 'constraint_data.dart';
+import 'from_direction.dart';
+import 'from_distance.dart';
 import 'from_property.dart';
 import 'from_rotate.dart';
 import 'from_scale_x.dart';
@@ -51,10 +53,12 @@ import 'ik_constraint.dart';
 import 'path_constraint.dart';
 import 'physics_constraint.dart';
 import 'posed_data.dart';
+import 'range_constraint.dart';
 import 'skeleton.dart';
 import 'slider.dart';
 import 'slider_pose.dart';
 import 'transform_constraint.dart';
+import 'vertex_source.dart';
 
 /// Stores the setup pose for a Slider
 class SliderData extends PosedData implements ConstraintData {
@@ -66,6 +70,13 @@ class SliderData extends PosedData implements ConstraintData {
   /// Get the native pointer for FFI calls
   @override
   Pointer get nativePtr => _ptr;
+
+  /// The native pointer for the C type spine_slider_data
+  Pointer<spine_slider_data_wrapper> get sliderDataNativePtr => _ptr;
+
+  @override
+  Pointer<spine_constraint_data_wrapper> get constraintDataNativePtr =>
+      SpineBindings.bindings.spine_slider_data_cast_to_constraint_data(_ptr);
 
   factory SliderData(String name) {
     final ptr = SpineBindings.bindings.spine_slider_data_create(name.toNativeUtf8().cast<Char>());
@@ -86,7 +97,7 @@ class SliderData extends PosedData implements ConstraintData {
   /// Creates a slider instance.
   @override
   Constraint createMethod(Skeleton skeleton) {
-    final result = SpineBindings.bindings.spine_slider_data_create_method(_ptr, skeleton.nativePtr.cast());
+    final result = SpineBindings.bindings.spine_slider_data_create_method(_ptr, skeleton.skeletonNativePtr);
     final rtti = SpineBindings.bindings.spine_constraint_get_rtti(result);
     final className = SpineBindings.bindings.spine_rtti_get_class_name(rtti).cast<Utf8>().toDartString();
     switch (className) {
@@ -99,6 +110,9 @@ class SliderData extends PosedData implements ConstraintData {
       case 'PhysicsConstraint':
         final castedPtr = SpineBindings.bindings.spine_constraint_cast_to_physics_constraint(result);
         return PhysicsConstraint.fromPointer(castedPtr);
+      case 'RangeConstraint':
+        final castedPtr = SpineBindings.bindings.spine_constraint_cast_to_range_constraint(result);
+        return RangeConstraint.fromPointer(castedPtr);
       case 'Slider':
         final castedPtr = SpineBindings.bindings.spine_constraint_cast_to_slider(result);
         return Slider.fromPointer(castedPtr);
@@ -117,7 +131,7 @@ class SliderData extends PosedData implements ConstraintData {
   }
 
   set animation(Animation value) {
-    SpineBindings.bindings.spine_slider_data_set_animation(_ptr, value.nativePtr.cast());
+    SpineBindings.bindings.spine_slider_data_set_animation(_ptr, value.animationNativePtr);
   }
 
   /// When true, the animation is applied by adding it to the current pose
@@ -150,17 +164,44 @@ class SliderData extends PosedData implements ConstraintData {
   }
 
   set bone(BoneData? value) {
-    SpineBindings.bindings.spine_slider_data_set_bone(_ptr, value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+    SpineBindings.bindings.spine_slider_data_set_bone(_ptr, value?.boneDataNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// When a bone is set, the specified transform property is used to set the
-  /// slider's SliderPose::getTime().
+  /// slider's SliderPose::getTime(). When set, the world transform read from
+  /// the vertices is used to set the slider's time. Owned by this data.
+  VertexSource? get vertexSource {
+    final result = SpineBindings.bindings.spine_slider_data_get_vertex_source(_ptr);
+    return result.address == 0 ? null : VertexSource.fromPointer(result);
+  }
+
+  set vertexSource(VertexSource? value) {
+    SpineBindings.bindings
+        .spine_slider_data_set_vertex_source(_ptr, value?.vertexSourceNativePtr ?? Pointer.fromAddress(0));
+  }
+
+  /// When a bone is set, the bone is read relative to this bone.
+  BoneData? get relative {
+    final result = SpineBindings.bindings.spine_slider_data_get_relative(_ptr);
+    return result.address == 0 ? null : BoneData.fromPointer(result);
+  }
+
+  set relative(BoneData? value) {
+    SpineBindings.bindings.spine_slider_data_set_relative(_ptr, value?.boneDataNativePtr ?? Pointer.fromAddress(0));
+  }
+
   FromProperty? get property {
     final result = SpineBindings.bindings.spine_slider_data_get_property(_ptr);
     if (result.address == 0) return null;
     final rtti = SpineBindings.bindings.spine_from_property_get_rtti(result);
     final className = SpineBindings.bindings.spine_rtti_get_class_name(rtti).cast<Utf8>().toDartString();
     switch (className) {
+      case 'FromDirection':
+        final castedPtr = SpineBindings.bindings.spine_from_property_cast_to_from_direction(result);
+        return FromDirection.fromPointer(castedPtr);
+      case 'FromDistance':
+        final castedPtr = SpineBindings.bindings.spine_from_property_cast_to_from_distance(result);
+        return FromDistance.fromPointer(castedPtr);
       case 'FromRotate':
         final castedPtr = SpineBindings.bindings.spine_from_property_cast_to_from_rotate(result);
         return FromRotate.fromPointer(castedPtr);
@@ -185,7 +226,7 @@ class SliderData extends PosedData implements ConstraintData {
   }
 
   set property(FromProperty? value) {
-    SpineBindings.bindings.spine_slider_data_set_property(_ptr, value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+    SpineBindings.bindings.spine_slider_data_set_property(_ptr, value?.fromPropertyNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// When a bone is set, this is the scale of the property value in relation to
@@ -221,7 +262,18 @@ class SliderData extends PosedData implements ConstraintData {
   }
 
   /// When true and a bone is set, the bone's local transform property is read
-  /// instead of its world transform.
+  /// instead of its world transform. When a bone is set and not looping, a
+  /// percentage (0-1) of half of the time range from the offset to the max
+  /// where the time slows.
+  double get softness {
+    final result = SpineBindings.bindings.spine_slider_data_get_softness(_ptr);
+    return result;
+  }
+
+  set softness(double value) {
+    SpineBindings.bindings.spine_slider_data_set_softness(_ptr, value);
+  }
+
   bool get local {
     final result = SpineBindings.bindings.spine_slider_data_get_local(_ptr);
     return result;

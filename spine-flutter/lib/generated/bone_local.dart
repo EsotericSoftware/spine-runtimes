@@ -45,6 +45,9 @@ class BoneLocal {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_bone_local
+  Pointer<spine_bone_local_wrapper> get boneLocalNativePtr => _ptr;
+
   factory BoneLocal() {
     final ptr = SpineBindings.bindings.spine_bone_local_create();
     return BoneLocal.fromPointer(ptr);
@@ -55,7 +58,7 @@ class BoneLocal {
   }
 
   void set(BoneLocal pose) {
-    SpineBindings.bindings.spine_bone_local_set(_ptr, pose.nativePtr.cast());
+    SpineBindings.bindings.spine_bone_local_set(_ptr, pose.boneLocalNativePtr);
   }
 
   /// The local x translation.

@@ -38,11 +38,9 @@ import 'rtti.dart';
 import 'arrays.dart';
 import 'bone_data.dart';
 import 'bone_pose.dart';
-import 'physics.dart';
 import 'posed.dart';
 import 'posed_active.dart';
 import 'skeleton.dart';
-import 'update.dart';
 
 /// A node in a skeleton's hierarchy with a transform that affects its children
 /// and their attachments. A bone has a number of poses: - getData(): The setup
@@ -52,7 +50,7 @@ import 'update.dart';
 /// with the parent world transform. Computed on a pose by
 /// BonePose::updateWorldTransform(Skeleton) and
 /// Skeleton::updateWorldTransform(Physics).
-class Bone extends PosedActive implements Posed, Update {
+class Bone extends PosedActive implements Posed {
   final Pointer<spine_bone_wrapper> _ptr;
 
   Bone.fromPointer(this._ptr) : super.fromPointer(SpineBindings.bindings.spine_bone_cast_to_posed_active(_ptr));
@@ -61,17 +59,23 @@ class Bone extends PosedActive implements Posed, Update {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_bone
+  Pointer<spine_bone_wrapper> get boneNativePtr => _ptr;
+
+  @override
+  Pointer<spine_posed_wrapper> get posedNativePtr => SpineBindings.bindings.spine_bone_cast_to_posed(_ptr);
+
   /// [parent] May be NULL.
   factory Bone(BoneData data, Bone? parent) {
     final ptr = SpineBindings.bindings
-        .spine_bone_create(data.nativePtr.cast(), parent?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_bone_create(data.boneDataNativePtr, parent?.boneNativePtr ?? Pointer.fromAddress(0));
     return Bone.fromPointer(ptr);
   }
 
   /// Copy constructor. Does not copy the child bones.
   factory Bone.from(Bone bone, Bone? parent) {
-    final ptr = SpineBindings.bindings
-        .spine_bone_create2(bone.nativePtr.cast(), parent?.nativePtr.cast() ?? Pointer.fromAddress(0));
+    final ptr =
+        SpineBindings.bindings.spine_bone_create2(bone.boneNativePtr, parent?.boneNativePtr ?? Pointer.fromAddress(0));
     return Bone.fromPointer(ptr);
   }
 
@@ -80,7 +84,6 @@ class Bone extends PosedActive implements Posed, Update {
     SpineBindings.bindings.spine_bone_dispose(_ptr);
   }
 
-  @override
   Rtti get rtti {
     final result = SpineBindings.bindings.spine_bone_get_rtti(_ptr);
     return Rtti.fromPointer(result);
@@ -108,8 +111,15 @@ class Bone extends PosedActive implements Posed, Update {
   }
 
   @override
-  void update(Skeleton skeleton, Physics physics) {
-    SpineBindings.bindings.spine_bone_update(_ptr, skeleton.nativePtr.cast(), physics.value);
+  void resetConstrained(Skeleton skeleton) {
+    SpineBindings.bindings.spine_bone_reset_constrained(_ptr, skeleton.skeletonNativePtr);
+  }
+
+  /// Returns the constrained pose after calling BonePose::modifyLocal(Skeleton
+  /// & ).
+  BonePose modifyLocal(Skeleton skeleton) {
+    final result = SpineBindings.bindings.spine_bone_modify_local(_ptr, skeleton.skeletonNativePtr);
+    return BonePose.fromPointer(result);
   }
 
   /// The setup pose data. May be shared with multiple instances.
@@ -125,32 +135,35 @@ class Bone extends PosedActive implements Posed, Update {
     return BonePose.fromPointer(result);
   }
 
-  /// The pose to use for rendering. If no constraints modify this pose, this is
-  /// the same as getPose(). Otherwise it is a copy of getPose() modified by
-  /// constraints.
+  /// The pose to use for rendering. If no constraints modified this pose during
+  /// the last Skeleton::updateWorldTransform(Physics), this is the same as
+  /// getPose(). Otherwise it is a copy of getPose() modified by constraints.
+  /// Which pose is applied can change each time the world transform is updated,
+  /// so the applied pose should not be kept across updates.
   BonePose get appliedPose {
     final result = SpineBindings.bindings.spine_bone_get_applied_pose(_ptr);
     return BonePose.fromPointer(result);
   }
 
-  /// Sets the constrained pose to the unconstrained pose, as a starting point
-  /// for constraints to be applied.
-  @override
-  void resetConstrained() {
-    SpineBindings.bindings.spine_bone_reset_constrained(_ptr);
+  /// Returns the constrained pose for a constraint to modify. The first time
+  /// this is called after Skeleton::updateWorldTransform(Physics), the
+  /// unconstrained pose is copied to the constrained pose, which becomes the
+  /// applied pose.
+  BonePose constrain(Skeleton skeleton) {
+    final result = SpineBindings.bindings.spine_bone_constrain(_ptr, skeleton.skeletonNativePtr);
+    return BonePose.fromPointer(result);
   }
 
-  /// Sets the applied pose to the constrained pose, in anticipation of the
-  /// applied pose being modified by constraints.
+  /// Sets the applied pose to the unconstrained pose.
   @override
-  void constrained() {
-    SpineBindings.bindings.spine_bone_constrained(_ptr);
+  void unconstrained() {
+    SpineBindings.bindings.spine_bone_unconstrained(_ptr);
   }
 
+  /// Sets the unconstrained pose to the setup pose.
   @override
-  bool get isPoseEqualToApplied {
-    final result = SpineBindings.bindings.spine_bone_is_pose_equal_to_applied(_ptr);
-    return result;
+  void setupPose() {
+    SpineBindings.bindings.spine_bone_setup_pose(_ptr);
   }
 
   static Rtti rttiStatic() {

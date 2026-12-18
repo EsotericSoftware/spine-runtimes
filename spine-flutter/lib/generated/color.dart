@@ -45,6 +45,9 @@ class Color {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_color
+  Pointer<spine_color_wrapper> get colorNativePtr => _ptr;
+
   factory Color() {
     final ptr = SpineBindings.bindings.spine_color_create();
     return Color.fromPointer(ptr);
@@ -126,7 +129,7 @@ class Color {
   }
 
   Color set3(Color other) {
-    final result = SpineBindings.bindings.spine_color_set_3(_ptr, other.nativePtr.cast());
+    final result = SpineBindings.bindings.spine_color_set_3(_ptr, other.colorNativePtr);
     return Color.fromPointer(result);
   }
 
@@ -141,7 +144,7 @@ class Color {
   }
 
   Color add3(Color other) {
-    final result = SpineBindings.bindings.spine_color_add_3(_ptr, other.nativePtr.cast());
+    final result = SpineBindings.bindings.spine_color_add_3(_ptr, other.colorNativePtr);
     return Color.fromPointer(result);
   }
 }

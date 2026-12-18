@@ -49,8 +49,11 @@ class Event {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_event
+  Pointer<spine_event_wrapper> get eventNativePtr => _ptr;
+
   factory Event(double time, EventData data) {
-    final ptr = SpineBindings.bindings.spine_event_create(time, data.nativePtr.cast());
+    final ptr = SpineBindings.bindings.spine_event_create(time, data.eventDataNativePtr);
     return Event.fromPointer(ptr);
   }
 

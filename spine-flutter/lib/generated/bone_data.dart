@@ -49,9 +49,12 @@ class BoneData extends PosedData {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_bone_data
+  Pointer<spine_bone_data_wrapper> get boneDataNativePtr => _ptr;
+
   factory BoneData(int index, String name, BoneData? parent) {
     final ptr = SpineBindings.bindings.spine_bone_data_create(
-        index, name.toNativeUtf8().cast<Char>(), parent?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        index, name.toNativeUtf8().cast<Char>(), parent?.boneDataNativePtr ?? Pointer.fromAddress(0));
     return BoneData.fromPointer(ptr);
   }
 

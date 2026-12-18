@@ -47,6 +47,9 @@ class TrackEntry {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_track_entry
+  Pointer<spine_track_entry_wrapper> get trackEntryNativePtr => _ptr;
+
   factory TrackEntry() {
     final ptr = SpineBindings.bindings.spine_track_entry_create();
     return TrackEntry.fromPointer(ptr);
@@ -70,7 +73,7 @@ class TrackEntry {
 
   /// Sets the animation for this track entry.
   set animation(Animation value) {
-    SpineBindings.bindings.spine_track_entry_set_animation(_ptr, value.nativePtr.cast());
+    SpineBindings.bindings.spine_track_entry_set_animation(_ptr, value.animationNativePtr);
   }
 
   TrackEntry? get previous {
@@ -367,7 +370,7 @@ class TrackEntry {
   }
 
   set mixInterpolation(Interpolation value) {
-    SpineBindings.bindings.spine_track_entry_set_mix_interpolation(_ptr, value.nativePtr.cast());
+    SpineBindings.bindings.spine_track_entry_set_mix_interpolation(_ptr, value.interpolationNativePtr);
   }
 
   /// The track entry for the previous animation when mixing to this animation,
@@ -435,7 +438,7 @@ class TrackEntry {
 
   set animationState(AnimationState? value) {
     SpineBindings.bindings
-        .spine_track_entry_set_animation_state(_ptr, value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_track_entry_set_animation_state(_ptr, value?.animationStateNativePtr ?? Pointer.fromAddress(0));
   }
 
   Pointer<Void>? get rendererObject {

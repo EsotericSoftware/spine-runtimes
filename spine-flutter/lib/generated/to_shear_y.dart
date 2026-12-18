@@ -34,6 +34,7 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'to_property.dart';
 
 /// ToShearY wrapper
@@ -47,6 +48,9 @@ class ToShearY extends ToProperty {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_to_shear_y
+  Pointer<spine_to_shear_y_wrapper> get toShearYNativePtr => _ptr;
+
   factory ToShearY() {
     final ptr = SpineBindings.bindings.spine_to_shear_y_create();
     return ToShearY.fromPointer(ptr);
@@ -54,5 +58,10 @@ class ToShearY extends ToProperty {
 
   void dispose() {
     SpineBindings.bindings.spine_to_shear_y_dispose(_ptr);
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_to_shear_y_rtti();
+    return Rtti.fromPointer(result);
   }
 }

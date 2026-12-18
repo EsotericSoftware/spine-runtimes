@@ -32,15 +32,16 @@
 // AUTO GENERATED FILE, DO NOT EDIT.
 
 import 'package:universal_ffi/ffi.dart';
+import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
 import 'rtti.dart';
 
-/// An interface for timelines which change the property of a slot.
+/// An interface for timelines that change a slot's properties.
 abstract class SlotTimeline {
   Pointer get nativePtr;
+  Pointer<spine_slot_timeline_wrapper> get slotTimelineNativePtr;
   Rtti get rtti;
   int get slotIndex;
-  set slotIndex(int value);
   static Rtti rttiStatic() {
     final result = SpineBindings.bindings.spine_slot_timeline_rtti();
     return Rtti.fromPointer(result);

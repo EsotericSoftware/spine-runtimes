@@ -35,6 +35,7 @@ import 'package:universal_ffi/ffi.dart';
 import 'package:universal_ffi/ffi_utils.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'arrays.dart';
 import 'atlas_page.dart';
 import 'texture_region.dart';
@@ -49,6 +50,9 @@ class AtlasRegion extends TextureRegion {
   /// Get the native pointer for FFI calls
   @override
   Pointer get nativePtr => _ptr;
+
+  /// The native pointer for the C type spine_atlas_region
+  Pointer<spine_atlas_region_wrapper> get atlasRegionNativePtr => _ptr;
 
   factory AtlasRegion() {
     final ptr = SpineBindings.bindings.spine_atlas_region_create();
@@ -141,7 +145,7 @@ class AtlasRegion extends TextureRegion {
   }
 
   set page(AtlasPage? value) {
-    SpineBindings.bindings.spine_atlas_region_set_page(_ptr, value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+    SpineBindings.bindings.spine_atlas_region_set_page(_ptr, value?.atlasPageNativePtr ?? Pointer.fromAddress(0));
   }
 
   set name(String value) {
@@ -202,5 +206,10 @@ class AtlasRegion extends TextureRegion {
 
   set values(ArrayFloat value) {
     SpineBindings.bindings.spine_atlas_region_set_values(_ptr, value.nativePtr.cast());
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_atlas_region_rtti();
+    return Rtti.fromPointer(result);
   }
 }

@@ -34,6 +34,7 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'to_property.dart';
 
 /// ToScaleX wrapper
@@ -47,6 +48,9 @@ class ToScaleX extends ToProperty {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_to_scale_x
+  Pointer<spine_to_scale_x_wrapper> get toScaleXNativePtr => _ptr;
+
   factory ToScaleX() {
     final ptr = SpineBindings.bindings.spine_to_scale_x_create();
     return ToScaleX.fromPointer(ptr);
@@ -54,5 +58,10 @@ class ToScaleX extends ToProperty {
 
   void dispose() {
     SpineBindings.bindings.spine_to_scale_x_dispose(_ptr);
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_to_scale_x_rtti();
+    return Rtti.fromPointer(result);
   }
 }

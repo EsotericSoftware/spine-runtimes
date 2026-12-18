@@ -134,6 +134,20 @@ void main() async {
     print('  Constraint name: ${data?.name}');
   }
 
+  // Test PosedActive and Posed methods on a Bone. Bone inherits PosedActive and Posed through multiple inheritance in C++,
+  // so their pointers differ from the Bone pointer and the bindings must cast them.
+  print('\nTesting PosedActive and Posed methods on Bone:');
+  final bone = drawable.skeleton.findBone('rear-shin')!;
+  final PosedActive posedActive = bone;
+  print('  isActive from PosedActive: ${posedActive.isActive}');
+  if (!posedActive.isActive) throw StateError('Bone should be active');
+  final Posed posed = bone;
+  final x = bone.pose.x;
+  bone.pose.x = x + 10;
+  posed.setupPose();
+  print('  Posed.setupPose() restored x: ${bone.pose.x}');
+  if (bone.pose.x != x) throw StateError("Posed.setupPose() didn't restore the bone's x");
+
   // Check manager state before cleanup
   print('\nBefore cleanup:');
   AnimationStateEventManager.instance.debugPrint();

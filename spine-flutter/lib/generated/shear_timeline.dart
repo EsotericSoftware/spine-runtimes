@@ -34,9 +34,11 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
+import 'arrays.dart';
 import 'bone_timeline2.dart';
 
-/// Changes a bone's local shearX and shearY.
+/// Changes BonePose::getShearX() and BonePose::getShearY().
 class ShearTimeline extends BoneTimeline2 {
   final Pointer<spine_shear_timeline_wrapper> _ptr;
 
@@ -47,6 +49,9 @@ class ShearTimeline extends BoneTimeline2 {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_shear_timeline
+  Pointer<spine_shear_timeline_wrapper> get shearTimelineNativePtr => _ptr;
+
   factory ShearTimeline(int frameCount, int bezierCount, int boneIndex) {
     final ptr = SpineBindings.bindings.spine_shear_timeline_create(frameCount, bezierCount, boneIndex);
     return ShearTimeline.fromPointer(ptr);
@@ -54,5 +59,32 @@ class ShearTimeline extends BoneTimeline2 {
 
   void dispose() {
     SpineBindings.bindings.spine_shear_timeline_dispose(_ptr);
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_shear_timeline_rtti();
+    return Rtti.fromPointer(result);
+  }
+
+  /// Linear search using a stride of 1.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search(ArrayFloat frames, double time, int last) {
+    final result = SpineBindings.bindings.spine_shear_timeline_search_1(frames.nativePtr.cast(), time, last);
+    return result;
+  }
+
+  /// Linear search using the specified stride.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search2(ArrayFloat frames, double time, int step, int last) {
+    final result = SpineBindings.bindings.spine_shear_timeline_search_2(frames.nativePtr.cast(), time, step, last);
+    return result;
   }
 }

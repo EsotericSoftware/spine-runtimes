@@ -46,9 +46,19 @@ abstract class FromProperty {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_from_property
+  Pointer<spine_from_property_wrapper> get fromPropertyNativePtr => _ptr;
+
   Rtti get rtti {
     final result = SpineBindings.bindings.spine_from_property_get_rtti(_ptr);
     return Rtti.fromPointer(result);
+  }
+
+  /// When true, the value is an angle that is wrapped to within 180 degrees of
+  /// the middle of the mapped range.
+  bool wrap(bool local) {
+    final result = SpineBindings.bindings.spine_from_property_wrap(_ptr, local);
+    return result;
   }
 
   static Rtti rttiStatic() {

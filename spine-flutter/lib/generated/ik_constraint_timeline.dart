@@ -34,11 +34,14 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
+import 'arrays.dart';
 import 'constraint_timeline.dart';
 import 'curve_timeline.dart';
 
-/// Changes an IK constraint's mix, softness, bend direction, stretch, and
-/// compress values.
+/// Changes IkConstraintPose::getMix(), IkConstraintPose::getSoftness(),
+/// IkConstraintPose::getBendDirection(), IkConstraintPose::getStretch(), and
+/// IkConstraintPose::getCompress().
 class IkConstraintTimeline extends CurveTimeline implements ConstraintTimeline {
   final Pointer<spine_ik_constraint_timeline_wrapper> _ptr;
 
@@ -49,6 +52,13 @@ class IkConstraintTimeline extends CurveTimeline implements ConstraintTimeline {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_ik_constraint_timeline
+  Pointer<spine_ik_constraint_timeline_wrapper> get ikConstraintTimelineNativePtr => _ptr;
+
+  @override
+  Pointer<spine_constraint_timeline_wrapper> get constraintTimelineNativePtr =>
+      SpineBindings.bindings.spine_ik_constraint_timeline_cast_to_constraint_timeline(_ptr);
+
   factory IkConstraintTimeline(int frameCount, int bezierCount, int constraintIndex) {
     final ptr = SpineBindings.bindings.spine_ik_constraint_timeline_create(frameCount, bezierCount, constraintIndex);
     return IkConstraintTimeline.fromPointer(ptr);
@@ -58,25 +68,48 @@ class IkConstraintTimeline extends CurveTimeline implements ConstraintTimeline {
     SpineBindings.bindings.spine_ik_constraint_timeline_dispose(_ptr);
   }
 
-  /// Sets the time, mix, softness, bend direction, compress, and stretch for
-  /// the specified frame.
-  ///
-  /// [frame] Between 0 and frameCount, inclusive.
-  /// [time] The frame time in seconds.
-  /// [bendDirection] 1 or -1.
-  void setFrame(int frame, double time, double mix, double softness, int bendDirection, bool compress, bool stretch) {
-    SpineBindings.bindings
-        .spine_ik_constraint_timeline_set_frame(_ptr, frame, time, mix, softness, bendDirection, compress, stretch);
-  }
-
   @override
   int get constraintIndex {
     final result = SpineBindings.bindings.spine_ik_constraint_timeline_get_constraint_index(_ptr);
     return result;
   }
 
-  @override
-  set constraintIndex(int value) {
-    SpineBindings.bindings.spine_ik_constraint_timeline_set_constraint_index(_ptr, value);
+  /// SETFRAMEChanges IkConstraintPose::getMix(),
+  /// IkConstraintPose::getSoftness(), IkConstraintPose::getBendDirection(),
+  /// IkConstraintPose::getStretch(), and IkConstraintPose::getCompress().
+  ///
+  /// [frame] Between 0 and frameCount, inclusive.
+  /// [time] The frame time in seconds.
+  void setFrame(int frame, double time, double mix, double softness, int bendDirection, bool compress, bool stretch) {
+    SpineBindings.bindings
+        .spine_ik_constraint_timeline_set_frame(_ptr, frame, time, mix, softness, bendDirection, compress, stretch);
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_ik_constraint_timeline_rtti();
+    return Rtti.fromPointer(result);
+  }
+
+  /// Linear search using a stride of 1.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search(ArrayFloat frames, double time, int last) {
+    final result = SpineBindings.bindings.spine_ik_constraint_timeline_search_1(frames.nativePtr.cast(), time, last);
+    return result;
+  }
+
+  /// Linear search using the specified stride.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search2(ArrayFloat frames, double time, int step, int last) {
+    final result =
+        SpineBindings.bindings.spine_ik_constraint_timeline_search_2(frames.nativePtr.cast(), time, step, last);
+    return result;
   }
 }

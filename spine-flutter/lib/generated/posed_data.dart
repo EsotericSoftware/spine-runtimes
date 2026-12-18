@@ -45,6 +45,9 @@ class PosedData {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_posed_data
+  Pointer<spine_posed_data_wrapper> get posedDataNativePtr => _ptr;
+
   factory PosedData(String name) {
     final ptr = SpineBindings.bindings.spine_posed_data_create(name.toNativeUtf8().cast<Char>());
     return PosedData.fromPointer(ptr);

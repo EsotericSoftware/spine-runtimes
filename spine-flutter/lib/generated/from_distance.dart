@@ -32,18 +32,36 @@
 // AUTO GENERATED FILE, DO NOT EDIT.
 
 import 'package:universal_ffi/ffi.dart';
+import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
 import 'rtti.dart';
-import 'physics.dart';
-import 'skeleton.dart';
+import 'from_property.dart';
 
-/// The interface for items updated by Skeleton::updateWorldTransform().
-abstract class Update {
-  Pointer get nativePtr;
-  Rtti get rtti;
-  void update(Skeleton skeleton, Physics physics);
+/// FromDistance wrapper
+class FromDistance extends FromProperty {
+  final Pointer<spine_from_distance_wrapper> _ptr;
+
+  FromDistance.fromPointer(this._ptr)
+      : super.fromPointer(SpineBindings.bindings.spine_from_distance_cast_to_from_property(_ptr));
+
+  /// Get the native pointer for FFI calls
+  @override
+  Pointer get nativePtr => _ptr;
+
+  /// The native pointer for the C type spine_from_distance
+  Pointer<spine_from_distance_wrapper> get fromDistanceNativePtr => _ptr;
+
+  factory FromDistance() {
+    final ptr = SpineBindings.bindings.spine_from_distance_create();
+    return FromDistance.fromPointer(ptr);
+  }
+
+  void dispose() {
+    SpineBindings.bindings.spine_from_distance_dispose(_ptr);
+  }
+
   static Rtti rttiStatic() {
-    final result = SpineBindings.bindings.spine_update_rtti();
+    final result = SpineBindings.bindings.spine_from_distance_rtti();
     return Rtti.fromPointer(result);
   }
 }

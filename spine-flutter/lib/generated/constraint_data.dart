@@ -32,6 +32,7 @@
 // AUTO GENERATED FILE, DO NOT EDIT.
 
 import 'package:universal_ffi/ffi.dart';
+import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
 import 'rtti.dart';
 import 'constraint.dart';
@@ -40,6 +41,7 @@ import 'skeleton.dart';
 /// ConstraintData wrapper
 abstract class ConstraintData {
   Pointer get nativePtr;
+  Pointer<spine_constraint_data_wrapper> get constraintDataNativePtr;
   Rtti get rtti;
   Constraint createMethod(Skeleton skeleton);
   String get name;

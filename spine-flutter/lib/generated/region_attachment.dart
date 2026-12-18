@@ -35,6 +35,7 @@ import 'package:universal_ffi/ffi.dart';
 import 'package:universal_ffi/ffi_utils.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'arrays.dart';
 import 'attachment.dart';
 import 'color.dart';
@@ -54,9 +55,12 @@ class RegionAttachment extends Attachment {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_region_attachment
+  Pointer<spine_region_attachment_wrapper> get regionAttachmentNativePtr => _ptr;
+
   factory RegionAttachment(String name, Sequence? sequence) {
     final ptr = SpineBindings.bindings.spine_region_attachment_create(
-        name.toNativeUtf8().cast<Char>(), sequence?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        name.toNativeUtf8().cast<Char>(), sequence?.sequenceNativePtr ?? Pointer.fromAddress(0));
     return RegionAttachment.fromPointer(ptr);
   }
 
@@ -66,7 +70,7 @@ class RegionAttachment extends Attachment {
 
   /// Returns the vertex offsets for the specified slot pose.
   ArrayFloat getOffsets(SlotPose pose) {
-    final result = SpineBindings.bindings.spine_region_attachment_get_offsets(_ptr, pose.nativePtr.cast());
+    final result = SpineBindings.bindings.spine_region_attachment_get_offsets(_ptr, pose.slotPoseNativePtr);
     return ArrayFloat.fromPointer(result);
   }
 
@@ -163,12 +167,26 @@ class RegionAttachment extends Attachment {
   /// [offset] Output array for the computed vertex offsets, length of 8.
   static void computeUVs(TextureRegion? region, double x, double y, double scaleX, double scaleY, double rotation,
       double width, double height, ArrayFloat offset, ArrayFloat uvs) {
-    SpineBindings.bindings.spine_region_attachment_compute_u_vs(region?.nativePtr.cast() ?? Pointer.fromAddress(0), x,
-        y, scaleX, scaleY, rotation, width, height, offset.nativePtr.cast(), uvs.nativePtr.cast());
+    SpineBindings.bindings.spine_region_attachment_compute_u_vs(
+        region?.textureRegionNativePtr ?? Pointer.fromAddress(0),
+        x,
+        y,
+        scaleX,
+        scaleY,
+        rotation,
+        width,
+        height,
+        offset.nativePtr.cast(),
+        uvs.nativePtr.cast());
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_region_attachment_rtti();
+    return Rtti.fromPointer(result);
   }
 
   void computeWorldVertices(Slot slot, ArrayFloat vertexOffsets, ArrayFloat worldVertices, int offset, int stride) {
     SpineBindings.bindings.spine_region_attachment_compute_world_vertices_2(
-        _ptr, slot.nativePtr.cast(), vertexOffsets.nativePtr.cast(), worldVertices.nativePtr.cast(), offset, stride);
+        _ptr, slot.slotNativePtr, vertexOffsets.nativePtr.cast(), worldVertices.nativePtr.cast(), offset, stride);
   }
 }

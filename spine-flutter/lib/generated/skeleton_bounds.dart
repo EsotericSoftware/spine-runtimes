@@ -50,6 +50,9 @@ class SkeletonBounds {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_skeleton_bounds
+  Pointer<spine_skeleton_bounds_wrapper> get skeletonBoundsNativePtr => _ptr;
+
   factory SkeletonBounds() {
     final ptr = SpineBindings.bindings.spine_skeleton_bounds_create();
     return SkeletonBounds.fromPointer(ptr);
@@ -65,7 +68,7 @@ class SkeletonBounds {
   /// [skeleton] The skeleton.
   /// [updateAabb] If true, the axis aligned bounding box containing all the polygons is computed. If false, the SkeletonBounds AABB methods will always return true.
   void update(Skeleton skeleton, bool updateAabb) {
-    SpineBindings.bindings.spine_skeleton_bounds_update(_ptr, skeleton.nativePtr.cast(), updateAabb);
+    SpineBindings.bindings.spine_skeleton_bounds_update(_ptr, skeleton.skeletonNativePtr, updateAabb);
   }
 
   /// Returns true if the axis aligned bounding box contains the point.
@@ -83,7 +86,8 @@ class SkeletonBounds {
   /// Returns true if the axis aligned bounding box intersects the axis aligned
   /// bounding box of the specified bounds.
   bool aabbIntersectsSkeleton(SkeletonBounds bounds) {
-    final result = SpineBindings.bindings.spine_skeleton_bounds_aabb_intersects_skeleton(_ptr, bounds.nativePtr.cast());
+    final result =
+        SpineBindings.bindings.spine_skeleton_bounds_aabb_intersects_skeleton(_ptr, bounds.skeletonBoundsNativePtr);
     return result;
   }
 
@@ -92,7 +96,7 @@ class SkeletonBounds {
   /// first.
   Polygon? getPolygon(BoundingBoxAttachment? attachment) {
     final result = SpineBindings.bindings
-        .spine_skeleton_bounds_get_polygon(_ptr, attachment?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_skeleton_bounds_get_polygon(_ptr, attachment?.boundingBoxAttachmentNativePtr ?? Pointer.fromAddress(0));
     return result.address == 0 ? null : Polygon.fromPointer(result);
   }
 
@@ -100,7 +104,7 @@ class SkeletonBounds {
   /// update() first.
   BoundingBoxAttachment? getBoundingBox(Polygon? polygon) {
     final result = SpineBindings.bindings
-        .spine_skeleton_bounds_get_bounding_box(_ptr, polygon?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_skeleton_bounds_get_bounding_box(_ptr, polygon?.polygonNativePtr ?? Pointer.fromAddress(0));
     return result.address == 0 ? null : BoundingBoxAttachment.fromPointer(result);
   }
 
@@ -154,7 +158,7 @@ class SkeletonBounds {
 
   /// Returns true if the polygon contains the point.
   bool containsPoint(Polygon polygon, double x, double y) {
-    final result = SpineBindings.bindings.spine_skeleton_bounds_contains_point_1(_ptr, polygon.nativePtr.cast(), x, y);
+    final result = SpineBindings.bindings.spine_skeleton_bounds_contains_point_1(_ptr, polygon.polygonNativePtr, x, y);
     return result;
   }
 
@@ -178,7 +182,7 @@ class SkeletonBounds {
   /// Returns true if the polygon contains any part of the line segment.
   bool intersectsSegment2(Polygon polygon, double x1, double y1, double x2, double y2) {
     final result = SpineBindings.bindings
-        .spine_skeleton_bounds_intersects_segment_2(_ptr, polygon.nativePtr.cast(), x1, y1, x2, y2);
+        .spine_skeleton_bounds_intersects_segment_2(_ptr, polygon.polygonNativePtr, x1, y1, x2, y2);
     return result;
   }
 }

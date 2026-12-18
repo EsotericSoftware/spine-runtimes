@@ -44,6 +44,9 @@ class SliderPose {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_slider_pose
+  Pointer<spine_slider_pose_wrapper> get sliderPoseNativePtr => _ptr;
+
   factory SliderPose() {
     final ptr = SpineBindings.bindings.spine_slider_pose_create();
     return SliderPose.fromPointer(ptr);
@@ -54,7 +57,7 @@ class SliderPose {
   }
 
   void set(SliderPose pose) {
-    SpineBindings.bindings.spine_slider_pose_set(_ptr, pose.nativePtr.cast());
+    SpineBindings.bindings.spine_slider_pose_set(_ptr, pose.sliderPoseNativePtr);
   }
 
   /// The time in SliderData::getAnimation() to apply the animation.

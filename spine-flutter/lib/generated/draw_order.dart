@@ -46,6 +46,9 @@ class DrawOrder {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_draw_order
+  Pointer<spine_draw_order_wrapper> get drawOrderNativePtr => _ptr;
+
   factory DrawOrder(ArraySlot setupPose) {
     final ptr = SpineBindings.bindings.spine_draw_order_create(setupPose.nativePtr.cast());
     return DrawOrder.fromPointer(ptr);
@@ -71,6 +74,21 @@ class DrawOrder {
   /// getPose() modified by constraints.
   ArraySlot get appliedPose {
     final result = SpineBindings.bindings.spine_draw_order_get_applied_pose(_ptr);
+    return ArraySlot.fromPointer(result);
+  }
+
+  /// Sets the applied pose to the unconstrained pose.
+  void unconstrained() {
+    SpineBindings.bindings.spine_draw_order_unconstrained(_ptr);
+  }
+
+  /// Returns the constrained draw order for a constraint to modify. The first
+  /// time this is called after Skeleton::updateWorldTransform(Physics), the
+  /// constrained draw order becomes the applied pose.
+  ///
+  /// [copy] True to copy the unconstrained draw order to the constrained draw order, false when all entries will be replaced.
+  ArraySlot constrain(bool copy) {
+    final result = SpineBindings.bindings.spine_draw_order_constrain(_ptr, copy);
     return ArraySlot.fromPointer(result);
   }
 }

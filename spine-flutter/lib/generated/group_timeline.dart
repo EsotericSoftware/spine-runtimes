@@ -34,28 +34,16 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
-import 'curve_timeline.dart';
-import 'slot_timeline.dart';
+import 'rtti.dart';
 
-/// Base class for slot timelines that use curves.
-abstract class SlotCurveTimeline extends CurveTimeline implements SlotTimeline {
-  final Pointer<spine_slot_curve_timeline_wrapper> _ptr;
-
-  SlotCurveTimeline.fromPointer(this._ptr)
-      : super.fromPointer(SpineBindings.bindings.spine_slot_curve_timeline_cast_to_curve_timeline(_ptr));
-
-  /// Get the native pointer for FFI calls
-  @override
-  Pointer get nativePtr => _ptr;
-
-  @override
-  int get slotIndex {
-    final result = SpineBindings.bindings.spine_slot_curve_timeline_get_slot_index(_ptr);
-    return result;
-  }
-
-  @override
-  set slotIndex(int value) {
-    SpineBindings.bindings.spine_slot_curve_timeline_set_slot_index(_ptr, value);
+/// An interface for timelines that change a group's properties.
+abstract class GroupTimeline {
+  Pointer get nativePtr;
+  Pointer<spine_group_timeline_wrapper> get groupTimelineNativePtr;
+  Rtti get rtti;
+  int get groupIndex;
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_group_timeline_rtti();
+    return Rtti.fromPointer(result);
   }
 }

@@ -34,6 +34,7 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'from_property.dart';
 
 /// FromX wrapper
@@ -46,6 +47,9 @@ class FromX extends FromProperty {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_from_x
+  Pointer<spine_from_x_wrapper> get fromXNativePtr => _ptr;
+
   factory FromX() {
     final ptr = SpineBindings.bindings.spine_from_x_create();
     return FromX.fromPointer(ptr);
@@ -53,5 +57,10 @@ class FromX extends FromProperty {
 
   void dispose() {
     SpineBindings.bindings.spine_from_x_dispose(_ptr);
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_from_x_rtti();
+    return Rtti.fromPointer(result);
   }
 }

@@ -35,6 +35,7 @@ import 'package:universal_ffi/ffi.dart';
 import 'package:universal_ffi/ffi_utils.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'attachment.dart';
 import 'bone_pose.dart';
 import 'color.dart';
@@ -55,6 +56,9 @@ class PointAttachment extends Attachment {
   /// Get the native pointer for FFI calls
   @override
   Pointer get nativePtr => _ptr;
+
+  /// The native pointer for the C type spine_point_attachment
+  Pointer<spine_point_attachment_wrapper> get pointAttachmentNativePtr => _ptr;
 
   factory PointAttachment(String name) {
     final ptr = SpineBindings.bindings.spine_point_attachment_create(name.toNativeUtf8().cast<Char>());
@@ -102,7 +106,12 @@ class PointAttachment extends Attachment {
 
   /// Computes the world rotation from the local rotation.
   double computeWorldRotation(BonePose bone) {
-    final result = SpineBindings.bindings.spine_point_attachment_compute_world_rotation(_ptr, bone.nativePtr.cast());
+    final result = SpineBindings.bindings.spine_point_attachment_compute_world_rotation(_ptr, bone.bonePoseNativePtr);
     return result;
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_point_attachment_rtti();
+    return Rtti.fromPointer(result);
   }
 }

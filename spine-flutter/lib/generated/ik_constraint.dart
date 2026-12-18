@@ -34,12 +34,11 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'arrays.dart';
 import 'bone.dart';
-import 'bone_pose.dart';
 import 'ik_constraint_base.dart';
 import 'ik_constraint_data.dart';
-import 'scale_y_mode.dart';
 import 'skeleton.dart';
 
 /// IkConstraint wrapper
@@ -53,8 +52,12 @@ class IkConstraint extends IkConstraintBase {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_ik_constraint
+  Pointer<spine_ik_constraint_wrapper> get ikConstraintNativePtr => _ptr;
+
   factory IkConstraint(IkConstraintData data, Skeleton skeleton) {
-    final ptr = SpineBindings.bindings.spine_ik_constraint_create(data.nativePtr.cast(), skeleton.nativePtr.cast());
+    final ptr =
+        SpineBindings.bindings.spine_ik_constraint_create(data.ikConstraintDataNativePtr, skeleton.skeletonNativePtr);
     return IkConstraint.fromPointer(ptr);
   }
 
@@ -63,42 +66,24 @@ class IkConstraint extends IkConstraintBase {
     SpineBindings.bindings.spine_ik_constraint_dispose(_ptr);
   }
 
-  IkConstraint copy(Skeleton skeleton) {
-    final result = SpineBindings.bindings.spine_ik_constraint_copy(_ptr, skeleton.nativePtr.cast());
-    return IkConstraint.fromPointer(result);
-  }
-
-  ArrayBonePose get bones {
+  /// The 1 or 2 bones that will be modified by this IK constraint.
+  ArrayBone get bones {
     final result = SpineBindings.bindings.spine_ik_constraint_get_bones(_ptr);
-    return ArrayBonePose.fromPointer(result);
+    return ArrayBone.fromPointer(result);
   }
 
+  /// The bone that is the IK target.
   Bone get target {
     final result = SpineBindings.bindings.spine_ik_constraint_get_target(_ptr);
     return Bone.fromPointer(result);
   }
 
   set target(Bone value) {
-    SpineBindings.bindings.spine_ik_constraint_set_target(_ptr, value.nativePtr.cast());
+    SpineBindings.bindings.spine_ik_constraint_set_target(_ptr, value.boneNativePtr);
   }
 
-  /// Adjusts the local rotation of the bone so the world position of the tip is
-  /// as close to the target position as possible. The target is specified in
-  /// the world coordinate system.
-  static void apply(Skeleton skeleton, BonePose bone, double targetX, double targetY, bool compress, bool stretch,
-      ScaleYMode scaleYMode, double mix) {
-    SpineBindings.bindings.spine_ik_constraint_apply_1(
-        skeleton.nativePtr.cast(), bone.nativePtr.cast(), targetX, targetY, compress, stretch, scaleYMode.value, mix);
-  }
-
-  /// Adjusts the parent and child bone rotations so the tip of the child is as
-  /// close to the target position as possible. The target is specified in the
-  /// world coordinate system.
-  ///
-  /// [child] A direct descendant of the parent bone.
-  static void apply2(Skeleton skeleton, BonePose parent, BonePose child, double targetX, double targetY,
-      int bendDirection, bool stretch, ScaleYMode scaleYMode, double softness, double mix) {
-    SpineBindings.bindings.spine_ik_constraint_apply_2(skeleton.nativePtr.cast(), parent.nativePtr.cast(),
-        child.nativePtr.cast(), targetX, targetY, bendDirection, stretch, scaleYMode.value, softness, mix);
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_ik_constraint_rtti();
+    return Rtti.fromPointer(result);
   }
 }

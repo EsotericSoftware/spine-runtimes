@@ -42,12 +42,14 @@ import 'bounding_box_attachment.dart';
 import 'clipping_attachment.dart';
 import 'color.dart';
 import 'draw_order.dart';
+import 'group.dart';
 import 'mesh_attachment.dart';
 import 'path_attachment.dart';
 import 'physics.dart';
 import 'point_attachment.dart';
-import 'posed.dart';
 import 'region_attachment.dart';
+import 'scissor_attachment.dart';
+import 'shape_attachment.dart';
 import 'skeleton_data.dart';
 import 'skin.dart';
 import 'slot.dart';
@@ -66,8 +68,19 @@ class Skeleton {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_skeleton
+  Pointer<spine_skeleton_wrapper> get skeletonNativePtr => _ptr;
+
   factory Skeleton(SkeletonData skeletonData) {
-    final ptr = SpineBindings.bindings.spine_skeleton_create(skeletonData.nativePtr.cast());
+    final ptr = SpineBindings.bindings.spine_skeleton_create(skeletonData.skeletonDataNativePtr);
+    return Skeleton.fromPointer(ptr);
+  }
+
+  /// Copies the skeleton's bones, groups, slots, draw order and constraints
+  /// with their current poses, and its skin, color, position, scale, time, wind
+  /// and gravity.
+  factory Skeleton.from(Skeleton skeleton) {
+    final ptr = SpineBindings.bindings.spine_skeleton_create2(skeleton.skeletonNativePtr);
     return Skeleton.fromPointer(ptr);
   }
 
@@ -77,25 +90,12 @@ class Skeleton {
 
   /// Caches information about bones and constraints. Must be called if the
   /// active skin is modified or if bones, constraints, or weighted path
-  /// attachments are added or removed.
-  void updateCache() {
-    SpineBindings.bindings.spine_skeleton_update_cache(_ptr);
-  }
-
-  void printUpdateCache() {
-    SpineBindings.bindings.spine_skeleton_print_update_cache(_ptr);
-  }
-
-  void constrained(Posed object) {
-    SpineBindings.bindings.spine_skeleton_constrained(_ptr, object.nativePtr.cast());
-  }
-
-  void sortBone(Bone? bone) {
-    SpineBindings.bindings.spine_skeleton_sort_bone(_ptr, bone?.nativePtr.cast() ?? Pointer.fromAddress(0));
-  }
-
-  static void sortReset(ArrayBone bones) {
-    SpineBindings.bindings.spine_skeleton_sort_reset(bones.nativePtr.cast());
+  /// attachments are added or removed. Determines which bones and constraints
+  /// are active. Must be called if the skin is modified or if bones or
+  /// constraints are added or removed. Deferred until the next
+  /// updateWorldTransform() when called while constraints are applied.
+  void updateActive() {
+    SpineBindings.bindings.spine_skeleton_update_active(_ptr);
   }
 
   /// Updates the world transform for each bone and applies all constraints.
@@ -121,6 +121,26 @@ class Skeleton {
     SpineBindings.bindings.spine_skeleton_setup_pose_slots(_ptr);
   }
 
+  /// Sets the groups to their setup pose values.
+  void setupPoseGroups() {
+    SpineBindings.bindings.spine_skeleton_setup_pose_groups(_ptr);
+  }
+
+  /// The skeleton's groups.
+  ArrayGroup get groups {
+    final result = SpineBindings.bindings.spine_skeleton_get_groups(_ptr);
+    return ArrayGroup.fromPointer(result);
+  }
+
+  /// Finds a group by comparing each group's name. It is more efficient to
+  /// cache the results of this method than to call it multiple times.
+  ///
+  /// Returns May be NULL.
+  Group? findGroup(String groupName) {
+    final result = SpineBindings.bindings.spine_skeleton_find_group(_ptr, groupName.toNativeUtf8().cast<Char>());
+    return result.address == 0 ? null : Group.fromPointer(result);
+  }
+
   SkeletonData get data {
     final result = SpineBindings.bindings.spine_skeleton_get_data(_ptr);
     return SkeletonData.fromPointer(result);
@@ -129,11 +149,6 @@ class Skeleton {
   ArrayBone get bones {
     final result = SpineBindings.bindings.spine_skeleton_get_bones(_ptr);
     return ArrayBone.fromPointer(result);
-  }
-
-  ArrayUpdate get updateCacheList {
-    final result = SpineBindings.bindings.spine_skeleton_get_update_cache(_ptr);
-    return ArrayUpdate.fromPointer(result);
   }
 
   Bone? get rootBone {
@@ -334,7 +349,7 @@ class Skeleton {
   ///
   /// [newSkin] May be NULL.
   void setSkin2(Skin? newSkin) {
-    SpineBindings.bindings.spine_skeleton_set_skin_2(_ptr, newSkin?.nativePtr.cast() ?? Pointer.fromAddress(0));
+    SpineBindings.bindings.spine_skeleton_set_skin_2(_ptr, newSkin?.skinNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Finds an attachment by looking in getSkin() and
@@ -368,6 +383,12 @@ class Skeleton {
       case 'RegionAttachment':
         final castedPtr = SpineBindings.bindings.spine_attachment_cast_to_region_attachment(result);
         return RegionAttachment.fromPointer(castedPtr);
+      case 'ScissorAttachment':
+        final castedPtr = SpineBindings.bindings.spine_attachment_cast_to_scissor_attachment(result);
+        return ScissorAttachment.fromPointer(castedPtr);
+      case 'ShapeAttachment':
+        final castedPtr = SpineBindings.bindings.spine_attachment_cast_to_shape_attachment(result);
+        return ShapeAttachment.fromPointer(castedPtr);
       default:
         throw UnsupportedError('Unknown concrete type: $className for abstract class Attachment');
     }
@@ -404,13 +425,19 @@ class Skeleton {
       case 'RegionAttachment':
         final castedPtr = SpineBindings.bindings.spine_attachment_cast_to_region_attachment(result);
         return RegionAttachment.fromPointer(castedPtr);
+      case 'ScissorAttachment':
+        final castedPtr = SpineBindings.bindings.spine_attachment_cast_to_scissor_attachment(result);
+        return ScissorAttachment.fromPointer(castedPtr);
+      case 'ShapeAttachment':
+        final castedPtr = SpineBindings.bindings.spine_attachment_cast_to_shape_attachment(result);
+        return ShapeAttachment.fromPointer(castedPtr);
       default:
         throw UnsupportedError('Unknown concrete type: $className for abstract class Attachment');
     }
   }
 
   set setColor(Color value) {
-    SpineBindings.bindings.spine_skeleton_set_color_1(_ptr, value.nativePtr.cast());
+    SpineBindings.bindings.spine_skeleton_set_color_1(_ptr, value.colorNativePtr);
   }
 
   void setColor2(double r, double g, double b, double a) {

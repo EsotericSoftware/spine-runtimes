@@ -35,6 +35,7 @@ import 'package:universal_ffi/ffi.dart';
 import 'package:universal_ffi/ffi_utils.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'arrays.dart';
 import 'color.dart';
 import 'vertex_attachment.dart';
@@ -49,6 +50,9 @@ class PathAttachment extends VertexAttachment {
   /// Get the native pointer for FFI calls
   @override
   Pointer get nativePtr => _ptr;
+
+  /// The native pointer for the C type spine_path_attachment
+  Pointer<spine_path_attachment_wrapper> get pathAttachmentNativePtr => _ptr;
 
   factory PathAttachment(String name) {
     final ptr = SpineBindings.bindings.spine_path_attachment_create(name.toNativeUtf8().cast<Char>());
@@ -94,5 +98,17 @@ class PathAttachment extends VertexAttachment {
   Color get color {
     final result = SpineBindings.bindings.spine_path_attachment_get_color(_ptr);
     return Color.fromPointer(result);
+  }
+
+  /// The distinct getBones() indices in ascending order, empty when there are
+  /// no weighted vertices.
+  ArrayInt get influenceBones {
+    final result = SpineBindings.bindings.spine_path_attachment_get_influence_bones(_ptr);
+    return ArrayInt.fromPointer(result);
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_path_attachment_rtti();
+    return Rtti.fromPointer(result);
   }
 }

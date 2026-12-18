@@ -35,10 +35,12 @@ import 'package:universal_ffi/ffi.dart';
 import 'package:universal_ffi/ffi_utils.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
+import 'arrays.dart';
 import 'slot_timeline.dart';
 import 'timeline.dart';
 
-/// AttachmentTimeline wrapper
+/// Changes SlotPose::getAttachment().
 class AttachmentTimeline extends Timeline implements SlotTimeline {
   final Pointer<spine_attachment_timeline_wrapper> _ptr;
 
@@ -48,6 +50,13 @@ class AttachmentTimeline extends Timeline implements SlotTimeline {
   /// Get the native pointer for FFI calls
   @override
   Pointer get nativePtr => _ptr;
+
+  /// The native pointer for the C type spine_attachment_timeline
+  Pointer<spine_attachment_timeline_wrapper> get attachmentTimelineNativePtr => _ptr;
+
+  @override
+  Pointer<spine_slot_timeline_wrapper> get slotTimelineNativePtr =>
+      SpineBindings.bindings.spine_attachment_timeline_cast_to_slot_timeline(_ptr);
 
   factory AttachmentTimeline(int frameCount, int slotIndex) {
     final ptr = SpineBindings.bindings.spine_attachment_timeline_create(frameCount, slotIndex);
@@ -62,6 +71,7 @@ class AttachmentTimeline extends Timeline implements SlotTimeline {
   ///
   /// [frame] Between 0 and frameCount, inclusive.
   /// [time] The frame time in seconds.
+  /// [attachmentName] An empty string clears the attachment.
   void setFrame(int frame, double time, String attachmentName) {
     SpineBindings.bindings
         .spine_attachment_timeline_set_frame(_ptr, frame, time, attachmentName.toNativeUtf8().cast<Char>());
@@ -73,8 +83,30 @@ class AttachmentTimeline extends Timeline implements SlotTimeline {
     return result;
   }
 
-  @override
-  set slotIndex(int value) {
-    SpineBindings.bindings.spine_attachment_timeline_set_slot_index(_ptr, value);
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_attachment_timeline_rtti();
+    return Rtti.fromPointer(result);
+  }
+
+  /// Linear search using a stride of 1.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search(ArrayFloat frames, double time, int last) {
+    final result = SpineBindings.bindings.spine_attachment_timeline_search_1(frames.nativePtr.cast(), time, last);
+    return result;
+  }
+
+  /// Linear search using the specified stride.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search2(ArrayFloat frames, double time, int step, int last) {
+    final result = SpineBindings.bindings.spine_attachment_timeline_search_2(frames.nativePtr.cast(), time, step, last);
+    return result;
   }
 }

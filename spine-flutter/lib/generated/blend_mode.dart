@@ -36,7 +36,31 @@ enum BlendMode {
   normal(0),
   additive(1),
   multiply(2),
-  screen(3);
+  multiply2(3),
+  screen(4),
+  darken(5),
+  lighten(6),
+  subtract(7),
+  exclusion(8),
+  linearBurn(9),
+  darkerColor(10),
+  colorBurn(11),
+  lighterColor(12),
+  colorDodge(13),
+  overlay(14),
+  softLight(15),
+  hardLight(16),
+  vividLight(17),
+  linearLight(18),
+  pinLight(19),
+  hardMix(20),
+  difference(21),
+  divide(22),
+  hue(23),
+  saturation(24),
+  color(25),
+  luminosity(26),
+  hidden(27);
 
   const BlendMode(this.value);
   final int value;

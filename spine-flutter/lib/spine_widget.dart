@@ -248,10 +248,15 @@ class SkinAndAnimationBounds extends BoundsProvider {
         drawable.update(i > 0 ? stepTime : 0);
         drawable.skeleton.updateWorldTransform(Physics.none);
         final bounds = drawable.skeleton.bounds;
+        // Skip frames where nothing is bounded, eg when all slots are hidden.
+        if (bounds.width == 0 && bounds.height == 0) continue;
         minX = min(minX, bounds.x);
         minY = min(minY, bounds.y);
-        maxX = max(maxX, minX + bounds.width);
-        maxY = max(maxY, minY + bounds.height);
+        maxX = max(maxX, bounds.x + bounds.width);
+        maxY = max(maxY, bounds.y + bounds.height);
+      }
+      if (minX > maxX || minY > maxY) {
+        minX = minY = maxX = maxY = 0;
       }
     }
     drawable.skeleton.setSkin("default");
@@ -796,6 +801,8 @@ class _SpineRenderObject extends RenderBox {
       _controller.onBeforePaint?.call(_controller, canvas);
       final commands = _skeletonDrawable.renderFlutter();
       for (final cmd in commands) {
+        // Hidden slots are never drawn. spine-cpp's SkeletonRenderer already skips them, this is only a safeguard.
+        if (cmd.blendMode == BlendMode.hidden) continue;
         final paint = _skeletonDrawable.atlasFlutter.atlasPagePaints[cmd.atlasPageIndex][cmd.blendMode]!;
         canvas.drawVertices(cmd.vertices, rendering.BlendMode.modulate, paint);
       }

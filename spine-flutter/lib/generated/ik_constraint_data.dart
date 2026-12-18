@@ -45,6 +45,7 @@ import 'ik_constraint_pose.dart';
 import 'path_constraint.dart';
 import 'physics_constraint.dart';
 import 'posed_data.dart';
+import 'range_constraint.dart';
 import 'scale_y_mode.dart';
 import 'skeleton.dart';
 import 'slider.dart';
@@ -60,6 +61,13 @@ class IkConstraintData extends PosedData implements ConstraintData {
   /// Get the native pointer for FFI calls
   @override
   Pointer get nativePtr => _ptr;
+
+  /// The native pointer for the C type spine_ik_constraint_data
+  Pointer<spine_ik_constraint_data_wrapper> get ikConstraintDataNativePtr => _ptr;
+
+  @override
+  Pointer<spine_constraint_data_wrapper> get constraintDataNativePtr =>
+      SpineBindings.bindings.spine_ik_constraint_data_cast_to_constraint_data(_ptr);
 
   factory IkConstraintData(String name) {
     final ptr = SpineBindings.bindings.spine_ik_constraint_data_create(name.toNativeUtf8().cast<Char>());
@@ -79,7 +87,7 @@ class IkConstraintData extends PosedData implements ConstraintData {
 
   @override
   Constraint createMethod(Skeleton skeleton) {
-    final result = SpineBindings.bindings.spine_ik_constraint_data_create_method(_ptr, skeleton.nativePtr.cast());
+    final result = SpineBindings.bindings.spine_ik_constraint_data_create_method(_ptr, skeleton.skeletonNativePtr);
     final rtti = SpineBindings.bindings.spine_constraint_get_rtti(result);
     final className = SpineBindings.bindings.spine_rtti_get_class_name(rtti).cast<Utf8>().toDartString();
     switch (className) {
@@ -92,6 +100,9 @@ class IkConstraintData extends PosedData implements ConstraintData {
       case 'PhysicsConstraint':
         final castedPtr = SpineBindings.bindings.spine_constraint_cast_to_physics_constraint(result);
         return PhysicsConstraint.fromPointer(castedPtr);
+      case 'RangeConstraint':
+        final castedPtr = SpineBindings.bindings.spine_constraint_cast_to_range_constraint(result);
+        return RangeConstraint.fromPointer(castedPtr);
       case 'Slider':
         final castedPtr = SpineBindings.bindings.spine_constraint_cast_to_slider(result);
         return Slider.fromPointer(castedPtr);
@@ -116,7 +127,7 @@ class IkConstraintData extends PosedData implements ConstraintData {
   }
 
   set target(BoneData value) {
-    SpineBindings.bindings.spine_ik_constraint_data_set_target(_ptr, value.nativePtr.cast());
+    SpineBindings.bindings.spine_ik_constraint_data_set_target(_ptr, value.boneDataNativePtr);
   }
 
   /// Determines how BonePose::getScaleY() changes when

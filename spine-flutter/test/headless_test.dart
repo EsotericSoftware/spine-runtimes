@@ -68,7 +68,8 @@ void main() async {
     // Print first few entries
     for (int i = 0; i < 5 && i < entries.length; i++) {
       final entry = entries[i];
-      print('  Entry $i: slot=${entry.slotIndex}, name="${entry.name}", attachment=${entry.attachment?.runtimeType}');
+      print(
+          '  Entry $i: slot=${entry.slotIndex}, placeholder="${entry.placeholder}", attachment=${entry.attachment?.runtimeType}');
     }
   }
 

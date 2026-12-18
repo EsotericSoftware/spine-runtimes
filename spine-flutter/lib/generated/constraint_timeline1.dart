@@ -34,6 +34,8 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
+import 'arrays.dart';
 import 'constraint_timeline.dart';
 import 'curve_timeline1.dart';
 
@@ -48,14 +50,44 @@ abstract class ConstraintTimeline1 extends CurveTimeline1 implements ConstraintT
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_constraint_timeline1
+  Pointer<spine_constraint_timeline1_wrapper> get constraintTimeline1NativePtr => _ptr;
+
+  @override
+  Pointer<spine_constraint_timeline_wrapper> get constraintTimelineNativePtr =>
+      SpineBindings.bindings.spine_constraint_timeline1_cast_to_constraint_timeline(_ptr);
+
   @override
   int get constraintIndex {
     final result = SpineBindings.bindings.spine_constraint_timeline1_get_constraint_index(_ptr);
     return result;
   }
 
-  @override
-  set constraintIndex(int value) {
-    SpineBindings.bindings.spine_constraint_timeline1_set_constraint_index(_ptr, value);
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_constraint_timeline1_rtti();
+    return Rtti.fromPointer(result);
+  }
+
+  /// Linear search using a stride of 1.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search(ArrayFloat frames, double time, int last) {
+    final result = SpineBindings.bindings.spine_constraint_timeline1_search_1(frames.nativePtr.cast(), time, last);
+    return result;
+  }
+
+  /// Linear search using the specified stride.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search2(ArrayFloat frames, double time, int step, int last) {
+    final result =
+        SpineBindings.bindings.spine_constraint_timeline1_search_2(frames.nativePtr.cast(), time, step, last);
+    return result;
   }
 }

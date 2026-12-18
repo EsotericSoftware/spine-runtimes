@@ -44,6 +44,9 @@ class TransformConstraintPose {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_transform_constraint_pose
+  Pointer<spine_transform_constraint_pose_wrapper> get transformConstraintPoseNativePtr => _ptr;
+
   factory TransformConstraintPose() {
     final ptr = SpineBindings.bindings.spine_transform_constraint_pose_create();
     return TransformConstraintPose.fromPointer(ptr);
@@ -54,7 +57,7 @@ class TransformConstraintPose {
   }
 
   void set(TransformConstraintPose pose) {
-    SpineBindings.bindings.spine_transform_constraint_pose_set(_ptr, pose.nativePtr.cast());
+    SpineBindings.bindings.spine_transform_constraint_pose_set(_ptr, pose.transformConstraintPoseNativePtr);
   }
 
   /// A percentage (unbounded) that controls the mix between the constrained and
@@ -121,5 +124,27 @@ class TransformConstraintPose {
 
   set mixShearY(double value) {
     SpineBindings.bindings.spine_transform_constraint_pose_set_mix_shear_y(_ptr, value);
+  }
+
+  /// A percentage (unbounded) that controls the mix between the constrained and
+  /// unconstrained distance.
+  double get mixDistance {
+    final result = SpineBindings.bindings.spine_transform_constraint_pose_get_mix_distance(_ptr);
+    return result;
+  }
+
+  set mixDistance(double value) {
+    SpineBindings.bindings.spine_transform_constraint_pose_set_mix_distance(_ptr, value);
+  }
+
+  /// A percentage (unbounded) that controls the mix between the constrained and
+  /// unconstrained direction.
+  double get mixDirection {
+    final result = SpineBindings.bindings.spine_transform_constraint_pose_get_mix_direction(_ptr);
+    return result;
+  }
+
+  set mixDirection(double value) {
+    SpineBindings.bindings.spine_transform_constraint_pose_set_mix_direction(_ptr, value);
   }
 }

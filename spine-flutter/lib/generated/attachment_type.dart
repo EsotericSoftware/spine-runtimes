@@ -39,7 +39,9 @@ enum AttachmentType {
   linkedmesh(3),
   path(4),
   point(5),
-  clipping(6);
+  clipping(6),
+  shape(7),
+  scissor(8);
 
   const AttachmentType(this.value);
   final int value;

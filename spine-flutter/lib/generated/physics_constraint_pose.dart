@@ -44,6 +44,9 @@ class PhysicsConstraintPose {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_physics_constraint_pose
+  Pointer<spine_physics_constraint_pose_wrapper> get physicsConstraintPoseNativePtr => _ptr;
+
   factory PhysicsConstraintPose() {
     final ptr = SpineBindings.bindings.spine_physics_constraint_pose_create();
     return PhysicsConstraintPose.fromPointer(ptr);
@@ -54,7 +57,7 @@ class PhysicsConstraintPose {
   }
 
   void set(PhysicsConstraintPose pose) {
-    SpineBindings.bindings.spine_physics_constraint_pose_set(_ptr, pose.nativePtr.cast());
+    SpineBindings.bindings.spine_physics_constraint_pose_set(_ptr, pose.physicsConstraintPoseNativePtr);
   }
 
   /// Controls how much bone movement is converted into physics movement.

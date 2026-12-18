@@ -50,6 +50,9 @@ abstract class Timeline {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_timeline
+  Pointer<spine_timeline_wrapper> get timelineNativePtr => _ptr;
+
   Rtti get rtti {
     final result = SpineBindings.bindings.spine_timeline_get_rtti(_ptr);
     return Rtti.fromPointer(result);
@@ -64,17 +67,21 @@ abstract class Timeline {
   /// [time] The time in seconds the skeleton is being posed for. Timelines find the frame before and after this time and interpolate between the frame values.
   /// [events] If any events are fired, they are added to this list. Can be NULL to ignore fired events or if no timelines fire events.
   /// [alpha] 0 applies setup or current values (depending on from), 1 uses timeline values, and intermediate values interpolate between them. Adjusting alpha over time can mix a timeline in or out.
-  /// [from] If true, alpha transitions between setup and timeline values, setup values are used before the first frame (current values are not used). If false, alpha transitions between current and timeline values, no change is made before the first frame.
+  /// [from] Controls how alpha and add mix from current or setup pose values to timeline values.
   /// [add] If true, for timelines that support it, their values are added to the setup or current values (depending on from).
-  /// [out] True when the animation is mixing out, else it is mixing in. Used by timelines that perform instant transitions.
-  /// [appliedPose] True to modify getAppliedPose(), else getPose() is modified.
-  void apply(Skeleton skeleton, double lastTime, double time, ArrayEvent? events, double alpha, MixFrom from, bool add,
-      bool out, bool appliedPose) {
-    SpineBindings.bindings.spine_timeline_apply(_ptr, skeleton.nativePtr.cast(), lastTime, time,
-        events?.nativePtr.cast() ?? Pointer.fromAddress(0), alpha, from.value, add, out, appliedPose);
+  /// [mixOut] True when the animation is mixing out, else it is mixing in. Used by timelines that perform instant transitions.
+  /// [constrained] False to modify the pose, true to modify the applied pose, which first becomes a copy of the pose if it isn't one already.
+  /// [lastFrame] The frame index this timeline returned when it was last applied, or 0 (the default, eg for callers of the 4.3 API calling through a Timeline pointer). Makes finding the frame before time more efficient.
+  ///
+  /// Returns The frame index used, to pass as lastFrame the next time this timeline is applied.
+  int apply(Skeleton skeleton, double lastTime, double time, ArrayEvent? events, double alpha, MixFrom from, bool add,
+      bool mixOut, bool constrained, int lastFrame) {
+    final result = SpineBindings.bindings.spine_timeline_apply(_ptr, skeleton.skeletonNativePtr, lastTime, time,
+        events?.nativePtr.cast() ?? Pointer.fromAddress(0), alpha, from.value, add, mixOut, constrained, lastFrame);
+    return result;
   }
 
-  /// True if this timeline supports additive blending.
+  /// True if this timeline supports being applied additively.
   bool get additive {
     final result = SpineBindings.bindings.spine_timeline_get_additive(_ptr);
     return result;
@@ -87,26 +94,33 @@ abstract class Timeline {
     return result;
   }
 
+  /// The number of values stored per frame.
   int get frameEntries {
     final result = SpineBindings.bindings.spine_timeline_get_frame_entries(_ptr);
     return result;
   }
 
+  /// The number of frames in this timeline.
   int get frameCount {
     final result = SpineBindings.bindings.spine_timeline_get_frame_count(_ptr);
     return result;
   }
 
+  /// The time in seconds and any other values for each frame.
   ArrayFloat get frames {
     final result = SpineBindings.bindings.spine_timeline_get_frames(_ptr);
     return ArrayFloat.fromPointer(result);
   }
 
+  /// The duration of the timeline in seconds, which is usually the highest time
+  /// of all frames in the timeline.
   double get duration {
     final result = SpineBindings.bindings.spine_timeline_get_duration(_ptr);
     return result;
   }
 
+  /// Uniquely encodes both the type of this timeline and the skeleton
+  /// properties that it affects.
   ArrayPropertyId get propertyIds {
     final result = SpineBindings.bindings.spine_timeline_get_property_ids(_ptr);
     return ArrayPropertyId.fromPointer(result);
@@ -115,5 +129,27 @@ abstract class Timeline {
   static Rtti rttiStatic() {
     final result = SpineBindings.bindings.spine_timeline_rtti();
     return Rtti.fromPointer(result);
+  }
+
+  /// Linear search using a stride of 1.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search(ArrayFloat frames, double time, int last) {
+    final result = SpineBindings.bindings.spine_timeline_search_1(frames.nativePtr.cast(), time, last);
+    return result;
+  }
+
+  /// Linear search using the specified stride.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search2(ArrayFloat frames, double time, int step, int last) {
+    final result = SpineBindings.bindings.spine_timeline_search_2(frames.nativePtr.cast(), time, step, last);
+    return result;
   }
 }

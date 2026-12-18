@@ -34,10 +34,12 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'bone.dart';
 import 'skeleton.dart';
 import 'slider_base.dart';
 import 'slider_data.dart';
+import 'slot.dart';
 
 /// Slider wrapper
 class Slider extends SliderBase {
@@ -49,8 +51,11 @@ class Slider extends SliderBase {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_slider
+  Pointer<spine_slider_wrapper> get sliderNativePtr => _ptr;
+
   factory Slider(SliderData data, Skeleton skeleton) {
-    final ptr = SpineBindings.bindings.spine_slider_create(data.nativePtr.cast(), skeleton.nativePtr.cast());
+    final ptr = SpineBindings.bindings.spine_slider_create(data.sliderDataNativePtr, skeleton.skeletonNativePtr);
     return Slider.fromPointer(ptr);
   }
 
@@ -59,19 +64,41 @@ class Slider extends SliderBase {
     SpineBindings.bindings.spine_slider_dispose(_ptr);
   }
 
-  Slider copy(Skeleton skeleton) {
-    final result = SpineBindings.bindings.spine_slider_copy(_ptr, skeleton.nativePtr.cast());
-    return Slider.fromPointer(result);
-  }
-
   /// When set, the bone's transform property is used to set the slider's
   /// SliderPose::getTime().
-  Bone get bone {
+  Bone? get bone {
     final result = SpineBindings.bindings.spine_slider_get_bone(_ptr);
-    return Bone.fromPointer(result);
+    return result.address == 0 ? null : Bone.fromPointer(result);
   }
 
-  set bone(Bone value) {
-    SpineBindings.bindings.spine_slider_set_bone(_ptr, value.nativePtr.cast());
+  set bone(Bone? value) {
+    SpineBindings.bindings.spine_slider_set_bone(_ptr, value?.boneNativePtr ?? Pointer.fromAddress(0));
+  }
+
+  /// The slot of the SliderData::getVertexSource() vertex source, else NULL.
+  /// Ignored when the data has no vertex source (the reference runtime throws
+  /// when applying), then the bone is used.
+  Slot? get slot {
+    final result = SpineBindings.bindings.spine_slider_get_slot(_ptr);
+    return result.address == 0 ? null : Slot.fromPointer(result);
+  }
+
+  set slot(Slot? value) {
+    SpineBindings.bindings.spine_slider_set_slot(_ptr, value?.slotNativePtr ?? Pointer.fromAddress(0));
+  }
+
+  /// When set, the bone is read relative to this bone.
+  Bone? get relative {
+    final result = SpineBindings.bindings.spine_slider_get_relative(_ptr);
+    return result.address == 0 ? null : Bone.fromPointer(result);
+  }
+
+  set relative(Bone? value) {
+    SpineBindings.bindings.spine_slider_set_relative(_ptr, value?.boneNativePtr ?? Pointer.fromAddress(0));
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_slider_rtti();
+    return Rtti.fromPointer(result);
   }
 }

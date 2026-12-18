@@ -54,8 +54,21 @@ class Slot implements Posed {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_slot
+  Pointer<spine_slot_wrapper> get slotNativePtr => _ptr;
+
+  @override
+  Pointer<spine_posed_wrapper> get posedNativePtr => SpineBindings.bindings.spine_slot_cast_to_posed(_ptr);
+
   factory Slot(SlotData data, Skeleton skeleton) {
-    final ptr = SpineBindings.bindings.spine_slot_create(data.nativePtr.cast(), skeleton.nativePtr.cast());
+    final ptr = SpineBindings.bindings.spine_slot_create(data.slotDataNativePtr, skeleton.skeletonNativePtr);
+    return Slot.fromPointer(ptr);
+  }
+
+  /// Copy constructor.
+  factory Slot.from(Slot slot, Bone bone, Skeleton skeleton) {
+    final ptr =
+        SpineBindings.bindings.spine_slot_create2(slot.slotNativePtr, bone.boneNativePtr, skeleton.skeletonNativePtr);
     return Slot.fromPointer(ptr);
   }
 
@@ -69,8 +82,23 @@ class Slot implements Posed {
     return Bone.fromPointer(result);
   }
 
+  /// True if the slot's attachment isn't drawn because the applied blend mode
+  /// of the slot, or of a group the attachment is in, is BlendMode_Hidden. The
+  /// groups are the attachment's own (Attachment::hasGroups()), else the slot's
+  /// (SlotData::getGroups()).
+  bool get isHidden {
+    final result = SpineBindings.bindings.spine_slot_is_hidden(_ptr);
+    return result;
+  }
+
+  @override
   void setupPose() {
     SpineBindings.bindings.spine_slot_setup_pose(_ptr);
+  }
+
+  @override
+  void resetConstrained(Skeleton skeleton) {
+    SpineBindings.bindings.spine_slot_reset_constrained(_ptr, skeleton.skeletonNativePtr);
   }
 
   /// The setup pose data. May be shared with multiple instances.
@@ -86,31 +114,28 @@ class Slot implements Posed {
     return SlotPose.fromPointer(result);
   }
 
-  /// The pose to use for rendering. If no constraints modify this pose, this is
-  /// the same as getPose(). Otherwise it is a copy of getPose() modified by
-  /// constraints.
+  /// The pose to use for rendering. If no constraints modified this pose during
+  /// the last Skeleton::updateWorldTransform(Physics), this is the same as
+  /// getPose(). Otherwise it is a copy of getPose() modified by constraints.
+  /// Which pose is applied can change each time the world transform is updated,
+  /// so the applied pose should not be kept across updates.
   SlotPose get appliedPose {
     final result = SpineBindings.bindings.spine_slot_get_applied_pose(_ptr);
     return SlotPose.fromPointer(result);
   }
 
-  /// Sets the constrained pose to the unconstrained pose, as a starting point
-  /// for constraints to be applied.
-  @override
-  void resetConstrained() {
-    SpineBindings.bindings.spine_slot_reset_constrained(_ptr);
+  /// Returns the constrained pose for a constraint to modify. The first time
+  /// this is called after Skeleton::updateWorldTransform(Physics), the
+  /// unconstrained pose is copied to the constrained pose, which becomes the
+  /// applied pose.
+  SlotPose constrain(Skeleton skeleton) {
+    final result = SpineBindings.bindings.spine_slot_constrain(_ptr, skeleton.skeletonNativePtr);
+    return SlotPose.fromPointer(result);
   }
 
-  /// Sets the applied pose to the constrained pose, in anticipation of the
-  /// applied pose being modified by constraints.
+  /// Sets the applied pose to the unconstrained pose.
   @override
-  void constrained() {
-    SpineBindings.bindings.spine_slot_constrained(_ptr);
-  }
-
-  @override
-  bool get isPoseEqualToApplied {
-    final result = SpineBindings.bindings.spine_slot_is_pose_equal_to_applied(_ptr);
-    return result;
+  void unconstrained() {
+    SpineBindings.bindings.spine_slot_unconstrained(_ptr);
   }
 }

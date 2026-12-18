@@ -45,6 +45,9 @@ class Rtti {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_rtti
+  Pointer<spine_rtti_wrapper> get rttiNativePtr => _ptr;
+
   void dispose() {
     SpineBindings.bindings.spine_rtti_dispose(_ptr);
   }
@@ -55,12 +58,12 @@ class Rtti {
   }
 
   bool isExactly(Rtti rtti) {
-    final result = SpineBindings.bindings.spine_rtti_is_exactly(_ptr, rtti.nativePtr.cast());
+    final result = SpineBindings.bindings.spine_rtti_is_exactly(_ptr, rtti.rttiNativePtr);
     return result;
   }
 
   bool instanceOf(Rtti rtti) {
-    final result = SpineBindings.bindings.spine_rtti_instance_of(_ptr, rtti.nativePtr.cast());
+    final result = SpineBindings.bindings.spine_rtti_instance_of(_ptr, rtti.rttiNativePtr);
     return result;
   }
 }

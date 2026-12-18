@@ -35,6 +35,8 @@ import 'package:universal_ffi/ffi.dart';
 import 'package:universal_ffi/ffi_utils.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
+import 'arrays.dart';
 import 'attachment.dart';
 import 'bounding_box_attachment.dart';
 import 'clipping_attachment.dart';
@@ -42,11 +44,14 @@ import 'mesh_attachment.dart';
 import 'path_attachment.dart';
 import 'point_attachment.dart';
 import 'region_attachment.dart';
+import 'scissor_attachment.dart';
+import 'sequence.dart';
 import 'sequence_mode.dart';
+import 'shape_attachment.dart';
 import 'slot_timeline.dart';
 import 'timeline.dart';
 
-/// Changes the sequence index for an attachment's Sequence.
+/// Changes SlotPose::getSequenceIndex() for an attachment's Sequence.
 class SequenceTimeline extends Timeline implements SlotTimeline {
   final Pointer<spine_sequence_timeline_wrapper> _ptr;
 
@@ -57,9 +62,17 @@ class SequenceTimeline extends Timeline implements SlotTimeline {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_sequence_timeline
+  Pointer<spine_sequence_timeline_wrapper> get sequenceTimelineNativePtr => _ptr;
+
+  @override
+  Pointer<spine_slot_timeline_wrapper> get slotTimelineNativePtr =>
+      SpineBindings.bindings.spine_sequence_timeline_cast_to_slot_timeline(_ptr);
+
+  /// [attachment] A RegionAttachment or MeshAttachment.
   factory SequenceTimeline(int frameCount, int slotIndex, Attachment attachment) {
     final ptr =
-        SpineBindings.bindings.spine_sequence_timeline_create(frameCount, slotIndex, attachment.nativePtr.cast());
+        SpineBindings.bindings.spine_sequence_timeline_create(frameCount, slotIndex, attachment.attachmentNativePtr);
     return SequenceTimeline.fromPointer(ptr);
   }
 
@@ -75,9 +88,9 @@ class SequenceTimeline extends Timeline implements SlotTimeline {
     SpineBindings.bindings.spine_sequence_timeline_set_frame(_ptr, frame, time, mode.value, index, delay);
   }
 
-  /// The attachment for which the sequence index will be set.
+  /// The attachment for which SlotPose::getSequenceIndex() will be set.
   ///
-  /// See Attachment::getTimelineAttachment().
+  /// See VertexAttachment::getTimelineAttachment().
   Attachment get attachment {
     final result = SpineBindings.bindings.spine_sequence_timeline_get_attachment(_ptr);
     final rtti = SpineBindings.bindings.spine_attachment_get_rtti(result);
@@ -101,6 +114,12 @@ class SequenceTimeline extends Timeline implements SlotTimeline {
       case 'RegionAttachment':
         final castedPtr = SpineBindings.bindings.spine_attachment_cast_to_region_attachment(result);
         return RegionAttachment.fromPointer(castedPtr);
+      case 'ScissorAttachment':
+        final castedPtr = SpineBindings.bindings.spine_attachment_cast_to_scissor_attachment(result);
+        return ScissorAttachment.fromPointer(castedPtr);
+      case 'ShapeAttachment':
+        final castedPtr = SpineBindings.bindings.spine_attachment_cast_to_shape_attachment(result);
+        return ShapeAttachment.fromPointer(castedPtr);
       default:
         throw UnsupportedError('Unknown concrete type: $className for abstract class Attachment');
     }
@@ -112,8 +131,37 @@ class SequenceTimeline extends Timeline implements SlotTimeline {
     return result;
   }
 
-  @override
-  set slotIndex(int value) {
-    SpineBindings.bindings.spine_sequence_timeline_set_slot_index(_ptr, value);
+  /// Returns the sequence of a RegionAttachment or MeshAttachment, else NULL.
+  static Sequence? getSequence(Attachment? attachment) {
+    final result = SpineBindings.bindings
+        .spine_sequence_timeline_get_sequence(attachment?.attachmentNativePtr ?? Pointer.fromAddress(0));
+    return result.address == 0 ? null : Sequence.fromPointer(result);
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_sequence_timeline_rtti();
+    return Rtti.fromPointer(result);
+  }
+
+  /// Linear search using a stride of 1.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search(ArrayFloat frames, double time, int last) {
+    final result = SpineBindings.bindings.spine_sequence_timeline_search_1(frames.nativePtr.cast(), time, last);
+    return result;
+  }
+
+  /// Linear search using the specified stride.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search2(ArrayFloat frames, double time, int step, int last) {
+    final result = SpineBindings.bindings.spine_sequence_timeline_search_2(frames.nativePtr.cast(), time, step, last);
+    return result;
   }
 }

@@ -38,21 +38,15 @@ import 'package:universal_ffi/ffi_utils.dart';
 import 'generated/animation_state.dart';
 import 'generated/animation_state_data.dart';
 import 'generated/atlas.dart';
-import 'generated/attachment.dart';
 import 'generated/bone_pose.dart';
-import 'generated/bounding_box_attachment.dart';
-import 'generated/clipping_attachment.dart';
 import 'generated/event.dart';
 import 'generated/event_type.dart';
-import 'generated/mesh_attachment.dart';
-import 'generated/path_attachment.dart';
 import 'generated/physics.dart';
-import 'generated/point_attachment.dart';
-import 'generated/region_attachment.dart';
 import 'generated/render_command.dart';
 import 'generated/skeleton.dart';
 import 'generated/skeleton_data.dart';
 import 'generated/skin.dart';
+import 'generated/skin_entry.dart';
 import 'generated/spine_dart_bindings_generated.dart';
 import 'generated/track_entry.dart';
 import 'spine_bindings.dart';
@@ -154,78 +148,26 @@ SkeletonData loadSkeletonDataBinary(Atlas atlas, Uint8List binaryData, {String? 
   return skeletonData;
 }
 
-/// Represents an entry in a skin
-class SkinEntry {
-  final int slotIndex;
-  final String name;
-  final Attachment? attachment;
-
-  SkinEntry._({required this.slotIndex, required this.name, required this.attachment});
-}
-
 /// Extension method for Skin to get all entries
 extension SkinExtensions on Skin {
-  /// Get all entries (slot/attachment pairs) in this skin
+  /// Returns all entries (slot index, placeholder name and attachment) in this skin. The entries are owned by the skin
+  /// and are valid until the skin changes.
   List<SkinEntry> getEntries() {
-    final entriesPtr = SpineBindings.bindings.spine_skin_get_entries(nativePtr.cast());
-    if (entriesPtr == nullptr) return [];
-
-    try {
-      final numEntries = SpineBindings.bindings.spine_skin_entries_get_num_entries(entriesPtr.cast());
-      final entries = <SkinEntry>[];
-
-      for (int i = 0; i < numEntries; i++) {
-        final entryPtr = SpineBindings.bindings.spine_skin_entries_get_entry(entriesPtr.cast(), i);
-        if (entryPtr != nullptr) {
-          final slotIndex = SpineBindings.bindings.spine_skin_entry_get_slot_index(entryPtr.cast());
-          final namePtr = SpineBindings.bindings.spine_skin_entry_get_name(entryPtr.cast());
-          final name = namePtr.cast<Utf8>().toDartString();
-
-          final attachmentPtr = SpineBindings.bindings.spine_skin_entry_get_attachment(entryPtr.cast());
-          Attachment? attachment;
-          if (attachmentPtr.address != 0) {
-            // Use RTTI to determine the concrete attachment type
-            final rtti = SpineBindings.bindings.spine_attachment_get_rtti(attachmentPtr);
-            final className = SpineBindings.bindings.spine_rtti_get_class_name(rtti).cast<Utf8>().toDartString();
-
-            switch (className) {
-              case 'spine_region_attachment':
-                attachment = RegionAttachment.fromPointer(attachmentPtr.cast());
-                break;
-              case 'spine_mesh_attachment':
-                attachment = MeshAttachment.fromPointer(attachmentPtr.cast());
-                break;
-              case 'spine_bounding_box_attachment':
-                attachment = BoundingBoxAttachment.fromPointer(attachmentPtr.cast());
-                break;
-              case 'spine_clipping_attachment':
-                attachment = ClippingAttachment.fromPointer(attachmentPtr.cast());
-                break;
-              case 'spine_path_attachment':
-                attachment = PathAttachment.fromPointer(attachmentPtr.cast());
-                break;
-              case 'spine_point_attachment':
-                attachment = PointAttachment.fromPointer(attachmentPtr.cast());
-                break;
-              default:
-                // Unknown attachment type, treat as generic Attachment
-                attachment = null;
-            }
-          }
-
-          entries.add(SkinEntry._(
-            slotIndex: slotIndex,
-            name: name,
-            attachment: attachment,
-          ));
-        }
-      }
-
-      return entries;
-    } finally {
-      SpineBindings.bindings.spine_skin_entries_dispose(entriesPtr.cast());
+    final attachments = getAttachments;
+    final entries = <SkinEntry>[];
+    for (int i = 0; i < attachments.length; i++) {
+      final entry = attachments[i];
+      if (entry != null) entries.add(entry);
     }
+    return entries;
   }
+}
+
+/// Convenience accessors for [SkinEntry].
+extension SkinEntryExtensions on SkinEntry {
+  /// The placeholder name that the attachment is associated with.
+  @Deprecated('Use placeholder instead')
+  String get name => placeholder;
 }
 
 /// Event listener callback for animation state events
@@ -350,10 +292,16 @@ class Vector {
 
 /// Extension to add bounds property to Skeleton
 extension SkeletonExtensions on Skeleton {
-  /// Get the axis-aligned bounding box (AABB) containing all world vertices of the skeleton
+  /// Get the axis-aligned bounding box (AABB) containing the world vertices of the skeleton's region, mesh, and shape
+  /// attachments, except those of hidden slots ([Slot.isHidden]). If nothing is bounded, all values are 0.
   Bounds get bounds {
     final output = ArrayFloat();
     SpineBindings.bindings.spine_skeleton_get_bounds(nativePtr.cast(), output.nativePtr.cast());
+    // When nothing is bounded, spine-cpp's getBounds returns false and a negative size.
+    if (output[2] < 0 || output[3] < 0) {
+      output.dispose();
+      return Bounds(x: 0, y: 0, width: 0, height: 0);
+    }
     final bounds = Bounds(
       x: output[0],
       y: output[1],

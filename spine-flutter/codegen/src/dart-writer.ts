@@ -49,6 +49,7 @@ interface DartClass {
 	imports: string[];              // All required imports
 	members: DartMember[];          // All class members
 	hasRtti: boolean;               // Whether this class needs RTTI switching
+	hasRttiGetter: boolean;         // Whether the C type has a _get_rtti method to determine an object's concrete type
 	needsPackageFfi: boolean;       // Whether to import package:ffi
 	documentation?: DocumentationComment;  // Class-level documentation from C++ source
 }
@@ -239,6 +240,7 @@ export class DartWriter {
 			imports: this.collectImports(cType),
 			members: this.processMembers(cType, classType),
 			hasRtti: this.hasRttiMethod(cType),
+			hasRttiGetter: this.hasRttiGetter(cType),
 			needsPackageFfi: this.needsStringConversions(cType),
 			documentation: cType.cppType?.documentation
 		};
@@ -295,8 +297,16 @@ export class DartWriter {
 		}
 	}
 
-	// Unified getter detection for ALL classes (from spec)
+	// A method is static when it has no parameters or its first parameter isn't the instance (named self, of the class type).
+	private isStaticMethod (method: CMethod, cType: CClassOrStruct): boolean {
+		return method.parameters.length === 0 ||
+			(method.parameters[0].name !== 'self' && method.parameters[0].cType !== cType.name);
+	}
+
+	// Unified getter detection for ALL classes (from spec). Static methods (eg spine_sequence_timeline_get_sequence(attachment))
+	// are never getters.
 	private isGetter (method: CMethod): boolean {
+		if (method.parameters.length === 1 && method.parameters[0].name !== 'self') return false;
 		return (method.name.includes('_get_') && method.parameters.length === 1) ||
 			(method.returnType === 'bool' && method.parameters.length === 1 &&
 				(method.name.includes('_has_') || method.name.includes('_is_') || method.name.includes('_was_')));
@@ -305,6 +315,7 @@ export class DartWriter {
 	private isSetter (method: CMethod, overloadedSetters?: Set<string>): boolean {
 		const isBasicSetter = method.returnType === 'void' &&
 			method.parameters.length === 2 &&
+			method.parameters[0].name === 'self' &&
 			method.name.includes('_set_');
 
 		if (!isBasicSetter) return false;
@@ -462,9 +473,7 @@ export class DartWriter {
 		const dartReturnType = this.toDartReturnType(method.returnType, method.returnTypeNullable);
 
 		// Check if this is a static method
-		const isStatic = method.parameters.length === 0 ||
-			(method.parameters[0].name !== 'self' &&
-				!method.parameters[0].cType.startsWith(cType.name));
+		const isStatic = this.isStaticMethod(method, cType);
 
 		// Rename static rtti method to avoid conflict with getter
 		if (isStatic && methodName === 'rtti') {
@@ -550,7 +559,8 @@ export class DartWriter {
 			declaration = `abstract class ${dartClass.name}`;
 		} else {
 			declaration = `class ${dartClass.name}`;
-			if (dartClass.type === 'abstract') {
+			// Abstract classes without RTTI are instantiable, so pointers to them can be wrapped without knowing the concrete type
+			if (dartClass.type === 'abstract' && dartClass.hasRttiGetter) {
 				declaration = `abstract ${declaration}`;
 			}
 		}
@@ -584,6 +594,8 @@ ${declaration} {`;
 		// Add nativePtr getter for interfaces that can be used as method parameters
 		// This allows the generated code to call .nativePtr.cast() on interface instances
 		lines.push('  Pointer get nativePtr;');
+		// The object's pointer for this interface's C type, which implementing classes compute with a C cast function
+		lines.push(`  Pointer<${this.toCTypeName(dartClass.name)}_wrapper> get ${this.typedPtrName(this.toCTypeName(dartClass.name))};`);
 
 		// Generate abstract method signatures for interfaces
 		for (const member of dartClass.members) {
@@ -610,6 +622,17 @@ ${declaration} {`;
 		lines.push('  /// Get the native pointer for FFI calls');
 		lines.push('  Pointer get nativePtr => _ptr;');
 		lines.push('');
+
+		// Typed pointers for this class' C type and the interfaces it implements that its superclass doesn't. With multiple
+		// inheritance these pointers can differ from nativePtr, so they are used to pass this object to the C API.
+		lines.push(`  /// The native pointer for the C type ${cTypeName}`);
+		lines.push(`  Pointer<${cTypeName}_wrapper> get ${this.typedPtrName(cTypeName)} => _ptr;`);
+		lines.push('');
+		for (const iface of this.introducedInterfaces(cTypeName)) {
+			lines.push('  @override');
+			lines.push(`  Pointer<${iface}_wrapper> get ${this.typedPtrName(iface)} => SpineBindings.bindings.${cTypeName}_cast_to_${iface.replace(/^spine_/, '')}(_ptr);`);
+			lines.push('');
+		}
 
 		// Members
 		for (const member of dartClass.members) {
@@ -1010,6 +1033,9 @@ ${declaration} {`;
 				// PropertyId buffer returns int instead of Pointer<Int64> due to C codegen bug
 				lines.push('    // NOTE: This will not compile due to C API bug - buffer() returns int instead of Pointer');
 				lines.push('    return buffer.cast<Int64>()[index];');
+			} else if (this.isEnumArrayType(elementType)) {
+				// C enums are 32-bit ints
+				lines.push(`    return ${this.toDartTypeName(`spine_${elementType}`)}.fromValue(buffer.cast<Int32>()[index]);`);
 			} else {
 				// For object types, the buffer contains pointers
 				const dartElementType = this.toDartTypeName(`spine_${toSnakeCase(elementType)}`);
@@ -1042,7 +1068,7 @@ ${declaration} {`;
 			// Convert value to C type
 			const param = setMethod.parameters[2]; // The value parameter
 			// Create a copy of the parameter with nullable flag for proper conversion
-			const nullableParam = { ...param, isNullable: !this.isPrimitiveArrayType(elementType) };
+			const nullableParam = { ...param, isNullable: !this.isValueArrayType(elementType) };
 			const convertedValue = this.convertDartToC('value', nullableParam);
 			lines.push(`    SpineBindings.bindings.${setMethod.name}(nativePtr.cast(), index, ${convertedValue});`);
 			lines.push('  }');
@@ -1060,6 +1086,8 @@ ${declaration} {`;
 				if (elementType === 'float') defaultValue = '0.0';
 				else if (elementType === 'bool') defaultValue = 'false';
 				lines.push(`    SpineBindings.bindings.${setSizeMethod.name}(nativePtr.cast(), newLength, ${defaultValue});`);
+			} else if (this.isEnumArrayType(elementType)) {
+				lines.push(`    SpineBindings.bindings.${setSizeMethod.name}(nativePtr.cast(), newLength, 0);`);
 			} else {
 				// For object types, set_size takes null
 				lines.push(`    SpineBindings.bindings.${setSizeMethod.name}(nativePtr.cast(), newLength, Pointer.fromAddress(0));`);
@@ -1075,7 +1103,7 @@ ${declaration} {`;
 
 			// Convert value to C type
 			const param = addMethod.parameters[1]; // The value parameter
-			const nullableParam = { ...param, isNullable: !this.isPrimitiveArrayType(elementType) };
+			const nullableParam = { ...param, isNullable: !this.isValueArrayType(elementType) };
 			const convertedValue = this.convertDartToC('value', nullableParam);
 			lines.push(`    SpineBindings.bindings.${addMethod.name}(nativePtr.cast(), ${convertedValue});`);
 			lines.push('  }');
@@ -1173,12 +1201,27 @@ ${declaration} {`;
 			return 'bool';
 		}
 
+		// Enums are values, never null
+		if (this.isEnumArrayType(elementType)) {
+			return this.toDartTypeName(`spine_${elementType}`);
+		}
+
 		// For object types, convert to PascalCase and make nullable since arrays can contain null pointers
 		return `${this.toPascalCase(elementType)}?`;
 	}
 
 	private isPrimitiveArrayType (elementType: string): boolean {
 		return ['int', 'float', 'bool', 'unsigned_short', 'property_id'].includes(elementType.toLowerCase());
+	}
+
+	// Arrays of C enums, eg spine_array_range_property
+	private isEnumArrayType (elementType: string): boolean {
+		return this.enumNames.has(`spine_${elementType}`);
+	}
+
+	// Arrays whose elements are values (primitives or enums), not nullable objects
+	private isValueArrayType (elementType: string): boolean {
+		return this.isPrimitiveArrayType(elementType) || this.isEnumArrayType(elementType);
 	}
 
 	// Helper methods
@@ -1313,9 +1356,7 @@ ${declaration} {`;
 
 	private isMethodOverride (method: CMethod, cType: CClassOrStruct): boolean {
 		// Static methods cannot be overridden in Dart
-		const isStatic = method.parameters.length === 0 ||
-			(method.parameters[0].name !== 'self' &&
-				!method.parameters[0].cType.startsWith(cType.name));
+		const isStatic = this.isStaticMethod(method, cType);
 
 		if (isStatic) {
 			return false;
@@ -1438,6 +1479,16 @@ ${declaration} {`;
 			return `${dartValue}.value`;
 		}
 
+		if (this.classMap.has(param.cType)) {
+			// Use the object's pointer for the parameter type, which for an interface or a non-primary base differs from
+			// nativePtr.
+			const ptrName = this.typedPtrName(param.cType);
+			if (param.isNullable) {
+				return `${dartValue}?.${ptrName} ?? Pointer.fromAddress(0)`;
+			}
+			return `${dartValue}.${ptrName}`;
+		}
+
 		if (param.cType.startsWith('spine_')) {
 			if (param.isNullable) {
 				return `${dartValue}?.nativePtr.cast() ?? Pointer.fromAddress(0)`;
@@ -1498,6 +1549,12 @@ ${declaration} {`;
 
 		const concreteSubclasses = this.getConcreteSubclasses(abstractClass.name);
 
+		// Without RTTI (eg AttachmentLoader) the concrete type can't be determined: wrap the pointer in the class itself, which
+		// is generated as instantiable and whose methods call the C++ virtual methods.
+		if (!this.hasRttiGetter(abstractClass) && !this.isInterface[abstractClass.name]) {
+			return `return ${abstractType}.fromPointer(${resultVar});`;
+		}
+
 		if (concreteSubclasses.length === 0) {
 			return `throw UnsupportedError('Cannot instantiate abstract class ${abstractType} from pointer - no concrete subclasses found');`;
 		}
@@ -1546,6 +1603,27 @@ ${declaration} {`;
 
 	private isAbstract (cType: CClassOrStruct): boolean {
 		return cType.cppType.isAbstract === true;
+	}
+
+	private hasRttiGetter (cType: CClassOrStruct): boolean {
+		return cType.methods.some(m => m.name === `${cType.name}_get_rtti`);
+	}
+
+	// Name of the getter returning an object's pointer for the given C type, eg spine_bone_pose -> bonePoseNativePtr
+	private typedPtrName (cTypeName: string): string {
+		return `${this.toCamelCase(cTypeName.replace(/^spine_/, ''))}NativePtr`;
+	}
+
+	// All interfaces a class implements, directly or through its superclasses and other interfaces
+	private allInterfaces (cTypeName: string): Set<string> {
+		return new Set((this.supertypes[cTypeName] || []).filter(t => this.isInterface[t]));
+	}
+
+	// Interfaces a class implements that its superclass doesn't, sorted for deterministic output
+	private introducedInterfaces (cTypeName: string): string[] {
+		const parent = this.inheritance[cTypeName]?.extends;
+		const inherited = parent ? this.allInterfaces(parent) : new Set<string>();
+		return Array.from(this.allInterfaces(cTypeName)).filter(t => !inherited.has(t)).sort();
 	}
 
 	private getConstructorName (constr: CMethod, cType: CClassOrStruct): string {
@@ -1622,6 +1700,11 @@ ${declaration} {`;
 	}
 
 	private isMethodInherited (method: CMethod, cType: CClassOrStruct): boolean {
+		// Dart doesn't inherit static members, and they belong to their class (eg rtti() returns the class' own RTTI).
+		if (this.isStaticMethod(method, cType)) {
+			return false;
+		}
+
 		const parentName = this.inheritance[cType.name]?.extends;
 		if (!parentName) {
 			return false;

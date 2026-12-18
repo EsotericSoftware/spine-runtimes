@@ -45,6 +45,7 @@ import 'path_constraint_pose.dart';
 import 'physics_constraint.dart';
 import 'posed_data.dart';
 import 'position_mode.dart';
+import 'range_constraint.dart';
 import 'rotate_mode.dart';
 import 'skeleton.dart';
 import 'slider.dart';
@@ -66,6 +67,13 @@ class PathConstraintData extends PosedData implements ConstraintData {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_path_constraint_data
+  Pointer<spine_path_constraint_data_wrapper> get pathConstraintDataNativePtr => _ptr;
+
+  @override
+  Pointer<spine_constraint_data_wrapper> get constraintDataNativePtr =>
+      SpineBindings.bindings.spine_path_constraint_data_cast_to_constraint_data(_ptr);
+
   factory PathConstraintData(String name) {
     final ptr = SpineBindings.bindings.spine_path_constraint_data_create(name.toNativeUtf8().cast<Char>());
     return PathConstraintData.fromPointer(ptr);
@@ -84,7 +92,7 @@ class PathConstraintData extends PosedData implements ConstraintData {
 
   @override
   Constraint createMethod(Skeleton skeleton) {
-    final result = SpineBindings.bindings.spine_path_constraint_data_create_method(_ptr, skeleton.nativePtr.cast());
+    final result = SpineBindings.bindings.spine_path_constraint_data_create_method(_ptr, skeleton.skeletonNativePtr);
     final rtti = SpineBindings.bindings.spine_constraint_get_rtti(result);
     final className = SpineBindings.bindings.spine_rtti_get_class_name(rtti).cast<Utf8>().toDartString();
     switch (className) {
@@ -97,6 +105,9 @@ class PathConstraintData extends PosedData implements ConstraintData {
       case 'PhysicsConstraint':
         final castedPtr = SpineBindings.bindings.spine_constraint_cast_to_physics_constraint(result);
         return PhysicsConstraint.fromPointer(castedPtr);
+      case 'RangeConstraint':
+        final castedPtr = SpineBindings.bindings.spine_constraint_cast_to_range_constraint(result);
+        return RangeConstraint.fromPointer(castedPtr);
       case 'Slider':
         final castedPtr = SpineBindings.bindings.spine_constraint_cast_to_slider(result);
         return Slider.fromPointer(castedPtr);
@@ -121,7 +132,7 @@ class PathConstraintData extends PosedData implements ConstraintData {
   }
 
   set slot(SlotData value) {
-    SpineBindings.bindings.spine_path_constraint_data_set_slot(_ptr, value.nativePtr.cast());
+    SpineBindings.bindings.spine_path_constraint_data_set_slot(_ptr, value.slotDataNativePtr);
   }
 
   /// The mode for positioning the first bone on the path.

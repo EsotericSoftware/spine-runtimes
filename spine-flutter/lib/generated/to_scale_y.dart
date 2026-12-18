@@ -34,6 +34,7 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'to_property.dart';
 
 /// ToScaleY wrapper
@@ -47,6 +48,9 @@ class ToScaleY extends ToProperty {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_to_scale_y
+  Pointer<spine_to_scale_y_wrapper> get toScaleYNativePtr => _ptr;
+
   factory ToScaleY() {
     final ptr = SpineBindings.bindings.spine_to_scale_y_create();
     return ToScaleY.fromPointer(ptr);
@@ -54,5 +58,10 @@ class ToScaleY extends ToProperty {
 
   void dispose() {
     SpineBindings.bindings.spine_to_scale_y_dispose(_ptr);
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_to_scale_y_rtti();
+    return Rtti.fromPointer(result);
   }
 }

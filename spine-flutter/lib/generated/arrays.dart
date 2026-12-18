@@ -36,7 +36,6 @@ import 'package:universal_ffi/ffi_utils.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
 import '../native_array.dart';
-import 'alpha_timeline.dart';
 import 'animation.dart';
 import 'atlas_page.dart';
 import 'atlas_region.dart';
@@ -44,7 +43,6 @@ import 'attachment.dart';
 import 'attachment_timeline.dart';
 import 'bone.dart';
 import 'bone_data.dart';
-import 'bone_pose.dart';
 import 'bounding_box_attachment.dart';
 import 'clipping_attachment.dart';
 import 'constraint.dart';
@@ -55,6 +53,9 @@ import 'draw_order_timeline.dart';
 import 'event.dart';
 import 'event_data.dart';
 import 'event_timeline.dart';
+import 'fill.dart';
+import 'from_direction.dart';
+import 'from_distance.dart';
 import 'from_property.dart';
 import 'from_rotate.dart';
 import 'from_scale_x.dart';
@@ -62,6 +63,15 @@ import 'from_scale_y.dart';
 import 'from_shear_y.dart';
 import 'from_x.dart';
 import 'from_y.dart';
+import 'group.dart';
+import 'group_alpha_timeline.dart';
+import 'group_blend_timeline.dart';
+import 'group_clip_timeline.dart';
+import 'group_data.dart';
+import 'group_rgb2_timeline.dart';
+import 'group_rgb_timeline.dart';
+import 'group_rgba2_timeline.dart';
+import 'group_rgba_timeline.dart';
 import 'ik_constraint.dart';
 import 'ik_constraint_data.dart';
 import 'ik_constraint_timeline.dart';
@@ -85,28 +95,48 @@ import 'physics_constraint_strength_timeline.dart';
 import 'physics_constraint_wind_timeline.dart';
 import 'point_attachment.dart';
 import 'polygon.dart';
+import 'range_constraint.dart';
+import 'range_constraint_data.dart';
+import 'range_constraint_mix_timeline.dart';
+import 'range_constraint_timeline.dart';
+import 'range_property.dart';
 import 'region_attachment.dart';
-import 'rgb2_timeline.dart';
-import 'rgb_timeline.dart';
-import 'rgba2_timeline.dart';
-import 'rgba_timeline.dart';
 import 'rotate_timeline.dart';
 import 'scale_timeline.dart';
 import 'scale_x_timeline.dart';
 import 'scale_y_timeline.dart';
+import 'scissor_attachment.dart';
+import 'scissor_timeline.dart';
 import 'sequence_timeline.dart';
+import 'shape_attachment.dart';
 import 'shear_timeline.dart';
 import 'shear_x_timeline.dart';
 import 'shear_y_timeline.dart';
 import 'skin.dart';
+import 'skin_entry.dart';
 import 'slider.dart';
 import 'slider_data.dart';
 import 'slider_mix_timeline.dart';
 import 'slider_timeline.dart';
 import 'slot.dart';
+import 'slot_alpha_timeline.dart';
+import 'slot_blend_timeline.dart';
 import 'slot_data.dart';
+import 'slot_rgb2_timeline.dart';
+import 'slot_rgb_timeline.dart';
+import 'slot_rgba2_timeline.dart';
+import 'slot_rgba_timeline.dart';
+import 'stroke.dart';
+import 'style.dart';
+import 'style_array_timeline.dart';
+import 'style_bool_timeline.dart';
+import 'style_color_timeline.dart';
+import 'style_sequence_timeline.dart';
+import 'style_timeline1.dart';
 import 'texture_region.dart';
 import 'timeline.dart';
+import 'to_direction.dart';
+import 'to_distance.dart';
 import 'to_property.dart';
 import 'to_rotate.dart';
 import 'to_scale_x.dart';
@@ -121,7 +151,6 @@ import 'transform_constraint_timeline.dart';
 import 'translate_timeline.dart';
 import 'translate_x_timeline.dart';
 import 'translate_y_timeline.dart';
-import 'update.dart';
 
 /// ArrayFloat wrapper
 class ArrayFloat extends NativeArray<double> {
@@ -432,6 +461,83 @@ class ArrayPropertyId extends NativeArray<int> {
   }
 }
 
+/// ArrayRangeProperty wrapper
+class ArrayRangeProperty extends NativeArray<RangeProperty> {
+  final bool _ownsMemory;
+
+  ArrayRangeProperty.fromPointer(Pointer<spine_array_range_property_wrapper> super.ptr, {bool ownsMemory = false})
+      : _ownsMemory = ownsMemory;
+
+  /// Create a new empty array
+  factory ArrayRangeProperty() {
+    final ptr = SpineBindings.bindings.spine_array_range_property_create();
+    return ArrayRangeProperty.fromPointer(ptr.cast(), ownsMemory: true);
+  }
+
+  /// Create a new array with the specified initial capacity
+  factory ArrayRangeProperty.withCapacity(int initialCapacity) {
+    final ptr = SpineBindings.bindings.spine_array_range_property_create_with_capacity(initialCapacity);
+    return ArrayRangeProperty.fromPointer(ptr.cast(), ownsMemory: true);
+  }
+
+  @override
+  int get length {
+    return SpineBindings.bindings.spine_array_range_property_size(nativePtr.cast());
+  }
+
+  @override
+  RangeProperty operator [](int index) {
+    if (index < 0 || index >= length) {
+      throw RangeError.index(index, this, 'index');
+    }
+    final buffer = SpineBindings.bindings.spine_array_range_property_buffer(nativePtr.cast());
+    return RangeProperty.fromValue(buffer.cast<Int32>()[index]);
+  }
+
+  @override
+  set length(int newLength) {
+    SpineBindings.bindings.spine_array_range_property_set_size(nativePtr.cast(), newLength, 0);
+  }
+
+  /// Adds a value to the end of this array.
+  @override
+  void add(RangeProperty value) {
+    SpineBindings.bindings.spine_array_range_property_add(nativePtr.cast(), value.value);
+  }
+
+  /// Removes all elements from this array.
+  @override
+  void clear() {
+    SpineBindings.bindings.spine_array_range_property_clear(nativePtr.cast());
+  }
+
+  /// Removes the element at the given index.
+  @override
+  RangeProperty removeAt(int index) {
+    if (index < 0 || index >= length) {
+      throw RangeError.index(index, this, 'index');
+    }
+    final value = this[index];
+    SpineBindings.bindings.spine_array_range_property_remove_at(nativePtr.cast(), index);
+    return value;
+  }
+
+  /// Ensures this array has at least the given capacity.
+  void ensureCapacity(int capacity) {
+    SpineBindings.bindings.spine_array_range_property_ensure_capacity(nativePtr.cast(), capacity);
+  }
+
+  /// Dispose of the native array
+  /// Throws an error if the array was not created by this class (i.e., it was obtained from C)
+  void dispose() {
+    if (!_ownsMemory) {
+      throw StateError(
+          'Cannot dispose ArrayRangeProperty that was created from C. Only arrays created via factory constructors can be disposed.');
+    }
+    SpineBindings.bindings.spine_array_range_property_dispose(nativePtr.cast());
+  }
+}
+
 /// ArrayAnimation wrapper
 class ArrayAnimation extends NativeArray<Animation?> {
   final bool _ownsMemory;
@@ -474,7 +580,7 @@ class ArrayAnimation extends NativeArray<Animation?> {
   @override
   void add(Animation? value) {
     SpineBindings.bindings
-        .spine_array_animation_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_array_animation_add(nativePtr.cast(), value?.animationNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -552,7 +658,7 @@ class ArrayAtlasPage extends NativeArray<AtlasPage?> {
   @override
   void add(AtlasPage? value) {
     SpineBindings.bindings
-        .spine_array_atlas_page_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_array_atlas_page_add(nativePtr.cast(), value?.atlasPageNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -630,7 +736,7 @@ class ArrayAtlasRegion extends NativeArray<AtlasRegion?> {
   @override
   void add(AtlasRegion? value) {
     SpineBindings.bindings
-        .spine_array_atlas_region_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_array_atlas_region_add(nativePtr.cast(), value?.atlasRegionNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -718,6 +824,12 @@ class ArrayAttachment extends NativeArray<Attachment?> {
       case 'RegionAttachment':
         final castedPtr = SpineBindings.bindings.spine_attachment_cast_to_region_attachment(buffer[index]);
         return RegionAttachment.fromPointer(castedPtr);
+      case 'ScissorAttachment':
+        final castedPtr = SpineBindings.bindings.spine_attachment_cast_to_scissor_attachment(buffer[index]);
+        return ScissorAttachment.fromPointer(castedPtr);
+      case 'ShapeAttachment':
+        final castedPtr = SpineBindings.bindings.spine_attachment_cast_to_shape_attachment(buffer[index]);
+        return ShapeAttachment.fromPointer(castedPtr);
       default:
         throw UnsupportedError('Unknown concrete type: $className for abstract class Attachment');
     }
@@ -732,7 +844,7 @@ class ArrayAttachment extends NativeArray<Attachment?> {
   @override
   void add(Attachment? value) {
     SpineBindings.bindings
-        .spine_array_attachment_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_array_attachment_add(nativePtr.cast(), value?.attachmentNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -809,7 +921,7 @@ class ArrayBone extends NativeArray<Bone?> {
   /// Adds a value to the end of this array.
   @override
   void add(Bone? value) {
-    SpineBindings.bindings.spine_array_bone_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+    SpineBindings.bindings.spine_array_bone_add(nativePtr.cast(), value?.boneNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -887,7 +999,7 @@ class ArrayBoneData extends NativeArray<BoneData?> {
   @override
   void add(BoneData? value) {
     SpineBindings.bindings
-        .spine_array_bone_data_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_array_bone_data_add(nativePtr.cast(), value?.boneDataNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -920,84 +1032,6 @@ class ArrayBoneData extends NativeArray<BoneData?> {
           'Cannot dispose ArrayBoneData that was created from C. Only arrays created via factory constructors can be disposed.');
     }
     SpineBindings.bindings.spine_array_bone_data_dispose(nativePtr.cast());
-  }
-}
-
-/// ArrayBonePose wrapper
-class ArrayBonePose extends NativeArray<BonePose?> {
-  final bool _ownsMemory;
-
-  ArrayBonePose.fromPointer(Pointer<spine_array_bone_pose_wrapper> super.ptr, {bool ownsMemory = false})
-      : _ownsMemory = ownsMemory;
-
-  /// Create a new empty array
-  factory ArrayBonePose() {
-    final ptr = SpineBindings.bindings.spine_array_bone_pose_create();
-    return ArrayBonePose.fromPointer(ptr.cast(), ownsMemory: true);
-  }
-
-  /// Create a new array with the specified initial capacity
-  factory ArrayBonePose.withCapacity(int initialCapacity) {
-    final ptr = SpineBindings.bindings.spine_array_bone_pose_create_with_capacity(initialCapacity);
-    return ArrayBonePose.fromPointer(ptr.cast(), ownsMemory: true);
-  }
-
-  @override
-  int get length {
-    return SpineBindings.bindings.spine_array_bone_pose_size(nativePtr.cast());
-  }
-
-  @override
-  BonePose? operator [](int index) {
-    if (index < 0 || index >= length) {
-      throw RangeError.index(index, this, 'index');
-    }
-    final buffer = SpineBindings.bindings.spine_array_bone_pose_buffer(nativePtr.cast());
-    return buffer[index].address == 0 ? null : BonePose.fromPointer(buffer[index]);
-  }
-
-  @override
-  set length(int newLength) {
-    SpineBindings.bindings.spine_array_bone_pose_set_size(nativePtr.cast(), newLength, Pointer.fromAddress(0));
-  }
-
-  /// Adds a value to the end of this array.
-  @override
-  void add(BonePose? value) {
-    SpineBindings.bindings
-        .spine_array_bone_pose_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
-  }
-
-  /// Removes all elements from this array.
-  @override
-  void clear() {
-    SpineBindings.bindings.spine_array_bone_pose_clear(nativePtr.cast());
-  }
-
-  /// Removes the element at the given index.
-  @override
-  BonePose? removeAt(int index) {
-    if (index < 0 || index >= length) {
-      throw RangeError.index(index, this, 'index');
-    }
-    final value = this[index];
-    SpineBindings.bindings.spine_array_bone_pose_remove_at(nativePtr.cast(), index);
-    return value;
-  }
-
-  /// Ensures this array has at least the given capacity.
-  void ensureCapacity(int capacity) {
-    SpineBindings.bindings.spine_array_bone_pose_ensure_capacity(nativePtr.cast(), capacity);
-  }
-
-  /// Dispose of the native array
-  /// Throws an error if the array was not created by this class (i.e., it was obtained from C)
-  void dispose() {
-    if (!_ownsMemory) {
-      throw StateError(
-          'Cannot dispose ArrayBonePose that was created from C. Only arrays created via factory constructors can be disposed.');
-    }
-    SpineBindings.bindings.spine_array_bone_pose_dispose(nativePtr.cast());
   }
 }
 
@@ -1044,8 +1078,8 @@ class ArrayBoundingBoxAttachment extends NativeArray<BoundingBoxAttachment?> {
   /// Adds a value to the end of this array.
   @override
   void add(BoundingBoxAttachment? value) {
-    SpineBindings.bindings
-        .spine_array_bounding_box_attachment_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+    SpineBindings.bindings.spine_array_bounding_box_attachment_add(
+        nativePtr.cast(), value?.boundingBoxAttachmentNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -1124,6 +1158,9 @@ class ArrayConstraint extends NativeArray<Constraint?> {
       case 'PhysicsConstraint':
         final castedPtr = SpineBindings.bindings.spine_constraint_cast_to_physics_constraint(buffer[index]);
         return PhysicsConstraint.fromPointer(castedPtr);
+      case 'RangeConstraint':
+        final castedPtr = SpineBindings.bindings.spine_constraint_cast_to_range_constraint(buffer[index]);
+        return RangeConstraint.fromPointer(castedPtr);
       case 'Slider':
         final castedPtr = SpineBindings.bindings.spine_constraint_cast_to_slider(buffer[index]);
         return Slider.fromPointer(castedPtr);
@@ -1144,7 +1181,7 @@ class ArrayConstraint extends NativeArray<Constraint?> {
   @override
   void add(Constraint? value) {
     SpineBindings.bindings
-        .spine_array_constraint_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_array_constraint_add(nativePtr.cast(), value?.constraintNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -1223,6 +1260,9 @@ class ArrayConstraintData extends NativeArray<ConstraintData?> {
       case 'PhysicsConstraintData':
         final castedPtr = SpineBindings.bindings.spine_constraint_data_cast_to_physics_constraint_data(buffer[index]);
         return PhysicsConstraintData.fromPointer(castedPtr);
+      case 'RangeConstraintData':
+        final castedPtr = SpineBindings.bindings.spine_constraint_data_cast_to_range_constraint_data(buffer[index]);
+        return RangeConstraintData.fromPointer(castedPtr);
       case 'SliderData':
         final castedPtr = SpineBindings.bindings.spine_constraint_data_cast_to_slider_data(buffer[index]);
         return SliderData.fromPointer(castedPtr);
@@ -1243,7 +1283,7 @@ class ArrayConstraintData extends NativeArray<ConstraintData?> {
   @override
   void add(ConstraintData? value) {
     SpineBindings.bindings
-        .spine_array_constraint_data_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_array_constraint_data_add(nativePtr.cast(), value?.constraintDataNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -1320,7 +1360,7 @@ class ArrayEvent extends NativeArray<Event?> {
   /// Adds a value to the end of this array.
   @override
   void add(Event? value) {
-    SpineBindings.bindings.spine_array_event_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+    SpineBindings.bindings.spine_array_event_add(nativePtr.cast(), value?.eventNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -1398,7 +1438,7 @@ class ArrayEventData extends NativeArray<EventData?> {
   @override
   void add(EventData? value) {
     SpineBindings.bindings
-        .spine_array_event_data_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_array_event_data_add(nativePtr.cast(), value?.eventDataNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -1468,6 +1508,12 @@ class ArrayFromProperty extends NativeArray<FromProperty?> {
     final rtti = SpineBindings.bindings.spine_from_property_get_rtti(buffer[index]);
     final className = SpineBindings.bindings.spine_rtti_get_class_name(rtti).cast<Utf8>().toDartString();
     switch (className) {
+      case 'FromDirection':
+        final castedPtr = SpineBindings.bindings.spine_from_property_cast_to_from_direction(buffer[index]);
+        return FromDirection.fromPointer(castedPtr);
+      case 'FromDistance':
+        final castedPtr = SpineBindings.bindings.spine_from_property_cast_to_from_distance(buffer[index]);
+        return FromDistance.fromPointer(castedPtr);
       case 'FromRotate':
         final castedPtr = SpineBindings.bindings.spine_from_property_cast_to_from_rotate(buffer[index]);
         return FromRotate.fromPointer(castedPtr);
@@ -1500,7 +1546,7 @@ class ArrayFromProperty extends NativeArray<FromProperty?> {
   @override
   void add(FromProperty? value) {
     SpineBindings.bindings
-        .spine_array_from_property_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_array_from_property_add(nativePtr.cast(), value?.fromPropertyNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -1533,6 +1579,161 @@ class ArrayFromProperty extends NativeArray<FromProperty?> {
           'Cannot dispose ArrayFromProperty that was created from C. Only arrays created via factory constructors can be disposed.');
     }
     SpineBindings.bindings.spine_array_from_property_dispose(nativePtr.cast());
+  }
+}
+
+/// ArrayGroup wrapper
+class ArrayGroup extends NativeArray<Group?> {
+  final bool _ownsMemory;
+
+  ArrayGroup.fromPointer(Pointer<spine_array_group_wrapper> super.ptr, {bool ownsMemory = false})
+      : _ownsMemory = ownsMemory;
+
+  /// Create a new empty array
+  factory ArrayGroup() {
+    final ptr = SpineBindings.bindings.spine_array_group_create();
+    return ArrayGroup.fromPointer(ptr.cast(), ownsMemory: true);
+  }
+
+  /// Create a new array with the specified initial capacity
+  factory ArrayGroup.withCapacity(int initialCapacity) {
+    final ptr = SpineBindings.bindings.spine_array_group_create_with_capacity(initialCapacity);
+    return ArrayGroup.fromPointer(ptr.cast(), ownsMemory: true);
+  }
+
+  @override
+  int get length {
+    return SpineBindings.bindings.spine_array_group_size(nativePtr.cast());
+  }
+
+  @override
+  Group? operator [](int index) {
+    if (index < 0 || index >= length) {
+      throw RangeError.index(index, this, 'index');
+    }
+    final buffer = SpineBindings.bindings.spine_array_group_buffer(nativePtr.cast());
+    return buffer[index].address == 0 ? null : Group.fromPointer(buffer[index]);
+  }
+
+  @override
+  set length(int newLength) {
+    SpineBindings.bindings.spine_array_group_set_size(nativePtr.cast(), newLength, Pointer.fromAddress(0));
+  }
+
+  /// Adds a value to the end of this array.
+  @override
+  void add(Group? value) {
+    SpineBindings.bindings.spine_array_group_add(nativePtr.cast(), value?.groupNativePtr ?? Pointer.fromAddress(0));
+  }
+
+  /// Removes all elements from this array.
+  @override
+  void clear() {
+    SpineBindings.bindings.spine_array_group_clear(nativePtr.cast());
+  }
+
+  /// Removes the element at the given index.
+  @override
+  Group? removeAt(int index) {
+    if (index < 0 || index >= length) {
+      throw RangeError.index(index, this, 'index');
+    }
+    final value = this[index];
+    SpineBindings.bindings.spine_array_group_remove_at(nativePtr.cast(), index);
+    return value;
+  }
+
+  /// Ensures this array has at least the given capacity.
+  void ensureCapacity(int capacity) {
+    SpineBindings.bindings.spine_array_group_ensure_capacity(nativePtr.cast(), capacity);
+  }
+
+  /// Dispose of the native array
+  /// Throws an error if the array was not created by this class (i.e., it was obtained from C)
+  void dispose() {
+    if (!_ownsMemory) {
+      throw StateError(
+          'Cannot dispose ArrayGroup that was created from C. Only arrays created via factory constructors can be disposed.');
+    }
+    SpineBindings.bindings.spine_array_group_dispose(nativePtr.cast());
+  }
+}
+
+/// ArrayGroupData wrapper
+class ArrayGroupData extends NativeArray<GroupData?> {
+  final bool _ownsMemory;
+
+  ArrayGroupData.fromPointer(Pointer<spine_array_group_data_wrapper> super.ptr, {bool ownsMemory = false})
+      : _ownsMemory = ownsMemory;
+
+  /// Create a new empty array
+  factory ArrayGroupData() {
+    final ptr = SpineBindings.bindings.spine_array_group_data_create();
+    return ArrayGroupData.fromPointer(ptr.cast(), ownsMemory: true);
+  }
+
+  /// Create a new array with the specified initial capacity
+  factory ArrayGroupData.withCapacity(int initialCapacity) {
+    final ptr = SpineBindings.bindings.spine_array_group_data_create_with_capacity(initialCapacity);
+    return ArrayGroupData.fromPointer(ptr.cast(), ownsMemory: true);
+  }
+
+  @override
+  int get length {
+    return SpineBindings.bindings.spine_array_group_data_size(nativePtr.cast());
+  }
+
+  @override
+  GroupData? operator [](int index) {
+    if (index < 0 || index >= length) {
+      throw RangeError.index(index, this, 'index');
+    }
+    final buffer = SpineBindings.bindings.spine_array_group_data_buffer(nativePtr.cast());
+    return buffer[index].address == 0 ? null : GroupData.fromPointer(buffer[index]);
+  }
+
+  @override
+  set length(int newLength) {
+    SpineBindings.bindings.spine_array_group_data_set_size(nativePtr.cast(), newLength, Pointer.fromAddress(0));
+  }
+
+  /// Adds a value to the end of this array.
+  @override
+  void add(GroupData? value) {
+    SpineBindings.bindings
+        .spine_array_group_data_add(nativePtr.cast(), value?.groupDataNativePtr ?? Pointer.fromAddress(0));
+  }
+
+  /// Removes all elements from this array.
+  @override
+  void clear() {
+    SpineBindings.bindings.spine_array_group_data_clear(nativePtr.cast());
+  }
+
+  /// Removes the element at the given index.
+  @override
+  GroupData? removeAt(int index) {
+    if (index < 0 || index >= length) {
+      throw RangeError.index(index, this, 'index');
+    }
+    final value = this[index];
+    SpineBindings.bindings.spine_array_group_data_remove_at(nativePtr.cast(), index);
+    return value;
+  }
+
+  /// Ensures this array has at least the given capacity.
+  void ensureCapacity(int capacity) {
+    SpineBindings.bindings.spine_array_group_data_ensure_capacity(nativePtr.cast(), capacity);
+  }
+
+  /// Dispose of the native array
+  /// Throws an error if the array was not created by this class (i.e., it was obtained from C)
+  void dispose() {
+    if (!_ownsMemory) {
+      throw StateError(
+          'Cannot dispose ArrayGroupData that was created from C. Only arrays created via factory constructors can be disposed.');
+    }
+    SpineBindings.bindings.spine_array_group_data_dispose(nativePtr.cast());
   }
 }
 
@@ -1578,8 +1779,8 @@ class ArrayPhysicsConstraint extends NativeArray<PhysicsConstraint?> {
   /// Adds a value to the end of this array.
   @override
   void add(PhysicsConstraint? value) {
-    SpineBindings.bindings
-        .spine_array_physics_constraint_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+    SpineBindings.bindings.spine_array_physics_constraint_add(
+        nativePtr.cast(), value?.physicsConstraintNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -1656,7 +1857,7 @@ class ArrayPolygon extends NativeArray<Polygon?> {
   /// Adds a value to the end of this array.
   @override
   void add(Polygon? value) {
-    SpineBindings.bindings.spine_array_polygon_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+    SpineBindings.bindings.spine_array_polygon_add(nativePtr.cast(), value?.polygonNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -1733,7 +1934,7 @@ class ArraySkin extends NativeArray<Skin?> {
   /// Adds a value to the end of this array.
   @override
   void add(Skin? value) {
-    SpineBindings.bindings.spine_array_skin_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+    SpineBindings.bindings.spine_array_skin_add(nativePtr.cast(), value?.skinNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -1766,6 +1967,84 @@ class ArraySkin extends NativeArray<Skin?> {
           'Cannot dispose ArraySkin that was created from C. Only arrays created via factory constructors can be disposed.');
     }
     SpineBindings.bindings.spine_array_skin_dispose(nativePtr.cast());
+  }
+}
+
+/// ArraySkinEntry wrapper
+class ArraySkinEntry extends NativeArray<SkinEntry?> {
+  final bool _ownsMemory;
+
+  ArraySkinEntry.fromPointer(Pointer<spine_array_skin_entry_wrapper> super.ptr, {bool ownsMemory = false})
+      : _ownsMemory = ownsMemory;
+
+  /// Create a new empty array
+  factory ArraySkinEntry() {
+    final ptr = SpineBindings.bindings.spine_array_skin_entry_create();
+    return ArraySkinEntry.fromPointer(ptr.cast(), ownsMemory: true);
+  }
+
+  /// Create a new array with the specified initial capacity
+  factory ArraySkinEntry.withCapacity(int initialCapacity) {
+    final ptr = SpineBindings.bindings.spine_array_skin_entry_create_with_capacity(initialCapacity);
+    return ArraySkinEntry.fromPointer(ptr.cast(), ownsMemory: true);
+  }
+
+  @override
+  int get length {
+    return SpineBindings.bindings.spine_array_skin_entry_size(nativePtr.cast());
+  }
+
+  @override
+  SkinEntry? operator [](int index) {
+    if (index < 0 || index >= length) {
+      throw RangeError.index(index, this, 'index');
+    }
+    final buffer = SpineBindings.bindings.spine_array_skin_entry_buffer(nativePtr.cast());
+    return buffer[index].address == 0 ? null : SkinEntry.fromPointer(buffer[index]);
+  }
+
+  @override
+  set length(int newLength) {
+    SpineBindings.bindings.spine_array_skin_entry_set_size(nativePtr.cast(), newLength, Pointer.fromAddress(0));
+  }
+
+  /// Adds a value to the end of this array.
+  @override
+  void add(SkinEntry? value) {
+    SpineBindings.bindings
+        .spine_array_skin_entry_add(nativePtr.cast(), value?.skinEntryNativePtr ?? Pointer.fromAddress(0));
+  }
+
+  /// Removes all elements from this array.
+  @override
+  void clear() {
+    SpineBindings.bindings.spine_array_skin_entry_clear(nativePtr.cast());
+  }
+
+  /// Removes the element at the given index.
+  @override
+  SkinEntry? removeAt(int index) {
+    if (index < 0 || index >= length) {
+      throw RangeError.index(index, this, 'index');
+    }
+    final value = this[index];
+    SpineBindings.bindings.spine_array_skin_entry_remove_at(nativePtr.cast(), index);
+    return value;
+  }
+
+  /// Ensures this array has at least the given capacity.
+  void ensureCapacity(int capacity) {
+    SpineBindings.bindings.spine_array_skin_entry_ensure_capacity(nativePtr.cast(), capacity);
+  }
+
+  /// Dispose of the native array
+  /// Throws an error if the array was not created by this class (i.e., it was obtained from C)
+  void dispose() {
+    if (!_ownsMemory) {
+      throw StateError(
+          'Cannot dispose ArraySkinEntry that was created from C. Only arrays created via factory constructors can be disposed.');
+    }
+    SpineBindings.bindings.spine_array_skin_entry_dispose(nativePtr.cast());
   }
 }
 
@@ -1810,7 +2089,7 @@ class ArraySlot extends NativeArray<Slot?> {
   /// Adds a value to the end of this array.
   @override
   void add(Slot? value) {
-    SpineBindings.bindings.spine_array_slot_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+    SpineBindings.bindings.spine_array_slot_add(nativePtr.cast(), value?.slotNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -1888,7 +2167,7 @@ class ArraySlotData extends NativeArray<SlotData?> {
   @override
   void add(SlotData? value) {
     SpineBindings.bindings
-        .spine_array_slot_data_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_array_slot_data_add(nativePtr.cast(), value?.slotDataNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -1921,6 +2200,95 @@ class ArraySlotData extends NativeArray<SlotData?> {
           'Cannot dispose ArraySlotData that was created from C. Only arrays created via factory constructors can be disposed.');
     }
     SpineBindings.bindings.spine_array_slot_data_dispose(nativePtr.cast());
+  }
+}
+
+/// ArrayStyle wrapper
+class ArrayStyle extends NativeArray<Style?> {
+  final bool _ownsMemory;
+
+  ArrayStyle.fromPointer(Pointer<spine_array_style_wrapper> super.ptr, {bool ownsMemory = false})
+      : _ownsMemory = ownsMemory;
+
+  /// Create a new empty array
+  factory ArrayStyle() {
+    final ptr = SpineBindings.bindings.spine_array_style_create();
+    return ArrayStyle.fromPointer(ptr.cast(), ownsMemory: true);
+  }
+
+  /// Create a new array with the specified initial capacity
+  factory ArrayStyle.withCapacity(int initialCapacity) {
+    final ptr = SpineBindings.bindings.spine_array_style_create_with_capacity(initialCapacity);
+    return ArrayStyle.fromPointer(ptr.cast(), ownsMemory: true);
+  }
+
+  @override
+  int get length {
+    return SpineBindings.bindings.spine_array_style_size(nativePtr.cast());
+  }
+
+  @override
+  Style? operator [](int index) {
+    if (index < 0 || index >= length) {
+      throw RangeError.index(index, this, 'index');
+    }
+    final buffer = SpineBindings.bindings.spine_array_style_buffer(nativePtr.cast());
+    if (buffer[index].address == 0) return null;
+    final rtti = SpineBindings.bindings.spine_style_get_rtti(buffer[index]);
+    final className = SpineBindings.bindings.spine_rtti_get_class_name(rtti).cast<Utf8>().toDartString();
+    switch (className) {
+      case 'Fill':
+        final castedPtr = SpineBindings.bindings.spine_style_cast_to_fill(buffer[index]);
+        return Fill.fromPointer(castedPtr);
+      case 'Stroke':
+        final castedPtr = SpineBindings.bindings.spine_style_cast_to_stroke(buffer[index]);
+        return Stroke.fromPointer(castedPtr);
+      default:
+        throw UnsupportedError('Unknown concrete type: $className for abstract class Style');
+    }
+  }
+
+  @override
+  set length(int newLength) {
+    SpineBindings.bindings.spine_array_style_set_size(nativePtr.cast(), newLength, Pointer.fromAddress(0));
+  }
+
+  /// Adds a value to the end of this array.
+  @override
+  void add(Style? value) {
+    SpineBindings.bindings.spine_array_style_add(nativePtr.cast(), value?.styleNativePtr ?? Pointer.fromAddress(0));
+  }
+
+  /// Removes all elements from this array.
+  @override
+  void clear() {
+    SpineBindings.bindings.spine_array_style_clear(nativePtr.cast());
+  }
+
+  /// Removes the element at the given index.
+  @override
+  Style? removeAt(int index) {
+    if (index < 0 || index >= length) {
+      throw RangeError.index(index, this, 'index');
+    }
+    final value = this[index];
+    SpineBindings.bindings.spine_array_style_remove_at(nativePtr.cast(), index);
+    return value;
+  }
+
+  /// Ensures this array has at least the given capacity.
+  void ensureCapacity(int capacity) {
+    SpineBindings.bindings.spine_array_style_ensure_capacity(nativePtr.cast(), capacity);
+  }
+
+  /// Dispose of the native array
+  /// Throws an error if the array was not created by this class (i.e., it was obtained from C)
+  void dispose() {
+    if (!_ownsMemory) {
+      throw StateError(
+          'Cannot dispose ArrayStyle that was created from C. Only arrays created via factory constructors can be disposed.');
+    }
+    SpineBindings.bindings.spine_array_style_dispose(nativePtr.cast());
   }
 }
 
@@ -1966,7 +2334,7 @@ class ArrayTextureRegion extends NativeArray<TextureRegion?> {
   @override
   void add(TextureRegion? value) {
     SpineBindings.bindings
-        .spine_array_texture_region_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_array_texture_region_add(nativePtr.cast(), value?.textureRegionNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -2036,9 +2404,6 @@ class ArrayTimeline extends NativeArray<Timeline?> {
     final rtti = SpineBindings.bindings.spine_timeline_get_rtti(buffer[index]);
     final className = SpineBindings.bindings.spine_rtti_get_class_name(rtti).cast<Utf8>().toDartString();
     switch (className) {
-      case 'AlphaTimeline':
-        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_alpha_timeline(buffer[index]);
-        return AlphaTimeline.fromPointer(castedPtr);
       case 'AttachmentTimeline':
         final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_attachment_timeline(buffer[index]);
         return AttachmentTimeline.fromPointer(castedPtr);
@@ -2054,6 +2419,27 @@ class ArrayTimeline extends NativeArray<Timeline?> {
       case 'EventTimeline':
         final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_event_timeline(buffer[index]);
         return EventTimeline.fromPointer(castedPtr);
+      case 'GroupAlphaTimeline':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_group_alpha_timeline(buffer[index]);
+        return GroupAlphaTimeline.fromPointer(castedPtr);
+      case 'GroupBlendTimeline':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_group_blend_timeline(buffer[index]);
+        return GroupBlendTimeline.fromPointer(castedPtr);
+      case 'GroupClipTimeline':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_group_clip_timeline(buffer[index]);
+        return GroupClipTimeline.fromPointer(castedPtr);
+      case 'GroupRGB2Timeline':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_group_rgb2_timeline(buffer[index]);
+        return GroupRgb2Timeline.fromPointer(castedPtr);
+      case 'GroupRGBA2Timeline':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_group_rgba2_timeline(buffer[index]);
+        return GroupRgba2Timeline.fromPointer(castedPtr);
+      case 'GroupRGBATimeline':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_group_rgba_timeline(buffer[index]);
+        return GroupRgbaTimeline.fromPointer(castedPtr);
+      case 'GroupRGBTimeline':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_group_rgb_timeline(buffer[index]);
+        return GroupRgbTimeline.fromPointer(castedPtr);
       case 'IkConstraintTimeline':
         final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_ik_constraint_timeline(buffer[index]);
         return IkConstraintTimeline.fromPointer(castedPtr);
@@ -2099,18 +2485,12 @@ class ArrayTimeline extends NativeArray<Timeline?> {
       case 'PhysicsConstraintWindTimeline':
         final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_physics_constraint_wind_timeline(buffer[index]);
         return PhysicsConstraintWindTimeline.fromPointer(castedPtr);
-      case 'RGB2Timeline':
-        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_rgb2_timeline(buffer[index]);
-        return Rgb2Timeline.fromPointer(castedPtr);
-      case 'RGBA2Timeline':
-        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_rgba2_timeline(buffer[index]);
-        return Rgba2Timeline.fromPointer(castedPtr);
-      case 'RGBATimeline':
-        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_rgba_timeline(buffer[index]);
-        return RgbaTimeline.fromPointer(castedPtr);
-      case 'RGBTimeline':
-        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_rgb_timeline(buffer[index]);
-        return RgbTimeline.fromPointer(castedPtr);
+      case 'RangeConstraintMixTimeline':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_range_constraint_mix_timeline(buffer[index]);
+        return RangeConstraintMixTimeline.fromPointer(castedPtr);
+      case 'RangeConstraintTimeline':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_range_constraint_timeline(buffer[index]);
+        return RangeConstraintTimeline.fromPointer(castedPtr);
       case 'RotateTimeline':
         final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_rotate_timeline(buffer[index]);
         return RotateTimeline.fromPointer(castedPtr);
@@ -2123,6 +2503,9 @@ class ArrayTimeline extends NativeArray<Timeline?> {
       case 'ScaleYTimeline':
         final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_scale_y_timeline(buffer[index]);
         return ScaleYTimeline.fromPointer(castedPtr);
+      case 'ScissorTimeline':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_scissor_timeline(buffer[index]);
+        return ScissorTimeline.fromPointer(castedPtr);
       case 'SequenceTimeline':
         final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_sequence_timeline(buffer[index]);
         return SequenceTimeline.fromPointer(castedPtr);
@@ -2141,6 +2524,39 @@ class ArrayTimeline extends NativeArray<Timeline?> {
       case 'SliderTimeline':
         final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_slider_timeline(buffer[index]);
         return SliderTimeline.fromPointer(castedPtr);
+      case 'SlotAlphaTimeline':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_slot_alpha_timeline(buffer[index]);
+        return SlotAlphaTimeline.fromPointer(castedPtr);
+      case 'SlotBlendTimeline':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_slot_blend_timeline(buffer[index]);
+        return SlotBlendTimeline.fromPointer(castedPtr);
+      case 'SlotRGB2Timeline':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_slot_rgb2_timeline(buffer[index]);
+        return SlotRgb2Timeline.fromPointer(castedPtr);
+      case 'SlotRGBA2Timeline':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_slot_rgba2_timeline(buffer[index]);
+        return SlotRgba2Timeline.fromPointer(castedPtr);
+      case 'SlotRGBATimeline':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_slot_rgba_timeline(buffer[index]);
+        return SlotRgbaTimeline.fromPointer(castedPtr);
+      case 'SlotRGBTimeline':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_slot_rgb_timeline(buffer[index]);
+        return SlotRgbTimeline.fromPointer(castedPtr);
+      case 'StyleArrayTimeline':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_style_array_timeline(buffer[index]);
+        return StyleArrayTimeline.fromPointer(castedPtr);
+      case 'StyleBoolTimeline':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_style_bool_timeline(buffer[index]);
+        return StyleBoolTimeline.fromPointer(castedPtr);
+      case 'StyleColorTimeline':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_style_color_timeline(buffer[index]);
+        return StyleColorTimeline.fromPointer(castedPtr);
+      case 'StyleSequenceTimeline':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_style_sequence_timeline(buffer[index]);
+        return StyleSequenceTimeline.fromPointer(castedPtr);
+      case 'StyleTimeline1':
+        final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_style_timeline1(buffer[index]);
+        return StyleTimeline1.fromPointer(castedPtr);
       case 'TransformConstraintTimeline':
         final castedPtr = SpineBindings.bindings.spine_timeline_cast_to_transform_constraint_timeline(buffer[index]);
         return TransformConstraintTimeline.fromPointer(castedPtr);
@@ -2167,7 +2583,7 @@ class ArrayTimeline extends NativeArray<Timeline?> {
   @override
   void add(Timeline? value) {
     SpineBindings.bindings
-        .spine_array_timeline_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_array_timeline_add(nativePtr.cast(), value?.timelineNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -2237,6 +2653,12 @@ class ArrayToProperty extends NativeArray<ToProperty?> {
     final rtti = SpineBindings.bindings.spine_to_property_get_rtti(buffer[index]);
     final className = SpineBindings.bindings.spine_rtti_get_class_name(rtti).cast<Utf8>().toDartString();
     switch (className) {
+      case 'ToDirection':
+        final castedPtr = SpineBindings.bindings.spine_to_property_cast_to_to_direction(buffer[index]);
+        return ToDirection.fromPointer(castedPtr);
+      case 'ToDistance':
+        final castedPtr = SpineBindings.bindings.spine_to_property_cast_to_to_distance(buffer[index]);
+        return ToDistance.fromPointer(castedPtr);
       case 'ToRotate':
         final castedPtr = SpineBindings.bindings.spine_to_property_cast_to_to_rotate(buffer[index]);
         return ToRotate.fromPointer(castedPtr);
@@ -2269,7 +2691,7 @@ class ArrayToProperty extends NativeArray<ToProperty?> {
   @override
   void add(ToProperty? value) {
     SpineBindings.bindings
-        .spine_array_to_property_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_array_to_property_add(nativePtr.cast(), value?.toPropertyNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -2347,7 +2769,7 @@ class ArrayTrackEntry extends NativeArray<TrackEntry?> {
   @override
   void add(TrackEntry? value) {
     SpineBindings.bindings
-        .spine_array_track_entry_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_array_track_entry_add(nativePtr.cast(), value?.trackEntryNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// Removes all elements from this array.
@@ -2380,109 +2802,5 @@ class ArrayTrackEntry extends NativeArray<TrackEntry?> {
           'Cannot dispose ArrayTrackEntry that was created from C. Only arrays created via factory constructors can be disposed.');
     }
     SpineBindings.bindings.spine_array_track_entry_dispose(nativePtr.cast());
-  }
-}
-
-/// ArrayUpdate wrapper
-class ArrayUpdate extends NativeArray<Update?> {
-  final bool _ownsMemory;
-
-  ArrayUpdate.fromPointer(Pointer<spine_array_update_wrapper> super.ptr, {bool ownsMemory = false})
-      : _ownsMemory = ownsMemory;
-
-  /// Create a new empty array
-  factory ArrayUpdate() {
-    final ptr = SpineBindings.bindings.spine_array_update_create();
-    return ArrayUpdate.fromPointer(ptr.cast(), ownsMemory: true);
-  }
-
-  /// Create a new array with the specified initial capacity
-  factory ArrayUpdate.withCapacity(int initialCapacity) {
-    final ptr = SpineBindings.bindings.spine_array_update_create_with_capacity(initialCapacity);
-    return ArrayUpdate.fromPointer(ptr.cast(), ownsMemory: true);
-  }
-
-  @override
-  int get length {
-    return SpineBindings.bindings.spine_array_update_size(nativePtr.cast());
-  }
-
-  @override
-  Update? operator [](int index) {
-    if (index < 0 || index >= length) {
-      throw RangeError.index(index, this, 'index');
-    }
-    final buffer = SpineBindings.bindings.spine_array_update_buffer(nativePtr.cast());
-    if (buffer[index].address == 0) return null;
-    final rtti = SpineBindings.bindings.spine_update_get_rtti(buffer[index]);
-    final className = SpineBindings.bindings.spine_rtti_get_class_name(rtti).cast<Utf8>().toDartString();
-    switch (className) {
-      case 'Bone':
-        final castedPtr = SpineBindings.bindings.spine_update_cast_to_bone(buffer[index]);
-        return Bone.fromPointer(castedPtr);
-      case 'BonePose':
-        final castedPtr = SpineBindings.bindings.spine_update_cast_to_bone_pose(buffer[index]);
-        return BonePose.fromPointer(castedPtr);
-      case 'IkConstraint':
-        final castedPtr = SpineBindings.bindings.spine_update_cast_to_ik_constraint(buffer[index]);
-        return IkConstraint.fromPointer(castedPtr);
-      case 'PathConstraint':
-        final castedPtr = SpineBindings.bindings.spine_update_cast_to_path_constraint(buffer[index]);
-        return PathConstraint.fromPointer(castedPtr);
-      case 'PhysicsConstraint':
-        final castedPtr = SpineBindings.bindings.spine_update_cast_to_physics_constraint(buffer[index]);
-        return PhysicsConstraint.fromPointer(castedPtr);
-      case 'Slider':
-        final castedPtr = SpineBindings.bindings.spine_update_cast_to_slider(buffer[index]);
-        return Slider.fromPointer(castedPtr);
-      case 'TransformConstraint':
-        final castedPtr = SpineBindings.bindings.spine_update_cast_to_transform_constraint(buffer[index]);
-        return TransformConstraint.fromPointer(castedPtr);
-      default:
-        throw UnsupportedError('Unknown concrete type: $className for abstract class Update');
-    }
-  }
-
-  @override
-  set length(int newLength) {
-    SpineBindings.bindings.spine_array_update_set_size(nativePtr.cast(), newLength, Pointer.fromAddress(0));
-  }
-
-  /// Adds a value to the end of this array.
-  @override
-  void add(Update? value) {
-    SpineBindings.bindings.spine_array_update_add(nativePtr.cast(), value?.nativePtr.cast() ?? Pointer.fromAddress(0));
-  }
-
-  /// Removes all elements from this array.
-  @override
-  void clear() {
-    SpineBindings.bindings.spine_array_update_clear(nativePtr.cast());
-  }
-
-  /// Removes the element at the given index.
-  @override
-  Update? removeAt(int index) {
-    if (index < 0 || index >= length) {
-      throw RangeError.index(index, this, 'index');
-    }
-    final value = this[index];
-    SpineBindings.bindings.spine_array_update_remove_at(nativePtr.cast(), index);
-    return value;
-  }
-
-  /// Ensures this array has at least the given capacity.
-  void ensureCapacity(int capacity) {
-    SpineBindings.bindings.spine_array_update_ensure_capacity(nativePtr.cast(), capacity);
-  }
-
-  /// Dispose of the native array
-  /// Throws an error if the array was not created by this class (i.e., it was obtained from C)
-  void dispose() {
-    if (!_ownsMemory) {
-      throw StateError(
-          'Cannot dispose ArrayUpdate that was created from C. Only arrays created via factory constructors can be disposed.');
-    }
-    SpineBindings.bindings.spine_array_update_dispose(nativePtr.cast());
   }
 }

@@ -44,6 +44,7 @@ import 'path_constraint.dart';
 import 'physics_constraint.dart';
 import 'physics_constraint_pose.dart';
 import 'posed_data.dart';
+import 'range_constraint.dart';
 import 'scale_y_mode.dart';
 import 'skeleton.dart';
 import 'slider.dart';
@@ -63,6 +64,13 @@ class PhysicsConstraintData extends PosedData implements ConstraintData {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_physics_constraint_data
+  Pointer<spine_physics_constraint_data_wrapper> get physicsConstraintDataNativePtr => _ptr;
+
+  @override
+  Pointer<spine_constraint_data_wrapper> get constraintDataNativePtr =>
+      SpineBindings.bindings.spine_physics_constraint_data_cast_to_constraint_data(_ptr);
+
   factory PhysicsConstraintData(String name) {
     final ptr = SpineBindings.bindings.spine_physics_constraint_data_create(name.toNativeUtf8().cast<Char>());
     return PhysicsConstraintData.fromPointer(ptr);
@@ -81,7 +89,7 @@ class PhysicsConstraintData extends PosedData implements ConstraintData {
 
   @override
   Constraint createMethod(Skeleton skeleton) {
-    final result = SpineBindings.bindings.spine_physics_constraint_data_create_method(_ptr, skeleton.nativePtr.cast());
+    final result = SpineBindings.bindings.spine_physics_constraint_data_create_method(_ptr, skeleton.skeletonNativePtr);
     final rtti = SpineBindings.bindings.spine_constraint_get_rtti(result);
     final className = SpineBindings.bindings.spine_rtti_get_class_name(rtti).cast<Utf8>().toDartString();
     switch (className) {
@@ -94,6 +102,9 @@ class PhysicsConstraintData extends PosedData implements ConstraintData {
       case 'PhysicsConstraint':
         final castedPtr = SpineBindings.bindings.spine_constraint_cast_to_physics_constraint(result);
         return PhysicsConstraint.fromPointer(castedPtr);
+      case 'RangeConstraint':
+        final castedPtr = SpineBindings.bindings.spine_constraint_cast_to_range_constraint(result);
+        return RangeConstraint.fromPointer(castedPtr);
       case 'Slider':
         final castedPtr = SpineBindings.bindings.spine_constraint_cast_to_slider(result);
         return Slider.fromPointer(castedPtr);
@@ -112,7 +123,7 @@ class PhysicsConstraintData extends PosedData implements ConstraintData {
   }
 
   set bone(BoneData value) {
-    SpineBindings.bindings.spine_physics_constraint_data_set_bone(_ptr, value.nativePtr.cast());
+    SpineBindings.bindings.spine_physics_constraint_data_set_bone(_ptr, value.boneDataNativePtr);
   }
 
   /// The time in milliseconds required to advanced the physics simulation one

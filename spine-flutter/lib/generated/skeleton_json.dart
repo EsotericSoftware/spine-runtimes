@@ -38,44 +38,58 @@ import '../spine_bindings.dart';
 import 'atlas.dart';
 import 'attachment_loader.dart';
 import 'skeleton_data.dart';
+import 'skeleton_loader.dart';
 
-/// SkeletonJson wrapper
-class SkeletonJson {
+/// Loads skeleton data in the Spine JSON format.
+///
+/// JSON is human readable but the binary format is much smaller on disk and
+/// faster to load. See SkeletonBinary.
+///
+/// See [Spine JSON format](https://esotericsoftware.com/spine-json-format) and
+/// [JSON and binary
+/// data](https://esotericsoftware.com/spine-loading-skeleton-data#JSON-and-binary-data)
+/// in the Spine Runtimes Guide.
+class SkeletonJson extends SkeletonLoader {
   final Pointer<spine_skeleton_json_wrapper> _ptr;
 
-  SkeletonJson.fromPointer(this._ptr);
+  SkeletonJson.fromPointer(this._ptr)
+      : super.fromPointer(SpineBindings.bindings.spine_skeleton_json_cast_to_skeleton_loader(_ptr));
 
   /// Get the native pointer for FFI calls
+  @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_skeleton_json
+  Pointer<spine_skeleton_json_wrapper> get skeletonJsonNativePtr => _ptr;
+
   factory SkeletonJson(Atlas atlas) {
-    final ptr = SpineBindings.bindings.spine_skeleton_json_create(atlas.nativePtr.cast());
+    final ptr = SpineBindings.bindings.spine_skeleton_json_create(atlas.atlasNativePtr);
     return SkeletonJson.fromPointer(ptr);
   }
 
   factory SkeletonJson.variant2(AttachmentLoader attachmentLoader, bool ownsLoader) {
-    final ptr = SpineBindings.bindings.spine_skeleton_json_create2(attachmentLoader.nativePtr.cast(), ownsLoader);
+    final ptr =
+        SpineBindings.bindings.spine_skeleton_json_create2(attachmentLoader.attachmentLoaderNativePtr, ownsLoader);
     return SkeletonJson.fromPointer(ptr);
   }
 
+  @override
   void dispose() {
     SpineBindings.bindings.spine_skeleton_json_dispose(_ptr);
   }
 
+  /// Returns NULL on failure, see getError().
   SkeletonData? readSkeletonDataFile(String path) {
     final result =
         SpineBindings.bindings.spine_skeleton_json_read_skeleton_data_file(_ptr, path.toNativeUtf8().cast<Char>());
     return result.address == 0 ? null : SkeletonData.fromPointer(result);
   }
 
+  /// Returns NULL on failure, see getError().
   SkeletonData? readSkeletonData(String json) {
     final result =
         SpineBindings.bindings.spine_skeleton_json_read_skeleton_data(_ptr, json.toNativeUtf8().cast<Char>());
     return result.address == 0 ? null : SkeletonData.fromPointer(result);
-  }
-
-  set scale(double value) {
-    SpineBindings.bindings.spine_skeleton_json_set_scale(_ptr, value);
   }
 
   String get error {

@@ -34,6 +34,7 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'arrays.dart';
 import 'event.dart';
 import 'timeline.dart';
@@ -48,6 +49,9 @@ class EventTimeline extends Timeline {
   /// Get the native pointer for FFI calls
   @override
   Pointer get nativePtr => _ptr;
+
+  /// The native pointer for the C type spine_event_timeline
+  Pointer<spine_event_timeline_wrapper> get eventTimelineNativePtr => _ptr;
 
   factory EventTimeline(int frameCount) {
     final ptr = SpineBindings.bindings.spine_event_timeline_create(frameCount);
@@ -68,6 +72,33 @@ class EventTimeline extends Timeline {
   ///
   /// [frame] Between 0 and frameCount, inclusive.
   void setFrame(int frame, Event event) {
-    SpineBindings.bindings.spine_event_timeline_set_frame(_ptr, frame, event.nativePtr.cast());
+    SpineBindings.bindings.spine_event_timeline_set_frame(_ptr, frame, event.eventNativePtr);
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_event_timeline_rtti();
+    return Rtti.fromPointer(result);
+  }
+
+  /// Linear search using a stride of 1.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search(ArrayFloat frames, double time, int last) {
+    final result = SpineBindings.bindings.spine_event_timeline_search_1(frames.nativePtr.cast(), time, last);
+    return result;
+  }
+
+  /// Linear search using the specified stride.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search2(ArrayFloat frames, double time, int step, int last) {
+    final result = SpineBindings.bindings.spine_event_timeline_search_2(frames.nativePtr.cast(), time, step, last);
+    return result;
   }
 }

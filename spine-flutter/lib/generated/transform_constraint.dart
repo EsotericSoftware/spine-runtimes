@@ -34,9 +34,11 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'arrays.dart';
 import 'bone.dart';
 import 'skeleton.dart';
+import 'slot.dart';
 import 'transform_constraint_base.dart';
 import 'transform_constraint_data.dart';
 
@@ -55,9 +57,12 @@ class TransformConstraint extends TransformConstraintBase {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_transform_constraint
+  Pointer<spine_transform_constraint_wrapper> get transformConstraintNativePtr => _ptr;
+
   factory TransformConstraint(TransformConstraintData data, Skeleton skeleton) {
-    final ptr =
-        SpineBindings.bindings.spine_transform_constraint_create(data.nativePtr.cast(), skeleton.nativePtr.cast());
+    final ptr = SpineBindings.bindings
+        .spine_transform_constraint_create(data.transformConstraintDataNativePtr, skeleton.skeletonNativePtr);
     return TransformConstraint.fromPointer(ptr);
   }
 
@@ -66,24 +71,61 @@ class TransformConstraint extends TransformConstraintBase {
     SpineBindings.bindings.spine_transform_constraint_dispose(_ptr);
   }
 
-  TransformConstraint copy(Skeleton skeleton) {
-    final result = SpineBindings.bindings.spine_transform_constraint_copy(_ptr, skeleton.nativePtr.cast());
-    return TransformConstraint.fromPointer(result);
-  }
-
   /// The bones that will be modified by this transform constraint.
-  ArrayBonePose get bones {
+  ArrayBone get bones {
     final result = SpineBindings.bindings.spine_transform_constraint_get_bones(_ptr);
-    return ArrayBonePose.fromPointer(result);
+    return ArrayBone.fromPointer(result);
   }
 
-  /// The bone whose world transform will be matched by the constrained bones.
-  Bone get source {
+  /// The bone whose world transform will be copied to the constrained bones, or
+  /// NULL when the TransformConstraintData::getVertexSource() is used.
+  Bone? get source {
     final result = SpineBindings.bindings.spine_transform_constraint_get_source(_ptr);
-    return Bone.fromPointer(result);
+    return result.address == 0 ? null : Bone.fromPointer(result);
   }
 
-  set source(Bone value) {
-    SpineBindings.bindings.spine_transform_constraint_set_source(_ptr, value.nativePtr.cast());
+  set source(Bone? value) {
+    SpineBindings.bindings.spine_transform_constraint_set_source(_ptr, value?.boneNativePtr ?? Pointer.fromAddress(0));
+  }
+
+  /// The slot of the TransformConstraintData::getVertexSource() vertex source,
+  /// else NULL. Ignored when the data has no vertex source; with neither a
+  /// source bone nor a vertex source slot the constraint does nothing (the
+  /// reference runtime throws).
+  Slot? get sourceSlot {
+    final result = SpineBindings.bindings.spine_transform_constraint_get_source_slot(_ptr);
+    return result.address == 0 ? null : Slot.fromPointer(result);
+  }
+
+  set sourceSlot(Slot? value) {
+    SpineBindings.bindings
+        .spine_transform_constraint_set_source_slot(_ptr, value?.slotNativePtr ?? Pointer.fromAddress(0));
+  }
+
+  /// When set, the source bone is read relative to this bone.
+  Bone? get relativeSource {
+    final result = SpineBindings.bindings.spine_transform_constraint_get_relative_source(_ptr);
+    return result.address == 0 ? null : Bone.fromPointer(result);
+  }
+
+  set relativeSource(Bone? value) {
+    SpineBindings.bindings
+        .spine_transform_constraint_set_relative_source(_ptr, value?.boneNativePtr ?? Pointer.fromAddress(0));
+  }
+
+  /// When set, the constrained bones are set relative to this bone.
+  Bone? get relativeTarget {
+    final result = SpineBindings.bindings.spine_transform_constraint_get_relative_target(_ptr);
+    return result.address == 0 ? null : Bone.fromPointer(result);
+  }
+
+  set relativeTarget(Bone? value) {
+    SpineBindings.bindings
+        .spine_transform_constraint_set_relative_target(_ptr, value?.boneNativePtr ?? Pointer.fromAddress(0));
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_transform_constraint_rtti();
+    return Rtti.fromPointer(result);
   }
 }

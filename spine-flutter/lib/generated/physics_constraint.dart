@@ -34,7 +34,8 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
-import 'bone_pose.dart';
+import 'rtti.dart';
+import 'bone.dart';
 import 'physics_constraint_base.dart';
 import 'physics_constraint_data.dart';
 import 'skeleton.dart';
@@ -50,9 +51,12 @@ class PhysicsConstraint extends PhysicsConstraintBase {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_physics_constraint
+  Pointer<spine_physics_constraint_wrapper> get physicsConstraintNativePtr => _ptr;
+
   factory PhysicsConstraint(PhysicsConstraintData data, Skeleton skeleton) {
-    final ptr =
-        SpineBindings.bindings.spine_physics_constraint_create(data.nativePtr.cast(), skeleton.nativePtr.cast());
+    final ptr = SpineBindings.bindings
+        .spine_physics_constraint_create(data.physicsConstraintDataNativePtr, skeleton.skeletonNativePtr);
     return PhysicsConstraint.fromPointer(ptr);
   }
 
@@ -61,36 +65,36 @@ class PhysicsConstraint extends PhysicsConstraintBase {
     SpineBindings.bindings.spine_physics_constraint_dispose(_ptr);
   }
 
-  PhysicsConstraint copy(Skeleton skeleton) {
-    final result = SpineBindings.bindings.spine_physics_constraint_copy(_ptr, skeleton.nativePtr.cast());
-    return PhysicsConstraint.fromPointer(result);
-  }
-
   /// Resets all physics state that was the result of previous movement. Use
   /// this after moving a bone to prevent physics from reacting to the movement.
   void reset(Skeleton skeleton) {
-    SpineBindings.bindings.spine_physics_constraint_reset(_ptr, skeleton.nativePtr.cast());
+    SpineBindings.bindings.spine_physics_constraint_reset(_ptr, skeleton.skeletonNativePtr);
   }
 
-  /// Translates the physics constraint so the next update() forces are applied
+  /// Translates the physics constraint so the next apply() forces are applied
   /// as if the bone moved an additional amount in world space.
   void translate(double x, double y) {
     SpineBindings.bindings.spine_physics_constraint_translate(_ptr, x, y);
   }
 
-  /// Rotates the physics constraint so the next update() forces are applied as
+  /// Rotates the physics constraint so the next apply() forces are applied as
   /// if the bone rotated around the specified point in world space.
   void rotate(double x, double y, double degrees) {
     SpineBindings.bindings.spine_physics_constraint_rotate(_ptr, x, y, degrees);
   }
 
   /// The bone constrained by this physics constraint.
-  BonePose get bone {
+  Bone get bone {
     final result = SpineBindings.bindings.spine_physics_constraint_get_bone(_ptr);
-    return BonePose.fromPointer(result);
+    return Bone.fromPointer(result);
   }
 
-  set bone(BonePose value) {
-    SpineBindings.bindings.spine_physics_constraint_set_bone(_ptr, value.nativePtr.cast());
+  set bone(Bone value) {
+    SpineBindings.bindings.spine_physics_constraint_set_bone(_ptr, value.boneNativePtr);
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_physics_constraint_rtti();
+    return Rtti.fromPointer(result);
   }
 }

@@ -34,6 +34,7 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'arrays.dart';
 import 'timeline.dart';
 
@@ -48,6 +49,11 @@ class DrawOrderFolderTimeline extends Timeline {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_draw_order_folder_timeline
+  Pointer<spine_draw_order_folder_timeline_wrapper> get drawOrderFolderTimelineNativePtr => _ptr;
+
+  /// [slots] Skeleton::getSlots() indices controlled by this timeline, in setup order.
+  /// [slotCount] The maximum number of slots in the skeleton.
   factory DrawOrderFolderTimeline(int frameCount, ArrayInt slots, int slotCount) {
     final ptr =
         SpineBindings.bindings.spine_draw_order_folder_timeline_create(frameCount, slots.nativePtr.cast(), slotCount);
@@ -69,9 +75,38 @@ class DrawOrderFolderTimeline extends Timeline {
   ///
   /// [frame] Between 0 and frameCount, inclusive.
   /// [time] The frame time in seconds.
-  /// [drawOrder] Ordered getSlots() indices, or null to use setup pose order.
+  /// [drawOrder] Ordered getSlots() indices, or NULL to use setup pose order.
   void setFrame(int frame, double time, ArrayInt? drawOrder) {
     SpineBindings.bindings.spine_draw_order_folder_timeline_set_frame(
         _ptr, frame, time, drawOrder?.nativePtr.cast() ?? Pointer.fromAddress(0));
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_draw_order_folder_timeline_rtti();
+    return Rtti.fromPointer(result);
+  }
+
+  /// Linear search using a stride of 1.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search(ArrayFloat frames, double time, int last) {
+    final result =
+        SpineBindings.bindings.spine_draw_order_folder_timeline_search_1(frames.nativePtr.cast(), time, last);
+    return result;
+  }
+
+  /// Linear search using the specified stride.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search2(ArrayFloat frames, double time, int step, int last) {
+    final result =
+        SpineBindings.bindings.spine_draw_order_folder_timeline_search_2(frames.nativePtr.cast(), time, step, last);
+    return result;
   }
 }

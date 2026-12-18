@@ -44,6 +44,9 @@ class PosedActive {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_posed_active
+  Pointer<spine_posed_active_wrapper> get posedActiveNativePtr => _ptr;
+
   void dispose() {
     SpineBindings.bindings.spine_posed_active_dispose(_ptr);
   }
@@ -52,13 +55,9 @@ class PosedActive {
   /// Skeleton::updateWorldTransform(Physics) because a skin is required and the
   /// active skin does not contain this item. See Skin::getBones(),
   /// Skin::getConstraints(), PosedData::getSkinRequired(), and
-  /// Skeleton::updateCache().
+  /// Skeleton::updateActive().
   bool get isActive {
     final result = SpineBindings.bindings.spine_posed_active_is_active(_ptr);
     return result;
-  }
-
-  set active(bool value) {
-    SpineBindings.bindings.spine_posed_active_set_active(_ptr, value);
   }
 }

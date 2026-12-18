@@ -35,6 +35,7 @@ import 'package:universal_ffi/ffi.dart';
 import 'package:universal_ffi/ffi_utils.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'color.dart';
 import 'vertex_attachment.dart';
 
@@ -49,6 +50,9 @@ class BoundingBoxAttachment extends VertexAttachment {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_bounding_box_attachment
+  Pointer<spine_bounding_box_attachment_wrapper> get boundingBoxAttachmentNativePtr => _ptr;
+
   factory BoundingBoxAttachment(String name) {
     final ptr = SpineBindings.bindings.spine_bounding_box_attachment_create(name.toNativeUtf8().cast<Char>());
     return BoundingBoxAttachment.fromPointer(ptr);
@@ -61,5 +65,10 @@ class BoundingBoxAttachment extends VertexAttachment {
   Color get color {
     final result = SpineBindings.bindings.spine_bounding_box_attachment_get_color(_ptr);
     return Color.fromPointer(result);
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_bounding_box_attachment_rtti();
+    return Rtti.fromPointer(result);
   }
 }

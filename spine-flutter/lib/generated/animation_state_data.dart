@@ -48,8 +48,11 @@ class AnimationStateData {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_animation_state_data
+  Pointer<spine_animation_state_data_wrapper> get animationStateDataNativePtr => _ptr;
+
   factory AnimationStateData(SkeletonData skeletonData) {
-    final ptr = SpineBindings.bindings.spine_animation_state_data_create(skeletonData.nativePtr.cast());
+    final ptr = SpineBindings.bindings.spine_animation_state_data_create(skeletonData.skeletonDataNativePtr);
     return AnimationStateData.fromPointer(ptr);
   }
 
@@ -79,7 +82,7 @@ class AnimationStateData {
   /// been set.
   double getMix(Animation from, Animation to) {
     final result =
-        SpineBindings.bindings.spine_animation_state_data_get_mix(_ptr, from.nativePtr.cast(), to.nativePtr.cast());
+        SpineBindings.bindings.spine_animation_state_data_get_mix(_ptr, from.animationNativePtr, to.animationNativePtr);
     return result;
   }
 
@@ -98,6 +101,6 @@ class AnimationStateData {
   /// other. See TrackEntry.MixDuration.
   void setMix2(Animation from, Animation to, double duration) {
     SpineBindings.bindings
-        .spine_animation_state_data_set_mix_2(_ptr, from.nativePtr.cast(), to.nativePtr.cast(), duration);
+        .spine_animation_state_data_set_mix_2(_ptr, from.animationNativePtr, to.animationNativePtr, duration);
   }
 }

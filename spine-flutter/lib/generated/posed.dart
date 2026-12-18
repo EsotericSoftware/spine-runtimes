@@ -32,11 +32,14 @@
 // AUTO GENERATED FILE, DO NOT EDIT.
 
 import 'package:universal_ffi/ffi.dart';
+import 'spine_dart_bindings_generated.dart';
+import 'skeleton.dart';
 
 /// Base interface for posed objects.
 abstract class Posed {
   Pointer get nativePtr;
-  void constrained();
-  void resetConstrained();
-  bool get isPoseEqualToApplied;
+  Pointer<spine_posed_wrapper> get posedNativePtr;
+  void unconstrained();
+  void resetConstrained(Skeleton skeleton);
+  void setupPose();
 }

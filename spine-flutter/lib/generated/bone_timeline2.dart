@@ -34,10 +34,12 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
+import 'arrays.dart';
 import 'bone_timeline.dart';
 import 'curve_timeline.dart';
 
-/// Base class for timelines that animate two bone properties.
+/// The base class for timelines that change two bone properties with a curve.
 abstract class BoneTimeline2 extends CurveTimeline implements BoneTimeline {
   final Pointer<spine_bone_timeline2_wrapper> _ptr;
 
@@ -48,18 +50,51 @@ abstract class BoneTimeline2 extends CurveTimeline implements BoneTimeline {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_bone_timeline2
+  Pointer<spine_bone_timeline2_wrapper> get boneTimeline2NativePtr => _ptr;
+
+  @override
+  Pointer<spine_bone_timeline_wrapper> get boneTimelineNativePtr =>
+      SpineBindings.bindings.spine_bone_timeline2_cast_to_bone_timeline(_ptr);
+
   @override
   int get boneIndex {
     final result = SpineBindings.bindings.spine_bone_timeline2_get_bone_index(_ptr);
     return result;
   }
 
-  @override
-  set boneIndex(int value) {
-    SpineBindings.bindings.spine_bone_timeline2_set_bone_index(_ptr, value);
-  }
-
+  /// Sets the time and values for the specified frame.
+  ///
+  /// [frame] Between 0 and frameCount, inclusive.
+  /// [time] The frame time in seconds.
   void setFrame(int frame, double time, double value1, double value2) {
     SpineBindings.bindings.spine_bone_timeline2_set_frame(_ptr, frame, time, value1, value2);
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_bone_timeline2_rtti();
+    return Rtti.fromPointer(result);
+  }
+
+  /// Linear search using a stride of 1.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search(ArrayFloat frames, double time, int last) {
+    final result = SpineBindings.bindings.spine_bone_timeline2_search_1(frames.nativePtr.cast(), time, last);
+    return result;
+  }
+
+  /// Linear search using the specified stride.
+  ///
+  /// [time] Must be >= the first value in frames.
+  /// [last] A value previously returned by this method for these frames to resume the search, or 0.
+  ///
+  /// Returns The index of the last value < = time.
+  static int search2(ArrayFloat frames, double time, int step, int last) {
+    final result = SpineBindings.bindings.spine_bone_timeline2_search_2(frames.nativePtr.cast(), time, step, last);
+    return result;
   }
 }

@@ -54,8 +54,11 @@ class AnimationState {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_animation_state
+  Pointer<spine_animation_state_wrapper> get animationStateNativePtr => _ptr;
+
   factory AnimationState(AnimationStateData data) {
-    final ptr = SpineBindings.bindings.spine_animation_state_create(data.nativePtr.cast());
+    final ptr = SpineBindings.bindings.spine_animation_state_create(data.animationStateDataNativePtr);
     return AnimationState.fromPointer(ptr);
   }
 
@@ -75,7 +78,7 @@ class AnimationState {
   ///
   /// Returns True if any animations were applied.
   bool apply(Skeleton skeleton) {
-    final result = SpineBindings.bindings.spine_animation_state_apply(_ptr, skeleton.nativePtr.cast());
+    final result = SpineBindings.bindings.spine_animation_state_apply(_ptr, skeleton.skeletonNativePtr);
     return result;
   }
 
@@ -202,7 +205,7 @@ class AnimationState {
 
   void disposeTrackEntry(TrackEntry? entry) {
     SpineBindings.bindings
-        .spine_animation_state_dispose_track_entry(_ptr, entry?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_animation_state_dispose_track_entry(_ptr, entry?.trackEntryNativePtr ?? Pointer.fromAddress(0));
   }
 
   Pointer<Void>? get rendererObject {
@@ -229,7 +232,7 @@ class AnimationState {
   /// Returns A track entry to allow further customization of animation playback. References to the track entry must not be kept after AnimationState.Dispose.
   TrackEntry setAnimation2(int trackIndex, Animation animation, bool loop) {
     final result = SpineBindings.bindings
-        .spine_animation_state_set_animation_2(_ptr, trackIndex, animation.nativePtr.cast(), loop);
+        .spine_animation_state_set_animation_2(_ptr, trackIndex, animation.animationNativePtr, loop);
     return TrackEntry.fromPointer(result);
   }
 
@@ -251,7 +254,7 @@ class AnimationState {
   /// Returns A track entry to allow further customization of animation playback. References to the track entry must not be kept after AnimationState.Dispose
   TrackEntry addAnimation2(int trackIndex, Animation animation, bool loop, double delay) {
     final result = SpineBindings.bindings
-        .spine_animation_state_add_animation_2(_ptr, trackIndex, animation.nativePtr.cast(), loop, delay);
+        .spine_animation_state_add_animation_2(_ptr, trackIndex, animation.animationNativePtr, loop, delay);
     return TrackEntry.fromPointer(result);
   }
 }

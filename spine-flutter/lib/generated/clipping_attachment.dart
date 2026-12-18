@@ -35,6 +35,7 @@ import 'package:universal_ffi/ffi.dart';
 import 'package:universal_ffi/ffi_utils.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'color.dart';
 import 'slot_data.dart';
 import 'vertex_attachment.dart';
@@ -49,6 +50,9 @@ class ClippingAttachment extends VertexAttachment {
   /// Get the native pointer for FFI calls
   @override
   Pointer get nativePtr => _ptr;
+
+  /// The native pointer for the C type spine_clipping_attachment
+  Pointer<spine_clipping_attachment_wrapper> get clippingAttachmentNativePtr => _ptr;
 
   factory ClippingAttachment(String name) {
     final ptr = SpineBindings.bindings.spine_clipping_attachment_create(name.toNativeUtf8().cast<Char>());
@@ -68,7 +72,7 @@ class ClippingAttachment extends VertexAttachment {
 
   set endSlot(SlotData? value) {
     SpineBindings.bindings
-        .spine_clipping_attachment_set_end_slot(_ptr, value?.nativePtr.cast() ?? Pointer.fromAddress(0));
+        .spine_clipping_attachment_set_end_slot(_ptr, value?.slotDataNativePtr ?? Pointer.fromAddress(0));
   }
 
   /// When true the clipping polygon is treated as convex for more efficient
@@ -98,5 +102,10 @@ class ClippingAttachment extends VertexAttachment {
   Color get color {
     final result = SpineBindings.bindings.spine_clipping_attachment_get_color(_ptr);
     return Color.fromPointer(result);
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_clipping_attachment_rtti();
+    return Rtti.fromPointer(result);
   }
 }

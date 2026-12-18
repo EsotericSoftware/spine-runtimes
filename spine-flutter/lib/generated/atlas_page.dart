@@ -48,6 +48,9 @@ class AtlasPage {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_atlas_page
+  Pointer<spine_atlas_page_wrapper> get atlasPageNativePtr => _ptr;
+
   factory AtlasPage(String inName) {
     final ptr = SpineBindings.bindings.spine_atlas_page_create(inName.toNativeUtf8().cast<Char>());
     return AtlasPage.fromPointer(ptr);

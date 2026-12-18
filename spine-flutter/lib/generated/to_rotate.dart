@@ -34,6 +34,7 @@
 import 'package:universal_ffi/ffi.dart';
 import 'spine_dart_bindings_generated.dart';
 import '../spine_bindings.dart';
+import 'rtti.dart';
 import 'to_property.dart';
 
 /// ToRotate wrapper
@@ -46,6 +47,9 @@ class ToRotate extends ToProperty {
   @override
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_to_rotate
+  Pointer<spine_to_rotate_wrapper> get toRotateNativePtr => _ptr;
+
   factory ToRotate() {
     final ptr = SpineBindings.bindings.spine_to_rotate_create();
     return ToRotate.fromPointer(ptr);
@@ -53,5 +57,10 @@ class ToRotate extends ToProperty {
 
   void dispose() {
     SpineBindings.bindings.spine_to_rotate_dispose(_ptr);
+  }
+
+  static Rtti rttiStatic() {
+    final result = SpineBindings.bindings.spine_to_rotate_rtti();
+    return Rtti.fromPointer(result);
   }
 }

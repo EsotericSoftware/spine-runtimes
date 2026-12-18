@@ -47,6 +47,9 @@ class Atlas {
   /// Get the native pointer for FFI calls
   Pointer get nativePtr => _ptr;
 
+  /// The native pointer for the C type spine_atlas
+  Pointer<spine_atlas_wrapper> get atlasNativePtr => _ptr;
+
   void dispose() {
     SpineBindings.bindings.spine_atlas_dispose(_ptr);
   }

@@ -32,8 +32,10 @@
 // AUTO GENERATED FILE, DO NOT EDIT.
 
 import 'package:universal_ffi/ffi.dart';
+import 'spine_dart_bindings_generated.dart';
 
 /// LinkedMesh wrapper
 abstract class LinkedMesh {
   Pointer get nativePtr;
+  Pointer<spine_linked_mesh_wrapper> get linkedMeshNativePtr;
 }
