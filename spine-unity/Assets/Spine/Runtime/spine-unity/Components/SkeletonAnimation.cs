@@ -76,24 +76,18 @@ namespace Spine.Unity {
 		public bool unscaledTime;
 		#endregion
 
-		public override void MainThreadBeforeUpdateInternal () {
-			base.MainThreadBeforeUpdateInternal();
 #if USE_THREADED_ANIMATION_UPDATE
-			if (isUpdatedExternally) {
-				if (state != null) state.DelayListenerNotifications();
-			}
-#endif
+		public override void MainThreadBeforeUpdateExternal () {
+			base.MainThreadBeforeUpdateExternal();
+			// Listeners are notified on the main thread in MainThreadAfterUpdateExternal, not from worker threads.
+			if (state != null) state.DelayListenerNotifications();
 		}
 
-		public override void MainThreadAfterUpdateInternal () {
-			base.MainThreadAfterUpdateInternal();
-
-#if USE_THREADED_ANIMATION_UPDATE
-			if (isUpdatedExternally) {
-				if (state != null) state.IssueDelayedListenerNotifications();
-			}
-#endif
+		public override void MainThreadAfterUpdateExternal () {
+			base.MainThreadAfterUpdateExternal();
+			if (state != null) state.IssueDelayedListenerNotifications();
 		}
+#endif
 
 		protected Spine.AnimationState state;
 

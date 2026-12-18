@@ -614,13 +614,13 @@ namespace Spine.Unity {
 
 		protected void MainThreadBeforeUpdate (List<SkeletonAnimationBase> skeletons, int skeletonEnd) {
 			for (int i = 0; i < skeletonEnd; ++i) {
-				skeletons[i].MainThreadBeforeUpdateInternal();
+				skeletons[i].MainThreadBeforeUpdateExternal();
 			}
 		}
 
 		protected void MainThreadAfterUpdate (List<SkeletonAnimationBase> skeletons, int skeletonEnd) {
 			for (int i = 0; i < skeletonEnd; ++i) {
-				skeletons[i].MainThreadAfterUpdateInternal();
+				skeletons[i].MainThreadAfterUpdateExternal();
 			}
 		}
 

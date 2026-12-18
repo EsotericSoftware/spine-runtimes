@@ -432,13 +432,8 @@ namespace Spine.Unity {
 
 		/// <summary>
 		/// Main thread update part preparing properties only accessible from main thread.
-		/// To be followed by a potentially threaded call to <see cref="UpdateInternal"/>.
 		/// </summary>
 		public virtual void MainThreadBeforeUpdateInternal () {
-#if USE_THREADED_ANIMATION_UPDATE
-			if (isUpdatedExternally)
-				resolvedDeltaTime = UsedExternalDeltaTime;
-#endif
 			if (deltaTimeOverride != null)
 				deltaTimeOverride(this, ref resolvedDeltaTime);
 
@@ -456,6 +451,19 @@ namespace Spine.Unity {
 		public virtual void MainThreadAfterUpdateInternal () { }
 
 #if USE_THREADED_ANIMATION_UPDATE
+		/// <summary>Main thread preparation of an update performed by SkeletonUpdateSystem or another external
+		/// updater, advancing by <see cref="UsedExternalDeltaTime"/>. Must be followed by <see cref="UpdateExternal"/>
+		/// and <see cref="MainThreadAfterUpdateExternal"/>.</summary>
+		public virtual void MainThreadBeforeUpdateExternal () {
+			resolvedDeltaTime = UsedExternalDeltaTime;
+			MainThreadBeforeUpdateInternal();
+		}
+
+		/// <summary>Main thread completion of an external update, see <see cref="MainThreadBeforeUpdateExternal"/>.</summary>
+		public virtual void MainThreadAfterUpdateExternal () {
+			MainThreadAfterUpdateInternal();
+		}
+
 		public virtual void UpdateExternal (int currentFrameCount, bool calledFromOnlyMainThread = true) {
 			UpdateInternal(resolvedDeltaTime, currentFrameCount, calledFromOnlyMainThread);
 		}
