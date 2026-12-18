@@ -109,15 +109,15 @@ internal final class SpineRenderer: NSObject, MTKViewDelegate {
             throw SpineError("The number of atlas page images doesn't match the number of atlas pages")
         }
         for (index, image) in atlasPages.enumerated() {
-#if canImport(UIKit)
-            guard let cgImage = image.cgImage else {
-                throw SpineError("Couldn't get a CGImage for atlas page \(index)")
-            }
-#elseif canImport(AppKit)
-            guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: [:]) else {
-                throw SpineError("Couldn't get a CGImage for atlas page \(index)")
-            }
-#endif
+            #if canImport(UIKit)
+                guard let cgImage = image.cgImage else {
+                    throw SpineError("Couldn't get a CGImage for atlas page \(index)")
+                }
+            #elseif canImport(AppKit)
+                guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: [:]) else {
+                    throw SpineError("Couldn't get a CGImage for atlas page \(index)")
+                }
+            #endif
             guard let page = pages[index] else {
                 throw SpineError("Couldn't get atlas page \(index)")
             }
@@ -148,21 +148,15 @@ internal final class SpineRenderer: NSObject, MTKViewDelegate {
         self.textures = textures
         self.samplerStates = samplerStates
 
-        let blendModes: [BlendMode] = [
-            .normal,
-            .additive,
-            .multiply,
-            .screen,
-        ]
-        for blendMode in blendModes {
+        for blendMode in BlendMode.allCases {
+            guard let blendState = SpineBlendState(blendMode: blendMode, premultipliedAlpha: pma) else {
+                continue
+            }
             let descriptor = MTLRenderPipelineDescriptor()
             descriptor.vertexFunction = defaultLibrary.makeFunction(name: "vertexShader")
             descriptor.fragmentFunction = defaultLibrary.makeFunction(name: "fragmentShader")
             descriptor.colorAttachments[0].pixelFormat = pixelFormat
-            descriptor.colorAttachments[0].apply(
-                blendMode: blendMode,
-                with: pma
-            )
+            descriptor.colorAttachments[0].apply(blendState)
             pipelineStatesByBlendMode[Int(blendMode.rawValue)] = try device.makeRenderPipelineState(descriptor: descriptor)
         }
 
@@ -327,12 +321,13 @@ internal final class SpineRenderer: NSObject, MTKViewDelegate {
         // https://developer.apple.com/library/archive/documentation/3DDrawing/Conceptual/MTLBestPracticesGuide/BufferBindings.html#//apple_ref/doc/uid/TP40016642-CH28-SW3
         var vertexStart = 0
         for (index, renderCommand) in renderCommands.enumerated() {
-            guard let pipelineState = getPipelineState(blendMode: renderCommand.blendMode) else {
+            let vertices = allVertices[index]
+            // Hidden slots are never drawn. spine-cpp's SkeletonRenderer already skips them, this is only a safeguard.
+            guard renderCommand.blendMode != .hidden, let pipelineState = getPipelineState(blendMode: renderCommand.blendMode) else {
+                vertexStart += vertices.count
                 continue
             }
             renderEncoder.setRenderPipelineState(pipelineState)
-
-            let vertices = allVertices[index]
 
             // When using spine_atlas_load, texture is actually the atlas page index cast as a pointer
             let textureIndex = Int(bitPattern: renderCommand.texture)
@@ -418,8 +413,9 @@ internal final class SpineRenderer: NSObject, MTKViewDelegate {
         }
     }
 
+    /// The pipeline state for a blend mode, or the normal blend mode's for modes Metal's fixed function blending can't draw.
     private func getPipelineState(blendMode: BlendMode) -> MTLRenderPipelineState? {
-        pipelineStatesByBlendMode[Int(blendMode.rawValue)]
+        pipelineStatesByBlendMode[Int(blendMode.rawValue)] ?? pipelineStatesByBlendMode[Int(BlendMode.normal.rawValue)]
     }
 
     private func increaseBuffersSize(to size: Int) {
@@ -429,69 +425,60 @@ internal final class SpineRenderer: NSObject, MTKViewDelegate {
     }
 }
 
-extension BlendMode {
-    fileprivate func sourceRGBBlendFactor(premultipliedAlpha: Bool) -> MTLBlendFactor {
-        switch self {
-        case .normal:
-            return premultipliedAlpha ? .one : .sourceAlpha
-        case .additive:
-            // additvie only needs sourceAlpha multiply if it is not pma
-            return premultipliedAlpha ? .one : .sourceAlpha
-        case .multiply:
-            return .destinationColor
-        case .screen:
-            return .one
-        }
+/// The fixed function blend state for a blend mode. Render commands only carry simple blend modes: spine-cpp's SkeletonRenderer
+/// replaces special modes with their fallback (`BlendPose.blendFallback`), draws additive with a blend amount of 0 as normal, and
+/// skips hidden slots (`Slot.isHidden`). Multiply2, darken, lighten and linear burn need shader support, and exclusion needs
+/// premultiplied alpha, so these and any other modes have no blend state and are drawn as normal. Modes other than normal
+/// preserve the destination alpha.
+private struct SpineBlendState {
+    let sourceRGBBlendFactor: MTLBlendFactor
+    let sourceAlphaBlendFactor: MTLBlendFactor
+    let destinationRGBBlendFactor: MTLBlendFactor
+    let destinationAlphaBlendFactor: MTLBlendFactor
+    let rgbBlendOperation: MTLBlendOperation
+
+    init(
+        _ sourceRGB: MTLBlendFactor, _ destinationRGB: MTLBlendFactor, _ sourceAlpha: MTLBlendFactor,
+        _ destinationAlpha: MTLBlendFactor, rgbBlendOperation: MTLBlendOperation = .add
+    ) {
+        sourceRGBBlendFactor = sourceRGB
+        destinationRGBBlendFactor = destinationRGB
+        sourceAlphaBlendFactor = sourceAlpha
+        destinationAlphaBlendFactor = destinationAlpha
+        self.rgbBlendOperation = rgbBlendOperation
     }
 
-    fileprivate var sourceAlphaBlendFactor: MTLBlendFactor {
-        // pma and non-pma has no-relation ship with alpha blending
-        switch self {
+    init?(blendMode: BlendMode, premultipliedAlpha pma: Bool) {
+        switch blendMode {
         case .normal:
-            return .one
+            self.init(pma ? .one : .sourceAlpha, .oneMinusSourceAlpha, .one, .oneMinusSourceAlpha)
         case .additive:
-            return .one
+            // additive only needs sourceAlpha multiply if it is not pma
+            self.init(pma ? .one : .sourceAlpha, .one, .one, .one)
         case .multiply:
-            return .oneMinusSourceAlpha
+            self.init(.destinationColor, .oneMinusSourceAlpha, .oneMinusSourceAlpha, .oneMinusSourceAlpha)
         case .screen:
-            return .oneMinusSourceColor
-        }
-    }
-
-    fileprivate var destinationRGBBlendFactor: MTLBlendFactor {
-        switch self {
-        case .normal:
-            return .oneMinusSourceAlpha
-        case .additive:
-            return .one
-        case .multiply:
-            return .oneMinusSourceAlpha
-        case .screen:
-            return .oneMinusSourceColor
-        }
-    }
-
-    fileprivate var destinationAlphaBlendFactor: MTLBlendFactor {
-        switch self {
-        case .normal:
-            return .oneMinusSourceAlpha
-        case .additive:
-            return .one
-        case .multiply:
-            return .oneMinusSourceAlpha
-        case .screen:
-            return .oneMinusSourceColor
+            self.init(.one, .oneMinusSourceColor, .oneMinusSourceColor, .oneMinusSourceColor)
+        case .subtract:
+            self.init(pma ? .one : .sourceAlpha, .one, .zero, .one, rgbBlendOperation: .reverseSubtract)
+        case .exclusion:
+            guard pma else { return nil }
+            self.init(.oneMinusDestinationColor, .oneMinusSourceColor, .zero, .one)
+        default:
+            return nil
         }
     }
 }
 
 extension MTLRenderPipelineColorAttachmentDescriptor {
 
-    fileprivate func apply(blendMode: BlendMode, with premultipliedAlpha: Bool) {
+    fileprivate func apply(_ blendState: SpineBlendState) {
         isBlendingEnabled = true
-        sourceRGBBlendFactor = blendMode.sourceRGBBlendFactor(premultipliedAlpha: premultipliedAlpha)
-        sourceAlphaBlendFactor = blendMode.sourceAlphaBlendFactor
-        destinationRGBBlendFactor = blendMode.destinationRGBBlendFactor
-        destinationAlphaBlendFactor = blendMode.destinationAlphaBlendFactor
+        rgbBlendOperation = blendState.rgbBlendOperation
+        alphaBlendOperation = .add
+        sourceRGBBlendFactor = blendState.sourceRGBBlendFactor
+        sourceAlphaBlendFactor = blendState.sourceAlphaBlendFactor
+        destinationRGBBlendFactor = blendState.destinationRGBBlendFactor
+        destinationAlphaBlendFactor = blendState.destinationAlphaBlendFactor
     }
 }

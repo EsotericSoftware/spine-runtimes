@@ -125,10 +125,12 @@ public final class SkinAndAnimationBounds: NSObject, BoundsProvider {
             for i in 0..<steps {
                 drawable.update(delta: i > 0 ? Float(stepTime) : 0.0)
                 let bounds = drawable.skeleton.bounds
+                // Skip frames where nothing is bounded, eg when all slots are hidden.
+                if bounds.width == 0 && bounds.height == 0 { continue }
                 minX = min(minX, bounds.x)
                 minY = min(minY, bounds.y)
-                maxX = max(maxX, minX + bounds.width)
-                maxY = max(maxY, minY + bounds.height)
+                maxX = max(maxX, bounds.x + bounds.width)
+                maxY = max(maxY, bounds.y + bounds.height)
             }
         } else {
             let bounds = drawable.skeleton.bounds
@@ -146,6 +148,9 @@ public final class SkinAndAnimationBounds: NSObject, BoundsProvider {
         drawable.skeleton.setupPose()
         drawable.update(delta: 0)
         customSkin.dispose()
+        if minX > maxX || minY > maxY {
+            return .zero
+        }
         return CGRectMake(CGFloat(minX), CGFloat(minY), CGFloat(maxX - minX), CGFloat(maxY - minY))
     }
 }
