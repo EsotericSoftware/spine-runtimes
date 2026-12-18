@@ -14,6 +14,10 @@
 
 - Fixed `pixiWorldCoordinatesToBone` returning wrong coordinates for the root bone.
 
+### spine-phaser-v3 / spine-phaser-v4
+
+- Fixed `gameToBone` returning wrong coordinates for the root bone.
+
 ## 4.3.14 - 2026-12-14
 
 ### spine-core

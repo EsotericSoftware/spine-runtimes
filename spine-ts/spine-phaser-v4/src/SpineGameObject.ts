@@ -261,7 +261,13 @@ export class SpineGameObject extends DepthMixin(OriginMixin(ComputedSizeMixin(Fl
 	 */
 	gameToBone (point: { x: number; y: number }, bone: Bone) {
 		this.gameToSkeleton(point);
-		(bone.parent ? bone.parent.appliedPose : bone.appliedPose).worldToLocal(point as Vector2);
+		if (bone.parent) {
+			bone.parent.appliedPose.worldToLocal(point as Vector2);
+		} else {
+			const { skeleton } = this;
+			point.x = (point.x - skeleton.x) / skeleton.scaleX;
+			point.y = (point.y - skeleton.y) / skeleton.scaleY;
+		}
 	}
 
 	/** @deprecated Use {@link skeletonToGame} instead. */
