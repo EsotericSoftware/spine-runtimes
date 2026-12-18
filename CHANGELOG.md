@@ -94,6 +94,59 @@
 - **Changes**
   - `USpineSkeletonRendererComponent` and `USpineWidget` draw the applied pose's blend mode, special modes with their fallback, and skip slots hidden by their own or a group's blend mode.
 
+## Dart
+
+- **Additions**
+  - Regenerated for the spine-c 5.0 API: groups, shapes, styles, paints, strokes, fills, feathers, trims, scissor, range constraints, vertex sources, blend poses, new timelines and blend modes.
+  - `SkinEntry` is generated from spine-cpp. `Skin.getAttachments` returns the skin's `ArraySkinEntry`, `Skin.getEntries()` returns the entries as a list.
+  - Each generated class has a typed native pointer getter for its C type and for the interfaces it implements (eg `boneNativePtr`, `posedActiveNativePtr`, `posedNativePtr`). Objects are passed to the C API with the pointer for the parameter type, which multiple inheritance requires: passing an object as an interface or a non-primary base class (eg a `Bone` as `Posed`, an `IkConstraint` as `Constraint`) no longer passes a wrong pointer.
+  - Arrays of enum values (`ArrayRangeProperty`) hold enum values.
+  - Static methods are generated in every class, so eg `SequenceTimeline.rttiStatic()` returns the class's own RTTI. Static methods such as `SequenceTimeline.getSequence(attachment)` are no longer generated as getters.
+  - `AttachmentLoader` has no RTTI in spine-cpp, so it is not abstract: `SkeletonLoader.attachmentLoader` returns it instead of failing to find the concrete type.
+
+- **Breaking changes**
+  - The hand-written `SkinEntry` is replaced by the generated class: `name` is `placeholder` (`name` is kept, deprecated).
+  - `AtlasAttachmentLoader` renamed `AttachmentLoaderAtlas`. `Update` and `SlotCurveTimeline` removed. Constraint and `PosedActive` `active` setters removed. Timeline `apply()` takes and returns the last frame.
+  - `SlotData.blendMode` removed: the blend mode, fallback, spill and amount are in `BlendPose`, the base of `SlotPose` and `GroupPose`. `Slot.isHidden` is true for hidden slots.
+  - `BlendMode` has 28 values, switches over it need a default.
+  - `Skeleton.bounds` returns all 0 when nothing is bounded.
+
+### Flutter
+
+- **Changes**
+  - Draws the blend modes of spine-cpp's render commands: hidden slots are not drawn, special modes use their pose's fallback, additive with a blend amount of 0 is drawn as normal. Darken, lighten and exclusion use Flutter's blend modes, multiply2, subtract and linear burn are drawn as normal.
+  - `SkinAndAnimationBounds` computes the maximum from each sample's own position and skips samples where nothing is bounded.
+  - The example assets are 5.0 exports.
+
+- **Breaking changes**
+  - `package:spine_flutter/spine_flutter.dart` doesn't export spine's `Paint` and `Align`, which would shadow Flutter's `Paint` and clash with Flutter's `Align` widget. Import `package:spine_flutter/spine_dart.dart`, eg with a prefix, to use them.
+
+## Swift
+
+- **Additions**
+  - Regenerated for the spine-c 5.0 API: groups, shapes, styles, paints, strokes, fills, feathers, trims, scissor, range constraints, vertex sources, blend poses, new timelines and blend modes.
+  - `SkinEntry` is generated from spine-cpp. `Skin.getAttachments` returns the skin's `ArraySkinEntry`, `Skin.getEntries()` returns the entries as an array.
+  - Each generated class stores the object's pointer for its own C type (eg `_bonePtr`) and computes the pointers for the protocols it conforms to (eg `_posedPtr`). Members use their class's pointer and objects are passed to the C API with the pointer for the parameter type, which multiple inheritance requires: calling inherited `PosedActive` methods on a `Bone` or passing an object as a protocol (eg `Constraint`) no longer uses a wrong pointer.
+  - Arrays of enum values (`ArrayRangeProperty`) hold enum values.
+  - Static methods and factories are `class func`s generated in every class and override the superclass's (eg `SkeletonBinary.variant2`, `rttiStatic()` returns the class's own RTTI). Static methods such as `SequenceTimeline.getSequence(_:)` are no longer generated as properties.
+  - `SkeletonLoader.attachmentLoader` returns an `AttachmentLoader` (spine-cpp has no RTTI for it) instead of failing.
+
+- **Breaking changes**
+  - `_ptr` is the root class's pointer. Use the typed pointer of the class, eg `bone._bonePtr`, to call the C API.
+  - The hand-written `SkinEntry` struct is replaced by the generated class: `name` is `placeholder` (`name` is kept, deprecated).
+  - `AtlasAttachmentLoader` renamed `AttachmentLoaderAtlas`. `Update` and `SlotCurveTimeline` removed. Constraint and `PosedActive` `active` setters removed. Timeline `apply()` takes and returns the last frame.
+  - `SlotData.blendMode` removed: the blend mode, fallback, spill and amount are in `BlendPose`, the base of `SlotPose` and `GroupPose`. `Slot.isHidden` is true for hidden slots.
+  - `BlendMode` has 28 values, switches over it need a default.
+  - `Skeleton.bounds` returns all 0 when nothing is bounded.
+  - The new `Group` class clashes with SwiftUI's `Group` in files importing both: qualify it as `SwiftUI.Group` or `SpineSwift.Group`.
+
+### iOS
+
+- **Changes**
+  - The Metal renderer draws the blend modes of spine-cpp's render commands: hidden slots are not drawn, special modes use their pose's fallback, additive with a blend amount of 0 is drawn as normal. Subtract and, with premultiplied alpha, exclusion are drawn with fixed function blending. Multiply2, darken, lighten, linear burn and exclusion with straight alpha are drawn as normal, they were previously not drawn at all.
+  - `SkinAndAnimationBounds` computes the maximum from each sample's own position and skips samples where nothing is bounded.
+  - The example assets are 5.0 exports.
+
 # 4.3
 
 ## C
