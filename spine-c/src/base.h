@@ -69,6 +69,10 @@
 	_Pragma("GCC diagnostic push") _Pragma("GCC diagnostic ignored \"-Wpedantic\"") typedef struct name##_wrapper {                                  \
 	} name##_wrapper;                                                                                                                                \
 	_Pragma("GCC diagnostic pop") typedef name##_wrapper *name;
+#elif defined(_MSC_VER) && !defined(__cplusplus)
+#define SPINE_OPAQUE_TYPE(name)                                                                                                                      \
+	typedef struct name##_wrapper name##_wrapper;                                                                                                    \
+	typedef name##_wrapper *name;
 #else
 /* Other compilers - generic version */
 #define SPINE_OPAQUE_TYPE(name)                                                                                                                      \
