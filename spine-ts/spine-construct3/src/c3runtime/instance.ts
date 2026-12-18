@@ -436,7 +436,7 @@ class SpineC3Instance extends globalThis.ISDKWorldInstanceBase {
 			const bone = handleObject.bone;
 
 			if (handleObject.dragging) {
-				const position = matrix.gameToBone(touchX - handleObject.offsetX, touchY - handleObject.offsetY, bone);
+				const position = matrix.gameToBone(touchX - handleObject.offsetX, touchY - handleObject.offsetY, bone, skeleton);
 				if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) continue;
 				bone.pose.x = position.x;
 				bone.pose.y = position.y;
@@ -1453,7 +1453,8 @@ class SpineC3Instance extends globalThis.ISDKWorldInstanceBase {
 				const locals = this.matrix.gameToBone(
 					x ?? this.matrix.boneToGame(bone).x,
 					y ?? this.matrix.boneToGame(bone).y,
-					bone);
+					bone,
+					this.skeleton as Skeleton);
 				if (Number.isFinite(locals.x) && Number.isFinite(locals.y)) {
 					bone.pose.x = locals.x;
 					bone.pose.y = locals.y;

@@ -6,6 +6,10 @@
 
 - Fixed `AnimationState` mix duration, delay, track end, and rotation edge cases. See #3184.
 
+### spine-construct3
+
+- Fixed `Set bone pose` in game mode and drag handles placing the root bone at the wrong position.
+
 ## 4.3.14 - 2026-12-14
 
 ### spine-core

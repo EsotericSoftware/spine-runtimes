@@ -27,7 +27,7 @@
  * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-import { type Bone, Vector2 } from "@esotericsoftware/spine-core";
+import { type Bone, type Skeleton, Vector2 } from "@esotericsoftware/spine-core";
 
 const identityQuaternion = [0, 0, 0, 1] as const;
 
@@ -165,8 +165,14 @@ export class C3Matrix {
 		return tempPoint;
 	}
 
-	public gameToBone (x: number, y: number, bone: Bone) {
-		return bone.appliedPose.worldToParent(this.gameToSkeleton(x, y));
+	public gameToBone (x: number, y: number, bone: Bone, skeleton: Pick<Skeleton, "x" | "y" | "scaleX" | "scaleY">) {
+		const point = this.gameToSkeleton(x, y);
+		if (!bone.parent) {
+			point.x = (point.x - skeleton.x) / skeleton.scaleX;
+			point.y = (point.y - skeleton.y) / skeleton.scaleY;
+			return point;
+		}
+		return bone.appliedPose.worldToParent(point);
 	}
 
 	public skeletonToGame = (skeletonX: number, skeletonY: number) => {
