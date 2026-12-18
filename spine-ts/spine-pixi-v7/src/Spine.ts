@@ -944,7 +944,9 @@ export class Spine extends Container {
 		if (bone.parent) {
 			bone.parent.appliedPose.worldToLocal(point as Vector2);
 		} else {
-			bone.appliedPose.worldToLocal(point as Vector2);
+			const { skeleton } = this;
+			point.x = (point.x - skeleton.x) / skeleton.scaleX;
+			point.y = (point.y - skeleton.y) / skeleton.scaleY;
 		}
 	}
 
