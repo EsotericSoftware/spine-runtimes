@@ -1,7 +1,7 @@
 {
   "name": "@esotericsoftware/spine-construct3",
   "private": true,
-  "version": "4.3.14",
+  "version": "4.3.15",
   "description": "The official Spine Runtimes for Construct3",
   "main": "dist/plugin.js",
   "type": "module",
@@ -31,6 +31,6 @@
   },
   "homepage": "https://github.com/esotericsoftware/spine-runtimes#readme",
   "dependencies": {
-    "@esotericsoftware/spine-construct3-lib": "4.3.14"
+    "@esotericsoftware/spine-construct3-lib": "4.3.15"
   }
 }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 4.3.15 - 2026-12-21
+
 ### spine-core
 
 - Fixed `AnimationState` mix duration, delay, track end, and rotation edge cases. See #3184.
