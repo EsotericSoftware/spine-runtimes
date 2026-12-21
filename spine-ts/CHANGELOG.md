@@ -9,6 +9,7 @@
 ### spine-construct3
 
 - Fixed `Set bone pose` in game mode and drag handles placing the root bone at the wrong position.
+- Added 3D lighting support. Spine objects are lit by 3D lights in Construct `r498` and newer, and can be excluded per instance with the `No lighting` surface type.
 
 ### spine-pixi-v7 / spine-pixi-v8
 

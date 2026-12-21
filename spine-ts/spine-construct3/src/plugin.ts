@@ -90,6 +90,7 @@ const PLUGIN_CLASS = class SpineC3Plugin extends SDK.IPluginBase {
 		this._info.SetMustPreDraw(true);
 		this._info.SetSupportsColor(true); // enable system colour/transparency
 		this._info.SetSupportsZElevation(true); // enable z elevation
+		this._info.SetSupports3DLighting?.(true); // react to 3D lights, available since r498
 
 		this._info.AddCommonPositionACEs(); // Position: Set X/Y, Set position, etc.
 		this._info.AddCommonSizeACEs(); // Size: Set size, width, height

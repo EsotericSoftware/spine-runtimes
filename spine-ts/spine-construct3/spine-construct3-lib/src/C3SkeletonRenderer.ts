@@ -46,6 +46,8 @@ abstract class C3SkeletonRenderer<
 	private inputColor: [number, number, number, number] = [1, 1, 1, 1];
 	private tempVertices = new Float32Array(4096);
 	private tempColors = new Float32Array(4096);
+	private normals = new Float32Array(0);
+	private normalsMatrixRevision = -1;
 	private tempPoint = new Vector2();
 	private tempArray = [] as number[];
 	private inv255 = 1 / 255;
@@ -83,12 +85,14 @@ abstract class C3SkeletonRenderer<
 			this.command = this.render(skeleton, true, inputColor, 3, slotZOffset);
 		}
 		const transformPositions = newCommand || this.transformedMatrixRevision !== this.matrix.revision;
+		const lighting = this.is3DLightingEnabled();
 		let command = this.command;
 		let commandIndex = 0;
 
 		while (command) {
 			const { numVertices, uvs, colors, indices, blendMode } = command;
 			const transformedPositions = this.getTransformedPositions(command, commandIndex++, transformPositions);
+			const normals = lighting ? this.getNormals(numVertices) : undefined;
 			const c3colors = this.tempColors.length < numVertices * 4
 				? (this.tempColors = new Float32Array(numVertices * 4))
 				: this.tempColors;
@@ -108,7 +112,8 @@ abstract class C3SkeletonRenderer<
 				indices,
 				c3colors.subarray(0, numVertices * 4),
 				command.texture,
-				blendMode)
+				blendMode,
+				normals)
 			command = command.next;
 		}
 		this.transformedMatrixRevision = this.matrix.revision;
@@ -324,6 +329,26 @@ abstract class C3SkeletonRenderer<
 		return cache.positions;
 	}
 
+	// The skeleton is planar, so all vertices share the plane normal: the render Z axis, normalized.
+	private getNormals (numVertices: number) {
+		const length = numVertices * 3;
+		let normals = this.normals;
+		const grow = normals.length < length;
+		if (grow) normals = this.normals = new Float32Array(length);
+		if (grow || this.normalsMatrixRevision !== this.matrix.revision) {
+			const { renderZAxisX, renderZAxisY, renderZAxisZ } = this.matrix;
+			const inverseLength = 1 / (Math.hypot(renderZAxisX, renderZAxisY, renderZAxisZ) || 1);
+			const x = renderZAxisX * inverseLength, y = renderZAxisY * inverseLength, z = renderZAxisZ * inverseLength;
+			for (let i = 0, n = normals.length; i < n; i += 3) {
+				normals[i] = x;
+				normals[i + 1] = y;
+				normals[i + 2] = z;
+			}
+			this.normalsMatrixRevision = this.matrix.revision;
+		}
+		return normals.subarray(0, length);
+	}
+
 	protected abstract setColor (r: number, g: number, b: number, a: number): void;
 	protected abstract setColorFillMode (): void;
 	protected abstract setBlendMode (): void;
@@ -333,7 +358,8 @@ abstract class C3SkeletonRenderer<
 		this.lineInternal(x + offsetX, y + offsetY, x2 + offsetX, y2 + offsetY);
 	};
 
-	protected abstract renderSkeleton (vertices: Float32Array, uvs: Float32Array, indices: Uint16Array, colors: Float32Array, texture: Texture, blendMode: BlendMode): void;
+	protected abstract is3DLightingEnabled (): boolean;
+	protected abstract renderSkeleton (vertices: Float32Array, uvs: Float32Array, indices: Uint16Array, colors: Float32Array, texture: Texture, blendMode: BlendMode, normals?: Float32Array): void;
 	public abstract renderGameObjectBounds (x: number, y: number, quad: DOMQuad | SDK.Quad, spriteBody: boolean): void;
 
 	protected circle (x: number, y: number, radius: number) {
@@ -439,11 +465,15 @@ export class C3RendererRuntime extends C3SkeletonRenderer<IRenderer, C3TextureRu
 		this.renderer.line(x, y, x2, y2);
 	}
 
-	protected renderSkeleton (vertices: Float32Array, uvs: Float32Array, indices: Uint16Array, colors: Float32Array, texture: C3TextureRuntime, blendMode: BlendMode) {
+	protected is3DLightingEnabled (): boolean {
+		return this.renderer.is3dLightingEnabled?.() ?? false;
+	}
+
+	protected renderSkeleton (vertices: Float32Array, uvs: Float32Array, indices: Uint16Array, colors: Float32Array, texture: C3TextureRuntime, blendMode: BlendMode, normals?: Float32Array) {
 		this.renderer.setBlendMode(BlendingModeSpineToC3[blendMode]);
 		this.renderer.setTextureFillMode();
 		this.renderer.setTexture(texture.texture);
-		this.renderer.drawMesh(vertices, uvs, indices, colors);
+		this.renderer.drawMesh(vertices, uvs, indices, colors, normals);
 	};
 
 	public renderDragHandles (bone: Bone, radius: number) {
@@ -485,11 +515,15 @@ export class C3RendererEditor extends C3SkeletonRenderer<SDK.Gfx.IWebGLRenderer,
 		this.renderer.Line(x, y, x2, y2);
 	}
 
-	protected renderSkeleton (vertices: Float32Array, uvs: Float32Array, indices: Uint16Array, colors: Float32Array, texture: C3TextureEditor, blendMode: BlendMode) {
+	protected is3DLightingEnabled (): boolean {
+		return this.renderer.Is3DLightingEnabled?.() ?? false;
+	}
+
+	protected renderSkeleton (vertices: Float32Array, uvs: Float32Array, indices: Uint16Array, colors: Float32Array, texture: C3TextureEditor, blendMode: BlendMode, normals?: Float32Array) {
 		this.renderer.SetBlendMode(BlendingModeSpineToC3[blendMode]);
 		this.renderer.SetTextureFillMode();
 		this.renderer.SetTexture(texture.texture);
-		this.renderer.DrawMesh(vertices, uvs, indices, colors);
+		this.renderer.DrawMesh(vertices, uvs, indices, colors, normals);
 	};
 
 	public renderGameObjectBounds (x: number, y: number, quad: SDK.Quad, spriteBody: boolean): void {
