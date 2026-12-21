@@ -76,6 +76,14 @@ C3.Plugins.EsotericSoftware_SpineConstruct3.Exps =
 		return this.getBoneRotation(boneName);
 	},
 
+	BoneScaleX (this: SpineC3Instance, boneName: string) {
+		return this.getBoneScaleX(boneName);
+	},
+
+	BoneScaleY (this: SpineC3Instance, boneName: string) {
+		return this.getBoneScaleY(boneName);
+	},
+
 	BoneLength (this: SpineC3Instance, boneName: string) {
 		const { skeleton } = this;
 		if (!skeleton) return 0;
@@ -90,6 +98,18 @@ C3.Plugins.EsotericSoftware_SpineConstruct3.Exps =
 
 	BoneWorldY (this: SpineC3Instance, boneName: string) {
 		return this.getBoneWorldY(boneName);
+	},
+
+	BoneWorldRotation (this: SpineC3Instance, boneName: string) {
+		return this.getBoneWorldRotation(boneName);
+	},
+
+	BoneWorldScaleX (this: SpineC3Instance, boneName: string) {
+		return this.getBoneWorldScaleX(boneName);
+	},
+
+	BoneWorldScaleY (this: SpineC3Instance, boneName: string) {
+		return this.getBoneWorldScaleY(boneName);
 	},
 
 	BoneLocalX (this: SpineC3Instance, boneName: string) {

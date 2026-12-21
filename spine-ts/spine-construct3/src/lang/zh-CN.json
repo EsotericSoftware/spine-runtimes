@@ -920,7 +920,7 @@
             }
           },
           "bone-x": {
-            "description": "获取骨骼的世界X位置。",
+            "description": "获取骨骼在骨架空间中相对于根骨骼的X位置。",
             "translated-name": "BoneX",
             "params": {
               "bone-name": {
@@ -930,7 +930,7 @@
             }
           },
           "bone-y": {
-            "description": "获取骨骼的世界Y位置。",
+            "description": "获取骨骼在骨架空间中相对于根骨骼的Y位置。",
             "translated-name": "BoneY",
             "params": {
               "bone-name": {
@@ -940,8 +940,28 @@
             }
           },
           "bone-rotation": {
-            "description": "获取骨骼的世界旋转角度。",
+            "description": "获取骨骼在骨架空间中的旋转角度。",
             "translated-name": "BoneRotation",
+            "params": {
+              "bone-name": {
+                "name": "骨骼名称",
+                "desc": "骨骼的名称"
+              }
+            }
+          },
+          "bone-scale-x": {
+            "description": "获取骨骼在骨架空间中的X缩放。",
+            "translated-name": "BoneScaleX",
+            "params": {
+              "bone-name": {
+                "name": "骨骼名称",
+                "desc": "骨骼的名称"
+              }
+            }
+          },
+          "bone-scale-y": {
+            "description": "获取骨骼在骨架空间中的Y缩放。",
+            "translated-name": "BoneScaleY",
             "params": {
               "bone-name": {
                 "name": "骨骼名称",
@@ -972,6 +992,36 @@
           "bone-world-y": {
             "description": "获取骨骼的C3世界Y位置。",
             "translated-name": "BoneWorldY",
+            "params": {
+              "bone-name": {
+                "name": "骨骼名称",
+                "desc": "骨骼的名称"
+              }
+            }
+          },
+          "bone-world-rotation": {
+            "description": "获取骨骼的C3世界旋转角度。",
+            "translated-name": "BoneWorldRotation",
+            "params": {
+              "bone-name": {
+                "name": "骨骼名称",
+                "desc": "骨骼的名称"
+              }
+            }
+          },
+          "bone-world-scale-x": {
+            "description": "获取骨骼的C3世界X缩放。",
+            "translated-name": "BoneWorldScaleX",
+            "params": {
+              "bone-name": {
+                "name": "骨骼名称",
+                "desc": "骨骼的名称"
+              }
+            }
+          },
+          "bone-world-scale-y": {
+            "description": "获取骨骼的C3世界Y缩放。",
+            "translated-name": "BoneWorldScaleY",
             "params": {
               "bone-name": {
                 "name": "骨骼名称",

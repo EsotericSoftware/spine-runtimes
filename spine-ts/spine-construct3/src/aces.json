@@ -892,6 +892,20 @@
         ]
       },
       {
+        "id": "bone-scale-x",
+        "expressionName": "BoneScaleX",
+        "highlight": false,
+        "returnType": "number",
+        "params": [{ "id": "bone-name", "type": "string" }]
+      },
+      {
+        "id": "bone-scale-y",
+        "expressionName": "BoneScaleY",
+        "highlight": false,
+        "returnType": "number",
+        "params": [{ "id": "bone-name", "type": "string" }]
+      },
+      {
         "id": "bone-length",
         "expressionName": "BoneLength",
         "highlight": false,
@@ -926,6 +940,27 @@
             "type": "string"
           }
         ]
+      },
+      {
+        "id": "bone-world-rotation",
+        "expressionName": "BoneWorldRotation",
+        "highlight": false,
+        "returnType": "number",
+        "params": [{ "id": "bone-name", "type": "string" }]
+      },
+      {
+        "id": "bone-world-scale-x",
+        "expressionName": "BoneWorldScaleX",
+        "highlight": false,
+        "returnType": "number",
+        "params": [{ "id": "bone-name", "type": "string" }]
+      },
+      {
+        "id": "bone-world-scale-y",
+        "expressionName": "BoneWorldScaleY",
+        "highlight": false,
+        "returnType": "number",
+        "params": [{ "id": "bone-name", "type": "string" }]
       },
       {
         "id": "bone-local-x",
