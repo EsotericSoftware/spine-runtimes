@@ -27,7 +27,7 @@
  * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 
-import { type Bone, type Skeleton, Vector2 } from "@esotericsoftware/spine-core";
+import { type Bone, Inherit, type Skeleton, Vector2 } from "@esotericsoftware/spine-core";
 
 const identityQuaternion = [0, 0, 0, 1] as const;
 
@@ -187,8 +187,40 @@ export class C3Matrix {
 		return this.skeletonToGame(appliedPose.worldX, appliedPose.worldY);
 	}
 
-	public gameToBoneRotation (gameAngleDeg: number, bone: Bone) {
-		return bone.appliedPose.worldToLocalRotation(this.gameToSkeletonRotation(gameAngleDeg)) - 180;
+	public gameToBoneRotation (gameAngleDeg: number, bone: Bone, skeleton: Pick<Skeleton, "scaleX" | "scaleY">) {
+		const pose = bone.appliedPose, parent = bone.parent?.appliedPose, inherit = pose.inherit;
+		const { scaleX, scaleY } = skeleton;
+		const radians = gameAngleDeg * Math.PI / 180, cos = Math.cos(radians), sin = Math.sin(radians);
+		const { a, b, c, d } = this;
+		const delta = a * d - b * c;
+		// direction of the bone X axis in skeleton space, without the skeleton scale.
+		let x = (d * cos - c * sin) / (delta * scaleX), y = (a * sin - b * cos) / (delta * scaleY);
+		// shear and a negative scale rotate the bone X axis.
+		let offset = (pose.scaleX < 0 ? 180 : 0) - pose.shearX;
+		if (parent && inherit !== Inherit.OnlyTranslation) {
+			const pa = parent.a / scaleX, pb = parent.b / scaleX, pc = parent.c / scaleY, pd = parent.d / scaleY;
+			const determinant = pa * pd - pb * pc;
+			if (inherit === Inherit.NoRotationOrReflection) {
+				// the parent only contributes the rotation of its X axis and its Y scale relative to X.
+				const ratio = Math.abs(determinant) / (pa * pa + pc * pc);
+				const u = x * pa + y * pc, v = (y * pa - x * pc) / ratio;
+				x = pa * u - pc * v;
+				y = pc * u + pa * v;
+			} else {
+				if (inherit !== Inherit.Normal && offset !== 0) {
+					// in NoScale modes shear is applied after the parent transform, so remove it first.
+					const r = (inherit === Inherit.NoScale && determinant < 0 ? -offset : offset) * Math.PI / 180;
+					const cosR = Math.cos(r), sinR = Math.sin(r), rotatedX = x * cosR - y * sinR;
+					y = x * sinR + y * cosR;
+					x = rotatedX;
+					offset = 0;
+				}
+				const parentX = (pd * x - pb * y) / determinant;
+				y = (pa * y - pc * x) / determinant;
+				x = parentX;
+			}
+		}
+		return Math.atan2(y, x) * 180 / Math.PI + offset;
 	}
 
 	public gameToSkeletonRotation (gameAngleDeg: number) {

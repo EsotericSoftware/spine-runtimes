@@ -920,7 +920,7 @@
             }
           },
           "bone-x": {
-            "description": "Get the X position of a bone in skeleton space, relative to the root.",
+            "description": "Get the X position of a bone in skeleton space, relative to the skeleton origin.",
             "translated-name": "BoneX",
             "params": {
               "bone-name": {
@@ -930,7 +930,7 @@
             }
           },
           "bone-y": {
-            "description": "Get the Y position of a bone in skeleton space, relative to the root.",
+            "description": "Get the Y position of a bone in skeleton space, relative to the skeleton origin.",
             "translated-name": "BoneY",
             "params": {
               "bone-name": {

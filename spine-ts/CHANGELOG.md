@@ -4,11 +4,12 @@
 
 ### **BREAKING CHANGES**
 
-- In `spine-construct3`, the `BoneX`, `BoneY` and `BoneRotation` expressions now return the bone transform in skeleton space, relative to the root. Previously they returned a Construct layout position that ignored the object's scale, mirroring and 3D rotation. Use `BoneWorldX`, `BoneWorldY` and `BoneWorldRotation` to position objects on a bone.
+- In `spine-construct3`, the `BoneX`, `BoneY` and `BoneRotation` expressions now return the bone transform in skeleton space, relative to the skeleton origin. Previously they returned a Construct layout position that ignored the object's scale and mirroring. Use `BoneWorldX`, `BoneWorldY` and `BoneWorldRotation` to position objects on a bone.
 
 ### spine-construct3
 
 - Added the `BoneScaleX` and `BoneScaleY` expressions, returning the bone scale in skeleton space.
+- Fixed `Set bone pose` in game mode setting a wrong rotation for bones with non-uniform scale, negative scale, shear, or inherit modes other than normal.
 - Added the `BoneWorldRotation`, `BoneWorldScaleX` and `BoneWorldScaleY` expressions, returning the bone rotation and scale in Construct world coordinates.
 
 ## 4.3.15 - 2026-12-21

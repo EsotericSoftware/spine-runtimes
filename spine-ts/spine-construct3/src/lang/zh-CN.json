@@ -920,7 +920,7 @@
             }
           },
           "bone-x": {
-            "description": "获取骨骼在骨架空间中相对于根骨骼的X位置。",
+            "description": "获取骨骼在骨架空间中相对于骨架原点的X位置。",
             "translated-name": "BoneX",
             "params": {
               "bone-name": {
@@ -930,7 +930,7 @@
             }
           },
           "bone-y": {
-            "description": "获取骨骼在骨架空间中相对于根骨骼的Y位置。",
+            "description": "获取骨骼在骨架空间中相对于骨架原点的Y位置。",
             "translated-name": "BoneY",
             "params": {
               "bone-name": {

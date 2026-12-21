@@ -1462,7 +1462,7 @@ class SpineC3Instance extends globalThis.ISDKWorldInstanceBase {
 			}
 
 			if (rotation !== undefined) {
-				const localRotation = this.matrix.gameToBoneRotation(rotation, bone);
+				const localRotation = this.matrix.gameToBoneRotation(rotation, bone, this.skeleton as Skeleton);
 				if (Number.isFinite(localRotation)) bone.pose.rotation = localRotation;
 			}
 		}

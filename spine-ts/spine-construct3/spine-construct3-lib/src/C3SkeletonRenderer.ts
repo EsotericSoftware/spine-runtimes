@@ -329,7 +329,7 @@ abstract class C3SkeletonRenderer<
 		return cache.positions;
 	}
 
-	// The skeleton is planar, so all vertices share the plane normal: the render Z axis, normalized.
+	// the skeleton is planar, so all vertices share the plane normal: the render Z axis, normalized.
 	private getNormals (numVertices: number) {
 		const length = numVertices * 3;
 		let normals = this.normals;
