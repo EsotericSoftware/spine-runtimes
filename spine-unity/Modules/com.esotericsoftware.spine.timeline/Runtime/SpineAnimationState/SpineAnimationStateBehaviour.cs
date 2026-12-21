@@ -55,7 +55,9 @@ namespace Spine.Unity.Playables {
 		private bool isInitialized = false; // required to read preferences values from editor side.
 #pragma warning restore 414
 		public float mixDuration = 0.1f;
+#pragma warning disable 414
 		[SerializeField] private bool holdPrevious = false; // TODO: remove later, keep existing serialized value as safety for now.
+#pragma warning restore 414
 		public bool dontPauseWithDirector = false;
 		[UnityEngine.Serialization.FormerlySerializedAs("dontPauseOnStop")]
 		public bool dontEndWithClip = false;
