@@ -7,7 +7,7 @@
       "esotericsoftware_spineconstruct3": {
         "name": "Spine",
         "description": "Spine runtime for Construct3.",
-        "help-url": "https://www.construct.net",
+        "help-url": "https://esotericsoftware.com/spine-construct3",
         "properties": {
           "spine-skeleton-file": {
             "name": "Skeleton",
