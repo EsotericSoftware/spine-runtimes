@@ -26,6 +26,8 @@ For documentation of `spine-pixi-v7` and `spine-pixi-v8`, please refer to our [s
 
 For documentation of `spine-canvaskit`, please refer to our [spine-canvaskit Guide](https://esotericsoftware.com/spine-canvaskit).
 
+For documentation of `spine-construct3`, please refer to our [spine-construct3 Guide](https://esotericsoftware.com/spine-construct3).
+
 For module specific APIs in `spine-canvas`, `spine-webgl`, and `spine-threejs`, please refer to the [Examples](#examples) in the respecitve `spine-<modulename>/example` folder. For `spine-webgl` specifically, we have provided additional [demos](spine-webgl/demos), which you can also [view online](http://esotericsoftware.com/spine-demos).
 
 ## Licensing
@@ -45,6 +47,8 @@ spine-ts works with data exported from Spine 4.3.xx.
 spine-ts Canvas does not support mesh attachments, clipping attachments, or two-color tinting. Only the alpha channel from tint colors is applied. Experimental support for mesh attachments can be enabled by setting `spine.SkeletonRenderer.useTriangleRendering` to true. Note that this experimental mesh rendering is slow and render with artifacts on some browsers.
 
 spine-canvaskit supports all Spine features except two-color tinting.
+
+spine-construct3 supports all Spine features except two-color tinting.
 
 The spine-webgl and spine-player support all Spine features.
 
