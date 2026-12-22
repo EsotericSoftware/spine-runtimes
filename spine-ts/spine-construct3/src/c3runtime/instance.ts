@@ -487,6 +487,20 @@ class SpineC3Instance extends globalThis.ISDKWorldInstanceBase {
 			: false;
 	}
 
+	public isInsideSkeleton (x: number, y: number) {
+		if (!this.skeleton) return false;
+
+		this.updateMatrix();
+		const { x: skeletonX, y: skeletonY } = this.matrix.gameToSkeleton(x, y);
+		if (!Number.isFinite(skeletonX) || !Number.isFinite(skeletonY)) return false;
+
+		for (const slot of this.skeleton.slots) {
+			if (slot.appliedPose.color.a === 0) continue;
+			if (this.isInsideSlot(skeletonX, skeletonY, slot, true)) return true;
+		}
+		return false;
+	}
+
 	public isInsideBone (x: number, y: number, boneName: string, radius: number) {
 		const bone = this.getBone(boneName);
 		if (!bone || !bone.active) return false;

@@ -69,7 +69,8 @@
           },
           {
             "id": "slot-name",
-            "type": "string"
+            "type": "string",
+            "initialValue": "\"\""
           }
         ]
       },

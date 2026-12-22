@@ -58,7 +58,7 @@ C3.Plugins.EsotericSoftware_SpineConstruct3.Cnds =
 		return this.hasCollisionBody();
 	},
 	IsInsideSlot (this: SpineC3Instance, x: number, y: number, slotName: string) {
-		return this.isInsideSlot(x, y, slotName);
+		return slotName === "" ? this.isInsideSkeleton(x, y) : this.isInsideSlot(x, y, slotName);
 	},
 	IsInsideBoneRadius (this: SpineC3Instance, x: number, y: number, boneName: string, radius: number) {
 		return this.isInsideBone(x, y, boneName, radius);

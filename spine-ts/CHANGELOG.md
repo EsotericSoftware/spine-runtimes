@@ -14,6 +14,7 @@
 - Fixed Spine objects losing their textures after a renderer context loss. Textures are now uploaded again when the context is restored.
 - Fixed bone followers not following the Spine object when it is moved after the `Stop` action.
 - Attaching an instance or object to a bone no longer resumes a stopped animation. Use the `Play` action to resume it.
+- `Is point inside slot` now checks all the visible slots of the skeleton when the slot name is empty.
 
 ## 4.3.15 - 2026-12-21
 
