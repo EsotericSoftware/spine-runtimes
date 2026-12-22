@@ -12,6 +12,8 @@
 - Fixed `Set bone pose` in game mode setting a wrong rotation for bones with non-uniform scale, negative scale, shear, or inherit modes other than normal.
 - Added the `BoneWorldRotation`, `BoneWorldScaleX` and `BoneWorldScaleY` expressions, returning the bone rotation and scale in Construct world coordinates.
 - Fixed Spine objects losing their textures after a renderer context loss. Textures are now uploaded again when the context is restored.
+- Fixed bone followers not following the Spine object when it is moved after the `Stop` action.
+- Attaching an instance or object to a bone no longer resumes a stopped animation. Use the `Play` action to resume it.
 
 ## 4.3.15 - 2026-12-21
 

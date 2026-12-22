@@ -225,8 +225,10 @@ class SpineC3Instance extends globalThis.ISDKWorldInstanceBase {
 
 		if (this.isPlaying)
 			this.update(this.dt);
-		else
+		else {
 			this.updateCollisionSprite();
+			this.updateBoneFollowers(this.matrix);
+		}
 	}
 
 	private update (delta: number) {
@@ -1341,7 +1343,6 @@ class SpineC3Instance extends globalThis.ISDKWorldInstanceBase {
 			this.boneFollowers.set(boneName, [follower]);
 
 		this.updateBoneFollowers(this.matrix);
-		this.isPlaying = true;
 	}
 
 	public detachInstanceFromBoneByUid (uid: number, boneName: string) {
