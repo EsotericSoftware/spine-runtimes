@@ -63,22 +63,69 @@ export class C3TextureEditor extends Texture {
 }
 
 export class C3TextureRuntime extends Texture {
-	texture: ITexture;
-	renderer?: IRenderer;
+	// tracks every live texture, including those of atlases still loading or cached without users
+	private static textures = new Set<C3TextureRuntime>();
+	private static contextLost = false;
+	private static restorePromise: Promise<void> = Promise.resolve();
 
-	constructor (image: HTMLImageElement | ImageBitmap, renderer: IRenderer, page: TextureAtlasPage) {
+	/** Undefined while the renderer context is lost and until the texture is uploaded again. */
+	texture?: ITexture;
+	renderer?: IRenderer;
+	private page: TextureAtlasPage;
+	// the image is closed after the upload, so it must be loaded again to restore the texture
+	private loadImage: () => Promise<ImageBitmap>;
+
+	constructor (image: ImageBitmap, renderer: IRenderer, page: TextureAtlasPage, loadImage: () => Promise<ImageBitmap>) {
 		super(image);
 		this.renderer = renderer;
-		const options: TextureCreateOptions = {
-			wrapX: toC3TextureWrap(page.uWrap),
-			wrapY: toC3TextureWrap(page.vWrap),
-			defaultSampling: toC3Filter(page.minFilter),
-			mipMap: toC3MipMap(page.minFilter),
-		};
-		this.texture = renderer.createDynamicTexture(image.width, image.height, options);
-		renderer.updateTexture(image, this.texture, { premultiplyAlpha: !page.pma });
-		if (image instanceof ImageBitmap) image.close();
+		this.page = page;
+		this.loadImage = loadImage;
 		this._image = undefined;
+		this.upload(image);
+		C3TextureRuntime.textures.add(this);
+	}
+
+	/** Drops all texture references, already released by the lost context. Called by each instance, only the first call has effect. */
+	static onContextLost () {
+		if (C3TextureRuntime.contextLost) return;
+		C3TextureRuntime.contextLost = true;
+		for (const texture of C3TextureRuntime.textures) texture.texture = undefined;
+	}
+
+	/** Uploads all textures again. Called by each instance, all calls for the same context loss share the same promise. */
+	static onContextRestored (): Promise<void> {
+		if (C3TextureRuntime.contextLost) {
+			C3TextureRuntime.contextLost = false;
+			C3TextureRuntime.restorePromise = Promise.all(Array.from(C3TextureRuntime.textures, texture => texture.restore())).then(() => { });
+		}
+		return C3TextureRuntime.restorePromise;
+	}
+
+	private async restore () {
+		try {
+			this.upload(await this.loadImage());
+		} catch (error) {
+			console.error(`[Spine] Cannot restore texture after renderer context loss: ${this.page.name}`, error);
+		}
+	}
+
+	private upload (image: ImageBitmap) {
+		const { renderer, page } = this;
+		try {
+			// the texture might have been disposed, or the context lost again, while the image was loading
+			if (!renderer || this.texture || C3TextureRuntime.contextLost) return;
+			const options: TextureCreateOptions = {
+				wrapX: toC3TextureWrap(page.uWrap),
+				wrapY: toC3TextureWrap(page.vWrap),
+				defaultSampling: toC3Filter(page.minFilter),
+				mipMap: toC3MipMap(page.minFilter),
+			};
+			const texture = renderer.createDynamicTexture(image.width, image.height, options);
+			renderer.updateTexture(image, texture, { premultiplyAlpha: !page.pma });
+			this.texture = texture;
+		} finally {
+			image.close();
+		}
 	}
 
 	setFilters () {
@@ -90,7 +137,9 @@ export class C3TextureRuntime extends Texture {
 	}
 
 	dispose () {
-		this.renderer?.deleteTexture(this.texture);
+		C3TextureRuntime.textures.delete(this);
+		if (this.texture) this.renderer?.deleteTexture(this.texture);
+		this.texture = undefined;
 		this.renderer = undefined;
 	}
 }

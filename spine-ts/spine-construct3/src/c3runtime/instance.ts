@@ -174,6 +174,7 @@ class SpineC3Instance extends globalThis.ISDKWorldInstanceBase {
 		this.renderer ||= this.runtime.renderer;
 		this.initializeCachedSpine(false);
 
+		this._handleRendererContextLoss();
 		this._setTicking(true);
 	}
 
@@ -554,6 +555,15 @@ class SpineC3Instance extends globalThis.ISDKWorldInstanceBase {
 
 	_loadFromJson (o: JSONValue) {
 		// Save/load support is deferred; Spine-specific mutable runtime state is not persisted yet.
+	}
+
+	_onRendererContextLost () {
+		this.assetLoader.onRendererContextLost();
+	}
+
+	async _onRendererContextRestored () {
+		await this.assetLoader.onRendererContextRestored();
+		if (this.skeleton) this.invalidateRender();
 	}
 
 	_release () {

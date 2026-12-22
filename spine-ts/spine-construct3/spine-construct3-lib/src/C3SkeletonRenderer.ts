@@ -470,6 +470,7 @@ export class C3RendererRuntime extends C3SkeletonRenderer<IRenderer, C3TextureRu
 	}
 
 	protected renderSkeleton (vertices: Float32Array, uvs: Float32Array, indices: Uint16Array, colors: Float32Array, texture: C3TextureRuntime, blendMode: BlendMode, normals?: Float32Array) {
+		if (!texture.texture) return; // renderer context lost, texture not restored yet
 		this.renderer.setBlendMode(BlendingModeSpineToC3[blendMode]);
 		this.renderer.setTextureFillMode();
 		this.renderer.setTexture(texture.texture);

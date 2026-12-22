@@ -182,11 +182,20 @@ export class AssetLoader {
 		const fullPath = await instance.assets.getProjectFileUrl(texturePath);
 		if (!fullPath) throw new Error(`Cannot find project file url for: ${texturePath}`);
 
-		const content = await instance.assets.fetchBlob(fullPath);
-		if (!content) throw new Error(`Cannot fetch blob for: ${fullPath}`);
+		const loadImage = async () => {
+			const content = await instance.assets.fetchBlob(fullPath);
+			if (!content) throw new Error(`Cannot fetch blob for: ${fullPath}`);
+			return AssetLoader.createImageBitmapFromBlob(content, page.pma);
+		};
+		return new C3TextureRuntime(await loadImage(), renderer, page, loadImage);
+	}
 
-		const image = await AssetLoader.createImageBitmapFromBlob(content, page.pma);
-		return new C3TextureRuntime(image, renderer, page);
+	public onRendererContextLost () {
+		C3TextureRuntime.onContextLost();
+	}
+
+	public onRendererContextRestored () {
+		return C3TextureRuntime.onContextRestored();
 	}
 
 	public releaseInstanceResources (owner: object) {

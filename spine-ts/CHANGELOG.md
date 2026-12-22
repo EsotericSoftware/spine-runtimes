@@ -11,6 +11,7 @@
 - Added the `BoneScaleX` and `BoneScaleY` expressions, returning the bone scale in skeleton space.
 - Fixed `Set bone pose` in game mode setting a wrong rotation for bones with non-uniform scale, negative scale, shear, or inherit modes other than normal.
 - Added the `BoneWorldRotation`, `BoneWorldScaleX` and `BoneWorldScaleY` expressions, returning the bone rotation and scale in Construct world coordinates.
+- Fixed Spine objects losing their textures after a renderer context loss. Textures are now uploaded again when the context is restored.
 
 ## 4.3.15 - 2026-12-21
 
