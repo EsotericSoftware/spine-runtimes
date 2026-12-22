@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 4.3.16 - 2026-12-22
+
 ### **BREAKING CHANGES**
 
 - In `spine-construct3`, the `BoneX`, `BoneY` and `BoneRotation` expressions now return the bone transform in skeleton space, relative to the skeleton origin. Previously they returned a Construct layout position that ignored the object's scale and mirroring. Use `BoneWorldX`, `BoneWorldY` and `BoneWorldRotation` to position objects on a bone.
