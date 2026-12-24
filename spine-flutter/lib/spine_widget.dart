@@ -705,12 +705,13 @@ class _SpineRenderObject extends RenderBox {
   void attach(rendering.PipelineOwner owner) {
     super.attach(owner);
     _stopwatch.start();
-    SchedulerBinding.instance.scheduleFrameCallback(_beginFrame);
+    _scheduleFrame();
     _controller._setRenderObject(this);
   }
 
   @override
   void detach() {
+    _cancelFrame();
     _stopwatch.stop();
     super.detach();
     _controller._setRenderObject(null);
@@ -718,15 +719,27 @@ class _SpineRenderObject extends RenderBox {
 
   @override
   void dispose() {
+    _cancelFrame();
     super.dispose();
     _disposed = true;
   }
 
+  int? _frameCallbackId;
+
   void _scheduleFrame() {
-    SchedulerBinding.instance.scheduleFrameCallback(_beginFrame);
+    if (_frameCallbackId != null) return;
+    _frameCallbackId = SchedulerBinding.instance.scheduleFrameCallback(_beginFrame);
+  }
+
+  void _cancelFrame() {
+    final id = _frameCallbackId;
+    if (id == null) return;
+    SchedulerBinding.instance.cancelFrameCallbackWithId(id);
+    _frameCallbackId = null;
   }
 
   void _beginFrame(Duration duration) {
+    _frameCallbackId = null;
     if (_disposed) return;
     _deltaTime = _stopwatch.elapsedTicks / _stopwatch.frequency;
     _stopwatch.reset();
