@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 4.3.17 - 2026-12-24
+
 ### spine-construct3
 
 - Fixed Spine objects not being rendered when their skeleton was retained in the runtime asset cache, but the atlas shared with another skeleton was released.

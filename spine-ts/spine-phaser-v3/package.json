@@ -1,6 +1,6 @@
 {
   "name": "@esotericsoftware/spine-phaser-v3",
-  "version": "4.3.16",
+  "version": "4.3.17",
   "description": "The official Spine Runtimes for the Phaser v3.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -31,9 +31,9 @@
   },
   "homepage": "https://github.com/esotericsoftware/spine-runtimes#readme",
   "dependencies": {
-    "@esotericsoftware/spine-canvas": "4.3.16",
-    "@esotericsoftware/spine-core": "4.3.16",
-    "@esotericsoftware/spine-webgl": "4.3.16"
+    "@esotericsoftware/spine-canvas": "4.3.17",
+    "@esotericsoftware/spine-core": "4.3.17",
+    "@esotericsoftware/spine-webgl": "4.3.17"
   },
   "devDependencies": {
     "phaser": "^3.60.0"
