@@ -199,9 +199,9 @@ export class AssetLoader {
 	}
 
 	public releaseInstanceResources (owner: object) {
-		for (const key of Array.from(AssetLoader.CacheSkeleton.keys()))
+		for (const key of AssetLoader.CacheSkeleton.keys())
 			this.releaseResource("skeleton", AssetLoader.CacheSkeleton, key, owner);
-		for (const key of Array.from(AssetLoader.CacheAtlas.keys()))
+		for (const key of AssetLoader.CacheAtlas.keys())
 			this.releaseResource("atlas", AssetLoader.CacheAtlas, key, owner, textureAtlas => textureAtlas.dispose());
 	}
 
@@ -222,9 +222,9 @@ export class AssetLoader {
 
 	public releaseAllUnusedRuntimeResources () {
 		AssetLoader.retainedRuntimeResourceKeys.clear();
-		for (const key of Array.from(AssetLoader.CacheSkeleton.keys()))
+		for (const key of AssetLoader.CacheSkeleton.keys())
 			this.deleteResourceIfUnused("skeleton", AssetLoader.CacheSkeleton, key, undefined, true);
-		for (const key of Array.from(AssetLoader.CacheAtlas.keys()))
+		for (const key of AssetLoader.CacheAtlas.keys())
 			this.deleteResourceIfUnused("atlas", AssetLoader.CacheAtlas, key, textureAtlas => textureAtlas.dispose(), true);
 	}
 
@@ -254,6 +254,11 @@ export class AssetLoader {
 		if (!force && (AssetLoader.retainAllUnusedRuntimeResources || AssetLoader.retainedRuntimeResourceKeys.has(AssetLoader.getRetainKey(type, key)))) return;
 
 		cache.delete(key);
+		if (type === "atlas") {
+			// cached skeleton data references the atlas textures, so it must be loaded again with the atlas
+			for (const skeletonKey of AssetLoader.CacheSkeleton.keys())
+				if (skeletonKey.includes(`|atlas${key}|scale`)) AssetLoader.CacheSkeleton.delete(skeletonKey);
+		}
 		if (disposer) void entry.promise.then(disposer, () => { });
 	}
 
