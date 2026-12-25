@@ -16,6 +16,8 @@ public:
 		TEST_CASE(spineboyTestCase);
 		TEST_CASE(raptorTestCase);
 		TEST_CASE(goblinsTestCase);
+		TEST_CASE(scaleYTimelineTestCase);
+		TEST_CASE(rgbTimelineBeforeFirstKeyTestCase);
 	}
 
 public:
@@ -28,6 +30,10 @@ public:
 	void raptorTestCase();
 
 	void goblinsTestCase();
+
+	void scaleYTimelineTestCase();
+
+	void rgbTimelineBeforeFirstKeyTestCase();
 };
 
 #if defined(gForceAllTests) || defined(gCInterfaceTestFixture)
