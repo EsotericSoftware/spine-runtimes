@@ -114,3 +114,59 @@ void C_InterfaceTestFixture::raptorTestCase() {
 void C_InterfaceTestFixture::goblinsTestCase() {
 	testRunner(GOBLINS_JSON, GOBLINS_ATLAS);
 }
+
+// Mixing Y must be independent of the current X scale.
+void C_InterfaceTestFixture::scaleYTimelineTestCase() {
+	spBoneData data = {};
+	data.scaleY = 1;
+	spBone bone = {};
+	bone.data = &data;
+	bone.active = 1;
+	bone.scaleX = 2;
+	bone.scaleY = 1;
+	spSkeleton skeleton = {};
+	spBone *bones[] = {&bone};
+	skeleton.bones = bones;
+	skeleton.bonesCount = 1;
+
+	spScaleYTimeline *timeline = spScaleYTimeline_create(1, 0, 0);
+	spScaleYTimeline_setFrame(timeline, 0, 0, 1.5f);
+	spTimeline_apply(&timeline->super.super, &skeleton, -1, 0, NULL, NULL, 0.5f, SP_MIX_BLEND_REPLACE, SP_MIX_DIRECTION_IN);
+	float replacedY = bone.scaleY;
+	spTimeline_apply(&timeline->super.super, &skeleton, -1, 0, NULL, NULL, 0.5f, SP_MIX_BLEND_ADD, SP_MIX_DIRECTION_IN);
+	spTimeline_dispose(&timeline->super.super);
+	ASSERT_EQUALS(1.25f, replacedY);
+	ASSERT_EQUALS(1.5f, bone.scaleY);
+	ASSERT_EQUALS(2.0f, bone.scaleX);
+}
+
+// An RGB timeline must leave alpha alone while mixing toward the setup color before the first key.
+void C_InterfaceTestFixture::rgbTimelineBeforeFirstKeyTestCase() {
+	spBone bone = {};
+	bone.active = 1;
+	spSlotData data = {};
+	spColor_setFromFloats(&data.color, 1, 0.5f, 0, 1);
+	spSlot slot = {};
+	slot.data = &data;
+	slot.bone = &bone;
+	spColor_setFromFloats(&slot.color, 0, 0, 1, 0.25f);
+	spSkeleton skeleton = {};
+	spSlot *slots[] = {&slot};
+	skeleton.slots = slots;
+	skeleton.slotsCount = 1;
+
+	spRGBTimeline *timeline = spRGBTimeline_create(1, 0, 0);
+	spRGBTimeline_setFrame(timeline, 0, 1, 0, 1, 0);
+	spTimeline_apply(&timeline->super.super, &skeleton, -1, 0, NULL, NULL, 0.5f, SP_MIX_BLEND_FIRST, SP_MIX_DIRECTION_IN);
+	spColor first = slot.color;
+	spTimeline_apply(&timeline->super.super, &skeleton, -1, 0, NULL, NULL, 0.5f, SP_MIX_BLEND_SETUP, SP_MIX_DIRECTION_IN);
+	spTimeline_dispose(&timeline->super.super);
+	ASSERT_EQUALS(0.5f, first.r);
+	ASSERT_EQUALS(0.25f, first.g);
+	ASSERT_EQUALS(0.5f, first.b);
+	ASSERT_EQUALS(0.25f, first.a);
+	ASSERT_EQUALS(1.0f, slot.color.r);
+	ASSERT_EQUALS(0.5f, slot.color.g);
+	ASSERT_EQUALS(0.0f, slot.color.b);
+	ASSERT_EQUALS(0.25f, slot.color.a);
+}
